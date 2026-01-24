@@ -368,16 +368,22 @@ func _place_foliage() -> void:
 					trees_per_tile = randi_range(1, 5)
 			
 			# Filter foliage list to only include trees for forest tiles
-			var tree_types = ["oak_tree", "ash_tree", "birch_tree", "pine_tree", "spruce_tree"]
+			var tree_types: Array = ["oak_tree", "ash_tree", "birch_tree", "pine_tree", "spruce_tree"]
 			var filtered_list: Array = []
 			
 			if terrain_type in ["hard_wood_forest", "soft_wood_forest", "mixed_forest"]:
 				# For forests, only place actual trees
 				for f in foliage_list:
-					if f in tree_types:
+					if tree_types.has(String(f)):  # Ensure string comparison
 						filtered_list.append(f)
 				if filtered_list.is_empty():
-					filtered_list = ["pine_tree"]  # Fallback
+					# Fallback based on forest type
+					if terrain_type == "soft_wood_forest":
+						filtered_list = ["pine_tree"]
+					elif terrain_type == "hard_wood_forest":
+						filtered_list = ["oak_tree"]
+					else:
+						filtered_list = ["pine_tree", "oak_tree"]
 			else:
 				filtered_list = foliage_list
 			
