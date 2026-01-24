@@ -14,11 +14,8 @@ signal ship_built(ship_data: Dictionary)
 #@onready var resource_list: VBoxContainer = $CenterContainer/MainPanel/ResourceList
 var resource_list: VBoxContainer = null
 @onready var build_btn: Button = $CenterContainer/MainPanel/BuildButton
-# Temporarily removed to debug blue rectangle
-#@onready var ship_preview: SubViewport = $CenterContainer/MainPanel/PreviewContainer/SubViewportContainer/SubViewport
-#@onready var ship_mesh_container: Node3D = $CenterContainer/MainPanel/PreviewContainer/SubViewportContainer/SubViewport/ShipPreview
-var ship_preview: SubViewport = null
-var ship_mesh_container: Node3D = null
+# 2D ship preview
+@onready var ship_preview_2d: Control = $CenterContainer/MainPanel/ShipPreview2D
 @onready var close_btn: Button = $CenterContainer/MainPanel/CloseButton
 
 # Ship parameters
@@ -43,7 +40,7 @@ func _ready() -> void:
 	_load_builder_data()
 	_connect_signals()
 	_update_display()
-	_generate_ship_mesh()
+	_update_ship_preview()
 
 
 func _load_background() -> void:
@@ -74,27 +71,14 @@ func _load_image_texture(path: String) -> ImageTexture:
 	return tex
 
 
-func _process(delta: float) -> void:
-	# Auto-rotate slowly when not dragging
-	if not is_dragging and ship_mesh_container:
-		ship_rotation += delta * 0.3
-		ship_mesh_container.rotation.y = ship_rotation
+func _process(_delta: float) -> void:
+	# 2D preview doesn't need rotation
+	pass
 
 
-func _gui_input(event: InputEvent) -> void:
-	# Handle mouse drag for rotation
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_LEFT:
-			is_dragging = event.pressed
-			if event.pressed:
-				drag_start_x = event.position.x
-	
-	if event is InputEventMouseMotion and is_dragging:
-		var delta_x = event.position.x - drag_start_x
-		ship_rotation += delta_x * 0.01
-		drag_start_x = event.position.x
-		if ship_mesh_container:
-			ship_mesh_container.rotation.y = ship_rotation
+func _gui_input(_event: InputEvent) -> void:
+	# 2D preview - no rotation needed
+	pass
 
 
 func _load_builder_data() -> void:
@@ -148,14 +132,14 @@ func _on_decrease_pressed() -> void:
 	if current_ribs > MIN_RIBS:
 		current_ribs -= 1
 		_update_display()
-		_generate_ship_mesh()
+		_update_ship_preview()
 
 
 func _on_increase_pressed() -> void:
 	if current_ribs < MAX_RIBS:
 		current_ribs += 1
 		_update_display()
-		_generate_ship_mesh()
+		_update_ship_preview()
 
 
 func _update_display() -> void:
@@ -305,211 +289,6 @@ func _on_build_pressed() -> void:
 	print("Ship built: %s with %d ribs" % [category.name, current_ribs])
 
 
-func _generate_ship_mesh() -> void:
-	if not ship_mesh_container:
-		return
-	
-	# Clear existing mesh
-	for child in ship_mesh_container.get_children():
-		if child is MeshInstance3D:
-			child.queue_free()
-	
-	# Wait a frame for cleanup
-	await get_tree().process_frame
-	
-	# Generate new hull mesh
-	var hull_mesh = _create_hull_mesh()
-	ship_mesh_container.add_child(hull_mesh)
-	
-	# Generate ribs
-	var ribs_mesh = _create_ribs_mesh()
-	ship_mesh_container.add_child(ribs_mesh)
-
-
-func _create_hull_mesh() -> MeshInstance3D:
-	var mesh_instance = MeshInstance3D.new()
-	mesh_instance.name = "HullMesh"
-	
-	var stats = _calculate_ship_stats()
-	var length = stats.length * 0.1  # Scale down for preview
-	var beam = stats.beam * 0.1
-	var depth = stats.depth * 0.1
-	
-	# Create hull using SurfaceTool
-	var st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	
-	# Hull is a curved rectangular shape
-	# We'll create it as a series of cross-sections along the length
-	var segments = current_ribs + 2
-	var hull_color = Color(0.55, 0.35, 0.2)  # Wood brown
-	
-	for i in range(segments):
-		var t = float(i) / float(segments - 1)  # 0 to 1 along length
-		var z = (t - 0.5) * length  # Center the hull
-		
-		# Taper at bow and stern
-		var taper = 1.0 - pow(abs(t - 0.5) * 2.0, 2.0) * 0.7
-		var section_beam = beam * taper
-		var section_depth = depth * taper
-		
-		# Bow is more pointed
-		if t < 0.15:
-			section_beam *= t / 0.15 * 0.5 + 0.5
-		# Stern is also tapered but less
-		if t > 0.85:
-			section_beam *= (1.0 - t) / 0.15 * 0.6 + 0.4
-		
-		# Create cross-section vertices (simplified boat shape)
-		# Bottom, sides, and gunwale
-		var hw = section_beam * 0.5  # Half width
-		
-		if i > 0:
-			var prev_t = float(i - 1) / float(segments - 1)
-			var prev_z = (prev_t - 0.5) * length
-			var prev_taper = 1.0 - pow(abs(prev_t - 0.5) * 2.0, 2.0) * 0.7
-			var prev_beam = beam * prev_taper
-			var prev_depth = depth * prev_taper
-			
-			if prev_t < 0.15:
-				prev_beam *= prev_t / 0.15 * 0.5 + 0.5
-			if prev_t > 0.85:
-				prev_beam *= (1.0 - prev_t) / 0.15 * 0.6 + 0.4
-			
-			var prev_hw = prev_beam * 0.5
-			
-			# Bottom of hull
-			st.set_color(hull_color * 0.8)
-			_add_quad(st,
-				Vector3(-prev_hw * 0.3, -prev_depth, prev_z),
-				Vector3(prev_hw * 0.3, -prev_depth, prev_z),
-				Vector3(hw * 0.3, -section_depth, z),
-				Vector3(-hw * 0.3, -section_depth, z)
-			)
-			
-			# Left side
-			st.set_color(hull_color)
-			_add_quad(st,
-				Vector3(-prev_hw * 0.3, -prev_depth, prev_z),
-				Vector3(-prev_hw, 0, prev_z),
-				Vector3(-hw, 0, z),
-				Vector3(-hw * 0.3, -section_depth, z)
-			)
-			
-			# Right side
-			_add_quad(st,
-				Vector3(prev_hw * 0.3, -prev_depth, prev_z),
-				Vector3(hw * 0.3, -section_depth, z),
-				Vector3(hw, 0, z),
-				Vector3(prev_hw, 0, prev_z)
-			)
-	
-	st.generate_normals()
-	mesh_instance.mesh = st.commit()
-	
-	# Material
-	var mat = StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.8
-	mesh_instance.material_override = mat
-	
-	return mesh_instance
-
-
-func _create_ribs_mesh() -> MeshInstance3D:
-	var mesh_instance = MeshInstance3D.new()
-	mesh_instance.name = "RibsMesh"
-	
-	var stats = _calculate_ship_stats()
-	var length = stats.length * 0.1
-	var beam = stats.beam * 0.1
-	var depth = stats.depth * 0.1
-	
-	var st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	
-	var rib_color = Color(0.4, 0.25, 0.15)  # Darker wood
-	st.set_color(rib_color)
-	
-	# Create each rib as a curved beam
-	for i in range(current_ribs):
-		var t = float(i + 1) / float(current_ribs + 1)
-		var z = (t - 0.5) * length
-		
-		# Taper
-		var taper = 1.0 - pow(abs(t - 0.5) * 2.0, 2.0) * 0.7
-		var section_beam = beam * taper
-		var section_depth = depth * taper
-		
-		if t < 0.15:
-			section_beam *= t / 0.15 * 0.5 + 0.5
-		if t > 0.85:
-			section_beam *= (1.0 - t) / 0.15 * 0.6 + 0.4
-		
-		var hw = section_beam * 0.5
-		var rib_thickness = 0.01
-		
-		# Create rib as a U-shape
-		# Left vertical
-		_add_box(st, Vector3(-hw - rib_thickness, -section_depth, z), 
-			Vector3(rib_thickness * 2, section_depth, rib_thickness))
-		
-		# Right vertical
-		_add_box(st, Vector3(hw - rib_thickness, -section_depth, z),
-			Vector3(rib_thickness * 2, section_depth, rib_thickness))
-		
-		# Bottom horizontal
-		_add_box(st, Vector3(-hw * 0.3, -section_depth - rib_thickness, z),
-			Vector3(hw * 0.6, rib_thickness * 2, rib_thickness))
-	
-	st.generate_normals()
-	mesh_instance.mesh = st.commit()
-	
-	var mat = StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.9
-	mesh_instance.material_override = mat
-	
-	return mesh_instance
-
-
-func _add_quad(st: SurfaceTool, v1: Vector3, v2: Vector3, v3: Vector3, v4: Vector3) -> void:
-	# Triangle 1
-	st.add_vertex(v1)
-	st.add_vertex(v2)
-	st.add_vertex(v3)
-	# Triangle 2
-	st.add_vertex(v1)
-	st.add_vertex(v3)
-	st.add_vertex(v4)
-
-
-func _add_box(st: SurfaceTool, pos: Vector3, box_size: Vector3) -> void:
-	var x = pos.x
-	var y = pos.y
-	var z = pos.z
-	var sx = box_size.x
-	var sy = box_size.y
-	var sz = box_size.z
-	
-	# Front face
-	_add_quad(st,
-		Vector3(x, y, z + sz),
-		Vector3(x + sx, y, z + sz),
-		Vector3(x + sx, y + sy, z + sz),
-		Vector3(x, y + sy, z + sz)
-	)
-	# Back face
-	_add_quad(st,
-		Vector3(x + sx, y, z),
-		Vector3(x, y, z),
-		Vector3(x, y + sy, z),
-		Vector3(x + sx, y + sy, z)
-	)
-	# Top face
-	_add_quad(st,
-		Vector3(x, y + sy, z),
-		Vector3(x, y + sy, z + sz),
-		Vector3(x + sx, y + sy, z + sz),
-		Vector3(x + sx, y + sy, z)
-	)
+func _update_ship_preview() -> void:
+	if ship_preview_2d and ship_preview_2d.has_method("update_ship"):
+		ship_preview_2d.update_ship(current_ribs)

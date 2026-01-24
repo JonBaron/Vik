@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3 uid="uid://c6ship_builder"]
+[gd_scene load_steps=3 format=3 uid="uid://c6ship_builder"]
 
 [ext_resource type="Script" path="res://scripts/ui/ship_builder.gd" id="1_shipbuilder"]
+[ext_resource type="Script" path="res://scripts/ui/ship_preview_2d.gd" id="2_preview"]
 
 [node name="ShipBuilder" type="Control"]
 layout_mode = 3
@@ -79,6 +80,14 @@ custom_minimum_size = Vector2(40, 30)
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "+"
+
+[node name="ShipPreview2D" type="Control" parent="CenterContainer/MainPanel"]
+layout_mode = 0
+offset_left = 50.0
+offset_top = 70.0
+offset_right = 974.0
+offset_bottom = 400.0
+script = ExtResource("2_preview")
 
 [node name="ShipInfo" type="VBoxContainer" parent="CenterContainer/MainPanel"]
 layout_mode = 0
