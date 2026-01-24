@@ -84,15 +84,8 @@ func _setup_noise() -> void:
 
 
 func _generate_terrain() -> void:
-	# Generate mountain ridge depth along north edge (varies 0-20% of map = 0-26 tiles)
-	var max_mountain_depth: int = int(GRID_SIZE * 0.20)  # 20% = ~26 tiles
-	var mountain_depth: Array[int] = []
-	for x in range(GRID_SIZE):
-		# Use noise to vary mountain depth, creating valleys and gaps
-		var depth_noise = elevation_noise.get_noise_1d(x * 0.08)
-		# Range from 0 (no mountains) to max_mountain_depth
-		var base_depth = int((depth_noise + 1.0) * 0.5 * max_mountain_depth)  # 0-26 tiles
-		mountain_depth.append(base_depth)
+	# Natural coastal slope: high land in north, deep sea in south
+	# Like a real coastline sloping down toward the ocean
 	
 	for x in range(GRID_SIZE):
 		for y in range(GRID_SIZE):
@@ -100,45 +93,29 @@ func _generate_terrain() -> void:
 			var moisture = moisture_noise.get_noise_2d(x, y)
 			var forest = forest_noise.get_noise_2d(x, y)
 			
-			# Calculate north-south gradient (north=high, south=low)
-			# y=0 is NORTH (mountains), y=127 is SOUTH (sea)
+			# North-south gradient: y=0 is NORTH (high), y=127 is SOUTH (sea)
+			# Creates natural coastal slope
 			var ns_gradient = 1.0 - (float(y) / float(GRID_SIZE))  # 1.0 at north, 0.0 at south
 			
-			# Mountain zone in north
-			var mountain_zone_depth = mountain_depth[x]
-			if y < mountain_zone_depth:
-				# Within mountain range
-				var mountain_factor = 1.0 - (float(y) / float(mountain_zone_depth))
-				terrain[x][y] = _determine_mountain_terrain(mountain_factor, noise_elevation)
-			else:
-				# Regular terrain with north-south gradient
-				# Combine gradient with noise: more sea in south, more land in north
-				var elevation = (noise_elevation * 0.6) + (ns_gradient * 0.8) - 0.4
-				terrain[x][y] = _determine_terrain_type(elevation, moisture, forest)
-
-
-func _determine_mountain_terrain(mountain_factor: float, noise: float) -> String:
-	# mountain_factor: 1.0 at very north, 0.0 at edge of mountain zone
-	var combined = mountain_factor + (noise * 0.3)
-	
-	if combined > 0.7:
-		return "mountain"
-	elif combined > 0.4:
-		return "hills"
-	else:
-		return "soft_wood_forest"
+			# Combine gradient with noise for natural variation
+			# Gradient dominates (0.7) with noise adding variation (0.5)
+			var elevation = (ns_gradient * 0.7) + (noise_elevation * 0.5) - 0.2
+			
+			terrain[x][y] = _determine_terrain_type(elevation, moisture, forest)
 
 
 func _determine_terrain_type(elevation: float, moisture: float, forest: float) -> String:
-	# Elevation zones - adjusted for north-south gradient
-	if elevation < -0.3:
+	# Natural coastal slope: deep_sea (south) -> hills (north)
+	# elevation ranges roughly from -0.2 (far south) to 1.0 (far north)
+	
+	if elevation < -0.15:
 		return "deep_sea"
-	elif elevation < -0.1:
+	elif elevation < 0.0:
 		return "coast"
-	elif elevation < 0.05:
+	elif elevation < 0.1:
 		return "beach"
-	elif elevation < 0.25:
-		# Lowland (near coast)
+	elif elevation < 0.3:
+		# Lowland (coastal areas)
 		if moisture > 0.4:
 			return "bog"
 		elif forest > 0.3:
@@ -147,8 +124,8 @@ func _determine_terrain_type(elevation: float, moisture: float, forest: float) -
 			return "farmland"
 		else:
 			return "meadow"
-	elif elevation < 0.45:
-		# Midland
+	elif elevation < 0.5:
+		# Midland (middle of map)
 		if forest > 0.5:
 			return "hard_wood_forest"
 		elif forest > 0.2:
@@ -157,15 +134,20 @@ func _determine_terrain_type(elevation: float, moisture: float, forest: float) -
 			return "meadow"
 		else:
 			return "clearing"
-	elif elevation < 0.65:
-		# Highland (approaching mountains)
-		if forest > 0.2:
+	elif elevation < 0.7:
+		# Highland (northern areas)
+		if forest > 0.3:
 			return "soft_wood_forest"
+		elif forest > 0.0:
+			return "mixed_forest"
 		else:
 			return "hills"
 	else:
-		# Should not reach here often due to mountain zone handling
-		return "mountain"
+		# High ground (far north) - hills and occasional peaks
+		if elevation > 0.85 and forest < 0.0:
+			return "mountain"
+		else:
+			return "hills"
 
 
 func _carve_fjords() -> void:
