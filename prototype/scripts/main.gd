@@ -219,7 +219,8 @@ func _create_tile_marker() -> void:
 
 
 func _process(_delta: float) -> void:
-	_update_tile_hover()
+	if tile_marker:
+		_update_tile_hover()
 
 
 func _update_tile_hover() -> void:

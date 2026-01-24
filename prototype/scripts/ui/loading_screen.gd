@@ -8,8 +8,10 @@ signal loading_complete
 
 
 func _ready() -> void:
-	# Load background image
-	var bg_texture = load("res://assets/ui/loading_screen.png")
+	# Load background image - check both possible paths
+	var bg_texture = load("res://assets/ui/loading_screen.png") as Texture2D
+	if not bg_texture:
+		bg_texture = load("res://prototype/assets/ui/loading_screen.png") as Texture2D
 	if bg_texture:
 		texture = bg_texture
 	else:
