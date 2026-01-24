@@ -84,9 +84,9 @@ func _create_terrain_mesh() -> MeshInstance3D:
 	var grid_size = world_grid.GRID_SIZE
 	var tile_size = world_grid.TILE_SIZE
 	
-	# Subdivisions per tile - 2x2 is enough for smooth terrain with 50x50 grid
-	# More subdivisions = more triangles = slower performance
-	const SUBDIVISIONS: int = 2
+	# Subdivisions per tile - 4x4 for 100m tiles gives 25m resolution
+	# 32x32 tiles * 4x4 subs = 128x128 effective grid
+	const SUBDIVISIONS: int = 4
 	var sub_size = tile_size / float(SUBDIVISIONS)
 	
 	print("TerrainRenderer: Building mesh for %dx%d tiles with %dx%d subdivisions..." % [
@@ -323,11 +323,12 @@ func _create_water_mesh() -> MeshInstance3D:
 
 
 func _place_foliage() -> void:
-	# Place trees and objects for each tile - optimized for performance
+	# Place trees and objects for each tile
+	# Each tile is 100x100m (1 hektar) - reference: flybilde av granskog
 	var grid_size = world_grid.GRID_SIZE
 	var tile_size = world_grid.TILE_SIZE
 	var placed = 0
-	var max_foliage = 4000  # Reduced for better performance
+	var max_foliage = 25000  # 32x32 tiles, ~50% skog, ~75 trær per tile = ~38000, cap at 25k
 	
 	for x in range(grid_size):
 		for y in range(grid_size):
@@ -344,21 +345,27 @@ func _place_foliage() -> void:
 				continue
 			
 			# Determine number of trees for this tile based on terrain
-			# Reduced counts for better performance
+			# 100x100m tile = 1 hektar. Referanse: flybilde viser ~50-100 trær
 			var trees_per_tile: int = 0
 			if terrain_type in ["hard_wood_forest", "soft_wood_forest", "mixed_forest"]:
-				# Forest tiles get 3-8 trees (reduced from 10-30)
-				trees_per_tile = randi_range(3, 8)
-			elif terrain_type in ["meadow", "clearing", "farmland"]:
-				# Open areas get 0-1 trees
-				trees_per_tile = randi_range(0, 1)
+				# Forest tiles get 50-100 trees per 100x100m (as in aerial photo)
+				trees_per_tile = randi_range(50, 100)
+			elif terrain_type in ["meadow", "clearing"]:
+				# Open areas get scattered trees
+				trees_per_tile = randi_range(3, 10)
+			elif terrain_type == "farmland":
+				# Farmland has very few trees
+				trees_per_tile = randi_range(0, 3)
 			elif terrain_type == "bog":
-				# Sparse vegetation in bogs
-				trees_per_tile = randi_range(1, 3)
+				# Sparse stunted trees in bogs
+				trees_per_tile = randi_range(5, 15)
+			elif terrain_type == "mountain":
+				# Some trees at lower mountain elevations
+				trees_per_tile = randi_range(0, 5)
 			else:
 				# Default: use density
-				if randf() < density * 0.5:
-					trees_per_tile = 1
+				if randf() < density:
+					trees_per_tile = randi_range(1, 5)
 			
 			# Place multiple trees spread across the tile
 			for _i in range(trees_per_tile):

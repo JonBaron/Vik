@@ -109,59 +109,61 @@ func _generate_terrain() -> void:
 
 
 func _determine_terrain_type(elevation: float, moisture: float, forest: float) -> String:
-	# Vestland-style terrain zones: steep transitions, dramatic landscape
-	# elevation ranges from -0.15 (far south/sea) to ~1.3 (far north/mountains)
-	# Note: "hills" removed - åser are implicit through height variation
+	# Vestland-style terrain zones
+	# ~50% of land should be forest, other types are rarer
+	# elevation: -0.15 (south/sea) to ~1.3 (north/mountains)
 	
 	if elevation < -0.1:
 		return "deep_sea"
 	elif elevation < 0.05:
 		return "coast"
-	elif elevation < 0.12:
-		# Narrow beach/shore zone - typical Vestland
+	elif elevation < 0.1:
+		# Narrow beach/shore zone
 		return "beach"
-	elif elevation < 0.25:
-		# Narrow lowland strip along coast
-		if moisture > 0.4:
+	elif elevation < 0.2:
+		# Coastal lowland - mostly forest
+		if moisture > 0.5:
 			return "bog"
-		elif forest > 0.2:
+		elif forest > -0.3:  # Almost always forest
 			return "mixed_forest"
 		else:
 			return "meadow"
-	elif elevation < 0.4:
-		# Lower hillside - oak forests
-		if forest > 0.4:
-			return "hard_wood_forest"
-		elif forest > 0.1:
-			return "mixed_forest"
-		elif moisture > 0.3:
+	elif elevation < 0.35:
+		# Lower hillside - oak and mixed forests dominate
+		if moisture > 0.4:
 			return "bog"
+		elif forest > 0.2:
+			return "hard_wood_forest"
+		elif forest > -0.4:  # Default to mixed forest
+			return "mixed_forest"
 		else:
 			return "farmland"
-	elif elevation < 0.6:
-		# Mid hillside - mixed terrain
-		if forest > 0.3:
+	elif elevation < 0.55:
+		# Mid hillside - mostly forest
+		if forest > 0.0:
 			return "mixed_forest"
-		elif moisture < -0.2:
+		elif forest > -0.5:
+			return "soft_wood_forest"
+		elif moisture < -0.3:
 			return "meadow"
 		else:
 			return "clearing"
 	elif elevation < 0.75:
 		# Upper hillside - pine forests dominate
-		if forest > 0.1:
+		if forest > -0.3:  # Almost always pine forest
 			return "soft_wood_forest"
 		else:
-			return "meadow"  # Alpine meadow
+			return "meadow"  # Rare alpine meadow
 	elif elevation < 0.95:
-		# Highland - mostly pine forest, some open areas
-		if forest > 0.2:
+		# Highland - mostly pine forest
+		if forest > -0.2:
 			return "soft_wood_forest"
-		elif moisture > 0.2:
-			return "bog"  # Mountain bog
+		elif moisture > 0.3:
+			return "bog"
 		else:
-			return "meadow"  # Alpine meadow
+			return "meadow"
 	else:
-		# Mountain zone - Vestland peaks
+		# Mountain zone
 		return "mountain"
 
 
