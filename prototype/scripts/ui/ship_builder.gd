@@ -40,10 +40,10 @@ func _ready() -> void:
 
 
 func _load_background() -> void:
-	# Load background image dynamically
+	# Load background image dynamically using runtime image loading
 	var bg_node = $Background as TextureRect
 	if bg_node:
-		var texture = load("res://assets/ui/shipbuilder_bg.png")
+		var texture = _load_image_texture("res://assets/ui/shipbuilder_bg.png")
 		if texture:
 			bg_node.texture = texture
 		else:
@@ -53,6 +53,18 @@ func _load_background() -> void:
 			color_rect.color = Color(0.1, 0.12, 0.15, 1.0)
 			color_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 			bg_node.add_child(color_rect)
+
+
+func _load_image_texture(path: String) -> ImageTexture:
+	# Convert res:// path to absolute path for runtime loading
+	var abs_path = ProjectSettings.globalize_path(path)
+	var image = Image.new()
+	var err = image.load(abs_path)
+	if err != OK:
+		push_warning("Could not load image: %s (error %d)" % [abs_path, err])
+		return null
+	var tex = ImageTexture.create_from_image(image)
+	return tex
 
 
 func _process(delta: float) -> void:
