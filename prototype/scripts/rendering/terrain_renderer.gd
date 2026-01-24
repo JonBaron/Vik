@@ -522,7 +522,8 @@ func _create_pine_tree(pos: Vector3, size_scale: float, rotation_y: float) -> No
 	cone.bottom_radius = 3.0 * size_scale
 	cone.height = crown_height
 	mesh_instance.mesh = cone
-	mesh_instance.position.y = trunk_height + crown_height * 0.5
+	# Add tree height offset to terrain height (pos.y already contains terrain height)
+	mesh_instance.position.y = pos.y + trunk_height + crown_height * 0.5
 	
 	var mat = StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
