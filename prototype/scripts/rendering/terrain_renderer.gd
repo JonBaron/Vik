@@ -139,6 +139,37 @@ func _get_smooth_height(x: int, y: int) -> float:
 	y = clamp(y, 0, grid_size - 1)
 	
 	var base_height = world_grid.get_height_at(Vector2i(x, y))
+	var terrain_type = world_grid.get_terrain_at(Vector2i(x, y))
+	
+	# Don't smooth mountains and hills as aggressively - they should stay tall
+	if terrain_type in ["mountain", "hills"]:
+		# Only smooth slightly with similar terrain
+		var total = base_height
+		var count = 1
+		
+		for dx in [-1, 0, 1]:
+			for dy in [-1, 0, 1]:
+				if dx == 0 and dy == 0:
+					continue
+				var nx = x + dx
+				var ny = y + dy
+				if nx >= 0 and nx < grid_size and ny >= 0 and ny < grid_size:
+					var neighbor_terrain = world_grid.get_terrain_at(Vector2i(nx, ny))
+					var neighbor_height = world_grid.get_height_at(Vector2i(nx, ny))
+					# Only average with other elevated terrain
+					if neighbor_terrain in ["mountain", "hills", "soft_wood_forest"]:
+						total += neighbor_height
+						count += 1
+					else:
+						# Use this tile's height instead to prevent pulling down
+						total += base_height * 0.8
+						count += 1
+		
+		return lerp(base_height, total / count, 0.2)  # Less smoothing for mountains
+	
+	# For edges of the map, extend the terrain outward
+	if x == 0 or x == grid_size - 1 or y == 0 or y == grid_size - 1:
+		return base_height  # No smoothing at edges
 	
 	# Average with neighbors for smoother terrain
 	var total = base_height
