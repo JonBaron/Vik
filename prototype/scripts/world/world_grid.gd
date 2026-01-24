@@ -198,13 +198,14 @@ func _carve_fjord_path(start: Vector2i, direction: Vector2i, length: int, width:
 			break
 		
 		# Carve width
-		for w in range(-width/2, width/2 + 1):
+		var half_width: int = width / 2
+		for w in range(-half_width, half_width + 1):
 			var carve_pos = pos + Vector2i(direction.y, direction.x) * w
 			if _is_valid_pos(carve_pos):
-				if w == -width/2 or w == width/2:
+				if w == -half_width or w == half_width:
 					terrain[carve_pos.x][carve_pos.y] = "fjord_shore"
 				else:
-					terrain[carve_pos.x][carve_pos.y] = "coast" if abs(w) == width/2 - 1 else "deep_sea"
+					terrain[carve_pos.x][carve_pos.y] = "coast" if abs(w) == half_width - 1 else "deep_sea"
 
 
 func _place_starting_area() -> void:
