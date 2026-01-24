@@ -324,11 +324,11 @@ func _create_water_mesh() -> MeshInstance3D:
 
 func _place_foliage() -> void:
 	# Place trees and objects for each tile
-	# Each tile is 100x100m (1 hektar) - reference: flybilde av granskog
+	# Each tile is 32x32m (~0.1 hektar) - reference: vestlandsk kystlandskap
 	var grid_size = world_grid.GRID_SIZE
 	var tile_size = world_grid.TILE_SIZE
 	var placed = 0
-	var max_foliage = 25000  # 32x32 tiles, ~50% skog, ~75 trær per tile = ~38000, cap at 25k
+	var max_foliage = 8000  # 32x32 tiles, ~50% skog, ~15 trær per tile = ~7500
 	
 	for x in range(grid_size):
 		for y in range(grid_size):
@@ -345,27 +345,27 @@ func _place_foliage() -> void:
 				continue
 			
 			# Determine number of trees for this tile based on terrain
-			# 100x100m tile = 1 hektar. Referanse: flybilde viser ~50-100 trær
+			# 32x32m tile = ~0.1 hektar. Scale down from 100m reference
 			var trees_per_tile: int = 0
 			if terrain_type in ["hard_wood_forest", "soft_wood_forest", "mixed_forest"]:
-				# Forest tiles get 50-100 trees per 100x100m (as in aerial photo)
-				trees_per_tile = randi_range(50, 100)
+				# Forest tiles get 10-20 trees per 32x32m
+				trees_per_tile = randi_range(10, 20)
 			elif terrain_type in ["meadow", "clearing"]:
 				# Open areas get scattered trees
-				trees_per_tile = randi_range(3, 10)
+				trees_per_tile = randi_range(1, 4)
 			elif terrain_type == "farmland":
 				# Farmland has very few trees
-				trees_per_tile = randi_range(0, 3)
+				trees_per_tile = randi_range(0, 2)
 			elif terrain_type == "bog":
 				# Sparse stunted trees in bogs
-				trees_per_tile = randi_range(5, 15)
+				trees_per_tile = randi_range(2, 6)
 			elif terrain_type == "mountain":
 				# Some trees at lower mountain elevations
-				trees_per_tile = randi_range(0, 5)
+				trees_per_tile = randi_range(0, 3)
 			else:
 				# Default: use density
 				if randf() < density:
-					trees_per_tile = randi_range(1, 5)
+					trees_per_tile = randi_range(1, 3)
 			
 			# Filter foliage list to only include trees for forest tiles
 			var tree_types: Array = ["oak_tree", "ash_tree", "birch_tree", "pine_tree", "spruce_tree"]

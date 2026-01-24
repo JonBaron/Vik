@@ -3,11 +3,11 @@
   "description": "Terrain types with height data for 3D rendering",
 
   "rendering": {
-    "tile_size_meters": 100,
+    "tile_size_meters": 32,
     "mesh_subdivisions": 10,
     "water_level": 0,
     "smoothing_iterations": 1,
-    "notes": "Each logical tile = 100x100m (1 hektar). Grid is 32x32 = 1024 tiles. Total map 3.2km x 3.2km. Reference: 100x100m granskog fra flybilde."
+    "notes": "Each logical tile = 32x32m. Grid is 32x32 = 1024 tiles. Total map ~1km x 1km. Reference: Vestlandsk kystlandskap med fjord, skog, enger og gårder."
   },
 
   "terrain_types": [
