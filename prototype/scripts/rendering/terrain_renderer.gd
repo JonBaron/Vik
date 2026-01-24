@@ -159,8 +159,8 @@ func _get_smooth_height(x: int, y: int) -> float:
 	# Don't smooth mountains as aggressively - they should stay tall
 	if terrain_type == "mountain":
 		# Only smooth slightly with similar terrain
-		var total = base_height
-		var count = 1
+		var mtn_total = base_height
+		var mtn_count = 1
 		
 		for dx in [-1, 0, 1]:
 			for dy in [-1, 0, 1]:
@@ -173,22 +173,22 @@ func _get_smooth_height(x: int, y: int) -> float:
 					var neighbor_height = world_grid.get_height_at(Vector2i(nx, ny))
 					# Only average with other elevated terrain
 					if neighbor_terrain in ["mountain", "soft_wood_forest"]:
-						total += neighbor_height
-						count += 1
+						mtn_total += neighbor_height
+						mtn_count += 1
 					else:
 						# Use this tile's height instead to prevent pulling down
-						total += base_height * 0.8
-						count += 1
+						mtn_total += base_height * 0.8
+						mtn_count += 1
 		
-		return lerp(base_height, total / count, 0.2)  # Less smoothing for mountains
+		return lerp(base_height, mtn_total / mtn_count, 0.2)  # Less smoothing for mountains
 	
 	# For edges of the map, extend the terrain outward
 	if x == 0 or x == grid_size - 1 or y == 0 or y == grid_size - 1:
 		return base_height  # No smoothing at edges
 	
 	# Average with neighbors for smoother terrain
-	var total = base_height
-	var count = 1
+	var smooth_total = base_height
+	var smooth_count = 1
 	
 	for dx in [-1, 0, 1]:
 		for dy in [-1, 0, 1]:
@@ -197,10 +197,10 @@ func _get_smooth_height(x: int, y: int) -> float:
 			var nx = x + dx
 			var ny = y + dy
 			if nx >= 0 and nx < grid_size and ny >= 0 and ny < grid_size:
-				total += world_grid.get_height_at(Vector2i(nx, ny))
-				count += 1
+				smooth_total += world_grid.get_height_at(Vector2i(nx, ny))
+				smooth_count += 1
 	
-	return lerp(base_height, total / count, 0.4)
+	return lerp(base_height, smooth_total / smooth_count, 0.4)
 
 
 func _get_interpolated_height(world_x: float, world_z: float, grid_size: int, tile_size: float) -> float:
@@ -375,16 +375,20 @@ func _place_foliage() -> void:
 			if terrain_type in ["hard_wood_forest", "soft_wood_forest", "mixed_forest"]:
 				# For forests, only place actual trees
 				for f in foliage_list:
-					if tree_types.has(String(f)):  # Ensure string comparison
-						filtered_list.append(f)
+					var f_str = str(f)
+					if tree_types.has(f_str):
+						filtered_list.append(f_str)
 				if filtered_list.is_empty():
-					# Fallback based on forest type
-					if terrain_type == "soft_wood_forest":
-						filtered_list = ["pine_tree"]
-					elif terrain_type == "hard_wood_forest":
-						filtered_list = ["oak_tree"]
-					else:
-						filtered_list = ["pine_tree", "oak_tree"]
+					# Fallback based on forest type - use defaults
+					match terrain_type:
+						"soft_wood_forest":
+							filtered_list = ["pine_tree", "spruce_tree"]
+						"hard_wood_forest":
+							filtered_list = ["oak_tree", "ash_tree"]
+						"mixed_forest":
+							filtered_list = ["pine_tree", "oak_tree", "birch_tree"]
+						_:
+							filtered_list = ["pine_tree"]
 			else:
 				filtered_list = foliage_list
 			
@@ -416,6 +420,14 @@ func _place_foliage() -> void:
 					foliage_container.add_child(foliage_obj)
 					placed += 1
 	
+	# Debug: count forest tiles
+	var forest_counts = {"soft_wood_forest": 0, "hard_wood_forest": 0, "mixed_forest": 0}
+	for fx in range(grid_size):
+		for fy in range(grid_size):
+			var t = world_grid.get_terrain_at(Vector2i(fx, fy))
+			if t in forest_counts:
+				forest_counts[t] += 1
+	print("TerrainRenderer: Forest tiles - barskog: %d, eikeskog: %d, blanding: %d" % [forest_counts["soft_wood_forest"], forest_counts["hard_wood_forest"], forest_counts["mixed_forest"]])
 	print("TerrainRenderer: Placed %d foliage objects" % placed)
 
 

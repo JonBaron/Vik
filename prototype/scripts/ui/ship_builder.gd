@@ -465,13 +465,13 @@ func _add_quad(st: SurfaceTool, v1: Vector3, v2: Vector3, v3: Vector3, v4: Vecto
 	st.add_vertex(v4)
 
 
-func _add_box(st: SurfaceTool, pos: Vector3, size: Vector3) -> void:
+func _add_box(st: SurfaceTool, pos: Vector3, box_size: Vector3) -> void:
 	var x = pos.x
 	var y = pos.y
 	var z = pos.z
-	var sx = size.x
-	var sy = size.y
-	var sz = size.z
+	var sx = box_size.x
+	var sy = box_size.y
+	var sz = box_size.z
 	
 	# Front face
 	_add_quad(st,
