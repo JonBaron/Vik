@@ -84,9 +84,15 @@ func _create_terrain_mesh() -> MeshInstance3D:
 	var grid_size = world_grid.GRID_SIZE
 	var tile_size = world_grid.TILE_SIZE
 	
-	print("TerrainRenderer: Building mesh for %dx%d tiles..." % [grid_size, grid_size])
+	# Subdivisions per tile - with 32x32 grid at 40m tiles, we need 4x4 subdivisions
+	# to get similar detail as the old 128x128 grid at 10m tiles
+	const SUBDIVISIONS: int = 4
+	var sub_size = tile_size / float(SUBDIVISIONS)
 	
-	# Generate vertices for each tile
+	print("TerrainRenderer: Building mesh for %dx%d tiles with %dx%d subdivisions..." % [
+		grid_size, grid_size, SUBDIVISIONS, SUBDIVISIONS])
+	
+	# Generate vertices for each tile with subdivisions
 	for x in range(grid_size):
 		for y in range(grid_size):
 			var terrain_type = world_grid.get_terrain_at(Vector2i(x, y))
@@ -95,24 +101,33 @@ func _create_terrain_mesh() -> MeshInstance3D:
 			if terrain_type in ["deep_sea"]:
 				continue
 			
-			# Get height at this tile
-			var h00 = _get_smooth_height(x, y)
-			var h10 = _get_smooth_height(x + 1, y)
-			var h01 = _get_smooth_height(x, y + 1)
-			var h11 = _get_smooth_height(x + 1, y + 1)
-			
-			# World positions
-			var p00 = Vector3(x * tile_size, h00, y * tile_size)
-			var p10 = Vector3((x + 1) * tile_size, h10, y * tile_size)
-			var p01 = Vector3(x * tile_size, h01, (y + 1) * tile_size)
-			var p11 = Vector3((x + 1) * tile_size, h11, (y + 1) * tile_size)
-			
 			# Color based on terrain type
 			var color = _get_terrain_color(terrain_type)
 			
-			# Add two triangles for quad
-			_add_triangle(surface_tool, p00, p10, p11, color)
-			_add_triangle(surface_tool, p00, p11, p01, color)
+			# Create subdivided mesh within this tile
+			for sx in range(SUBDIVISIONS):
+				for sy in range(SUBDIVISIONS):
+					# Calculate world coordinates for this sub-tile
+					var wx0 = x * tile_size + sx * sub_size
+					var wy0 = y * tile_size + sy * sub_size
+					var wx1 = wx0 + sub_size
+					var wy1 = wy0 + sub_size
+					
+					# Get interpolated heights at each corner
+					var h00 = _get_interpolated_height(wx0, wy0, grid_size, tile_size)
+					var h10 = _get_interpolated_height(wx1, wy0, grid_size, tile_size)
+					var h01 = _get_interpolated_height(wx0, wy1, grid_size, tile_size)
+					var h11 = _get_interpolated_height(wx1, wy1, grid_size, tile_size)
+					
+					# World positions
+					var p00 = Vector3(wx0, h00, wy0)
+					var p10 = Vector3(wx1, h10, wy0)
+					var p01 = Vector3(wx0, h01, wy1)
+					var p11 = Vector3(wx1, h11, wy1)
+					
+					# Add two triangles for this sub-quad
+					_add_triangle(surface_tool, p00, p10, p11, color)
+					_add_triangle(surface_tool, p00, p11, p01, color)
 	
 	surface_tool.generate_normals()
 	
@@ -186,6 +201,35 @@ func _get_smooth_height(x: int, y: int) -> float:
 				count += 1
 	
 	return lerp(base_height, total / count, 0.4)
+
+
+func _get_interpolated_height(world_x: float, world_z: float, grid_size: int, tile_size: float) -> float:
+	# Convert world coordinates to tile coordinates
+	var tile_x = world_x / tile_size
+	var tile_y = world_z / tile_size
+	
+	# Get integer tile indices
+	var ix = int(tile_x)
+	var iy = int(tile_y)
+	
+	# Clamp to valid range
+	ix = clamp(ix, 0, grid_size - 1)
+	iy = clamp(iy, 0, grid_size - 1)
+	
+	# Get fractional parts for interpolation
+	var fx = tile_x - float(ix)
+	var fy = tile_y - float(iy)
+	
+	# Get heights at the four corners of this tile
+	var h00 = _get_smooth_height(ix, iy)
+	var h10 = _get_smooth_height(min(ix + 1, grid_size - 1), iy)
+	var h01 = _get_smooth_height(ix, min(iy + 1, grid_size - 1))
+	var h11 = _get_smooth_height(min(ix + 1, grid_size - 1), min(iy + 1, grid_size - 1))
+	
+	# Bilinear interpolation
+	var h0 = lerp(h00, h10, fx)
+	var h1 = lerp(h01, h11, fx)
+	return lerp(h0, h1, fy)
 
 
 func _add_triangle(st: SurfaceTool, p1: Vector3, p2: Vector3, p3: Vector3, color: Color) -> void:

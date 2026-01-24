@@ -19,6 +19,11 @@ var current_ribs: int = 5
 const MIN_RIBS: int = 3
 const MAX_RIBS: int = 30
 
+# Rotation
+var ship_rotation: float = 0.0
+var is_dragging: bool = false
+var drag_start_x: float = 0.0
+
 # Ship builder data (loaded from JSON)
 var builder_data: Dictionary = {}
 
@@ -38,6 +43,29 @@ func _ready() -> void:
 	_connect_signals()
 	_update_display()
 	_generate_ship_mesh()
+
+
+func _process(delta: float) -> void:
+	# Auto-rotate slowly when not dragging
+	if not is_dragging and ship_mesh_container:
+		ship_rotation += delta * 0.3
+		ship_mesh_container.rotation.y = ship_rotation
+
+
+func _gui_input(event: InputEvent) -> void:
+	# Handle mouse drag for rotation
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			is_dragging = event.pressed
+			if event.pressed:
+				drag_start_x = event.position.x
+	
+	if event is InputEventMouseMotion and is_dragging:
+		var delta_x = event.position.x - drag_start_x
+		ship_rotation += delta_x * 0.01
+		drag_start_x = event.position.x
+		if ship_mesh_container:
+			ship_mesh_container.rotation.y = ship_rotation
 
 
 func _load_builder_data() -> void:
