@@ -329,12 +329,9 @@ func _place_foliage() -> void:
 	var grid_size = world_grid.GRID_SIZE
 	var tile_size = world_grid.TILE_SIZE
 	var placed = 0
-	var max_foliage = 8000  # 32x32 tiles, ~50% skog, ~15 trær per tile = ~7500
 	
 	for x in range(grid_size):
 		for y in range(grid_size):
-			if placed >= max_foliage:
-				break
 			
 			var terrain_type = world_grid.get_terrain_at(Vector2i(x, y))
 			var terrain_data = GameData.get_terrain(terrain_type)
@@ -394,9 +391,6 @@ func _place_foliage() -> void:
 			
 			# Place multiple trees spread across the tile
 			for _i in range(trees_per_tile):
-				if placed >= max_foliage:
-					break
-				
 				var foliage_type = filtered_list[randi() % filtered_list.size()]
 				
 				# Random position within tile with margin from edges
