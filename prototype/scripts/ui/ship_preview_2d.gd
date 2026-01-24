@@ -25,17 +25,22 @@ func update_ship(ribs: int) -> void:
 
 func _calculate_dimensions() -> void:
 	# Base dimensions + scaling per rib
-	# Min ship: 2 ribs = ~4m length, 1.2m beam (pram)
-	# Max ship: 30 ribs = ~35m length, 5m beam (langskip)
+	# Min ship: 2 ribs = ~5.2m length, 1.26m beam (pram)
+	# Max ship: 30 ribs = ~36m length, 4.9m beam (langskip)
 	ship_length = 3.0 + (rib_count * 1.1)
 	ship_beam = 1.0 + (rib_count * 0.13)
 	
-	# Calculate scale to fit in control
-	var available_width = size.x - 40  # margins
+	# Calculate scale based on MAX ship size (30 ribs)
+	# This ensures largest ship fills the width, smaller ships are proportionally smaller
+	var max_length = 3.0 + (30 * 1.1)  # ~36m for 30 ribs
+	var max_beam = 1.0 + (30 * 0.13)   # ~4.9m for 30 ribs
+	
+	var available_width = size.x - 60  # margins
 	var available_height = size.y - 40
 	
-	var scale_x = available_width / ship_length
-	var scale_y = available_height / ship_beam
+	# Scale factor is fixed based on max ship
+	var scale_x = available_width / max_length
+	var scale_y = available_height / max_beam
 	scale_factor = min(scale_x, scale_y)
 
 
