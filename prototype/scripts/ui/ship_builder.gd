@@ -43,7 +43,7 @@ func _load_background() -> void:
 	# Load background image dynamically using runtime image loading
 	var bg_node = $Background as TextureRect
 	if bg_node:
-		var texture = _load_image_texture("res://assets/ui/shipbuilder_bg.png")
+		var texture = _load_image_texture("res://assets/ui/shipbuilder_bg.jpg")
 		if texture:
 			bg_node.texture = texture
 		else:

@@ -9,12 +9,18 @@ signal loading_complete
 
 func _ready() -> void:
 	# Load background image using runtime image loading
-	var bg_texture = _load_image_texture("res://assets/ui/loading_screen.png")
+	# Try JPG first, then PNG
+	var bg_texture = _load_image_texture("res://assets/ui/loading_screen.jpg")
+	if not bg_texture:
+		bg_texture = _load_image_texture("res://assets/ui/loading_screen.png")
 	if bg_texture:
 		texture = bg_texture
 	else:
 		# Fallback: dark background
+		print("LoadingScreen: Using fallback dark background")
 		modulate = Color(0.1, 0.1, 0.15)
+	
+	_setup_progress()
 
 
 func _load_image_texture(path: String) -> ImageTexture:
@@ -27,11 +33,12 @@ func _load_image_texture(path: String) -> ImageTexture:
 		return null
 	var tex = ImageTexture.create_from_image(image)
 	return tex
-	
+
+
+func _setup_progress() -> void:
 	# Get references
 	progress_bar = get_parent().get_node_or_null("ProgressContainer/ProgressBar")
 	status_label = get_parent().get_node_or_null("ProgressContainer/StatusLabel")
-	
 	set_progress(0, "Starter...")
 
 
