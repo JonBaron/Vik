@@ -242,37 +242,38 @@ func _add_triangle(st: SurfaceTool, p1: Vector3, p2: Vector3, p3: Vector3, color
 
 
 func _get_terrain_color(terrain_type: String) -> Color:
+	# Colors based on Vestland aerial photo reference
 	match terrain_type:
 		"deep_sea":
-			return Color(0.1, 0.2, 0.5)
+			return Color(0.12, 0.22, 0.28)  # Mørk blågrønn fjord
 		"coast":
-			return Color(0.2, 0.35, 0.5)
+			return Color(0.15, 0.26, 0.30)  # Litt lysere fjord
 		"beach":
-			return Color(0.85, 0.8, 0.65)
+			return Color(0.52, 0.50, 0.44)  # Gråbrun stein/sand
 		"fjord_shore":
-			return Color(0.45, 0.5, 0.45)
+			return Color(0.38, 0.42, 0.36)  # Grønngrå strandsone
 		"hard_wood_forest":
-			return Color(0.18, 0.4, 0.18)
+			return Color(0.22, 0.34, 0.22)  # Løvskog - litt lysere grønn
 		"soft_wood_forest":
-			return Color(0.12, 0.32, 0.18)
+			return Color(0.18, 0.28, 0.20)  # Barskog - mørk blågrønn
 		"mixed_forest":
-			return Color(0.16, 0.38, 0.2)
+			return Color(0.20, 0.32, 0.22)  # Blandingsskog
 		"bog":
-			return Color(0.32, 0.28, 0.2)
+			return Color(0.38, 0.40, 0.32)  # Myr - gulgrønn/brun
 		"meadow":
-			return Color(0.45, 0.6, 0.3)
+			return Color(0.42, 0.52, 0.32)  # Eng - frisk grønn
 		"farmland":
-			return Color(0.5, 0.42, 0.28)
+			return Color(0.48, 0.54, 0.36)  # Jorde - lysegrønn/gulgrønn
 		"mountain":
-			return Color(0.55, 0.55, 0.55)
+			return Color(0.48, 0.48, 0.46)  # Fjell - grå
 		"river":
-			return Color(0.25, 0.45, 0.6)
+			return Color(0.18, 0.28, 0.32)  # Elv - mørk blå
 		"river_bank":
-			return Color(0.4, 0.48, 0.35)
+			return Color(0.35, 0.40, 0.32)  # Elvebredde
 		"clearing":
-			return Color(0.5, 0.58, 0.38)
+			return Color(0.45, 0.50, 0.35)  # Lysning - lys grønn
 		_:
-			return Color(0.5, 0.5, 0.5)
+			return Color(0.40, 0.42, 0.38)  # Nøytral grønngrå
 
 
 func _create_water_mesh() -> MeshInstance3D:
@@ -296,7 +297,7 @@ func _create_water_mesh() -> MeshInstance3D:
 	var mat = StandardMaterial3D.new()
 	
 	# Dark Nordic sea color - much less transparent
-	mat.albedo_color = Color(0.08, 0.18, 0.28, 0.97)
+	mat.albedo_color = Color(0.10, 0.20, 0.26, 0.95)  # Vestlandsk fjord
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	
 	# Reflective water surface
@@ -438,7 +439,7 @@ func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale:
 			var mat = StandardMaterial3D.new()
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			var color_var = randf_range(-0.05, 0.05)
-			mat.albedo_color = Color(0.2 + color_var, 0.45 + color_var, 0.2 + color_var)
+			mat.albedo_color = Color(0.18 + color_var, 0.32 + color_var, 0.18 + color_var)  # Løvtre
 			mesh_instance.material_override = mat
 			return mesh_instance
 		
@@ -460,7 +461,7 @@ func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale:
 			
 			var mat = StandardMaterial3D.new()
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mat.albedo_color = Color(0.5, 0.48, 0.45)
+			mat.albedo_color = Color(0.45, 0.44, 0.42)  # Grå stein
 			mesh_instance.material_override = mat
 			return mesh_instance
 		
@@ -483,7 +484,7 @@ func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale:
 			
 			var mat = StandardMaterial3D.new()
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mat.albedo_color = Color(0.4, 0.35, 0.28)
+			mat.albedo_color = Color(0.36, 0.32, 0.26)  # Brun busk
 			mesh_instance.material_override = mat
 			return mesh_instance
 		
@@ -514,7 +515,7 @@ func _create_pine_tree(pos: Vector3, size_scale: float, rotation_y: float) -> No
 	var mat = StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var color_var = randf_range(-0.03, 0.03)
-	mat.albedo_color = Color(0.1 + color_var, 0.28 + color_var, 0.12 + color_var)
+	mat.albedo_color = Color(0.12 + color_var, 0.24 + color_var, 0.14 + color_var)  # Bartre
 	mesh_instance.material_override = mat
 	
 	return mesh_instance
