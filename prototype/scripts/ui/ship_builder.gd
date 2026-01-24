@@ -27,14 +27,21 @@ var drag_start_x: float = 0.0
 # Ship builder data (loaded from JSON)
 var builder_data: Dictionary = {}
 
-# Ship categories for display
+# Ship categories for display - historisk korrekte typer fra 400-1100 e.Kr
 var ship_categories: Array = [
-	{"id": "pram", "name": "Pram", "min": 3, "max": 5},
-	{"id": "faering", "name": "Færing", "min": 6, "max": 10},
-	{"id": "sexaering", "name": "Seksæring", "min": 11, "max": 14},
-	{"id": "knarr", "name": "Knarr", "min": 15, "max": 20},
-	{"id": "snekkje", "name": "Snekkje", "min": 21, "max": 25},
-	{"id": "langskip", "name": "Langskip", "min": 26, "max": 30},
+	{"id": "stokkebat", "name": "Stokkebåt", "min": 2, "max": 2},
+	{"id": "pram", "name": "Pram", "min": 3, "max": 4},
+	{"id": "faering", "name": "Færing", "min": 5, "max": 6},
+	{"id": "sexaering", "name": "Seksæring", "min": 7, "max": 8},
+	{"id": "attring", "name": "Åttring", "min": 9, "max": 10},
+	{"id": "tiaering", "name": "Tiæring", "min": 11, "max": 12},
+	{"id": "byrding", "name": "Byrding", "min": 13, "max": 15},
+	{"id": "karfi", "name": "Karfi", "min": 14, "max": 17},
+	{"id": "knarr", "name": "Knarr", "min": 16, "max": 19},
+	{"id": "karve", "name": "Karve", "min": 18, "max": 21},
+	{"id": "snekkje", "name": "Snekkje", "min": 20, "max": 24},
+	{"id": "skeid", "name": "Skeid", "min": 24, "max": 27},
+	{"id": "dreki", "name": "Dreki", "min": 27, "max": 30},
 ]
 
 
