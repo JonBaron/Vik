@@ -1,7 +1,7 @@
 [gd_scene load_steps=4 format=3 uid="uid://c6ship_builder"]
 
 [ext_resource type="Script" path="res://scripts/ui/ship_builder.gd" id="1_shipbuilder"]
-[ext_resource type="Texture2D" uid="uid://shipbuilder_bg" path="res://assets/ui/shipbuilder_bg.png" id="2_background"]
+[ext_resource type="Texture2D" uid="uid://dvc8r4q16yx1o" path="res://assets/ui/shipbuilder_bg.png" id="2_background"]
 
 [sub_resource type="Environment" id="Environment_preview"]
 background_mode = 1
