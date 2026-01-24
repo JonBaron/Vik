@@ -10,6 +10,10 @@ var building_info: Label
 
 var resource_labels: Dictionary = {}
 
+# Tile hover marker
+var tile_marker: MeshInstance3D
+var current_hover_tile: Vector2i = Vector2i(-1, -1)
+
 
 func _ready() -> void:
 	# Get node references safely
@@ -43,6 +47,9 @@ func _ready() -> void:
 	
 	# Setup resource display
 	_setup_resource_display()
+	
+	# Create tile hover marker
+	_create_tile_marker()
 	
 	print("Main: Ready!")
 
@@ -131,19 +138,45 @@ func _update_resource_display() -> void:
 		resource_labels[resource_id].text = "%s: %d" % [resource_id, amount]
 
 
-func _input(event: InputEvent) -> void:
-	# Handle tile clicking
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		_handle_tile_click(event.position)
+func _create_tile_marker() -> void:
+	tile_marker = MeshInstance3D.new()
+	tile_marker.name = "TileMarker"
+	
+	# Create a flat quad mesh for the marker
+	var tile_size = world_grid.TILE_SIZE
+	var immediate_mesh = ImmediateMesh.new()
+	
+	# We'll use a simple plane for now, but create it properly
+	var plane = PlaneMesh.new()
+	plane.size = Vector2(tile_size, tile_size)
+	tile_marker.mesh = plane
+	
+	# Create transparent highlight material
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 1.0, 0.3, 0.4)  # Yellow-ish highlight
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.no_depth_test = true  # Always visible on top
+	tile_marker.material_override = mat
+	
+	# Start hidden
+	tile_marker.visible = false
+	add_child(tile_marker)
 
 
-func _handle_tile_click(screen_pos: Vector2) -> void:
+func _process(_delta: float) -> void:
+	_update_tile_hover()
+
+
+func _update_tile_hover() -> void:
 	var camera = get_viewport().get_camera_3d()
-	if not camera:
+	if not camera or not world_grid:
 		return
 	
-	var from = camera.project_ray_origin(screen_pos)
-	var to = from + camera.project_ray_normal(screen_pos) * 2000
+	var mouse_pos = get_viewport().get_mouse_position()
+	var from = camera.project_ray_origin(mouse_pos)
+	var to = from + camera.project_ray_normal(mouse_pos) * 2000
 	
 	var space_state = get_world_3d().direct_space_state
 	var query = PhysicsRayQueryParameters3D.create(from, to)
@@ -153,8 +186,49 @@ func _handle_tile_click(screen_pos: Vector2) -> void:
 		var hit_pos = result.position
 		var tile_x = int(hit_pos.x / world_grid.TILE_SIZE)
 		var tile_y = int(hit_pos.z / world_grid.TILE_SIZE)
+		var tile_pos = Vector2i(tile_x, tile_y)
 		
-		_show_tile_info(Vector2i(tile_x, tile_y))
+		# Check if valid tile
+		if tile_x >= 0 and tile_x < world_grid.GRID_SIZE and tile_y >= 0 and tile_y < world_grid.GRID_SIZE:
+			current_hover_tile = tile_pos
+			
+			# Position marker at tile center, slightly above terrain
+			var tile_size = world_grid.TILE_SIZE
+			var center_x = (tile_x + 0.5) * tile_size
+			var center_z = (tile_y + 0.5) * tile_size
+			var height = world_grid.get_height_at(tile_pos) + 0.5  # Slightly above
+			
+			tile_marker.position = Vector3(center_x, height, center_z)
+			tile_marker.visible = true
+			
+			# Update info display while hovering
+			_show_tile_info(tile_pos)
+		else:
+			tile_marker.visible = false
+			current_hover_tile = Vector2i(-1, -1)
+	else:
+		tile_marker.visible = false
+		current_hover_tile = Vector2i(-1, -1)
+
+
+func _input(event: InputEvent) -> void:
+	# Handle tile clicking
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if current_hover_tile != Vector2i(-1, -1):
+			_handle_tile_click(current_hover_tile)
+
+
+func _handle_tile_click(tile_pos: Vector2i) -> void:
+	# Flash the marker to indicate click
+	if tile_marker:
+		var mat = tile_marker.material_override as StandardMaterial3D
+		if mat:
+			mat.albedo_color = Color(0.3, 1.0, 0.3, 0.6)  # Green flash
+			# Reset color after short delay
+			await get_tree().create_timer(0.15).timeout
+			mat.albedo_color = Color(1.0, 1.0, 0.3, 0.4)  # Back to yellow
+	
+	print("Clicked tile: (%d, %d)" % [tile_pos.x, tile_pos.y])
 
 
 func _show_tile_info(pos: Vector2i) -> void:
