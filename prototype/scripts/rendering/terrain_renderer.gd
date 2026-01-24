@@ -325,11 +325,11 @@ func _create_water_mesh() -> MeshInstance3D:
 
 
 func _place_foliage() -> void:
-	# Place placeholder objects for trees (limited for performance)
+	# Place trees and objects for each tile
 	var grid_size = world_grid.GRID_SIZE
 	var tile_size = world_grid.TILE_SIZE
 	var placed = 0
-	var max_foliage = 2000  # Limit for performance
+	var max_foliage = 15000  # Increased limit for more trees
 	
 	for x in range(grid_size):
 		for y in range(grid_size):
@@ -345,67 +345,104 @@ func _place_foliage() -> void:
 			if foliage_list.is_empty() or density <= 0:
 				continue
 			
-			# Random chance to place foliage
-			if randf() > density * 0.5:  # Reduce density for performance
-				continue
+			# Determine number of trees for this tile based on terrain
+			var trees_per_tile: int = 0
+			if terrain_type in ["hard_wood_forest", "soft_wood_forest", "mixed_forest"]:
+				# Forest tiles get 10-30 trees
+				trees_per_tile = randi_range(10, 30)
+			elif terrain_type in ["meadow", "clearing", "farmland"]:
+				# Open areas get 1-3 trees
+				trees_per_tile = randi_range(0, 3)
+			elif terrain_type in ["hills", "bog"]:
+				# Sparse vegetation
+				trees_per_tile = randi_range(2, 8)
+			else:
+				# Default: use density
+				if randf() < density:
+					trees_per_tile = 1
 			
-			# Place a simple placeholder
-			var foliage_type = foliage_list[randi() % foliage_list.size()]
-			var pos = Vector3(
-				(x + 0.5) * tile_size,
-				world_grid.get_height_at(Vector2i(x, y)),
-				(y + 0.5) * tile_size
-			)
-			
-			var foliage_obj = _create_placeholder_foliage(foliage_type, pos)
-			if foliage_obj:
-				foliage_container.add_child(foliage_obj)
-				placed += 1
+			# Place multiple trees spread across the tile
+			for _i in range(trees_per_tile):
+				if placed >= max_foliage:
+					break
+				
+				var foliage_type = foliage_list[randi() % foliage_list.size()]
+				
+				# Random position within tile with margin from edges
+				var margin = tile_size * 0.1
+				var local_x = randf_range(margin, tile_size - margin)
+				var local_z = randf_range(margin, tile_size - margin)
+				
+				var world_x = x * tile_size + local_x
+				var world_z = y * tile_size + local_z
+				
+				# Get interpolated height at this position
+				var height = _get_interpolated_height(world_x, world_z, grid_size, tile_size)
+				
+				var pos = Vector3(world_x, height, world_z)
+				
+				# Random size variation (0.6 to 1.4 scale)
+				var size_scale = randf_range(0.6, 1.4)
+				
+				var foliage_obj = _create_placeholder_foliage(foliage_type, pos, size_scale)
+				if foliage_obj:
+					foliage_container.add_child(foliage_obj)
+					placed += 1
+	
+	print("TerrainRenderer: Placed %d foliage objects" % placed)
 
 
-func _create_placeholder_foliage(foliage_type: String, pos: Vector3) -> Node3D:
+func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale: float = 1.0) -> Node3D:
 	var mesh_instance = MeshInstance3D.new()
 	mesh_instance.position = pos
 	
 	var mat = StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	
+	# Apply random rotation for variety
+	mesh_instance.rotation.y = randf() * TAU
+	
 	match foliage_type:
 		"oak_tree", "ash_tree", "birch_tree":
-			# Deciduous tree
+			# Deciduous tree - scaled
 			var capsule = CapsuleMesh.new()
-			capsule.radius = 2.5
-			capsule.height = 10.0
+			capsule.radius = 2.5 * size_scale
+			capsule.height = 10.0 * size_scale
 			mesh_instance.mesh = capsule
-			mesh_instance.position.y += 5.0
-			mat.albedo_color = Color(0.2, 0.45, 0.2)
+			mesh_instance.position.y += 5.0 * size_scale
+			# Slight color variation
+			var color_var = randf_range(-0.05, 0.05)
+			mat.albedo_color = Color(0.2 + color_var, 0.45 + color_var, 0.2 + color_var)
 		"pine_tree", "spruce_tree":
-			# Conifer
+			# Conifer - scaled
 			var cylinder = CylinderMesh.new()
-			cylinder.top_radius = 0.3
-			cylinder.bottom_radius = 3.5
-			cylinder.height = 12.0
+			cylinder.top_radius = 0.3 * size_scale
+			cylinder.bottom_radius = 3.5 * size_scale
+			cylinder.height = 12.0 * size_scale
 			mesh_instance.mesh = cylinder
-			mesh_instance.position.y += 6.0
-			mat.albedo_color = Color(0.12, 0.35, 0.18)
+			mesh_instance.position.y += 6.0 * size_scale
+			# Slight color variation
+			var color_var = randf_range(-0.03, 0.03)
+			mat.albedo_color = Color(0.12 + color_var, 0.35 + color_var, 0.18 + color_var)
 		"rocks", "boulders":
-			# Rock
+			# Rock - scaled
 			var box = BoxMesh.new()
-			box.size = Vector3(2.0 + randf() * 2, 1.5 + randf(), 2.0 + randf() * 2)
+			var base_size = Vector3(2.0 + randf() * 2, 1.5 + randf(), 2.0 + randf() * 2)
+			box.size = base_size * size_scale
 			mesh_instance.mesh = box
-			mesh_instance.position.y += 0.75
+			mesh_instance.position.y += 0.75 * size_scale
 			mat.albedo_color = Color(0.5, 0.48, 0.45)
 		"reeds", "grass_tufts", "flowers":
 			# Small vegetation - skip for now
 			return null
 		"dead_tree", "stumps":
-			# Dead tree
+			# Dead tree - scaled
 			var cylinder = CylinderMesh.new()
-			cylinder.top_radius = 0.4
-			cylinder.bottom_radius = 0.6
-			cylinder.height = 4.0
+			cylinder.top_radius = 0.4 * size_scale
+			cylinder.bottom_radius = 0.6 * size_scale
+			cylinder.height = 4.0 * size_scale
 			mesh_instance.mesh = cylinder
-			mesh_instance.position.y += 2.0
+			mesh_instance.position.y += 2.0 * size_scale
 			mat.albedo_color = Color(0.4, 0.35, 0.28)
 		_:
 			return null

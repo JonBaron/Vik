@@ -1,0 +1,34 @@
+---
+description: Arkitektur for spillbrett vs landskap i FjordGame
+alwaysApply: true
+---
+
+# Spillbrett vs Landskap
+
+## Spillbrettet (Logisk Grid)
+- **32×32 tiles** - hver tile er 40×40 meter
+- Hver tile har:
+  - **Terrengtype** (skog, fjell, eng, kyst, etc.)
+  - **Ressurs** (valgfritt - tømmer, stein, etc.)
+  - **Bygning** (valgfritt - gård, sagbruk, etc.)
+- Håndteres av `WorldGrid` (`world_grid.gd`)
+- Data-drevet fra `GameData/*.json`
+
+## Landskapet (3D Representasjon)
+- **Visuell fremstilling** av spillbrettet
+- Smooth overganger mellom tiles (bilineær interpolasjon)
+- 4×4 subdivisions per tile for detalj
+- Håndteres av `TerrainRenderer` (`terrain_renderer.gd`)
+- Inkluderer:
+  - Terreng-mesh med høyde og farge
+  - Vann med refleksjoner
+  - Vegetasjon (10-30 trær per skog-tile)
+
+## Viktig Skille
+```
+Spillbrett → Logikk, ressurser, bygninger
+Landskap  → Visuelt, estetikk, 3D rendering
+```
+
+Endringer i spillogikk → `world_grid.gd`
+Endringer i utseende → `terrain_renderer.gd`
