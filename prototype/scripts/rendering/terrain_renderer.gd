@@ -156,8 +156,8 @@ func _get_smooth_height(x: int, y: int) -> float:
 	var base_height = world_grid.get_height_at(Vector2i(x, y))
 	var terrain_type = world_grid.get_terrain_at(Vector2i(x, y))
 	
-	# Don't smooth mountains and hills as aggressively - they should stay tall
-	if terrain_type in ["mountain", "hills"]:
+	# Don't smooth mountains as aggressively - they should stay tall
+	if terrain_type == "mountain":
 		# Only smooth slightly with similar terrain
 		var total = base_height
 		var count = 1
@@ -172,7 +172,7 @@ func _get_smooth_height(x: int, y: int) -> float:
 					var neighbor_terrain = world_grid.get_terrain_at(Vector2i(nx, ny))
 					var neighbor_height = world_grid.get_height_at(Vector2i(nx, ny))
 					# Only average with other elevated terrain
-					if neighbor_terrain in ["mountain", "hills", "soft_wood_forest"]:
+					if neighbor_terrain in ["mountain", "soft_wood_forest"]:
 						total += neighbor_height
 						count += 1
 					else:
@@ -263,8 +263,6 @@ func _get_terrain_color(terrain_type: String) -> Color:
 			return Color(0.45, 0.6, 0.3)
 		"farmland":
 			return Color(0.5, 0.42, 0.28)
-		"hills":
-			return Color(0.52, 0.48, 0.4)
 		"mountain":
 			return Color(0.55, 0.55, 0.55)
 		"river":
@@ -353,9 +351,9 @@ func _place_foliage() -> void:
 			elif terrain_type in ["meadow", "clearing", "farmland"]:
 				# Open areas get 1-3 trees
 				trees_per_tile = randi_range(0, 3)
-			elif terrain_type in ["hills", "bog"]:
-				# Sparse vegetation
-				trees_per_tile = randi_range(2, 8)
+			elif terrain_type == "bog":
+				# Sparse vegetation in bogs
+				trees_per_tile = randi_range(2, 6)
 			else:
 				# Default: use density
 				if randf() < density:

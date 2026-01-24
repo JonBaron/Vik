@@ -111,6 +111,7 @@ func _generate_terrain() -> void:
 func _determine_terrain_type(elevation: float, moisture: float, forest: float) -> String:
 	# Vestland-style terrain zones: steep transitions, dramatic landscape
 	# elevation ranges from -0.15 (far south/sea) to ~1.3 (far north/mountains)
+	# Note: "hills" removed - åser are implicit through height variation
 	
 	if elevation < -0.1:
 		return "deep_sea"
@@ -146,25 +147,22 @@ func _determine_terrain_type(elevation: float, moisture: float, forest: float) -
 		else:
 			return "clearing"
 	elif elevation < 0.75:
-		# Upper hillside - pine forests and hills
+		# Upper hillside - pine forests dominate
+		if forest > 0.1:
+			return "soft_wood_forest"
+		else:
+			return "meadow"  # Alpine meadow
+	elif elevation < 0.95:
+		# Highland - mostly pine forest, some open areas
 		if forest > 0.2:
 			return "soft_wood_forest"
+		elif moisture > 0.2:
+			return "bog"  # Mountain bog
 		else:
-			return "hills"
-	elif elevation < 0.9:
-		# Highland - steep hills
-		if forest > 0.3:
-			return "soft_wood_forest"
-		else:
-			return "hills"
+			return "meadow"  # Alpine meadow
 	else:
 		# Mountain zone - Vestland peaks
-		if elevation > 1.0:
-			return "mountain"
-		elif forest < -0.1:
-			return "mountain"
-		else:
-			return "hills"
+		return "mountain"
 
 
 func _carve_fjords() -> void:

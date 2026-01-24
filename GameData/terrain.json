@@ -161,22 +161,6 @@
       "description": "Fruktbar jord egnet for jordbruk."
     },
     {
-      "id": "hills",
-      "name": "Åser",
-      "name_en": "Hills",
-      "category": "elevated",
-      "height_min": 40,
-      "height_max": 120,
-      "traversable": true,
-      "buildable": true,
-      "resources": ["stone"],
-      "allowed_buildings": ["quarry", "lookout"],
-      "texture": "grass_rocky",
-      "foliage": ["rocks", "boulders", "pine_tree", "birch_tree"],
-      "foliage_density": 0.5,
-      "description": "Dramatiske vestlandsåser med steinforekomster og spredte trær."
-    },
-    {
       "id": "mountain",
       "name": "Fjell",
       "name_en": "Mountain",
