@@ -3,7 +3,9 @@ extends Node
 
 signal tick_processed(tick_number: int)
 signal resources_changed(resource_id: String, amount: int)
+@warning_ignore("unused_signal")  # Used by terrain_renderer when implemented
 signal building_placed(position: Vector2i, building_id: String)
+@warning_ignore("unused_signal")  # Used by terrain_renderer when implemented
 signal building_removed(position: Vector2i)
 
 # Game time

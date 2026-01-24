@@ -84,25 +84,59 @@ func _setup_noise() -> void:
 
 
 func _generate_terrain() -> void:
+	# Generate mountain ridge depth along north edge (varies 1-12 tiles deep)
+	var mountain_depth: Array[int] = []
+	for x in range(GRID_SIZE):
+		# Use noise to vary mountain depth, creating valleys
+		var depth_noise = elevation_noise.get_noise_1d(x * 0.1)
+		var base_depth = 4 + int((depth_noise + 1.0) * 4)  # 4-12 tiles
+		mountain_depth.append(base_depth)
+	
 	for x in range(GRID_SIZE):
 		for y in range(GRID_SIZE):
-			var elevation = elevation_noise.get_noise_2d(x, y)
+			var noise_elevation = elevation_noise.get_noise_2d(x, y)
 			var moisture = moisture_noise.get_noise_2d(x, y)
 			var forest = forest_noise.get_noise_2d(x, y)
 			
-			terrain[x][y] = _determine_terrain_type(elevation, moisture, forest)
+			# Calculate north-south gradient (north=high, south=low)
+			# y=0 is NORTH (mountains), y=127 is SOUTH (sea)
+			var ns_gradient = 1.0 - (float(y) / float(GRID_SIZE))  # 1.0 at north, 0.0 at south
+			
+			# Mountain zone in north
+			var mountain_zone_depth = mountain_depth[x]
+			if y < mountain_zone_depth:
+				# Within mountain range
+				var mountain_factor = 1.0 - (float(y) / float(mountain_zone_depth))
+				terrain[x][y] = _determine_mountain_terrain(mountain_factor, noise_elevation)
+			else:
+				# Regular terrain with north-south gradient
+				# Combine gradient with noise: more sea in south, more land in north
+				var elevation = (noise_elevation * 0.6) + (ns_gradient * 0.8) - 0.4
+				terrain[x][y] = _determine_terrain_type(elevation, moisture, forest)
+
+
+func _determine_mountain_terrain(mountain_factor: float, noise: float) -> String:
+	# mountain_factor: 1.0 at very north, 0.0 at edge of mountain zone
+	var combined = mountain_factor + (noise * 0.3)
+	
+	if combined > 0.7:
+		return "mountain"
+	elif combined > 0.4:
+		return "hills"
+	else:
+		return "soft_wood_forest"
 
 
 func _determine_terrain_type(elevation: float, moisture: float, forest: float) -> String:
-	# Elevation zones (noise returns -1 to 1, we use -1 to 1 range)
-	if elevation < -0.4:
+	# Elevation zones - adjusted for north-south gradient
+	if elevation < -0.3:
 		return "deep_sea"
 	elif elevation < -0.1:
 		return "coast"
 	elif elevation < 0.05:
 		return "beach"
-	elif elevation < 0.3:
-		# Lowland
+	elif elevation < 0.25:
+		# Lowland (near coast)
 		if moisture > 0.4:
 			return "bog"
 		elif forest > 0.3:
@@ -111,7 +145,7 @@ func _determine_terrain_type(elevation: float, moisture: float, forest: float) -
 			return "farmland"
 		else:
 			return "meadow"
-	elif elevation < 0.55:
+	elif elevation < 0.45:
 		# Midland
 		if forest > 0.5:
 			return "hard_wood_forest"
@@ -121,42 +155,53 @@ func _determine_terrain_type(elevation: float, moisture: float, forest: float) -
 			return "meadow"
 		else:
 			return "clearing"
-	elif elevation < 0.75:
-		# Highland
+	elif elevation < 0.65:
+		# Highland (approaching mountains)
 		if forest > 0.2:
 			return "soft_wood_forest"
 		else:
 			return "hills"
 	else:
+		# Should not reach here often due to mountain zone handling
 		return "mountain"
 
 
 func _carve_fjords() -> void:
-	# Find coast tiles and carve fjords inward
-	var num_fjords = randi_range(1, 3)
+	# Carve fjords from south (sea) going north (into land)
+	var num_fjords = randi_range(2, 4)
 	
 	for i in range(num_fjords):
-		# Find a coast tile
-		var start = _find_random_coast_tile()
+		# Find a coast tile in the southern half
+		var start = _find_south_coast_tile()
 		if start == Vector2i(-1, -1):
 			continue
 		
-		# Determine direction (into land)
-		var direction = _get_inland_direction(start)
+		# Direction is primarily northward (negative Y) with some variation
+		var direction = Vector2i(0, -1)  # North
 		
-		# Carve fjord
-		var length = randi_range(15, 35)
-		var width = randi_range(2, 4)
+		# Carve fjord - longer fjords that cut deep into land
+		var length = randi_range(25, 50)
+		var width = randi_range(2, 5)
 		
 		_carve_fjord_path(start, direction, length, width)
 
 
-func _find_random_coast_tile() -> Vector2i:
+func _find_south_coast_tile() -> Vector2i:
+	# Find coast tiles in southern third of map
 	var coast_tiles: Array[Vector2i] = []
-	for x in range(GRID_SIZE):
-		for y in range(GRID_SIZE):
+	var south_start = int(GRID_SIZE * 0.6)  # Start from 60% down
+	
+	for x in range(10, GRID_SIZE - 10):  # Avoid edges
+		for y in range(south_start, GRID_SIZE - 5):
 			if terrain[x][y] == "coast":
 				coast_tiles.append(Vector2i(x, y))
+	
+	if coast_tiles.is_empty():
+		# Fallback: find any coast tile
+		for x in range(GRID_SIZE):
+			for y in range(GRID_SIZE):
+				if terrain[x][y] == "coast":
+					coast_tiles.append(Vector2i(x, y))
 	
 	if coast_tiles.is_empty():
 		return Vector2i(-1, -1)
@@ -165,8 +210,9 @@ func _find_random_coast_tile() -> Vector2i:
 
 
 func _get_inland_direction(pos: Vector2i) -> Vector2i:
-	# Find direction with most land
-	var directions = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	# Primary direction is north (into land from southern sea)
+	# But check which direction has most land
+	var directions = [Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, -1)]  # N, NE, NW
 	var best_dir = directions[0]
 	var best_score = 0
 	
@@ -187,21 +233,27 @@ func _carve_fjord_path(start: Vector2i, direction: Vector2i, length: int, width:
 	var pos = start
 	
 	for i in range(length):
-		# Add some meandering
-		if randf() < 0.3:
-			var perpendicular = Vector2i(direction.y, direction.x)
-			pos += perpendicular * (randi() % 3 - 1)
+		# Add meandering left/right (east/west)
+		if randf() < 0.35:
+			pos.x += randi() % 3 - 1  # -1, 0, or 1
 		
+		# Move in primary direction (north)
 		pos += direction
 		
+		# Stop if we hit mountains or edge
 		if not _is_valid_pos(pos):
 			break
+		if terrain[pos.x][pos.y] == "mountain":
+			break
 		
-		# Carve width
+		# Carve width (east-west)
 		var half_width: int = width / 2
 		for w in range(-half_width, half_width + 1):
-			var carve_pos = pos + Vector2i(direction.y, direction.x) * w
+			var carve_pos = Vector2i(pos.x + w, pos.y)
 			if _is_valid_pos(carve_pos):
+				# Don't carve through mountains
+				if terrain[carve_pos.x][carve_pos.y] == "mountain":
+					continue
 				if w == -half_width or w == half_width:
 					terrain[carve_pos.x][carve_pos.y] = "fjord_shore"
 				else:
@@ -209,15 +261,52 @@ func _carve_fjord_path(start: Vector2i, direction: Vector2i, length: int, width:
 
 
 func _place_starting_area() -> void:
-	# Find a good starting location near shore
+	# Find a good starting location near fjord shore in middle of map
+	# Prefer areas with good resource access
+	var best_pos = Vector2i(-1, -1)
+	var best_score = 0
+	
 	for x in range(20, GRID_SIZE - 20):
-		for y in range(20, GRID_SIZE - 20):
+		for y in range(int(GRID_SIZE * 0.3), int(GRID_SIZE * 0.7)):  # Middle third vertically
 			if terrain[x][y] in ["beach", "fjord_shore"]:
-				# Check if we have resources nearby
-				if _has_nearby_resources(Vector2i(x, y), 15):
-					_create_clearing(Vector2i(x + 2, y + 2), 3)
-					print("WorldGrid: Starting area at (%d, %d)" % [x, y])
-					return
+				# Score this location based on nearby resources
+				var score = _score_starting_location(Vector2i(x, y))
+				if score > best_score:
+					best_score = score
+					best_pos = Vector2i(x, y)
+	
+	if best_pos != Vector2i(-1, -1):
+		# Create clearing near the best shore position (slightly inland/north)
+		_create_clearing(Vector2i(best_pos.x, best_pos.y - 3), 3)
+		print("WorldGrid: Starting area at (%d, %d) with score %d" % [best_pos.x, best_pos.y, best_score])
+
+
+func _score_starting_location(pos: Vector2i) -> int:
+	var score = 0
+	var radius = 20
+	
+	for dx in range(-radius, radius + 1):
+		for dy in range(-radius, radius + 1):
+			var check = pos + Vector2i(dx, dy)
+			if not _is_valid_pos(check):
+				continue
+			
+			var t = terrain[check.x][check.y]
+			match t:
+				"hard_wood_forest":
+					score += 3
+				"soft_wood_forest":
+					score += 2
+				"mixed_forest":
+					score += 2
+				"bog":
+					score += 4  # Important for iron
+				"meadow":
+					score += 2
+				"fjord_shore":
+					score += 1
+	
+	return score
 
 
 func _has_nearby_resources(pos: Vector2i, radius: int) -> bool:
