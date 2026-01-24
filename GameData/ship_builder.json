@@ -3,7 +3,7 @@
   "description": "Prosedural skipsbygger - dynamisk skipsgenerering basert på antall spant",
 
   "ship_parameters": {
-    "min_ribs": 3,
+    "min_ribs": 2,
     "max_ribs": 30,
     "description": "Spant (ribs) er den primære parameteren. Alt annet beregnes fra dette.",
 
@@ -21,10 +21,9 @@
     },
 
     "crew_capacity": {
-      "base": 1,
-      "per_3_ribs": 1,
+      "per_rib": 2,
       "with_sail_multiplier": 0.7,
-      "notes": "Færre roere trengs med seil. Mannskap = base + (ribs/3). Med seil: * 0.7"
+      "notes": "Enkel formel: 1 spant = 2 mannskap. 2 spant = 4 mann (pram), 30 spant = 60 krigere (langskip). Med seil trengs færre roere."
     },
 
     "cargo_capacity": {
@@ -41,8 +40,9 @@
         "id": "pram",
         "name": "Pram",
         "name_en": "Punt",
-        "rib_range": [3, 5],
-        "description": "Liten flatbunnet robåt. For fiske og korte turer.",
+        "rib_range": [2, 5],
+        "crew_range": [4, 10],
+        "description": "Liten flatbunnet robåt. For fiske og korte turer. Lite sjødyktig.",
         "typical_use": ["fishing", "transport_local"],
         "prestige": 1
       },

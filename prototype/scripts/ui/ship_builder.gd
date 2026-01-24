@@ -16,8 +16,8 @@ signal ship_built(ship_data: Dictionary)
 
 # Ship parameters
 var current_ribs: int = 5
-const MIN_RIBS: int = 3
-const MAX_RIBS: int = 30
+const MIN_RIBS: int = 2  # Minste skip: pram med 2 spant = 4 mannskap
+const MAX_RIBS: int = 30  # Største skip: langskip med 30 spant = 60 krigere
 
 # Rotation
 var ship_rotation: float = 0.0
@@ -141,7 +141,7 @@ func _calculate_ship_stats() -> Dictionary:
 	var length = 2.0 + (current_ribs * 1.2)
 	var beam = min(0.8 + (current_ribs * 0.15), 5.5)
 	var depth = min(0.3 + (current_ribs * 0.08), 2.0)
-	var crew = 1 + int(current_ribs / 3)
+	var crew = current_ribs * 2  # 1 spant = 2 mannskap
 	var cargo = 50 + (current_ribs * 80)
 	
 	return {
