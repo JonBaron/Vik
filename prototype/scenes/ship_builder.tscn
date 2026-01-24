@@ -128,19 +128,6 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "Lengde: 8.0m | Bredde: 1.6m | Mannskap: 2"
 
-[node name="ResourceList" type="VBoxContainer" parent="CenterContainer/MainPanel"]
-layout_mode = 0
-offset_left = 520.0
-offset_top = 280.0
-offset_right = 980.0
-offset_bottom = 420.0
-theme_override_constants/separation = 3
-
-[node name="ResourceTitle" type="Label" parent="CenterContainer/MainPanel/ResourceList"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "RESSURSER KREVES:"
-
 [node name="BuildButton" type="Button" parent="CenterContainer/MainPanel"]
 layout_mode = 0
 offset_left = 50.0
