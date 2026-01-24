@@ -46,6 +46,11 @@ func _ready() -> void:
 	GameState.resources_changed.connect(_on_resources_changed)
 	world_grid.terrain_generated.connect(_on_terrain_generated)
 	
+	# Connect ship builder button
+	var ship_btn = $UI/ShipBuilderBtn as Button
+	if ship_btn:
+		ship_btn.pressed.connect(open_ship_builder)
+	
 	print("Main: Starting world generation...")
 	
 	# Generate world with a delay to ensure everything is ready
