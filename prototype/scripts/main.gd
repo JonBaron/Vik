@@ -156,9 +156,8 @@ func _create_tile_marker() -> void:
 	
 	# Create a flat quad mesh for the marker
 	var tile_size = world_grid.TILE_SIZE
-	var immediate_mesh = ImmediateMesh.new()
 	
-	# We'll use a simple plane for now, but create it properly
+	# Create a simple plane mesh for the tile marker
 	var plane = PlaneMesh.new()
 	plane.size = Vector2(tile_size, tile_size)
 	tile_marker.mesh = plane

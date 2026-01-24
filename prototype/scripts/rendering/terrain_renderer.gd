@@ -367,15 +367,29 @@ func _place_foliage() -> void:
 				if randf() < density:
 					trees_per_tile = randi_range(1, 5)
 			
+			# Filter foliage list to only include trees for forest tiles
+			var tree_types = ["oak_tree", "ash_tree", "birch_tree", "pine_tree", "spruce_tree"]
+			var filtered_list: Array = []
+			
+			if terrain_type in ["hard_wood_forest", "soft_wood_forest", "mixed_forest"]:
+				# For forests, only place actual trees
+				for f in foliage_list:
+					if f in tree_types:
+						filtered_list.append(f)
+				if filtered_list.is_empty():
+					filtered_list = ["pine_tree"]  # Fallback
+			else:
+				filtered_list = foliage_list
+			
 			# Place multiple trees spread across the tile
 			for _i in range(trees_per_tile):
 				if placed >= max_foliage:
 					break
 				
-				var foliage_type = foliage_list[randi() % foliage_list.size()]
+				var foliage_type = filtered_list[randi() % filtered_list.size()]
 				
 				# Random position within tile with margin from edges
-				var margin = tile_size * 0.1
+				var margin = tile_size * 0.05  # 5% margin for 100m tiles
 				var local_x = randf_range(margin, tile_size - margin)
 				var local_z = randf_range(margin, tile_size - margin)
 				
@@ -387,8 +401,8 @@ func _place_foliage() -> void:
 				
 				var pos = Vector3(world_x, height, world_z)
 				
-				# Random size variation (0.6 to 1.4 scale)
-				var size_scale = randf_range(0.6, 1.4)
+				# Random size variation (0.7 to 1.3 scale for more natural look)
+				var size_scale = randf_range(0.7, 1.3)
 				
 				var foliage_obj = _create_placeholder_foliage(foliage_type, pos, size_scale)
 				if foliage_obj:
@@ -444,7 +458,7 @@ func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale:
 			mesh_instance.material_override = mat
 			return mesh_instance
 		
-		"reeds", "grass_tufts", "flowers":
+		"reeds", "grass_tufts", "flowers", "undergrowth":
 			# Small vegetation - skip for now
 			return null
 		
@@ -468,9 +482,8 @@ func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale:
 			return mesh_instance
 		
 		_:
+			# Unknown foliage type - skip
 			return null
-	
-	return null
 
 
 func _create_pine_tree(pos: Vector3, size_scale: float, rotation_y: float) -> Node3D:
