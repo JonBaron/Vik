@@ -241,22 +241,40 @@ func _create_water_mesh() -> MeshInstance3D:
 	var tile_size = world_grid.TILE_SIZE
 	var world_size = grid_size * tile_size
 	
-	# Create a simple plane for water
+	# Create a higher-detail plane for water
 	var plane_mesh = PlaneMesh.new()
 	plane_mesh.size = Vector2(world_size, world_size)
-	plane_mesh.subdivide_width = 8
-	plane_mesh.subdivide_depth = 8
+	plane_mesh.subdivide_width = 64
+	plane_mesh.subdivide_depth = 64
 	
 	mesh_instance.mesh = plane_mesh
-	mesh_instance.position = Vector3(world_size / 2, WATER_LEVEL - 0.5, world_size / 2)
+	mesh_instance.position = Vector3(world_size / 2, WATER_LEVEL - 0.3, world_size / 2)
 	
-	# Water material
+	# Nordic sea water material - deep and opaque
 	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.15, 0.35, 0.55, 0.85)
+	
+	# Dark Nordic sea color - much less transparent
+	mat.albedo_color = Color(0.08, 0.18, 0.28, 0.97)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.roughness = 0.02
-	mat.metallic = 0.3
+	
+	# Reflective water surface
+	mat.roughness = 0.05
+	mat.metallic = 0.6
+	mat.metallic_specular = 0.8
+	
+	# Subtle rim/fresnel effect for realism
+	mat.rim_enabled = true
+	mat.rim = 0.3
+	mat.rim_tint = 0.5
+	
+	# Clearcoat for wet sheen
+	mat.clearcoat_enabled = true
+	mat.clearcoat = 0.4
+	mat.clearcoat_roughness = 0.1
+	
+	# Render both sides
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	
 	mesh_instance.material_override = mat
 	
 	return mesh_instance

@@ -84,12 +84,14 @@ func _setup_noise() -> void:
 
 
 func _generate_terrain() -> void:
-	# Generate mountain ridge depth along north edge (varies 1-12 tiles deep)
+	# Generate mountain ridge depth along north edge (varies 0-20% of map = 0-26 tiles)
+	var max_mountain_depth: int = int(GRID_SIZE * 0.20)  # 20% = ~26 tiles
 	var mountain_depth: Array[int] = []
 	for x in range(GRID_SIZE):
-		# Use noise to vary mountain depth, creating valleys
-		var depth_noise = elevation_noise.get_noise_1d(x * 0.1)
-		var base_depth = 4 + int((depth_noise + 1.0) * 4)  # 4-12 tiles
+		# Use noise to vary mountain depth, creating valleys and gaps
+		var depth_noise = elevation_noise.get_noise_1d(x * 0.08)
+		# Range from 0 (no mountains) to max_mountain_depth
+		var base_depth = int((depth_noise + 1.0) * 0.5 * max_mountain_depth)  # 0-26 tiles
 		mountain_depth.append(base_depth)
 	
 	for x in range(GRID_SIZE):
