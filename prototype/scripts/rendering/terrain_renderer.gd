@@ -84,9 +84,9 @@ func _create_terrain_mesh() -> MeshInstance3D:
 	var grid_size = world_grid.GRID_SIZE
 	var tile_size = world_grid.TILE_SIZE
 	
-	# Subdivisions per tile - with 32x32 grid at 40m tiles, we need 4x4 subdivisions
-	# to get similar detail as the old 128x128 grid at 10m tiles
-	const SUBDIVISIONS: int = 4
+	# Subdivisions per tile - 2x2 is enough for smooth terrain with 50x50 grid
+	# More subdivisions = more triangles = slower performance
+	const SUBDIVISIONS: int = 2
 	var sub_size = tile_size / float(SUBDIVISIONS)
 	
 	print("TerrainRenderer: Building mesh for %dx%d tiles with %dx%d subdivisions..." % [
@@ -323,11 +323,11 @@ func _create_water_mesh() -> MeshInstance3D:
 
 
 func _place_foliage() -> void:
-	# Place trees and objects for each tile
+	# Place trees and objects for each tile - optimized for performance
 	var grid_size = world_grid.GRID_SIZE
 	var tile_size = world_grid.TILE_SIZE
 	var placed = 0
-	var max_foliage = 15000  # Increased limit for more trees
+	var max_foliage = 4000  # Reduced for better performance
 	
 	for x in range(grid_size):
 		for y in range(grid_size):
@@ -344,19 +344,20 @@ func _place_foliage() -> void:
 				continue
 			
 			# Determine number of trees for this tile based on terrain
+			# Reduced counts for better performance
 			var trees_per_tile: int = 0
 			if terrain_type in ["hard_wood_forest", "soft_wood_forest", "mixed_forest"]:
-				# Forest tiles get 10-30 trees
-				trees_per_tile = randi_range(10, 30)
+				# Forest tiles get 3-8 trees (reduced from 10-30)
+				trees_per_tile = randi_range(3, 8)
 			elif terrain_type in ["meadow", "clearing", "farmland"]:
-				# Open areas get 1-3 trees
-				trees_per_tile = randi_range(0, 3)
+				# Open areas get 0-1 trees
+				trees_per_tile = randi_range(0, 1)
 			elif terrain_type == "bog":
 				# Sparse vegetation in bogs
-				trees_per_tile = randi_range(2, 6)
+				trees_per_tile = randi_range(1, 3)
 			else:
 				# Default: use density
-				if randf() < density:
+				if randf() < density * 0.5:
 					trees_per_tile = 1
 			
 			# Place multiple trees spread across the tile
@@ -466,64 +467,28 @@ func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale:
 
 
 func _create_pine_tree(pos: Vector3, size_scale: float, rotation_y: float) -> Node3D:
-	# Create a Norwegian pine tree with:
-	# - Gray/brown bark at the bottom of trunk
-	# - Orange/rusty bark higher up
-	# - Green needle crown on top
+	# Simplified pine tree - single mesh for better performance
+	# Still visually distinct: cone crown on cylinder trunk
 	
-	var tree_root = Node3D.new()
-	tree_root.position = pos
-	tree_root.rotation.y = rotation_y
+	var mesh_instance = MeshInstance3D.new()
+	mesh_instance.position = pos
+	mesh_instance.rotation.y = rotation_y
 	
-	var trunk_height = 8.0 * size_scale
-	var crown_height = 6.0 * size_scale
-	var trunk_radius = 0.4 * size_scale
+	var trunk_height = 6.0 * size_scale
+	var crown_height = 8.0 * size_scale
 	
-	# Lower trunk - gray bark
-	var lower_trunk = MeshInstance3D.new()
-	var lower_cyl = CylinderMesh.new()
-	lower_cyl.top_radius = trunk_radius * 0.9
-	lower_cyl.bottom_radius = trunk_radius
-	lower_cyl.height = trunk_height * 0.4
-	lower_trunk.mesh = lower_cyl
-	lower_trunk.position.y = trunk_height * 0.2
+	# Use cone for the whole tree (crown-focused look)
+	var cone = CylinderMesh.new()
+	cone.top_radius = 0.2 * size_scale
+	cone.bottom_radius = 3.0 * size_scale
+	cone.height = crown_height
+	mesh_instance.mesh = cone
+	mesh_instance.position.y = trunk_height + crown_height * 0.5
 	
-	var lower_mat = StandardMaterial3D.new()
-	lower_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	lower_mat.albedo_color = Color(0.35, 0.32, 0.28)  # Gray-brown bark
-	lower_trunk.material_override = lower_mat
-	tree_root.add_child(lower_trunk)
-	
-	# Upper trunk - orange/rusty bark
-	var upper_trunk = MeshInstance3D.new()
-	var upper_cyl = CylinderMesh.new()
-	upper_cyl.top_radius = trunk_radius * 0.6
-	upper_cyl.bottom_radius = trunk_radius * 0.9
-	upper_cyl.height = trunk_height * 0.6
-	upper_trunk.mesh = upper_cyl
-	upper_trunk.position.y = trunk_height * 0.4 + trunk_height * 0.3
-	
-	var upper_mat = StandardMaterial3D.new()
-	upper_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	upper_mat.albedo_color = Color(0.6, 0.35, 0.2)  # Orange-rusty bark
-	upper_trunk.material_override = upper_mat
-	tree_root.add_child(upper_trunk)
-	
-	# Crown - green needle layers (cone shape)
-	var crown = MeshInstance3D.new()
-	var crown_cone = CylinderMesh.new()
-	crown_cone.top_radius = 0.2 * size_scale
-	crown_cone.bottom_radius = 2.5 * size_scale
-	crown_cone.height = crown_height
-	crown.mesh = crown_cone
-	crown.position.y = trunk_height + crown_height * 0.4
-	
-	var crown_mat = StandardMaterial3D.new()
-	crown_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	# Slight color variation for realism
+	var mat = StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var color_var = randf_range(-0.03, 0.03)
-	crown_mat.albedo_color = Color(0.1 + color_var, 0.28 + color_var, 0.12 + color_var)  # Dark green needles
-	crown.material_override = crown_mat
-	tree_root.add_child(crown)
+	mat.albedo_color = Color(0.1 + color_var, 0.28 + color_var, 0.12 + color_var)
+	mesh_instance.material_override = mat
 	
-	return tree_root
+	return mesh_instance
