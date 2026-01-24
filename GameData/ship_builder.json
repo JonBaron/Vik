@@ -1,0 +1,370 @@
+{
+  "$schema": "./schemas/ship_builder.schema.json",
+  "description": "Prosedural skipsbygger - dynamisk skipsgenerering basert på antall spant",
+
+  "ship_parameters": {
+    "min_ribs": 3,
+    "max_ribs": 30,
+    "description": "Spant (ribs) er den primære parameteren. Alt annet beregnes fra dette.",
+
+    "scaling": {
+      "length_base_meters": 2.0,
+      "length_per_rib_meters": 1.2,
+      "beam_base_meters": 0.8,
+      "beam_per_rib_meters": 0.15,
+      "beam_max_meters": 5.5,
+      "depth_base_meters": 0.3,
+      "depth_per_rib_meters": 0.08,
+      "depth_max_meters": 2.0,
+      "freeboard_ratio": 0.4,
+      "notes": "Lengde = base + (ribs * per_rib). Bredde og dybde har maks-verdier."
+    },
+
+    "crew_capacity": {
+      "base": 1,
+      "per_3_ribs": 1,
+      "with_sail_multiplier": 0.7,
+      "notes": "Færre roere trengs med seil. Mannskap = base + (ribs/3). Med seil: * 0.7"
+    },
+
+    "cargo_capacity": {
+      "base_kg": 50,
+      "per_rib_kg": 80,
+      "notes": "Lastekapasitet i kg. Viktig for handel."
+    }
+  },
+
+  "ship_categories": {
+    "description": "Automatisk kategorisering basert på antall spant",
+    "categories": [
+      {
+        "id": "pram",
+        "name": "Pram",
+        "name_en": "Punt",
+        "rib_range": [3, 5],
+        "description": "Liten flatbunnet robåt. For fiske og korte turer.",
+        "typical_use": ["fishing", "transport_local"],
+        "prestige": 1
+      },
+      {
+        "id": "faering",
+        "name": "Færing",
+        "name_en": "Four-oared boat",
+        "rib_range": [6, 10],
+        "description": "Liten robåt med fire årer. Kjapp og smidig.",
+        "typical_use": ["fishing", "coastal_transport", "messenger"],
+        "prestige": 2
+      },
+      {
+        "id": "sexaering",
+        "name": "Seksæring",
+        "name_en": "Six-oared boat",
+        "rib_range": [11, 14],
+        "description": "Mellomstort fartøy. Kan ha seil.",
+        "typical_use": ["fishing", "trade_coastal", "exploration"],
+        "prestige": 3
+      },
+      {
+        "id": "knarr",
+        "name": "Knarr",
+        "name_en": "Knarr (cargo ship)",
+        "rib_range": [15, 20],
+        "description": "Handelsskip. Bredt, stabilt, mye lasteplass.",
+        "typical_use": ["trade_long", "colonization", "transport_heavy"],
+        "prestige": 5
+      },
+      {
+        "id": "karve",
+        "name": "Karve",
+        "name_en": "Karve",
+        "rib_range": [16, 22],
+        "description": "Allsidig skip. Både last og mannskap.",
+        "typical_use": ["trade", "raid_small", "exploration"],
+        "prestige": 6
+      },
+      {
+        "id": "snekkje",
+        "name": "Snekkje",
+        "name_en": "Snekkja (light warship)",
+        "rib_range": [20, 25],
+        "description": "Lett krigsskip. Raskt og manøvrerbart.",
+        "typical_use": ["raid", "warfare", "patrol"],
+        "prestige": 8
+      },
+      {
+        "id": "langskip",
+        "name": "Langskip",
+        "name_en": "Longship",
+        "rib_range": [25, 30],
+        "description": "Det mektige langskipet. Symbol på vikingmakt.",
+        "typical_use": ["raid_major", "warfare", "prestige"],
+        "prestige": 12
+      }
+    ]
+  },
+
+  "resource_requirements": {
+    "description": "Ressurskrav beregnes dynamisk per spant",
+    
+    "per_rib": {
+      "soft_wood_planks": 4,
+      "hard_wood_roots": 1,
+      "iron_nails": 25,
+      "tar": 0.5
+    },
+    
+    "fixed_base": {
+      "soft_wood_planks": 6,
+      "hard_wood_planks": 2,
+      "rope": 2,
+      "tar": 1
+    },
+
+    "optional_components": {
+      "sail": {
+        "enabled_from_ribs": 8,
+        "woven_cloth_per_m2": 1,
+        "sail_area_base_m2": 5,
+        "sail_area_per_rib_m2": 2,
+        "rope_additional": 4,
+        "description": "Seil krever spinning og veving. Gir stor mobilitet."
+      },
+      "oars": {
+        "count_formula": "ribs - 2",
+        "soft_wood_planks_per_oar": 0.5,
+        "description": "Antall årer = spant - 2"
+      },
+      "keel": {
+        "enabled_from_ribs": 10,
+        "hard_wood_planks": 4,
+        "description": "Kjøl gir bedre stabilitet og seiling."
+      },
+      "mast": {
+        "enabled_from_ribs": 8,
+        "hard_wood_log": 1,
+        "rope": 2,
+        "description": "Mast for seil. Krever sterk eik eller ask."
+      },
+      "rudder": {
+        "hard_wood_planks": 1,
+        "iron_nails": 10,
+        "description": "Styreåre. Alle skip har dette."
+      }
+    },
+
+    "wood_type_choice": {
+      "description": "Spilleren kan velge treslag for skrog",
+      "options": [
+        {
+          "id": "soft_wood",
+          "name": "Furu/Gran",
+          "durability_modifier": 0.8,
+          "cost_modifier": 1.0,
+          "build_time_modifier": 0.8,
+          "notes": "Billigere og raskere, men slites fortere."
+        },
+        {
+          "id": "hard_wood", 
+          "name": "Eik/Ask",
+          "durability_modifier": 1.5,
+          "cost_modifier": 1.8,
+          "build_time_modifier": 1.5,
+          "notes": "Dyrere og tar lengre tid, men varer mye lengre."
+        },
+        {
+          "id": "mixed",
+          "name": "Blandet",
+          "durability_modifier": 1.1,
+          "cost_modifier": 1.3,
+          "build_time_modifier": 1.2,
+          "notes": "Eik til kjøl og spant, furu til bordkledning."
+        }
+      ]
+    }
+  },
+
+  "ship_condition": {
+    "description": "Skip slites over tid og kan repareres eller brennes",
+    
+    "durability": {
+      "max_value": 100,
+      "decay_per_tick_at_sea": 0.5,
+      "decay_per_tick_in_port": 0.1,
+      "decay_per_tick_beached": 0.05,
+      "notes": "Slitasje akkumulerer over tid. Raskere til sjøs."
+    },
+
+    "condition_levels": [
+      {
+        "id": "pristine",
+        "durability_range": [90, 100],
+        "name": "Nytt",
+        "visual_effects": [],
+        "speed_modifier": 1.0,
+        "cargo_modifier": 1.0
+      },
+      {
+        "id": "good",
+        "durability_range": [70, 90],
+        "name": "God stand",
+        "visual_effects": ["minor_wear"],
+        "speed_modifier": 0.95,
+        "cargo_modifier": 1.0
+      },
+      {
+        "id": "worn",
+        "durability_range": [50, 70],
+        "name": "Slitt",
+        "visual_effects": ["faded_paint", "minor_barnacles", "worn_ropes"],
+        "speed_modifier": 0.85,
+        "cargo_modifier": 0.95
+      },
+      {
+        "id": "weathered",
+        "durability_range": [30, 50],
+        "name": "Værslitt",
+        "visual_effects": ["heavy_barnacles", "patched_sail", "cracked_planks"],
+        "speed_modifier": 0.7,
+        "cargo_modifier": 0.85
+      },
+      {
+        "id": "decrepit",
+        "durability_range": [10, 30],
+        "name": "Falleferdig",
+        "visual_effects": ["rotting_wood", "torn_sail", "missing_planks", "heavy_barnacles"],
+        "speed_modifier": 0.5,
+        "cargo_modifier": 0.6,
+        "risk_of_sinking": 0.1
+      },
+      {
+        "id": "wreck",
+        "durability_range": [0, 10],
+        "name": "Vrak",
+        "visual_effects": ["collapsed_mast", "holes_in_hull", "no_sail"],
+        "speed_modifier": 0.0,
+        "cargo_modifier": 0.0,
+        "can_sail": false,
+        "notes": "Kan ikke seile. Må repareres eller brennes."
+      }
+    ],
+
+    "repair": {
+      "description": "Reparasjon koster ressurser basert på skade",
+      "cost_per_durability_point": {
+        "soft_wood_planks": 0.1,
+        "iron_nails": 0.5,
+        "tar": 0.02,
+        "rope": 0.01
+      },
+      "time_per_durability_point_ticks": 0.1,
+      "requires_building": "shipyard"
+    }
+  },
+
+  "ship_funeral": {
+    "description": "Viking-begravelse! Brenn skipet for ære og prestisje.",
+    
+    "ship_burial": {
+      "id": "burial",
+      "name": "Skipsbegravelse",
+      "description": "Begrav skipet med en høvding. Gir varig prestisje.",
+      "prestige_base": 10,
+      "prestige_per_rib": 2,
+      "prestige_condition_modifier": {
+        "pristine": 1.5,
+        "good": 1.2,
+        "worn": 1.0,
+        "weathered": 0.8,
+        "decrepit": 0.5,
+        "wreck": 0.3
+      },
+      "additional_offerings": {
+        "weapons": { "prestige_bonus": 5 },
+        "jewelry": { "prestige_bonus": 10 },
+        "thralls": { "prestige_bonus": 15, "controversial": true },
+        "animals": { "prestige_bonus": 3 }
+      }
+    },
+
+    "ship_burning": {
+      "id": "burning",
+      "name": "Skipsbrenning",
+      "description": "Sett skipet i brann på havet. Spektakulært ritual.",
+      "prestige_base": 15,
+      "prestige_per_rib": 3,
+      "prestige_sail_bonus": 5,
+      "visual_effect": "ship_fire",
+      "duration_ticks": 3,
+      "notes": "Mer prestisje enn begravelse, men skipet er tapt for alltid."
+    },
+
+    "scuttling": {
+      "id": "scuttle",
+      "name": "Senking",
+      "description": "Senk skipet. Ingen prestisje, men rydder plass.",
+      "prestige": 0,
+      "recoverable_resources_percent": 10,
+      "notes": "For skip som ikke er verdt å reparere."
+    }
+  },
+
+  "build_time": {
+    "description": "Byggetid i game ticks",
+    "base_ticks": 10,
+    "per_rib_ticks": 5,
+    "sail_additional_ticks": 20,
+    "workers_reduce_time": true,
+    "max_workers": 8,
+    "notes": "Byggetid = (base + ribs*per_rib) / workers. Maks 8 arbeidere."
+  },
+
+  "3d_generation": {
+    "description": "Parametere for prosedural 3D-modell generering",
+    
+    "hull": {
+      "rib_spacing_meters": 0.6,
+      "plank_width_meters": 0.25,
+      "plank_overlap_meters": 0.03,
+      "stem_curve_factor": 0.8,
+      "stern_curve_factor": 0.6,
+      "notes": "Klinkbygd stil med overlappende planker."
+    },
+
+    "details": {
+      "dragon_head": {
+        "enabled_from_ribs": 20,
+        "prestige_bonus": 2
+      },
+      "shields_on_rail": {
+        "enabled_from_ribs": 15,
+        "count_formula": "ribs - 10"
+      },
+      "carved_stems": {
+        "enabled_from_ribs": 12
+      }
+    },
+
+    "lod_levels": [
+      {
+        "id": "distant",
+        "max_distance": 500,
+        "description": "Enkel silhuett for kart og distanse"
+      },
+      {
+        "id": "medium",
+        "max_distance": 100,
+        "description": "Grunnleggende form med tekstur"
+      },
+      {
+        "id": "detailed",
+        "max_distance": 30,
+        "description": "Full detalj med planker og tau"
+      },
+      {
+        "id": "inspection",
+        "max_distance": 5,
+        "description": "Nærbilde med slitasjedetaljer"
+      }
+    ]
+  }
+}
