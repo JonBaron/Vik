@@ -1,12 +1,6 @@
-[gd_scene load_steps=4 format=3 uid="uid://c6ship_builder"]
+[gd_scene load_steps=3 format=3 uid="uid://c6ship_builder"]
 
 [ext_resource type="Script" path="res://scripts/ui/ship_builder.gd" id="1_shipbuilder"]
-
-[sub_resource type="Environment" id="Environment_preview"]
-background_mode = 1
-background_color = Color(0, 0, 0, 0)
-ambient_light_source = 2
-ambient_light_color = Color(0.6, 0.6, 0.7, 1)
 
 [sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_1"]
 
@@ -54,23 +48,6 @@ offset_right = 1014.0
 offset_bottom = 48.0
 theme_override_font_sizes/font_size = 20
 text = "X"
-
-[node name="Header" type="Control" parent="CenterContainer/MainPanel"]
-layout_mode = 0
-offset_left = 50.0
-offset_top = 10.0
-offset_right = 350.0
-offset_bottom = 60.0
-
-[node name="Title" type="Label" parent="CenterContainer/MainPanel/Header"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-theme_override_font_sizes/font_size = 24
-text = "SKIPSBYGGER"
-horizontal_alignment = 1
-vertical_alignment = 1
 
 [node name="RibSelector" type="HBoxContainer" parent="CenterContainer/MainPanel"]
 layout_mode = 0
@@ -122,9 +99,6 @@ transparent_bg = true
 handle_input_locally = false
 size = Vector2i(944, 350)
 render_target_update_mode = 4
-
-[node name="WorldEnvironment" type="WorldEnvironment" parent="CenterContainer/MainPanel/PreviewContainer/SubViewportContainer/SubViewport"]
-environment = SubResource("Environment_preview")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="CenterContainer/MainPanel/PreviewContainer/SubViewportContainer/SubViewport"]
 transform = Transform3D(0.866, -0.25, 0.433, 0, 0.866, 0.5, -0.5, -0.433, 0.75, 2, 3, 2)
