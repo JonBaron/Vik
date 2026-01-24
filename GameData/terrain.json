@@ -1,16 +1,27 @@
 {
   "$schema": "./schemas/terrain.schema.json",
-  "description": "Terrain types and their available resources",
+  "description": "Terrain types with height data for 3D rendering",
+
+  "rendering": {
+    "tile_size_meters": 10,
+    "mesh_subdivisions": 10,
+    "water_level": 0,
+    "smoothing_iterations": 2,
+    "notes": "Each logical tile = 10x10m. Mesh uses 10x10 vertices per tile for smooth terrain."
+  },
 
   "terrain_types": [
     {
       "id": "deep_sea",
-      "name": "Åpent hav",
+      "name": "Dyphav",
       "name_en": "Deep Sea",
       "category": "water",
+      "height_min": -50,
+      "height_max": -15,
       "traversable": false,
       "buildable": false,
       "resources": ["fish"],
+      "texture": "water_deep",
       "description": "Dypt hav. Kan ikke bygges på, men gir tilgang til fiske med båt."
     },
     {
@@ -18,9 +29,12 @@
       "name": "Kystfarvann",
       "name_en": "Coastal Waters",
       "category": "water",
+      "height_min": -15,
+      "height_max": -2,
       "traversable": false,
       "buildable": false,
       "resources": ["fish"],
+      "texture": "water_shallow",
       "description": "Grunt kystvann. Fiske uten båt mulig."
     },
     {
@@ -28,10 +42,13 @@
       "name": "Strand",
       "name_en": "Beach",
       "category": "shore",
+      "height_min": -1,
+      "height_max": 2,
       "traversable": true,
       "buildable": true,
       "resources": [],
       "allowed_buildings": ["shipyard", "fishing_hut", "dock"],
+      "texture": "sand",
       "description": "Sandstrand ved vannet. Perfekt for skipsbygging og landing."
     },
     {
@@ -39,10 +56,14 @@
       "name": "Fjordbredd",
       "name_en": "Fjord Shore",
       "category": "shore",
+      "height_min": 0,
+      "height_max": 5,
+      "steep": true,
       "traversable": true,
       "buildable": true,
       "resources": [],
       "allowed_buildings": ["shipyard", "fishing_hut", "dock", "boathouse"],
+      "texture": "rock_grass",
       "description": "Bratt fjordside med dypt vann nær land. Ideelt for skip."
     },
     {
@@ -50,10 +71,15 @@
       "name": "Eikeskog",
       "name_en": "Oak Forest",
       "category": "forest",
+      "height_min": 5,
+      "height_max": 40,
       "traversable": true,
       "buildable": true,
       "resources": ["hard_wood_log", "hard_wood_roots"],
       "allowed_buildings": ["forest_camp", "foraging_ground", "charcoal_kiln"],
+      "texture": "grass_forest",
+      "foliage": ["oak_tree", "ash_tree", "undergrowth"],
+      "foliage_density": 0.7,
       "description": "Tett skog med eik og ask. Gir eiketømmer og naturlige kroker til spant."
     },
     {
@@ -61,10 +87,15 @@
       "name": "Barskog",
       "name_en": "Pine Forest",
       "category": "forest",
+      "height_min": 10,
+      "height_max": 80,
       "traversable": true,
       "buildable": true,
       "resources": ["soft_wood_log"],
       "allowed_buildings": ["forest_camp", "tar_kiln", "charcoal_kiln"],
+      "texture": "grass_pine",
+      "foliage": ["pine_tree", "spruce_tree"],
+      "foliage_density": 0.8,
       "description": "Skog med furu og gran. Gir tømmer til brensel, tjære og generell konstruksjon."
     },
     {
@@ -72,10 +103,15 @@
       "name": "Blandingsskog",
       "name_en": "Mixed Forest",
       "category": "forest",
+      "height_min": 5,
+      "height_max": 50,
       "traversable": true,
       "buildable": true,
       "resources": ["soft_wood_log", "hard_wood_log"],
       "allowed_buildings": ["forest_camp", "foraging_ground", "tar_kiln", "charcoal_kiln"],
+      "texture": "grass_forest",
+      "foliage": ["oak_tree", "pine_tree", "birch_tree"],
+      "foliage_density": 0.6,
       "description": "Skog med både bartre og løvtre."
     },
     {
@@ -83,10 +119,15 @@
       "name": "Myr",
       "name_en": "Bog",
       "category": "wetland",
+      "height_min": 1,
+      "height_max": 8,
       "traversable": true,
       "buildable": true,
       "resources": ["bog_iron"],
       "allowed_buildings": ["bog_iron_pit"],
+      "texture": "mud_wet",
+      "foliage": ["reeds", "dead_tree"],
+      "foliage_density": 0.3,
       "description": "Våtmark med myrmalm. Eneste kilde til jernproduksjon."
     },
     {
@@ -94,10 +135,15 @@
       "name": "Eng",
       "name_en": "Meadow",
       "category": "open",
+      "height_min": 2,
+      "height_max": 20,
       "traversable": true,
       "buildable": true,
       "resources": ["flax", "wool_raw"],
       "allowed_buildings": ["sheep_pasture", "flax_field", "longhouse", "village"],
+      "texture": "grass_meadow",
+      "foliage": ["flowers", "grass_tufts"],
+      "foliage_density": 0.2,
       "description": "Åpen eng. Perfekt for beite og dyrking av lin."
     },
     {
@@ -105,10 +151,13 @@
       "name": "Åkerland",
       "name_en": "Farmland",
       "category": "open",
+      "height_min": 2,
+      "height_max": 15,
       "traversable": true,
       "buildable": true,
       "resources": ["grain", "flax"],
       "allowed_buildings": ["farm", "flax_field", "grain_field", "barn"],
+      "texture": "dirt_farmland",
       "description": "Fruktbar jord egnet for jordbruk."
     },
     {
@@ -116,10 +165,15 @@
       "name": "Åser",
       "name_en": "Hills",
       "category": "elevated",
+      "height_min": 20,
+      "height_max": 60,
       "traversable": true,
       "buildable": true,
       "resources": ["stone"],
       "allowed_buildings": ["quarry", "lookout"],
+      "texture": "grass_rocky",
+      "foliage": ["rocks", "boulders"],
+      "foliage_density": 0.4,
       "description": "Lave åser med steinforekomster."
     },
     {
@@ -127,9 +181,14 @@
       "name": "Fjell",
       "name_en": "Mountain",
       "category": "elevated",
+      "height_min": 80,
+      "height_max": 300,
       "traversable": false,
       "buildable": false,
       "resources": ["stone", "ore"],
+      "texture": "rock_mountain",
+      "foliage": ["rocks", "snow_patches"],
+      "foliage_density": 0.2,
       "description": "Bratt fjell. Kan ikke bygges på eller krysses."
     },
     {
@@ -137,9 +196,12 @@
       "name": "Elv",
       "name_en": "River",
       "category": "water",
+      "height_min": -3,
+      "height_max": 0,
       "traversable": false,
       "buildable": false,
       "resources": ["fish"],
+      "texture": "water_river",
       "description": "Ferskvannselv med fisk."
     },
     {
@@ -147,10 +209,13 @@
       "name": "Elvebredd",
       "name_en": "River Bank",
       "category": "shore",
+      "height_min": 0,
+      "height_max": 5,
       "traversable": true,
       "buildable": true,
       "resources": [],
       "allowed_buildings": ["fishing_hut", "mill", "dock"],
+      "texture": "grass_riverbank",
       "description": "Land langs elven. Tilgang til ferskvann og fiske."
     },
     {
@@ -158,10 +223,15 @@
       "name": "Lysning",
       "name_en": "Clearing",
       "category": "open",
+      "height_min": 5,
+      "height_max": 30,
       "traversable": true,
       "buildable": true,
       "resources": [],
       "allowed_buildings": ["all_village_buildings"],
+      "texture": "grass_clearing",
+      "foliage": ["stumps", "grass_tufts"],
+      "foliage_density": 0.1,
       "description": "Åpen plass i skogen. Kan bygge de fleste bygninger."
     }
   ],
@@ -196,5 +266,103 @@
     "sailmaker": ["clearing", "beach"],
     "ropewalk": ["clearing", "meadow", "beach"],
     "carpentry": ["clearing", "hard_wood_forest"]
+  },
+
+  "procedural_generation": {
+    "description": "Rules for random terrain generation",
+    "grid_size": 128,
+    "seed": "random_per_game",
+    
+    "noise_layers": [
+      {
+        "name": "elevation",
+        "type": "simplex",
+        "octaves": 4,
+        "frequency": 0.02,
+        "amplitude": 1.0,
+        "description": "Base elevation map"
+      },
+      {
+        "name": "moisture",
+        "type": "simplex", 
+        "octaves": 3,
+        "frequency": 0.03,
+        "amplitude": 1.0,
+        "description": "Determines wetland vs dry areas"
+      },
+      {
+        "name": "forest_density",
+        "type": "simplex",
+        "octaves": 2,
+        "frequency": 0.05,
+        "amplitude": 1.0,
+        "description": "Where forests grow"
+      }
+    ],
+
+    "elevation_zones": {
+      "description": "Height ranges for terrain type selection",
+      "deep_sea":    { "min": -1.0, "max": -0.6 },
+      "coast":       { "min": -0.6, "max": -0.2 },
+      "beach":       { "min": -0.2, "max": 0.0 },
+      "lowland":     { "min": 0.0,  "max": 0.3, "subtypes": ["meadow", "bog", "farmland"] },
+      "midland":     { "min": 0.3,  "max": 0.6, "subtypes": ["meadow", "hard_wood_forest", "mixed_forest", "clearing"] },
+      "highland":    { "min": 0.6,  "max": 0.8, "subtypes": ["hills", "soft_wood_forest"] },
+      "mountain":    { "min": 0.8,  "max": 1.0 }
+    },
+
+    "transition_rules": {
+      "description": "Natural terrain transitions for smooth landscapes",
+      "must_have_neighbor": {
+        "beach": ["coast", "meadow", "fjord_shore"],
+        "fjord_shore": ["coast", "deep_sea"],
+        "bog": ["meadow", "river_bank", "soft_wood_forest"],
+        "river": ["river_bank"],
+        "river_bank": ["river", "meadow", "farmland"]
+      },
+      "cannot_neighbor": {
+        "deep_sea": ["mountain", "hills", "soft_wood_forest"],
+        "mountain": ["deep_sea", "coast", "beach", "bog"]
+      }
+    },
+
+    "special_features": {
+      "fjord": {
+        "description": "Carve fjords from coast into land",
+        "count": { "min": 1, "max": 3 },
+        "length": { "min": 15, "max": 40 },
+        "width": { "min": 2, "max": 5 }
+      },
+      "river": {
+        "description": "Rivers from mountains to sea",
+        "count": { "min": 1, "max": 2 },
+        "meander": 0.3
+      },
+      "village_clearing": {
+        "description": "Starting area for player village",
+        "size": 5,
+        "location": "near_beach_or_fjord_shore"
+      }
+    }
+  },
+
+  "mesh_generation": {
+    "description": "How to generate 3D terrain mesh from logical grid",
+    "vertices_per_tile": 11,
+    "smoothing": {
+      "method": "bicubic",
+      "iterations": 2,
+      "blend_distance": 1.5
+    },
+    "height_calculation": {
+      "description": "Final height = base_height + noise_variation",
+      "base_from_terrain_type": true,
+      "noise_variation_amplitude": 2.0
+    },
+    "water": {
+      "level": 0,
+      "shader": "reflective_water",
+      "caustics": true
+    }
   }
 }

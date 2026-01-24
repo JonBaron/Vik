@@ -1,0 +1,359 @@
+class_name WorldGrid
+extends Node
+## Logical 128x128 grid for terrain and buildings
+
+signal terrain_generated()
+signal building_added(position: Vector2i, building_id: String)
+
+const GRID_SIZE: int = 128
+const TILE_SIZE: float = 10.0  # meters
+
+# 2D array of terrain type IDs
+var terrain: Array[Array] = []
+
+# Dictionary of buildings: Vector2i -> {id, workers, ...}
+var buildings: Dictionary = {}
+
+# Heightmap for 3D rendering (per-tile base height)
+var heightmap: Array[Array] = []
+
+# Noise generators
+var elevation_noise: FastNoiseLite
+var moisture_noise: FastNoiseLite
+var forest_noise: FastNoiseLite
+
+# Random seed
+var world_seed: int = 0
+
+
+func _ready() -> void:
+	GameState.world_grid = self
+	_initialize_grid()
+
+
+func _initialize_grid() -> void:
+	terrain.clear()
+	heightmap.clear()
+	
+	for x in range(GRID_SIZE):
+		terrain.append([])
+		heightmap.append([])
+		for y in range(GRID_SIZE):
+			terrain[x].append("meadow")  # Default
+			heightmap[x].append(5.0)
+
+
+func generate_world(seed_value: int = 0) -> void:
+	if seed_value == 0:
+		seed_value = randi()
+	world_seed = seed_value
+	seed(world_seed)
+	
+	_setup_noise()
+	_generate_terrain()
+	_carve_fjords()
+	_place_starting_area()
+	_validate_map()
+	_calculate_heightmap()
+	
+	terrain_generated.emit()
+	print("WorldGrid: Generated world with seed %d" % world_seed)
+
+
+func _setup_noise() -> void:
+	# Elevation noise
+	elevation_noise = FastNoiseLite.new()
+	elevation_noise.seed = world_seed
+	elevation_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	elevation_noise.frequency = 0.02
+	elevation_noise.fractal_octaves = 4
+	
+	# Moisture noise
+	moisture_noise = FastNoiseLite.new()
+	moisture_noise.seed = world_seed + 1
+	moisture_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	moisture_noise.frequency = 0.03
+	moisture_noise.fractal_octaves = 3
+	
+	# Forest density noise
+	forest_noise = FastNoiseLite.new()
+	forest_noise.seed = world_seed + 2
+	forest_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	forest_noise.frequency = 0.05
+	forest_noise.fractal_octaves = 2
+
+
+func _generate_terrain() -> void:
+	for x in range(GRID_SIZE):
+		for y in range(GRID_SIZE):
+			var elevation = elevation_noise.get_noise_2d(x, y)
+			var moisture = moisture_noise.get_noise_2d(x, y)
+			var forest = forest_noise.get_noise_2d(x, y)
+			
+			terrain[x][y] = _determine_terrain_type(elevation, moisture, forest)
+
+
+func _determine_terrain_type(elevation: float, moisture: float, forest: float) -> String:
+	# Elevation zones (noise returns -1 to 1, we use -1 to 1 range)
+	if elevation < -0.4:
+		return "deep_sea"
+	elif elevation < -0.1:
+		return "coast"
+	elif elevation < 0.05:
+		return "beach"
+	elif elevation < 0.3:
+		# Lowland
+		if moisture > 0.4:
+			return "bog"
+		elif forest > 0.3:
+			return "mixed_forest"
+		elif moisture > 0.0:
+			return "farmland"
+		else:
+			return "meadow"
+	elif elevation < 0.55:
+		# Midland
+		if forest > 0.5:
+			return "hard_wood_forest"
+		elif forest > 0.2:
+			return "mixed_forest"
+		elif moisture < 0.0:
+			return "meadow"
+		else:
+			return "clearing"
+	elif elevation < 0.75:
+		# Highland
+		if forest > 0.2:
+			return "soft_wood_forest"
+		else:
+			return "hills"
+	else:
+		return "mountain"
+
+
+func _carve_fjords() -> void:
+	# Find coast tiles and carve fjords inward
+	var num_fjords = randi_range(1, 3)
+	
+	for i in range(num_fjords):
+		# Find a coast tile
+		var start = _find_random_coast_tile()
+		if start == Vector2i(-1, -1):
+			continue
+		
+		# Determine direction (into land)
+		var direction = _get_inland_direction(start)
+		
+		# Carve fjord
+		var length = randi_range(15, 35)
+		var width = randi_range(2, 4)
+		
+		_carve_fjord_path(start, direction, length, width)
+
+
+func _find_random_coast_tile() -> Vector2i:
+	var coast_tiles: Array[Vector2i] = []
+	for x in range(GRID_SIZE):
+		for y in range(GRID_SIZE):
+			if terrain[x][y] == "coast":
+				coast_tiles.append(Vector2i(x, y))
+	
+	if coast_tiles.is_empty():
+		return Vector2i(-1, -1)
+	
+	return coast_tiles[randi() % coast_tiles.size()]
+
+
+func _get_inland_direction(pos: Vector2i) -> Vector2i:
+	# Find direction with most land
+	var directions = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+	var best_dir = directions[0]
+	var best_score = 0
+	
+	for dir in directions:
+		var score = 0
+		for i in range(1, 10):
+			var check = pos + dir * i
+			if _is_valid_pos(check) and not _is_water(check):
+				score += 1
+		if score > best_score:
+			best_score = score
+			best_dir = dir
+	
+	return best_dir
+
+
+func _carve_fjord_path(start: Vector2i, direction: Vector2i, length: int, width: int) -> void:
+	var pos = start
+	
+	for i in range(length):
+		# Add some meandering
+		if randf() < 0.3:
+			var perpendicular = Vector2i(direction.y, direction.x)
+			pos += perpendicular * (randi() % 3 - 1)
+		
+		pos += direction
+		
+		if not _is_valid_pos(pos):
+			break
+		
+		# Carve width
+		for w in range(-width/2, width/2 + 1):
+			var carve_pos = pos + Vector2i(direction.y, direction.x) * w
+			if _is_valid_pos(carve_pos):
+				if w == -width/2 or w == width/2:
+					terrain[carve_pos.x][carve_pos.y] = "fjord_shore"
+				else:
+					terrain[carve_pos.x][carve_pos.y] = "coast" if abs(w) == width/2 - 1 else "deep_sea"
+
+
+func _place_starting_area() -> void:
+	# Find a good starting location near shore
+	for x in range(20, GRID_SIZE - 20):
+		for y in range(20, GRID_SIZE - 20):
+			if terrain[x][y] in ["beach", "fjord_shore"]:
+				# Check if we have resources nearby
+				if _has_nearby_resources(Vector2i(x, y), 15):
+					_create_clearing(Vector2i(x + 2, y + 2), 3)
+					print("WorldGrid: Starting area at (%d, %d)" % [x, y])
+					return
+
+
+func _has_nearby_resources(pos: Vector2i, radius: int) -> bool:
+	var has_forest = false
+	var has_bog = false
+	var has_meadow = false
+	
+	for dx in range(-radius, radius + 1):
+		for dy in range(-radius, radius + 1):
+			var check = pos + Vector2i(dx, dy)
+			if not _is_valid_pos(check):
+				continue
+			
+			var t = terrain[check.x][check.y]
+			if t in ["hard_wood_forest", "soft_wood_forest", "mixed_forest"]:
+				has_forest = true
+			elif t == "bog":
+				has_bog = true
+			elif t == "meadow":
+				has_meadow = true
+	
+	return has_forest and has_bog and has_meadow
+
+
+func _create_clearing(center: Vector2i, size: int) -> void:
+	for dx in range(-size, size + 1):
+		for dy in range(-size, size + 1):
+			var pos = center + Vector2i(dx, dy)
+			if _is_valid_pos(pos) and not _is_water(pos):
+				terrain[pos.x][pos.y] = "clearing"
+
+
+func _validate_map() -> bool:
+	# Count terrain types
+	var counts: Dictionary = {}
+	for x in range(GRID_SIZE):
+		for y in range(GRID_SIZE):
+			var t = terrain[x][y]
+			counts[t] = counts.get(t, 0) + 1
+	
+	# Check minimum requirements
+	var valid = true
+	var requirements = {
+		"hard_wood_forest": 50,
+		"soft_wood_forest": 50,
+		"bog": 20,
+		"meadow": 30,
+		"beach": 10,
+	}
+	
+	for terrain_type in requirements:
+		if counts.get(terrain_type, 0) < requirements[terrain_type]:
+			push_warning("WorldGrid: Not enough %s tiles (%d < %d)" % [
+				terrain_type,
+				counts.get(terrain_type, 0),
+				requirements[terrain_type]
+			])
+			valid = false
+	
+	return valid
+
+
+func _calculate_heightmap() -> void:
+	for x in range(GRID_SIZE):
+		for y in range(GRID_SIZE):
+			var terrain_type = terrain[x][y]
+			var height_range = GameData.get_terrain_height_range(terrain_type)
+			
+			# Use elevation noise for variation within range
+			var t = (elevation_noise.get_noise_2d(x * 2, y * 2) + 1.0) / 2.0
+			heightmap[x][y] = lerp(height_range.x, height_range.y, t)
+
+
+func _is_valid_pos(pos: Vector2i) -> bool:
+	return pos.x >= 0 and pos.x < GRID_SIZE and pos.y >= 0 and pos.y < GRID_SIZE
+
+
+func _is_water(pos: Vector2i) -> bool:
+	if not _is_valid_pos(pos):
+		return false
+	return terrain[pos.x][pos.y] in ["deep_sea", "coast", "river"]
+
+
+# Public API
+
+func get_terrain_at(pos: Vector2i) -> String:
+	if not _is_valid_pos(pos):
+		return ""
+	return terrain[pos.x][pos.y]
+
+
+func get_height_at(pos: Vector2i) -> float:
+	if not _is_valid_pos(pos):
+		return 0.0
+	return heightmap[pos.x][pos.y]
+
+
+func can_build_at(pos: Vector2i, building_id: String) -> bool:
+	if not _is_valid_pos(pos):
+		return false
+	if pos in buildings:
+		return false
+	
+	var terrain_type = terrain[pos.x][pos.y]
+	return GameData.can_build_on_terrain(building_id, terrain_type)
+
+
+func place_building(pos: Vector2i, building_id: String, workers: int = 1) -> bool:
+	if not can_build_at(pos, building_id):
+		return false
+	
+	# Check build requirements
+	var building_data = GameData.get_building(building_id)
+	var requirements = building_data.get("build_requirements", {})
+	
+	if not GameState.spend_resources(requirements):
+		return false
+	
+	buildings[pos] = {
+		"id": building_id,
+		"workers": workers,
+		"built_tick": GameState.tick_count,
+	}
+	
+	building_added.emit(pos, building_id)
+	GameState.building_placed.emit(pos, building_id)
+	return true
+
+
+func remove_building(pos: Vector2i) -> bool:
+	if pos not in buildings:
+		return false
+	
+	buildings.erase(pos)
+	GameState.building_removed.emit(pos)
+	return true
+
+
+func get_building_at(pos: Vector2i) -> Dictionary:
+	return buildings.get(pos, {})
