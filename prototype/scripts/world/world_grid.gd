@@ -1,12 +1,13 @@
 class_name WorldGrid
 extends Node
-## Logical 128x128 grid for terrain and buildings
+## Logical 32x32 grid for terrain and buildings
+## Each tile represents a significant area: a forest, a farm, a building site, etc.
 
 signal terrain_generated()
 signal building_added(position: Vector2i, building_id: String)
 
-const GRID_SIZE: int = 128
-const TILE_SIZE: float = 10.0  # meters
+const GRID_SIZE: int = 32
+const TILE_SIZE: float = 40.0  # meters - each tile is 40x40m, total map 1280x1280m
 
 # 2D array of terrain type IDs
 var terrain: Array[Array] = []
@@ -168,7 +169,8 @@ func _determine_terrain_type(elevation: float, moisture: float, forest: float) -
 
 func _carve_fjords() -> void:
 	# Carve fjords from south (sea) going north (into land)
-	var num_fjords = randi_range(2, 4)
+	# With 32x32 grid, fewer and shorter fjords
+	var num_fjords = randi_range(1, 2)
 	
 	for i in range(num_fjords):
 		# Find a coast tile in the southern half
@@ -179,20 +181,20 @@ func _carve_fjords() -> void:
 		# Direction is primarily northward (negative Y) with some variation
 		var direction = Vector2i(0, -1)  # North
 		
-		# Carve fjord - longer fjords that cut deep into land
-		var length = randi_range(25, 50)
-		var width = randi_range(2, 5)
+		# Carve fjord - scaled for 32x32 grid
+		var length = randi_range(6, 12)  # 6-12 tiles deep into land
+		var width = 1  # 1 tile wide (40m)
 		
 		_carve_fjord_path(start, direction, length, width)
 
 
 func _find_south_coast_tile() -> Vector2i:
-	# Find coast tiles in southern third of map
+	# Find coast tiles in southern part of map
 	var coast_tiles: Array[Vector2i] = []
 	var south_start = int(GRID_SIZE * 0.6)  # Start from 60% down
 	
-	for x in range(10, GRID_SIZE - 10):  # Avoid edges
-		for y in range(south_start, GRID_SIZE - 5):
+	for x in range(2, GRID_SIZE - 2):  # Avoid edges (scaled for 32x32)
+		for y in range(south_start, GRID_SIZE - 1):
 			if terrain[x][y] == "coast":
 				coast_tiles.append(Vector2i(x, y))
 	
@@ -229,12 +231,12 @@ func _get_inland_direction(pos: Vector2i) -> Vector2i:
 	return best_dir
 
 
-func _carve_fjord_path(start: Vector2i, direction: Vector2i, length: int, width: int) -> void:
+func _carve_fjord_path(start: Vector2i, direction: Vector2i, length: int, _width: int) -> void:
 	var pos = start
 	
 	for i in range(length):
-		# Add meandering left/right (east/west)
-		if randf() < 0.35:
+		# Add slight meandering (less frequent for smaller grid)
+		if randf() < 0.25:
 			pos.x += randi() % 3 - 1  # -1, 0, or 1
 		
 		# Move in primary direction (north)
@@ -246,18 +248,16 @@ func _carve_fjord_path(start: Vector2i, direction: Vector2i, length: int, width:
 		if terrain[pos.x][pos.y] == "mountain":
 			break
 		
-		# Carve width (east-west)
-		var half_width: int = width / 2
-		for w in range(-half_width, half_width + 1):
-			var carve_pos = Vector2i(pos.x + w, pos.y)
-			if _is_valid_pos(carve_pos):
-				# Don't carve through mountains
-				if terrain[carve_pos.x][carve_pos.y] == "mountain":
-					continue
-				if w == -half_width or w == half_width:
-					terrain[carve_pos.x][carve_pos.y] = "fjord_shore"
-				else:
-					terrain[carve_pos.x][carve_pos.y] = "coast" if abs(w) == half_width - 1 else "deep_sea"
+		# Carve single-tile fjord with shores on sides
+		terrain[pos.x][pos.y] = "coast"
+		
+		# Add fjord_shore on sides
+		if _is_valid_pos(Vector2i(pos.x - 1, pos.y)) and terrain[pos.x - 1][pos.y] != "coast":
+			if terrain[pos.x - 1][pos.y] not in ["deep_sea", "mountain"]:
+				terrain[pos.x - 1][pos.y] = "fjord_shore"
+		if _is_valid_pos(Vector2i(pos.x + 1, pos.y)) and terrain[pos.x + 1][pos.y] != "coast":
+			if terrain[pos.x + 1][pos.y] not in ["deep_sea", "mountain"]:
+				terrain[pos.x + 1][pos.y] = "fjord_shore"
 
 
 func _place_starting_area() -> void:
@@ -266,9 +266,10 @@ func _place_starting_area() -> void:
 	var best_pos = Vector2i(-1, -1)
 	var best_score = 0
 	
-	for x in range(20, GRID_SIZE - 20):
+	# Scaled for 32x32 grid
+	for x in range(4, GRID_SIZE - 4):
 		for y in range(int(GRID_SIZE * 0.3), int(GRID_SIZE * 0.7)):  # Middle third vertically
-			if terrain[x][y] in ["beach", "fjord_shore"]:
+			if terrain[x][y] in ["beach", "fjord_shore", "meadow"]:
 				# Score this location based on nearby resources
 				var score = _score_starting_location(Vector2i(x, y))
 				if score > best_score:
@@ -276,14 +277,14 @@ func _place_starting_area() -> void:
 					best_pos = Vector2i(x, y)
 	
 	if best_pos != Vector2i(-1, -1):
-		# Create clearing near the best shore position (slightly inland/north)
-		_create_clearing(Vector2i(best_pos.x, best_pos.y - 3), 3)
+		# Mark this tile as the starting clearing
+		terrain[best_pos.x][best_pos.y] = "clearing"
 		print("WorldGrid: Starting area at (%d, %d) with score %d" % [best_pos.x, best_pos.y, best_score])
 
 
 func _score_starting_location(pos: Vector2i) -> int:
 	var score = 0
-	var radius = 20
+	var radius = 5  # Scaled for 32x32 grid
 	
 	for dx in range(-radius, radius + 1):
 		for dy in range(-radius, radius + 1):
@@ -305,6 +306,8 @@ func _score_starting_location(pos: Vector2i) -> int:
 					score += 2
 				"fjord_shore":
 					score += 1
+				"coast":
+					score += 1  # Access to water
 	
 	return score
 
@@ -347,14 +350,14 @@ func _validate_map() -> bool:
 			var t = terrain[x][y]
 			counts[t] = counts.get(t, 0) + 1
 	
-	# Check minimum requirements
+	# Check minimum requirements (scaled for 32x32 = 1024 tiles)
 	var valid = true
 	var requirements = {
-		"hard_wood_forest": 50,
-		"soft_wood_forest": 50,
-		"bog": 20,
-		"meadow": 30,
-		"beach": 10,
+		"hard_wood_forest": 3,
+		"soft_wood_forest": 3,
+		"bog": 2,
+		"meadow": 2,
+		"beach": 1,
 	}
 	
 	for terrain_type in requirements:
@@ -365,6 +368,9 @@ func _validate_map() -> bool:
 				requirements[terrain_type]
 			])
 			valid = false
+	
+	# Print terrain distribution for debugging
+	print("WorldGrid: Terrain distribution: %s" % str(counts))
 	
 	return valid
 

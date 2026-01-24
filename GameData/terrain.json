@@ -3,11 +3,11 @@
   "description": "Terrain types with height data for 3D rendering",
 
   "rendering": {
-    "tile_size_meters": 10,
+    "tile_size_meters": 40,
     "mesh_subdivisions": 10,
     "water_level": 0,
     "smoothing_iterations": 2,
-    "notes": "Each logical tile = 10x10m. Mesh uses 10x10 vertices per tile for smooth terrain."
+    "notes": "Each logical tile = 40x40m. Grid is 32x32 = 1024 tiles. Mesh uses 10x10 vertices per tile for smooth terrain."
   },
 
   "terrain_types": [
@@ -270,7 +270,7 @@
 
   "procedural_generation": {
     "description": "Rules for random terrain generation",
-    "grid_size": 128,
+    "grid_size": 32,
     "seed": "random_per_game",
     
     "noise_layers": [
