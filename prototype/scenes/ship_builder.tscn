@@ -1,0 +1,137 @@
+[gd_scene load_steps=3 format=3 uid="uid://c6ship_builder"]
+
+[ext_resource type="Script" path="res://scripts/ui/ship_builder.gd" id="1_shipbuilder"]
+
+[sub_resource type="Environment" id="Environment_preview"]
+background_mode = 1
+background_color = Color(0.15, 0.2, 0.25, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.6, 0.6, 0.7, 1)
+
+[node name="ShipBuilder" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_shipbuilder")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.12, 0.15, 0.18, 0.95)
+
+[node name="VBoxContainer" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 40.0
+offset_top = 30.0
+offset_right = -40.0
+offset_bottom = -30.0
+theme_override_constants/separation = 15
+
+[node name="Title" type="Label" parent="VBoxContainer"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "SKIPSBYGGER"
+horizontal_alignment = 1
+
+[node name="RibSelector" type="HBoxContainer" parent="VBoxContainer"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 20
+
+[node name="RibLabel" type="Label" parent="VBoxContainer/RibSelector"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Spant:"
+
+[node name="DecreaseBtn" type="Button" parent="VBoxContainer/RibSelector"]
+custom_minimum_size = Vector2(60, 40)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "-"
+
+[node name="RibCount" type="Label" parent="VBoxContainer/RibSelector"]
+custom_minimum_size = Vector2(60, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+text = "5"
+horizontal_alignment = 1
+
+[node name="IncreaseBtn" type="Button" parent="VBoxContainer/RibSelector"]
+custom_minimum_size = Vector2(60, 40)
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "+"
+
+[node name="PreviewContainer" type="PanelContainer" parent="VBoxContainer"]
+custom_minimum_size = Vector2(0, 300)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="SubViewportContainer" type="SubViewportContainer" parent="VBoxContainer/PreviewContainer"]
+layout_mode = 2
+stretch = true
+
+[node name="SubViewport" type="SubViewport" parent="VBoxContainer/PreviewContainer/SubViewportContainer"]
+handle_input_locally = false
+size = Vector2i(800, 300)
+render_target_update_mode = 4
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="VBoxContainer/PreviewContainer/SubViewportContainer/SubViewport"]
+environment = SubResource("Environment_preview")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="VBoxContainer/PreviewContainer/SubViewportContainer/SubViewport"]
+transform = Transform3D(0.866, -0.25, 0.433, 0, 0.866, 0.5, -0.5, -0.433, 0.75, 2, 3, 2)
+light_energy = 1.2
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="VBoxContainer/PreviewContainer/SubViewportContainer/SubViewport"]
+transform = Transform3D(1, 0, 0, 0, 0.866, 0.5, 0, -0.5, 0.866, 0, 0.3, 0.8)
+fov = 50.0
+
+[node name="ShipPreview" type="Node3D" parent="VBoxContainer/PreviewContainer/SubViewportContainer/SubViewport"]
+
+[node name="ShipInfo" type="VBoxContainer" parent="VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="ShipName" type="Label" parent="VBoxContainer/ShipInfo"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Pram"
+horizontal_alignment = 1
+
+[node name="ShipStats" type="Label" parent="VBoxContainer/ShipInfo"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Lengde: 8.0m | Bredde: 1.6m | Mannskap: 2"
+horizontal_alignment = 1
+
+[node name="ResourcePanel" type="PanelContainer" parent="VBoxContainer"]
+layout_mode = 2
+
+[node name="ResourceList" type="VBoxContainer" parent="VBoxContainer/ResourcePanel"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ResourceTitle" type="Label" parent="VBoxContainer/ResourcePanel/ResourceList"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "RESSURSER KREVES:"
+
+[node name="BuildButton" type="Button" parent="VBoxContainer"]
+custom_minimum_size = Vector2(0, 50)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "BYGG SKIP"
+
+[node name="CloseButton" type="Button" parent="VBoxContainer"]
+layout_mode = 2
+text = "Lukk"

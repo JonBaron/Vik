@@ -14,6 +14,13 @@ var resource_labels: Dictionary = {}
 var tile_marker: MeshInstance3D
 var current_hover_tile: Vector2i = Vector2i(-1, -1)
 
+# Ship builder
+var ship_builder_scene = preload("res://scenes/ship_builder.tscn")
+var ship_builder_instance: Control = null
+
+# Built ships
+var ships: Array[Dictionary] = []
+
 
 func _ready() -> void:
 	# Get node references safely
@@ -214,8 +221,20 @@ func _update_tile_hover() -> void:
 func _input(event: InputEvent) -> void:
 	# Handle tile clicking
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if current_hover_tile != Vector2i(-1, -1):
+		if current_hover_tile != Vector2i(-1, -1) and not ship_builder_instance:
 			_handle_tile_click(current_hover_tile)
+	
+	# Open ship builder with B key
+	if event is InputEventKey and event.pressed and event.keycode == KEY_B:
+		if ship_builder_instance:
+			close_ship_builder()
+		else:
+			open_ship_builder()
+	
+	# Close ship builder with Escape
+	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		if ship_builder_instance:
+			close_ship_builder()
 
 
 func _handle_tile_click(tile_pos: Vector2i) -> void:
@@ -258,3 +277,34 @@ func _show_tile_info(pos: Vector2i) -> void:
 			building_info.text = "Kan bygge: %s" % [", ".join(allowed.slice(0, 3))]
 		else:
 			building_info.text = "Kan ikke bygge her"
+
+
+# Ship Builder functions
+
+func open_ship_builder() -> void:
+	if ship_builder_instance:
+		return  # Already open
+	
+	ship_builder_instance = ship_builder_scene.instantiate()
+	ship_builder_instance.ship_built.connect(_on_ship_built)
+	
+	# Connect close button
+	var close_btn = ship_builder_instance.get_node_or_null("VBoxContainer/CloseButton")
+	if close_btn:
+		close_btn.pressed.connect(close_ship_builder)
+	
+	$UI.add_child(ship_builder_instance)
+	print("Ship builder opened")
+
+
+func close_ship_builder() -> void:
+	if ship_builder_instance:
+		ship_builder_instance.queue_free()
+		ship_builder_instance = null
+		print("Ship builder closed")
+
+
+func _on_ship_built(ship_data: Dictionary) -> void:
+	ships.append(ship_data)
+	print("New ship added: %s" % ship_data.name)
+	close_ship_builder()

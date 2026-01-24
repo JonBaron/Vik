@@ -1,0 +1,412 @@
+extends Control
+## Ship Builder UI - Prosedural skipsbygger
+
+signal ship_built(ship_data: Dictionary)
+
+# UI References
+@onready var rib_count_label: Label = $VBoxContainer/RibSelector/RibCount
+@onready var decrease_btn: Button = $VBoxContainer/RibSelector/DecreaseBtn
+@onready var increase_btn: Button = $VBoxContainer/RibSelector/IncreaseBtn
+@onready var ship_name_label: Label = $VBoxContainer/ShipInfo/ShipName
+@onready var ship_stats_label: Label = $VBoxContainer/ShipInfo/ShipStats
+@onready var resource_list: VBoxContainer = $VBoxContainer/ResourcePanel/ResourceList
+@onready var build_btn: Button = $VBoxContainer/BuildButton
+@onready var ship_preview: SubViewport = $VBoxContainer/PreviewContainer/SubViewportContainer/SubViewport
+@onready var ship_mesh_container: Node3D = $VBoxContainer/PreviewContainer/SubViewportContainer/SubViewport/ShipPreview
+
+# Ship parameters
+var current_ribs: int = 5
+const MIN_RIBS: int = 3
+const MAX_RIBS: int = 30
+
+# Ship builder data (loaded from JSON)
+var builder_data: Dictionary = {}
+
+# Ship categories for display
+var ship_categories: Array = [
+	{"id": "pram", "name": "Pram", "min": 3, "max": 5},
+	{"id": "faering", "name": "Færing", "min": 6, "max": 10},
+	{"id": "sexaering", "name": "Seksæring", "min": 11, "max": 14},
+	{"id": "knarr", "name": "Knarr", "min": 15, "max": 20},
+	{"id": "snekkje", "name": "Snekkje", "min": 21, "max": 25},
+	{"id": "langskip", "name": "Langskip", "min": 26, "max": 30},
+]
+
+
+func _ready() -> void:
+	_load_builder_data()
+	_connect_signals()
+	_update_display()
+	_generate_ship_mesh()
+
+
+func _load_builder_data() -> void:
+	# Try to load ship builder data
+	var file = FileAccess.open("res://data/ship_builder.json", FileAccess.READ)
+	if file:
+		var json = JSON.new()
+		var error = json.parse(file.get_as_text())
+		if error == OK:
+			builder_data = json.data
+		file.close()
+
+
+func _connect_signals() -> void:
+	if decrease_btn:
+		decrease_btn.pressed.connect(_on_decrease_pressed)
+	if increase_btn:
+		increase_btn.pressed.connect(_on_increase_pressed)
+	if build_btn:
+		build_btn.pressed.connect(_on_build_pressed)
+
+
+func _on_decrease_pressed() -> void:
+	if current_ribs > MIN_RIBS:
+		current_ribs -= 1
+		_update_display()
+		_generate_ship_mesh()
+
+
+func _on_increase_pressed() -> void:
+	if current_ribs < MAX_RIBS:
+		current_ribs += 1
+		_update_display()
+		_generate_ship_mesh()
+
+
+func _update_display() -> void:
+	# Update rib count
+	if rib_count_label:
+		rib_count_label.text = str(current_ribs)
+	
+	# Update ship name based on category
+	var category = _get_ship_category()
+	if ship_name_label:
+		ship_name_label.text = category.name
+	
+	# Calculate and display stats
+	var stats = _calculate_ship_stats()
+	if ship_stats_label:
+		ship_stats_label.text = "Lengde: %.1fm | Bredde: %.1fm | Mannskap: %d" % [
+			stats.length, stats.beam, stats.crew
+		]
+	
+	# Update resource requirements
+	_update_resource_display()
+	
+	# Update button states
+	if decrease_btn:
+		decrease_btn.disabled = current_ribs <= MIN_RIBS
+	if increase_btn:
+		increase_btn.disabled = current_ribs >= MAX_RIBS
+
+
+func _get_ship_category() -> Dictionary:
+	for cat in ship_categories:
+		if current_ribs >= cat.min and current_ribs <= cat.max:
+			return cat
+	return {"id": "unknown", "name": "Skip", "min": 0, "max": 100}
+
+
+func _calculate_ship_stats() -> Dictionary:
+	# Scaling formulas from data model
+	var length = 2.0 + (current_ribs * 1.2)
+	var beam = min(0.8 + (current_ribs * 0.15), 5.5)
+	var depth = min(0.3 + (current_ribs * 0.08), 2.0)
+	var crew = 1 + int(current_ribs / 3)
+	var cargo = 50 + (current_ribs * 80)
+	
+	return {
+		"length": length,
+		"beam": beam,
+		"depth": depth,
+		"crew": crew,
+		"cargo": cargo
+	}
+
+
+func _calculate_resources() -> Dictionary:
+	# Per rib costs
+	var soft_planks = 6 + (current_ribs * 4)  # Base + per rib
+	var hard_roots = current_ribs  # 1 per rib
+	var iron_nails = current_ribs * 25
+	var tar = 1 + int(current_ribs * 0.5)
+	var rope = 2
+	var oars = max(0, current_ribs - 2)
+	
+	return {
+		"soft_wood_planks": soft_planks,
+		"hard_wood_roots": hard_roots,
+		"iron_nails": iron_nails,
+		"tar": tar,
+		"rope": rope,
+		"oars": oars
+	}
+
+
+func _update_resource_display() -> void:
+	if not resource_list:
+		return
+	
+	# Clear existing
+	for child in resource_list.get_children():
+		child.queue_free()
+	
+	var resources = _calculate_resources()
+	var can_build = true
+	
+	for resource_id in resources:
+		var required = resources[resource_id]
+		var have = GameState.get_resource(resource_id)
+		var has_enough = have >= required
+		
+		if not has_enough:
+			can_build = false
+		
+		var label = Label.new()
+		var check = "✓" if has_enough else "✗"
+		label.text = "%s: %d %s (har %d)" % [resource_id, required, check, have]
+		label.add_theme_color_override("font_color", Color.GREEN if has_enough else Color.RED)
+		resource_list.add_child(label)
+	
+	if build_btn:
+		build_btn.disabled = not can_build
+
+
+func _on_build_pressed() -> void:
+	var resources = _calculate_resources()
+	
+	# Check and spend resources
+	for resource_id in resources:
+		if not GameState.remove_resource(resource_id, resources[resource_id]):
+			push_error("Failed to spend resources for ship")
+			return
+	
+	# Create ship data
+	var stats = _calculate_ship_stats()
+	var category = _get_ship_category()
+	
+	var ship_data = {
+		"ribs": current_ribs,
+		"category": category.id,
+		"name": category.name,
+		"length": stats.length,
+		"beam": stats.beam,
+		"crew": stats.crew,
+		"cargo": stats.cargo,
+		"durability": 100,
+		"built_tick": GameState.tick_count
+	}
+	
+	ship_built.emit(ship_data)
+	print("Ship built: %s with %d ribs" % [category.name, current_ribs])
+
+
+func _generate_ship_mesh() -> void:
+	if not ship_mesh_container:
+		return
+	
+	# Clear existing mesh
+	for child in ship_mesh_container.get_children():
+		if child is MeshInstance3D:
+			child.queue_free()
+	
+	# Wait a frame for cleanup
+	await get_tree().process_frame
+	
+	# Generate new hull mesh
+	var hull_mesh = _create_hull_mesh()
+	ship_mesh_container.add_child(hull_mesh)
+	
+	# Generate ribs
+	var ribs_mesh = _create_ribs_mesh()
+	ship_mesh_container.add_child(ribs_mesh)
+
+
+func _create_hull_mesh() -> MeshInstance3D:
+	var mesh_instance = MeshInstance3D.new()
+	mesh_instance.name = "HullMesh"
+	
+	var stats = _calculate_ship_stats()
+	var length = stats.length * 0.1  # Scale down for preview
+	var beam = stats.beam * 0.1
+	var depth = stats.depth * 0.1
+	
+	# Create hull using SurfaceTool
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	
+	# Hull is a curved rectangular shape
+	# We'll create it as a series of cross-sections along the length
+	var segments = current_ribs + 2
+	var hull_color = Color(0.55, 0.35, 0.2)  # Wood brown
+	
+	for i in range(segments):
+		var t = float(i) / float(segments - 1)  # 0 to 1 along length
+		var z = (t - 0.5) * length  # Center the hull
+		
+		# Taper at bow and stern
+		var taper = 1.0 - pow(abs(t - 0.5) * 2.0, 2.0) * 0.7
+		var section_beam = beam * taper
+		var section_depth = depth * taper
+		
+		# Bow is more pointed
+		if t < 0.15:
+			section_beam *= t / 0.15 * 0.5 + 0.5
+		# Stern is also tapered but less
+		if t > 0.85:
+			section_beam *= (1.0 - t) / 0.15 * 0.6 + 0.4
+		
+		# Create cross-section vertices (simplified boat shape)
+		# Bottom, sides, and gunwale
+		var hw = section_beam * 0.5  # Half width
+		
+		if i > 0:
+			var prev_t = float(i - 1) / float(segments - 1)
+			var prev_z = (prev_t - 0.5) * length
+			var prev_taper = 1.0 - pow(abs(prev_t - 0.5) * 2.0, 2.0) * 0.7
+			var prev_beam = beam * prev_taper
+			var prev_depth = depth * prev_taper
+			
+			if prev_t < 0.15:
+				prev_beam *= prev_t / 0.15 * 0.5 + 0.5
+			if prev_t > 0.85:
+				prev_beam *= (1.0 - prev_t) / 0.15 * 0.6 + 0.4
+			
+			var prev_hw = prev_beam * 0.5
+			
+			# Bottom of hull
+			st.set_color(hull_color * 0.8)
+			_add_quad(st,
+				Vector3(-prev_hw * 0.3, -prev_depth, prev_z),
+				Vector3(prev_hw * 0.3, -prev_depth, prev_z),
+				Vector3(hw * 0.3, -section_depth, z),
+				Vector3(-hw * 0.3, -section_depth, z)
+			)
+			
+			# Left side
+			st.set_color(hull_color)
+			_add_quad(st,
+				Vector3(-prev_hw * 0.3, -prev_depth, prev_z),
+				Vector3(-prev_hw, 0, prev_z),
+				Vector3(-hw, 0, z),
+				Vector3(-hw * 0.3, -section_depth, z)
+			)
+			
+			# Right side
+			_add_quad(st,
+				Vector3(prev_hw * 0.3, -prev_depth, prev_z),
+				Vector3(hw * 0.3, -section_depth, z),
+				Vector3(hw, 0, z),
+				Vector3(prev_hw, 0, prev_z)
+			)
+	
+	st.generate_normals()
+	mesh_instance.mesh = st.commit()
+	
+	# Material
+	var mat = StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.8
+	mesh_instance.material_override = mat
+	
+	return mesh_instance
+
+
+func _create_ribs_mesh() -> MeshInstance3D:
+	var mesh_instance = MeshInstance3D.new()
+	mesh_instance.name = "RibsMesh"
+	
+	var stats = _calculate_ship_stats()
+	var length = stats.length * 0.1
+	var beam = stats.beam * 0.1
+	var depth = stats.depth * 0.1
+	
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	
+	var rib_color = Color(0.4, 0.25, 0.15)  # Darker wood
+	st.set_color(rib_color)
+	
+	# Create each rib as a curved beam
+	for i in range(current_ribs):
+		var t = float(i + 1) / float(current_ribs + 1)
+		var z = (t - 0.5) * length
+		
+		# Taper
+		var taper = 1.0 - pow(abs(t - 0.5) * 2.0, 2.0) * 0.7
+		var section_beam = beam * taper
+		var section_depth = depth * taper
+		
+		if t < 0.15:
+			section_beam *= t / 0.15 * 0.5 + 0.5
+		if t > 0.85:
+			section_beam *= (1.0 - t) / 0.15 * 0.6 + 0.4
+		
+		var hw = section_beam * 0.5
+		var rib_thickness = 0.01
+		
+		# Create rib as a U-shape
+		# Left vertical
+		_add_box(st, Vector3(-hw - rib_thickness, -section_depth, z), 
+			Vector3(rib_thickness * 2, section_depth, rib_thickness))
+		
+		# Right vertical
+		_add_box(st, Vector3(hw - rib_thickness, -section_depth, z),
+			Vector3(rib_thickness * 2, section_depth, rib_thickness))
+		
+		# Bottom horizontal
+		_add_box(st, Vector3(-hw * 0.3, -section_depth - rib_thickness, z),
+			Vector3(hw * 0.6, rib_thickness * 2, rib_thickness))
+	
+	st.generate_normals()
+	mesh_instance.mesh = st.commit()
+	
+	var mat = StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.9
+	mesh_instance.material_override = mat
+	
+	return mesh_instance
+
+
+func _add_quad(st: SurfaceTool, v1: Vector3, v2: Vector3, v3: Vector3, v4: Vector3) -> void:
+	# Triangle 1
+	st.add_vertex(v1)
+	st.add_vertex(v2)
+	st.add_vertex(v3)
+	# Triangle 2
+	st.add_vertex(v1)
+	st.add_vertex(v3)
+	st.add_vertex(v4)
+
+
+func _add_box(st: SurfaceTool, pos: Vector3, size: Vector3) -> void:
+	var x = pos.x
+	var y = pos.y
+	var z = pos.z
+	var sx = size.x
+	var sy = size.y
+	var sz = size.z
+	
+	# Front face
+	_add_quad(st,
+		Vector3(x, y, z + sz),
+		Vector3(x + sx, y, z + sz),
+		Vector3(x + sx, y + sy, z + sz),
+		Vector3(x, y + sy, z + sz)
+	)
+	# Back face
+	_add_quad(st,
+		Vector3(x + sx, y, z),
+		Vector3(x, y, z),
+		Vector3(x, y + sy, z),
+		Vector3(x + sx, y + sy, z)
+	)
+	# Top face
+	_add_quad(st,
+		Vector3(x, y + sy, z),
+		Vector3(x, y + sy, z + sz),
+		Vector3(x + sx, y + sy, z + sz),
+		Vector3(x + sx, y + sy, z)
+	)
