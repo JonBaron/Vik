@@ -2,14 +2,13 @@ class_name CameraController
 extends Node3D
 ## Orbital camera controller for viewing the village
 
-@export var target: Node3D
-@export var distance: float = 200.0
+@export var distance: float = 300.0
 @export var min_distance: float = 50.0
-@export var max_distance: float = 800.0
-@export var rotation_speed: float = 0.5
-@export var pan_speed: float = 100.0
-@export var zoom_speed: float = 20.0
-@export var pitch: float = 55.0  # Degrees from horizontal
+@export var max_distance: float = 1000.0
+@export var rotation_speed: float = 0.3
+@export var pan_speed: float = 200.0
+@export var zoom_speed: float = 30.0
+@export var pitch: float = 50.0  # Degrees from horizontal
 @export var yaw: float = 45.0   # Rotation around Y axis
 
 var camera: Camera3D
@@ -17,15 +16,21 @@ var focus_point: Vector3 = Vector3.ZERO
 
 
 func _ready() -> void:
+	# Create camera as child
 	camera = Camera3D.new()
-	camera.name = "Camera3D"
-	camera.far = 2000.0
+	camera.name = "MainCamera"
+	camera.far = 3000.0
+	camera.near = 1.0
+	camera.fov = 60.0
 	add_child(camera)
+	camera.make_current()
 	
-	# Set initial focus to center of map
-	focus_point = Vector3(640, 0, 640)  # Center of 128x128 * 10m grid
+	# Set initial focus to center of map (128 tiles * 10m / 2 = 640m)
+	focus_point = Vector3(640, 0, 640)
 	
 	_update_camera_position()
+	
+	print("CameraController: Camera ready at focus point %s" % focus_point)
 
 
 func _process(delta: float) -> void:
@@ -46,10 +51,25 @@ func _handle_input(delta: float) -> void:
 	if Input.is_action_pressed("camera_right"):
 		move.x += 1
 	
+	# Also support arrow keys
+	if Input.is_key_pressed(KEY_UP):
+		move.z -= 1
+	if Input.is_key_pressed(KEY_DOWN):
+		move.z += 1
+	if Input.is_key_pressed(KEY_LEFT):
+		move.x -= 1
+	if Input.is_key_pressed(KEY_RIGHT):
+		move.x += 1
+	
 	if move != Vector3.ZERO:
+		move = move.normalized()
 		# Rotate move direction by camera yaw
 		var rotated = move.rotated(Vector3.UP, deg_to_rad(yaw))
 		focus_point += rotated * pan_speed * delta
+		
+		# Clamp to map bounds (0 to 1280m)
+		focus_point.x = clamp(focus_point.x, 0, 1280)
+		focus_point.z = clamp(focus_point.z, 0, 1280)
 
 
 func _input(event: InputEvent) -> void:
@@ -61,12 +81,20 @@ func _input(event: InputEvent) -> void:
 			distance = min(max_distance, distance + zoom_speed)
 	
 	# Middle mouse drag for rotation
-	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE):
-		yaw -= event.relative.x * rotation_speed
-		pitch = clamp(pitch + event.relative.y * rotation_speed, 20.0, 80.0)
+	if event is InputEventMouseMotion:
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE):
+			yaw -= event.relative.x * rotation_speed
+			pitch = clamp(pitch + event.relative.y * rotation_speed, 15.0, 85.0)
+		# Also allow right mouse button for rotation
+		elif Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+			yaw -= event.relative.x * rotation_speed
+			pitch = clamp(pitch + event.relative.y * rotation_speed, 15.0, 85.0)
 
 
 func _update_camera_position() -> void:
+	if not camera:
+		return
+	
 	# Calculate camera position based on focus point, distance, pitch and yaw
 	var pitch_rad = deg_to_rad(pitch)
 	var yaw_rad = deg_to_rad(yaw)

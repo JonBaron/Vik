@@ -2,42 +2,30 @@ class_name TerrainRenderer
 extends Node3D
 ## Generates 3D terrain mesh from WorldGrid
 
-@export var world_grid: WorldGrid
+@export var world_grid_path: NodePath = NodePath("../WorldGrid")
+
+var world_grid: WorldGrid
 
 # Terrain mesh
 var terrain_mesh_instance: MeshInstance3D
 var water_mesh_instance: MeshInstance3D
 
-# Materials
-var terrain_material: StandardMaterial3D
-var water_material: ShaderMaterial
-
-# Foliage containers
+# Foliage container
 var foliage_container: Node3D
 
 # Constants
-const VERTICES_PER_TILE: int = 2  # Simplified for performance
 const WATER_LEVEL: float = 0.0
 
 
 func _ready() -> void:
-	_setup_materials()
-	_setup_containers()
-
-
-func _setup_materials() -> void:
-	# Basic terrain material
-	terrain_material = StandardMaterial3D.new()
-	terrain_material.vertex_color_use_as_albedo = true
-	terrain_material.roughness = 0.9
+	# Get world_grid reference
+	if not world_grid_path.is_empty():
+		var node = get_node_or_null(world_grid_path)
+		if node is WorldGrid:
+			world_grid = node
 	
-	# Water material (basic for now, can be replaced with shader)
-	var water_mat = StandardMaterial3D.new()
-	water_mat.albedo_color = Color(0.2, 0.4, 0.6, 0.8)
-	water_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	water_mat.roughness = 0.1
-	water_mat.metallic = 0.3
-	water_material = null  # Will use StandardMaterial3D for now
+	_setup_containers()
+	print("TerrainRenderer: Ready")
 
 
 func _setup_containers() -> void:
@@ -48,20 +36,30 @@ func _setup_containers() -> void:
 
 func generate_terrain() -> void:
 	if not world_grid:
-		push_error("TerrainRenderer: No WorldGrid assigned")
-		return
+		# Try to get it again
+		var node = get_node_or_null(world_grid_path)
+		if node is WorldGrid:
+			world_grid = node
+		else:
+			push_error("TerrainRenderer: No WorldGrid found!")
+			return
 	
 	print("TerrainRenderer: Generating terrain mesh...")
 	
 	# Remove old meshes
 	if terrain_mesh_instance:
 		terrain_mesh_instance.queue_free()
+		terrain_mesh_instance = null
 	if water_mesh_instance:
 		water_mesh_instance.queue_free()
+		water_mesh_instance = null
 	
 	# Clear foliage
 	for child in foliage_container.get_children():
 		child.queue_free()
+	
+	# Wait a frame for cleanup
+	await get_tree().process_frame
 	
 	# Generate new meshes
 	terrain_mesh_instance = _create_terrain_mesh()
@@ -70,10 +68,10 @@ func generate_terrain() -> void:
 	water_mesh_instance = _create_water_mesh()
 	add_child(water_mesh_instance)
 	
-	# Place foliage
+	# Place foliage (limited for performance)
 	_place_foliage()
 	
-	print("TerrainRenderer: Terrain mesh generated")
+	print("TerrainRenderer: Terrain mesh generated with %d foliage objects" % foliage_container.get_child_count())
 
 
 func _create_terrain_mesh() -> MeshInstance3D:
@@ -86,26 +84,22 @@ func _create_terrain_mesh() -> MeshInstance3D:
 	var grid_size = world_grid.GRID_SIZE
 	var tile_size = world_grid.TILE_SIZE
 	
+	print("TerrainRenderer: Building mesh for %dx%d tiles..." % [grid_size, grid_size])
+	
 	# Generate vertices for each tile
 	for x in range(grid_size):
 		for y in range(grid_size):
 			var terrain_type = world_grid.get_terrain_at(Vector2i(x, y))
 			
-			# Skip water tiles for terrain mesh
-			if terrain_type in ["deep_sea", "coast", "river"]:
+			# Skip deep water tiles for terrain mesh
+			if terrain_type in ["deep_sea"]:
 				continue
 			
-			# Get heights at corners
-			var h00 = world_grid.get_height_at(Vector2i(x, y))
-			var h10 = world_grid.get_height_at(Vector2i(x + 1, y)) if x + 1 < grid_size else h00
-			var h01 = world_grid.get_height_at(Vector2i(x, y + 1)) if y + 1 < grid_size else h00
-			var h11 = world_grid.get_height_at(Vector2i(x + 1, y + 1)) if x + 1 < grid_size and y + 1 < grid_size else h00
-			
-			# Smooth transition with neighbors
-			h00 = _smooth_height(x, y, h00)
-			h10 = _smooth_height(x + 1, y, h10)
-			h01 = _smooth_height(x, y + 1, h01)
-			h11 = _smooth_height(x + 1, y + 1, h11)
+			# Get height at this tile
+			var h00 = _get_smooth_height(x, y)
+			var h10 = _get_smooth_height(x + 1, y)
+			var h01 = _get_smooth_height(x, y + 1)
+			var h11 = _get_smooth_height(x + 1, y + 1)
 			
 			# World positions
 			var p00 = Vector3(x * tile_size, h00, y * tile_size)
@@ -121,24 +115,35 @@ func _create_terrain_mesh() -> MeshInstance3D:
 			_add_triangle(surface_tool, p00, p11, p01, color)
 	
 	surface_tool.generate_normals()
-	mesh_instance.mesh = surface_tool.commit()
-	mesh_instance.material_override = terrain_material
 	
-	# Add collision
+	var mesh = surface_tool.commit()
+	mesh_instance.mesh = mesh
+	
+	# Create material
+	var mat = StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.85
+	mesh_instance.material_override = mat
+	
+	# Add collision for raycasting
 	mesh_instance.create_trimesh_collision()
 	
 	return mesh_instance
 
 
-func _smooth_height(x: int, y: int, base_height: float) -> float:
-	if not world_grid:
-		return base_height
-	
+func _get_smooth_height(x: int, y: int) -> float:
 	var grid_size = world_grid.GRID_SIZE
+	
+	# Clamp to valid range
+	x = clamp(x, 0, grid_size - 1)
+	y = clamp(y, 0, grid_size - 1)
+	
+	var base_height = world_grid.get_height_at(Vector2i(x, y))
+	
+	# Average with neighbors for smoother terrain
 	var total = base_height
 	var count = 1
 	
-	# Average with neighbors
 	for dx in [-1, 0, 1]:
 		for dy in [-1, 0, 1]:
 			if dx == 0 and dy == 0:
@@ -149,7 +154,7 @@ func _smooth_height(x: int, y: int, base_height: float) -> float:
 				total += world_grid.get_height_at(Vector2i(nx, ny))
 				count += 1
 	
-	return lerp(base_height, total / count, 0.3)
+	return lerp(base_height, total / count, 0.4)
 
 
 func _add_triangle(st: SurfaceTool, p1: Vector3, p2: Vector3, p3: Vector3, color: Color) -> void:
@@ -164,35 +169,35 @@ func _add_triangle(st: SurfaceTool, p1: Vector3, p2: Vector3, p3: Vector3, color
 func _get_terrain_color(terrain_type: String) -> Color:
 	match terrain_type:
 		"deep_sea":
-			return Color(0.1, 0.2, 0.4)
+			return Color(0.1, 0.2, 0.5)
 		"coast":
-			return Color(0.2, 0.4, 0.6)
+			return Color(0.2, 0.35, 0.5)
 		"beach":
-			return Color(0.9, 0.85, 0.7)
+			return Color(0.85, 0.8, 0.65)
 		"fjord_shore":
-			return Color(0.5, 0.55, 0.5)
+			return Color(0.45, 0.5, 0.45)
 		"hard_wood_forest":
-			return Color(0.2, 0.45, 0.2)
+			return Color(0.18, 0.4, 0.18)
 		"soft_wood_forest":
-			return Color(0.15, 0.35, 0.2)
+			return Color(0.12, 0.32, 0.18)
 		"mixed_forest":
-			return Color(0.2, 0.4, 0.2)
+			return Color(0.16, 0.38, 0.2)
 		"bog":
-			return Color(0.35, 0.3, 0.2)
+			return Color(0.32, 0.28, 0.2)
 		"meadow":
-			return Color(0.4, 0.6, 0.3)
+			return Color(0.45, 0.6, 0.3)
 		"farmland":
-			return Color(0.5, 0.4, 0.25)
+			return Color(0.5, 0.42, 0.28)
 		"hills":
-			return Color(0.55, 0.5, 0.4)
+			return Color(0.52, 0.48, 0.4)
 		"mountain":
-			return Color(0.6, 0.6, 0.6)
+			return Color(0.55, 0.55, 0.55)
 		"river":
-			return Color(0.3, 0.5, 0.7)
+			return Color(0.25, 0.45, 0.6)
 		"river_bank":
-			return Color(0.45, 0.5, 0.35)
+			return Color(0.4, 0.48, 0.35)
 		"clearing":
-			return Color(0.5, 0.6, 0.35)
+			return Color(0.5, 0.58, 0.38)
 		_:
 			return Color(0.5, 0.5, 0.5)
 
@@ -208,30 +213,36 @@ func _create_water_mesh() -> MeshInstance3D:
 	# Create a simple plane for water
 	var plane_mesh = PlaneMesh.new()
 	plane_mesh.size = Vector2(world_size, world_size)
-	plane_mesh.subdivide_width = 4
-	plane_mesh.subdivide_depth = 4
+	plane_mesh.subdivide_width = 8
+	plane_mesh.subdivide_depth = 8
 	
 	mesh_instance.mesh = plane_mesh
-	mesh_instance.position = Vector3(world_size / 2, WATER_LEVEL, world_size / 2)
+	mesh_instance.position = Vector3(world_size / 2, WATER_LEVEL - 0.5, world_size / 2)
 	
 	# Water material
 	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.15, 0.35, 0.5, 0.85)
+	mat.albedo_color = Color(0.15, 0.35, 0.55, 0.85)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.roughness = 0.05
-	mat.metallic = 0.2
+	mat.roughness = 0.02
+	mat.metallic = 0.3
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mesh_instance.material_override = mat
 	
 	return mesh_instance
 
 
 func _place_foliage() -> void:
-	# Place placeholder objects for trees based on terrain type
+	# Place placeholder objects for trees (limited for performance)
 	var grid_size = world_grid.GRID_SIZE
 	var tile_size = world_grid.TILE_SIZE
+	var placed = 0
+	var max_foliage = 2000  # Limit for performance
 	
 	for x in range(grid_size):
 		for y in range(grid_size):
+			if placed >= max_foliage:
+				break
+			
 			var terrain_type = world_grid.get_terrain_at(Vector2i(x, y))
 			var terrain_data = GameData.get_terrain(terrain_type)
 			
@@ -242,20 +253,21 @@ func _place_foliage() -> void:
 				continue
 			
 			# Random chance to place foliage
-			if randf() > density:
+			if randf() > density * 0.5:  # Reduce density for performance
 				continue
 			
-			# Place a simple placeholder (box or sphere)
+			# Place a simple placeholder
 			var foliage_type = foliage_list[randi() % foliage_list.size()]
 			var pos = Vector3(
-				(x + randf()) * tile_size,
+				(x + 0.5) * tile_size,
 				world_grid.get_height_at(Vector2i(x, y)),
-				(y + randf()) * tile_size
+				(y + 0.5) * tile_size
 			)
 			
 			var foliage_obj = _create_placeholder_foliage(foliage_type, pos)
 			if foliage_obj:
 				foliage_container.add_child(foliage_obj)
+				placed += 1
 
 
 func _create_placeholder_foliage(foliage_type: String, pos: Vector3) -> Node3D:
@@ -263,50 +275,45 @@ func _create_placeholder_foliage(foliage_type: String, pos: Vector3) -> Node3D:
 	mesh_instance.position = pos
 	
 	var mat = StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	
 	match foliage_type:
 		"oak_tree", "ash_tree", "birch_tree":
-			# Deciduous tree - sphere on cylinder
+			# Deciduous tree
 			var capsule = CapsuleMesh.new()
-			capsule.radius = 2.0
-			capsule.height = 8.0
+			capsule.radius = 2.5
+			capsule.height = 10.0
 			mesh_instance.mesh = capsule
-			mesh_instance.position.y += 4.0
-			mat.albedo_color = Color(0.2, 0.5, 0.2)
-		"pine_tree", "spruce_tree":
-			# Conifer - cone
-			var cylinder = CylinderMesh.new()
-			cylinder.top_radius = 0.2
-			cylinder.bottom_radius = 3.0
-			cylinder.height = 10.0
-			mesh_instance.mesh = cylinder
 			mesh_instance.position.y += 5.0
-			mat.albedo_color = Color(0.15, 0.4, 0.2)
-		"rocks", "boulders":
-			# Rock - irregular box
-			var box = BoxMesh.new()
-			box.size = Vector3(1.5 + randf() * 2, 1.0 + randf(), 1.5 + randf() * 2)
-			mesh_instance.mesh = box
-			mesh_instance.position.y += 0.5
-			mat.albedo_color = Color(0.5, 0.5, 0.5)
-		"reeds", "grass_tufts":
-			# Small vegetation - thin cylinder
-			var cylinder = CylinderMesh.new()
-			cylinder.top_radius = 0.1
-			cylinder.bottom_radius = 0.2
-			cylinder.height = 1.0
-			mesh_instance.mesh = cylinder
-			mesh_instance.position.y += 0.5
-			mat.albedo_color = Color(0.4, 0.5, 0.3)
-		"dead_tree":
-			# Dead tree - thin cylinder
+			mat.albedo_color = Color(0.2, 0.45, 0.2)
+		"pine_tree", "spruce_tree":
+			# Conifer
 			var cylinder = CylinderMesh.new()
 			cylinder.top_radius = 0.3
-			cylinder.bottom_radius = 0.5
-			cylinder.height = 5.0
+			cylinder.bottom_radius = 3.5
+			cylinder.height = 12.0
 			mesh_instance.mesh = cylinder
-			mesh_instance.position.y += 2.5
-			mat.albedo_color = Color(0.4, 0.35, 0.3)
+			mesh_instance.position.y += 6.0
+			mat.albedo_color = Color(0.12, 0.35, 0.18)
+		"rocks", "boulders":
+			# Rock
+			var box = BoxMesh.new()
+			box.size = Vector3(2.0 + randf() * 2, 1.5 + randf(), 2.0 + randf() * 2)
+			mesh_instance.mesh = box
+			mesh_instance.position.y += 0.75
+			mat.albedo_color = Color(0.5, 0.48, 0.45)
+		"reeds", "grass_tufts", "flowers":
+			# Small vegetation - skip for now
+			return null
+		"dead_tree", "stumps":
+			# Dead tree
+			var cylinder = CylinderMesh.new()
+			cylinder.top_radius = 0.4
+			cylinder.bottom_radius = 0.6
+			cylinder.height = 4.0
+			mesh_instance.mesh = cylinder
+			mesh_instance.position.y += 2.0
+			mat.albedo_color = Color(0.4, 0.35, 0.28)
 		_:
 			return null
 	

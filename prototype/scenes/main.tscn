@@ -45,7 +45,7 @@ script = ExtResource("1_world")
 
 [node name="TerrainRenderer" type="Node3D" parent="."]
 script = ExtResource("2_terrain")
-world_grid = NodePath("../WorldGrid")
+world_grid_path = NodePath("../WorldGrid")
 
 [node name="CameraController" type="Node3D" parent="."]
 script = ExtResource("3_camera")
