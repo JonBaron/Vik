@@ -1,0 +1,65 @@
+---
+description: TypeScript kodekonvensjoner for spillmotoren
+globs: "**/*.ts"
+alwaysApply: false
+---
+
+# TypeScript Konvensjoner
+
+## Språk
+
+All kode, kommentarer, og dokumentasjon i kode skal være på **engelsk**.
+
+## Typer fra GameData
+
+Generer TypeScript interfaces fra JSON-skjemaer:
+
+```typescript
+// ✅ GOOD - Engelsk interface som matcher JSON
+interface Ship {
+  id: string;
+  name: string;
+  name_en: string;
+  tier: number;
+  role: ShipRole;
+  requirements: ResourceRequirements;
+}
+
+interface ResourceRequirements {
+  soft_wood_planks?: number;
+  hard_wood_planks?: number;
+  soft_wood_roots?: number;
+  hard_wood_roots?: number;
+  iron_nails?: number;
+  rope?: number;
+  sail?: number;
+  oars?: number;
+}
+```
+
+## Resource IDs
+
+Bruk enums eller string literals for ressurs-IDer:
+
+```typescript
+type ResourceId = 
+  | 'soft_wood_planks'
+  | 'hard_wood_planks'
+  | 'soft_wood_roots'
+  | 'hard_wood_roots'
+  | 'iron_nails'
+  | 'rope'
+  | 'sail'
+  | 'oars';
+```
+
+## Tick-basert logikk
+
+```typescript
+// ✅ GOOD - Clear tick-based functions
+function processVillageTick(village: Village, currentTick: number): void {
+  calculateProduction(village);
+  processExpeditions(village, currentTick);
+  updatePopulation(village);
+}
+```

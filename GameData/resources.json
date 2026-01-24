@@ -1,0 +1,179 @@
+{
+  "$schema": "./schemas/resources.schema.json",
+  "description": "Resources focused on building Skuldelev 3 (coastal trader)",
+  
+  "raw_materials": [
+    {
+      "id": "hard_wood_log",
+      "name": "Eiketømmer",
+      "name_en": "Oak Log",
+      "category": "wood",
+      "source": "forest",
+      "gather_method": "logging",
+      "description": "Tømmer fra eik. Må tørkes før bruk. Grunnlag for planker til skip."
+    },
+    {
+      "id": "hard_wood_roots",
+      "name": "Eikekroker",
+      "name_en": "Oak Knees/Roots",
+      "category": "wood",
+      "source": "forest",
+      "gather_method": "foraging",
+      "description": "Naturlig buede trestykker fra røtter eller grener. Brukes til spant og knær i skipskonstruksjon. Må finnes, kan ikke lages."
+    },
+    {
+      "id": "bog_iron",
+      "name": "Myrmalm",
+      "name_en": "Bog Iron Ore",
+      "category": "metal",
+      "source": "bog_iron_pit",
+      "gather_method": "extraction",
+      "description": "Jernoksid hentet fra myrer. Må smeltes i blesterovn for å bli brukbart jern."
+    },
+    {
+      "id": "wool_raw",
+      "name": "Rå ull",
+      "name_en": "Raw Wool",
+      "category": "textile",
+      "source": "sheep",
+      "gather_method": "shearing",
+      "seasonal": "summer",
+      "description": "Ubehandlet ull fra sau. Må vaskes, kardes og spinnes før veving."
+    },
+    {
+      "id": "flax",
+      "name": "Lin",
+      "name_en": "Flax",
+      "category": "textile",
+      "source": "farming",
+      "gather_method": "harvesting",
+      "description": "Linplante for produksjon av tau og stoff."
+    },
+    {
+      "id": "soft_wood_log",
+      "name": "Furutømmer",
+      "name_en": "Pine Log",
+      "category": "wood",
+      "source": "forest",
+      "gather_method": "logging",
+      "description": "Tømmer fra furu eller gran. Brukes til tjæreproduksjon og generell konstruksjon."
+    }
+  ],
+
+  "refined_materials": [
+    {
+      "id": "iron",
+      "name": "Jern",
+      "name_en": "Iron",
+      "category": "metal",
+      "produced_from": "bog_iron",
+      "produced_in": "furnace",
+      "ratio": "1 bog_iron → 1 iron",
+      "description": "Smeltet jern fra myrmalm. Klart for smiing til nagler og verktøy."
+    },
+    {
+      "id": "hard_wood_planks",
+      "name": "Eikplanker",
+      "name_en": "Oak Planks",
+      "category": "wood",
+      "produced_from": "hard_wood_log",
+      "produced_in": "sawpit",
+      "ratio": "1 hard_wood_log → 4 hard_wood_planks",
+      "description": "Planker kløyvd fra eiketømmer. Hovedmateriale i skipsskrog."
+    },
+    {
+      "id": "wool_yarn",
+      "name": "Ullgarn",
+      "name_en": "Wool Yarn",
+      "category": "textile",
+      "produced_from": "wool_raw",
+      "produced_in": "spinning_hut",
+      "ratio": "1 wool_raw → 1 wool_yarn",
+      "description": "Spunnet ull. Svært tidkrevende å produsere."
+    },
+    {
+      "id": "woven_cloth",
+      "name": "Vevd stoff",
+      "name_en": "Woven Cloth",
+      "category": "textile",
+      "produced_from": "wool_yarn",
+      "produced_in": "weaving_hut",
+      "ratio": "2 wool_yarn → 1 woven_cloth",
+      "description": "Vevd ullstoff. Brukes til klær og seil."
+    },
+    {
+      "id": "tar",
+      "name": "Tjære",
+      "name_en": "Tar",
+      "category": "chemical",
+      "produced_from": "soft_wood_log",
+      "produced_in": "tar_kiln",
+      "ratio": "10 soft_wood_log → 1 tar",
+      "description": "Tjære for impregnering av skip og tau. Lages ved å brenne furu uten luft."
+    },
+    {
+      "id": "rope",
+      "name": "Tau",
+      "name_en": "Rope",
+      "category": "textile",
+      "produced_from": "flax",
+      "produced_in": "ropewalk",
+      "ratio": "2 flax → 1 rope",
+      "description": "Tau for rigging og fortøyning."
+    }
+  ],
+
+  "components": [
+    {
+      "id": "iron_nails",
+      "name": "Jernnagler",
+      "name_en": "Iron Rivets",
+      "category": "ship_parts",
+      "produced_from": "iron",
+      "produced_in": "smithy",
+      "ratio": "1 iron → 100 iron_nails",
+      "description": "Smidde jernnagler for klinkbygging. Skuldelev 3 krever 1500 nagler."
+    },
+    {
+      "id": "oars",
+      "name": "Årer",
+      "name_en": "Oars",
+      "category": "ship_parts",
+      "produced_from": "hard_wood_log",
+      "produced_in": "carpentry",
+      "ratio": "1 hard_wood_log → 2 oars",
+      "description": "Årer for robåter og skip. Lages av ask eller eik."
+    },
+    {
+      "id": "sail",
+      "name": "Seil",
+      "name_en": "Sail",
+      "category": "ship_parts",
+      "produced_from": "woven_cloth",
+      "produced_in": "sailmaker",
+      "ratio": "40 woven_cloth → 1 sail",
+      "description": "Ullseil (45 m² for Skuldelev 3). Ekstremt arbeidskrevende."
+    }
+  ],
+
+  "skuldelev_3_requirements": {
+    "description": "Total resources needed to build Skuldelev 3",
+    "direct_requirements": {
+      "hard_wood_planks": 56,
+      "hard_wood_roots": 14,
+      "oars": 5,
+      "sail": 1,
+      "rope": 12,
+      "iron_nails": 1500,
+      "tar": 10
+    },
+    "calculated_raw_materials": {
+      "hard_wood_log": "56/4 + 5/2 = 14 + 3 = 17 logs (for planks and oars)",
+      "hard_wood_roots": "14 (must be foraged)",
+      "bog_iron": "1500/100 = 15 bog_iron",
+      "wool_raw": "1 sail × 40 cloth × 2 yarn = 80 wool_raw",
+      "flax": "12 rope × 2 = 24 flax",
+      "soft_wood_log": "10 tar × 10 = 100 soft_wood_log"
+    }
+  }
+}

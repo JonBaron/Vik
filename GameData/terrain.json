@@ -1,0 +1,200 @@
+{
+  "$schema": "./schemas/terrain.schema.json",
+  "description": "Terrain types and their available resources",
+
+  "terrain_types": [
+    {
+      "id": "deep_sea",
+      "name": "Åpent hav",
+      "name_en": "Deep Sea",
+      "category": "water",
+      "traversable": false,
+      "buildable": false,
+      "resources": ["fish"],
+      "description": "Dypt hav. Kan ikke bygges på, men gir tilgang til fiske med båt."
+    },
+    {
+      "id": "coast",
+      "name": "Kystfarvann",
+      "name_en": "Coastal Waters",
+      "category": "water",
+      "traversable": false,
+      "buildable": false,
+      "resources": ["fish"],
+      "description": "Grunt kystvann. Fiske uten båt mulig."
+    },
+    {
+      "id": "beach",
+      "name": "Strand",
+      "name_en": "Beach",
+      "category": "shore",
+      "traversable": true,
+      "buildable": true,
+      "resources": [],
+      "allowed_buildings": ["shipyard", "fishing_hut", "dock"],
+      "description": "Sandstrand ved vannet. Perfekt for skipsbygging og landing."
+    },
+    {
+      "id": "fjord_shore",
+      "name": "Fjordbredd",
+      "name_en": "Fjord Shore",
+      "category": "shore",
+      "traversable": true,
+      "buildable": true,
+      "resources": [],
+      "allowed_buildings": ["shipyard", "fishing_hut", "dock", "boathouse"],
+      "description": "Bratt fjordside med dypt vann nær land. Ideelt for skip."
+    },
+    {
+      "id": "hard_wood_forest",
+      "name": "Eikeskog",
+      "name_en": "Oak Forest",
+      "category": "forest",
+      "traversable": true,
+      "buildable": true,
+      "resources": ["hard_wood_log", "hard_wood_roots"],
+      "allowed_buildings": ["forest_camp", "foraging_ground", "charcoal_kiln"],
+      "description": "Tett skog med eik og ask. Gir eiketømmer og naturlige kroker til spant."
+    },
+    {
+      "id": "soft_wood_forest",
+      "name": "Barskog",
+      "name_en": "Pine Forest",
+      "category": "forest",
+      "traversable": true,
+      "buildable": true,
+      "resources": ["soft_wood_log"],
+      "allowed_buildings": ["forest_camp", "tar_kiln", "charcoal_kiln"],
+      "description": "Skog med furu og gran. Gir tømmer til brensel, tjære og generell konstruksjon."
+    },
+    {
+      "id": "mixed_forest",
+      "name": "Blandingsskog",
+      "name_en": "Mixed Forest",
+      "category": "forest",
+      "traversable": true,
+      "buildable": true,
+      "resources": ["soft_wood_log", "hard_wood_log"],
+      "allowed_buildings": ["forest_camp", "foraging_ground", "tar_kiln", "charcoal_kiln"],
+      "description": "Skog med både bartre og løvtre."
+    },
+    {
+      "id": "bog",
+      "name": "Myr",
+      "name_en": "Bog",
+      "category": "wetland",
+      "traversable": true,
+      "buildable": true,
+      "resources": ["bog_iron"],
+      "allowed_buildings": ["bog_iron_pit"],
+      "description": "Våtmark med myrmalm. Eneste kilde til jernproduksjon."
+    },
+    {
+      "id": "meadow",
+      "name": "Eng",
+      "name_en": "Meadow",
+      "category": "open",
+      "traversable": true,
+      "buildable": true,
+      "resources": ["flax", "wool_raw"],
+      "allowed_buildings": ["sheep_pasture", "flax_field", "longhouse", "village"],
+      "description": "Åpen eng. Perfekt for beite og dyrking av lin."
+    },
+    {
+      "id": "farmland",
+      "name": "Åkerland",
+      "name_en": "Farmland",
+      "category": "open",
+      "traversable": true,
+      "buildable": true,
+      "resources": ["grain", "flax"],
+      "allowed_buildings": ["farm", "flax_field", "grain_field", "barn"],
+      "description": "Fruktbar jord egnet for jordbruk."
+    },
+    {
+      "id": "hills",
+      "name": "Åser",
+      "name_en": "Hills",
+      "category": "elevated",
+      "traversable": true,
+      "buildable": true,
+      "resources": ["stone"],
+      "allowed_buildings": ["quarry", "lookout"],
+      "description": "Lave åser med steinforekomster."
+    },
+    {
+      "id": "mountain",
+      "name": "Fjell",
+      "name_en": "Mountain",
+      "category": "elevated",
+      "traversable": false,
+      "buildable": false,
+      "resources": ["stone", "ore"],
+      "description": "Bratt fjell. Kan ikke bygges på eller krysses."
+    },
+    {
+      "id": "river",
+      "name": "Elv",
+      "name_en": "River",
+      "category": "water",
+      "traversable": false,
+      "buildable": false,
+      "resources": ["fish"],
+      "description": "Ferskvannselv med fisk."
+    },
+    {
+      "id": "river_bank",
+      "name": "Elvebredd",
+      "name_en": "River Bank",
+      "category": "shore",
+      "traversable": true,
+      "buildable": true,
+      "resources": [],
+      "allowed_buildings": ["fishing_hut", "mill", "dock"],
+      "description": "Land langs elven. Tilgang til ferskvann og fiske."
+    },
+    {
+      "id": "clearing",
+      "name": "Lysning",
+      "name_en": "Clearing",
+      "category": "open",
+      "traversable": true,
+      "buildable": true,
+      "resources": [],
+      "allowed_buildings": ["all_village_buildings"],
+      "description": "Åpen plass i skogen. Kan bygge de fleste bygninger."
+    }
+  ],
+
+  "resource_terrain_mapping": {
+    "description": "Which terrain types provide which resources",
+    "hard_wood_log": ["hard_wood_forest", "mixed_forest"],
+    "hard_wood_roots": ["hard_wood_forest"],
+    "soft_wood_log": ["soft_wood_forest", "mixed_forest"],
+    "bog_iron": ["bog"],
+    "fish": ["deep_sea", "coast", "river"],
+    "wool_raw": ["meadow"],
+    "flax": ["meadow", "farmland"],
+    "stone": ["hills", "mountain"],
+    "grain": ["farmland"]
+  },
+
+  "building_terrain_requirements": {
+    "description": "Which buildings can be built on which terrain",
+    "forest_camp": ["hard_wood_forest", "soft_wood_forest", "mixed_forest"],
+    "foraging_ground": ["hard_wood_forest", "mixed_forest"],
+    "bog_iron_pit": ["bog"],
+    "shipyard": ["beach", "fjord_shore"],
+    "sheep_pasture": ["meadow"],
+    "flax_field": ["meadow", "farmland"],
+    "tar_kiln": ["soft_wood_forest", "mixed_forest"],
+    "furnace": ["clearing", "meadow", "hills"],
+    "smithy": ["clearing", "meadow"],
+    "sawpit": ["clearing", "hard_wood_forest", "mixed_forest"],
+    "spinning_hut": ["clearing", "meadow"],
+    "weaving_hut": ["clearing", "meadow"],
+    "sailmaker": ["clearing", "beach"],
+    "ropewalk": ["clearing", "meadow", "beach"],
+    "carpentry": ["clearing", "hard_wood_forest"]
+  }
+}

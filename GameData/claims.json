@@ -1,0 +1,71 @@
+{
+  "$schema": "./schemas/claims.schema.json",
+  "claims": [
+    {
+      "id": "king_claim",
+      "name": "Konge",
+      "name_en": "King",
+      "type": "temporary_role",
+      "description": "En valgt koordinatorrolle for stor ekspedisjon. Gir ikke direkte ressurser, men låser opp expedition-templates og koordineringsmekanikk.",
+      "requirements": {
+        "min_population": 100,
+        "min_ships": 3,
+        "min_successful_expeditions": 5,
+        "min_reputation": 500
+      },
+      "benefits": {
+        "unlocks_expeditions": ["epic_fleet_expedition", "colonization_expedition"],
+        "coordination_bonus": 1.2,
+        "reputation_multiplier": 1.5
+      },
+      "duration_rules": {
+        "type": "event_based",
+        "ends_on": "expedition_complete_or_failed",
+        "max_duration_ticks": 52
+      }
+    },
+    {
+      "id": "jarl_claim",
+      "name": "Jarl",
+      "name_en": "Jarl",
+      "type": "permanent_title",
+      "description": "Regional leder med kontroll over et område. Kan kreve skatt og organisere leidang.",
+      "requirements": {
+        "min_population": 50,
+        "min_ships": 2,
+        "territory_control": true
+      },
+      "benefits": {
+        "tax_collection": 0.05,
+        "leidang_access": true,
+        "trade_bonus": 1.1
+      },
+      "duration_rules": {
+        "type": "permanent",
+        "can_be_challenged": true
+      }
+    },
+    {
+      "id": "merchant_guild",
+      "name": "Handelslaug",
+      "name_en": "Merchant Guild",
+      "type": "organization",
+      "description": "Medlemskap i handelsnettverk gir tilgang til fjerne markeder.",
+      "requirements": {
+        "min_trade_volume": 100,
+        "min_ships": 1,
+        "seaworthiness_required": "open_sea"
+      },
+      "benefits": {
+        "market_access": ["birka", "hedeby", "kaupang", "dublin"],
+        "price_bonus": 1.1,
+        "trade_route_info": true
+      },
+      "duration_rules": {
+        "type": "membership",
+        "annual_fee": 10,
+        "fee_resource": "silver"
+      }
+    }
+  ]
+}
