@@ -31,7 +31,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 
 [node name="MainPanel" type="PanelContainer" parent="CenterContainer"]
-custom_minimum_size = Vector2(900, 700)
+custom_minimum_size = Vector2(1024, 682)
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
@@ -94,7 +94,7 @@ theme_override_font_sizes/font_size = 24
 text = "+"
 
 [node name="PreviewContainer" type="PanelContainer" parent="CenterContainer/MainPanel/VBoxContainer"]
-custom_minimum_size = Vector2(0, 280)
+custom_minimum_size = Vector2(0, 320)
 layout_mode = 2
 size_flags_vertical = 3
 
@@ -104,7 +104,7 @@ stretch = true
 
 [node name="SubViewport" type="SubViewport" parent="CenterContainer/MainPanel/VBoxContainer/PreviewContainer/SubViewportContainer"]
 handle_input_locally = false
-size = Vector2i(800, 280)
+size = Vector2i(944, 320)
 render_target_update_mode = 4
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="CenterContainer/MainPanel/VBoxContainer/PreviewContainer/SubViewportContainer/SubViewport"]
