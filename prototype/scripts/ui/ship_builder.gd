@@ -175,8 +175,8 @@ func _update_display() -> void:
 			stats.length, stats.beam, stats.crew, sea_text, era
 		]
 	
-	# Update resource requirements
-	_update_resource_display()
+	# Update resource requirements - temporarily disabled to debug blue rectangle
+	#_update_resource_display()
 	
 	# Update button states
 	if decrease_btn:
