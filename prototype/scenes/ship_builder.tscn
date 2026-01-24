@@ -1,8 +1,6 @@
-[gd_scene load_steps=3 format=3 uid="uid://c6ship_builder"]
+[gd_scene load_steps=2 format=3 uid="uid://c6ship_builder"]
 
 [ext_resource type="Script" path="res://scripts/ui/ship_builder.gd" id="1_shipbuilder"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_1"]
 
 [node name="ShipBuilder" type="Control"]
 layout_mode = 3
@@ -82,16 +80,17 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 20
 text = "+"
 
-[node name="PreviewContainer" type="PanelContainer" parent="CenterContainer/MainPanel"]
+[node name="PreviewContainer" type="Control" parent="CenterContainer/MainPanel"]
 layout_mode = 0
 offset_left = 40.0
 offset_top = 70.0
 offset_right = 984.0
-offset_bottom = 420.0
-theme_override_styles/panel = SubResource("StyleBoxEmpty_1")
+offset_bottom = 270.0
 
 [node name="SubViewportContainer" type="SubViewportContainer" parent="CenterContainer/MainPanel/PreviewContainer"]
-layout_mode = 2
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
 stretch = true
 
 [node name="SubViewport" type="SubViewport" parent="CenterContainer/MainPanel/PreviewContainer/SubViewportContainer"]
@@ -129,19 +128,15 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "Lengde: 8.0m | Bredde: 1.6m | Mannskap: 2"
 
-[node name="ResourcePanel" type="PanelContainer" parent="CenterContainer/MainPanel"]
+[node name="ResourceList" type="VBoxContainer" parent="CenterContainer/MainPanel"]
 layout_mode = 0
 offset_left = 520.0
-offset_top = 430.0
+offset_top = 280.0
 offset_right = 980.0
-offset_bottom = 580.0
-theme_override_styles/panel = SubResource("StyleBoxEmpty_1")
-
-[node name="ResourceList" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcePanel"]
-layout_mode = 2
+offset_bottom = 420.0
 theme_override_constants/separation = 3
 
-[node name="ResourceTitle" type="Label" parent="CenterContainer/MainPanel/ResourcePanel/ResourceList"]
+[node name="ResourceTitle" type="Label" parent="CenterContainer/MainPanel/ResourceList"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "RESSURSER KREVES:"
