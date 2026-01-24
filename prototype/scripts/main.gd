@@ -335,8 +335,8 @@ func open_ship_builder() -> void:
 	ship_builder_instance = ship_builder_scene.instantiate()
 	ship_builder_instance.ship_built.connect(_on_ship_built)
 	
-	# Connect close button (new path with modal layout)
-	var close_btn = ship_builder_instance.get_node_or_null("CenterContainer/MainPanel/VBoxContainer/Header/CloseButton")
+	# Connect close button (absolute positioning layout)
+	var close_btn = ship_builder_instance.get_node_or_null("CenterContainer/MainPanel/CloseButton")
 	if close_btn:
 		close_btn.pressed.connect(close_ship_builder)
 	

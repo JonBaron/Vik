@@ -3,18 +3,18 @@ extends Control
 
 signal ship_built(ship_data: Dictionary)
 
-# UI References - updated for modal layout
-@onready var main_panel: PanelContainer = $CenterContainer/MainPanel
-@onready var rib_count_label: Label = $CenterContainer/MainPanel/VBoxContainer/RibSelector/RibCount
-@onready var decrease_btn: Button = $CenterContainer/MainPanel/VBoxContainer/RibSelector/DecreaseBtn
-@onready var increase_btn: Button = $CenterContainer/MainPanel/VBoxContainer/RibSelector/IncreaseBtn
-@onready var ship_name_label: Label = $CenterContainer/MainPanel/VBoxContainer/ShipInfo/ShipName
-@onready var ship_stats_label: Label = $CenterContainer/MainPanel/VBoxContainer/ShipInfo/ShipStats
-@onready var resource_list: VBoxContainer = $CenterContainer/MainPanel/VBoxContainer/ResourcePanel/ResourceList
-@onready var build_btn: Button = $CenterContainer/MainPanel/VBoxContainer/BuildButton
-@onready var ship_preview: SubViewport = $CenterContainer/MainPanel/VBoxContainer/PreviewContainer/SubViewportContainer/SubViewport
-@onready var ship_mesh_container: Node3D = $CenterContainer/MainPanel/VBoxContainer/PreviewContainer/SubViewportContainer/SubViewport/ShipPreview
-@onready var close_btn: Button = $CenterContainer/MainPanel/VBoxContainer/Header/CloseButton
+# UI References - absolute positioning layout
+@onready var main_panel: Control = $CenterContainer/MainPanel
+@onready var rib_count_label: Label = $CenterContainer/MainPanel/RibSelector/RibCount
+@onready var decrease_btn: Button = $CenterContainer/MainPanel/RibSelector/DecreaseBtn
+@onready var increase_btn: Button = $CenterContainer/MainPanel/RibSelector/IncreaseBtn
+@onready var ship_name_label: Label = $CenterContainer/MainPanel/ShipInfo/ShipName
+@onready var ship_stats_label: Label = $CenterContainer/MainPanel/ShipInfo/ShipStats
+@onready var resource_list: VBoxContainer = $CenterContainer/MainPanel/ResourcePanel/ResourceList
+@onready var build_btn: Button = $CenterContainer/MainPanel/BuildButton
+@onready var ship_preview: SubViewport = $CenterContainer/MainPanel/PreviewContainer/SubViewportContainer/SubViewport
+@onready var ship_mesh_container: Node3D = $CenterContainer/MainPanel/PreviewContainer/SubViewportContainer/SubViewport/ShipPreview
+@onready var close_btn: Button = $CenterContainer/MainPanel/CloseButton
 
 # Ship parameters
 var current_ribs: int = 5
