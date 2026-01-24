@@ -3,16 +3,18 @@ extends Control
 
 signal ship_built(ship_data: Dictionary)
 
-# UI References
-@onready var rib_count_label: Label = $VBoxContainer/RibSelector/RibCount
-@onready var decrease_btn: Button = $VBoxContainer/RibSelector/DecreaseBtn
-@onready var increase_btn: Button = $VBoxContainer/RibSelector/IncreaseBtn
-@onready var ship_name_label: Label = $VBoxContainer/ShipInfo/ShipName
-@onready var ship_stats_label: Label = $VBoxContainer/ShipInfo/ShipStats
-@onready var resource_list: VBoxContainer = $VBoxContainer/ResourcePanel/ResourceList
-@onready var build_btn: Button = $VBoxContainer/BuildButton
-@onready var ship_preview: SubViewport = $VBoxContainer/PreviewContainer/SubViewportContainer/SubViewport
-@onready var ship_mesh_container: Node3D = $VBoxContainer/PreviewContainer/SubViewportContainer/SubViewport/ShipPreview
+# UI References - updated for modal layout
+@onready var main_panel: PanelContainer = $CenterContainer/MainPanel
+@onready var rib_count_label: Label = $CenterContainer/MainPanel/VBoxContainer/RibSelector/RibCount
+@onready var decrease_btn: Button = $CenterContainer/MainPanel/VBoxContainer/RibSelector/DecreaseBtn
+@onready var increase_btn: Button = $CenterContainer/MainPanel/VBoxContainer/RibSelector/IncreaseBtn
+@onready var ship_name_label: Label = $CenterContainer/MainPanel/VBoxContainer/ShipInfo/ShipName
+@onready var ship_stats_label: Label = $CenterContainer/MainPanel/VBoxContainer/ShipInfo/ShipStats
+@onready var resource_list: VBoxContainer = $CenterContainer/MainPanel/VBoxContainer/ResourcePanel/ResourceList
+@onready var build_btn: Button = $CenterContainer/MainPanel/VBoxContainer/BuildButton
+@onready var ship_preview: SubViewport = $CenterContainer/MainPanel/VBoxContainer/PreviewContainer/SubViewportContainer/SubViewport
+@onready var ship_mesh_container: Node3D = $CenterContainer/MainPanel/VBoxContainer/PreviewContainer/SubViewportContainer/SubViewport/ShipPreview
+@onready var close_btn: Button = $CenterContainer/MainPanel/VBoxContainer/Header/CloseButton
 
 # Ship parameters
 var current_ribs: int = 5
@@ -41,7 +43,7 @@ func _ready() -> void:
 
 func _load_background() -> void:
 	# Load background image dynamically using runtime image loading
-	var bg_node = $Background as TextureRect
+	var bg_node = $CenterContainer/MainPanel/Background as TextureRect
 	if bg_node:
 		var texture = _load_image_texture("res://assets/ui/shipbuilder_bg.jpg")
 		if texture:

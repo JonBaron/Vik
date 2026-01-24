@@ -335,10 +335,15 @@ func open_ship_builder() -> void:
 	ship_builder_instance = ship_builder_scene.instantiate()
 	ship_builder_instance.ship_built.connect(_on_ship_built)
 	
-	# Connect close button
-	var close_btn = ship_builder_instance.get_node_or_null("VBoxContainer/CloseButton")
+	# Connect close button (new path with modal layout)
+	var close_btn = ship_builder_instance.get_node_or_null("CenterContainer/MainPanel/VBoxContainer/Header/CloseButton")
 	if close_btn:
 		close_btn.pressed.connect(close_ship_builder)
+	
+	# Also allow clicking modal overlay to close
+	var overlay = ship_builder_instance.get_node_or_null("ModalOverlay")
+	if overlay:
+		overlay.gui_input.connect(_on_modal_overlay_input)
 	
 	$UI.add_child(ship_builder_instance)
 	print("Ship builder opened")
@@ -349,6 +354,11 @@ func close_ship_builder() -> void:
 		ship_builder_instance.queue_free()
 		ship_builder_instance = null
 		print("Ship builder closed")
+
+
+func _on_modal_overlay_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		close_ship_builder()
 
 
 func _on_ship_built(ship_data: Dictionary) -> void:
