@@ -32,10 +32,27 @@ var ship_categories: Array = []
 
 
 func _ready() -> void:
+	_load_background()
 	_load_builder_data()
 	_connect_signals()
 	_update_display()
 	_generate_ship_mesh()
+
+
+func _load_background() -> void:
+	# Load background image dynamically
+	var bg_node = $Background as TextureRect
+	if bg_node:
+		var texture = load("res://assets/ui/shipbuilder_bg.png")
+		if texture:
+			bg_node.texture = texture
+		else:
+			# Fallback to solid color if image not found
+			print("ShipBuilder: Background image not found, using fallback")
+			var color_rect = ColorRect.new()
+			color_rect.color = Color(0.1, 0.12, 0.15, 1.0)
+			color_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+			bg_node.add_child(color_rect)
 
 
 func _process(delta: float) -> void:
