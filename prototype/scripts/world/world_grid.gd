@@ -6,8 +6,8 @@ extends Node
 signal terrain_generated()
 signal building_added(position: Vector2i, building_id: String)
 
-const GRID_SIZE: int = 50
-const TILE_SIZE: float = 26.0  # meters - each tile is 26x26m, total map 1300x1300m
+const GRID_SIZE: int = 32
+const TILE_SIZE: float = 100.0  # meters - each tile is 100x100m, total map 3200x3200m (3.2km x 3.2km)
 
 # 2D array of terrain type IDs
 var terrain: Array[Array] = []

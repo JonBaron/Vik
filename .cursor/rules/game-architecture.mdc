@@ -6,7 +6,9 @@ alwaysApply: true
 # Spillbrett vs Landskap
 
 ## Spillbrettet (Logisk Grid)
-- **50×50 tiles** - hver tile er 26×26 meter
+- **32×32 tiles** - hver tile er 100×100 meter (1 hektar)
+- Totalt kart: 3.2km × 3.2km
+- Referanse: Flybilde av 100×100m granskog
 - Hver tile har:
   - **Terrengtype** (skog, fjell, eng, kyst, etc.)
   - **Ressurs** (valgfritt - tømmer, stein, etc.)
