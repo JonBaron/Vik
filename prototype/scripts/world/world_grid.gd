@@ -55,6 +55,7 @@ func generate_world(seed_value: int = 0) -> void:
 	_place_starting_area()
 	_validate_map()
 	_calculate_heightmap()
+	_smooth_heightmap()  # Remove sharp artifacts
 	
 	terrain_generated.emit()
 	print("WorldGrid: Generated world with seed %d" % world_seed)
@@ -377,6 +378,72 @@ func _calculate_heightmap() -> void:
 			# Use elevation noise for variation within range
 			var t = (elevation_noise.get_noise_2d(x * 2, y * 2) + 1.0) / 2.0
 			heightmap[x][y] = lerp(height_range.x, height_range.y, t)
+
+
+func _smooth_heightmap() -> void:
+	# Smooth out sharp height transitions to avoid unnatural artifacts
+	# Run multiple passes for better smoothing
+	var iterations = 2
+	
+	for _pass in range(iterations):
+		# Create a copy to read from while writing to original
+		var smoothed: Array[Array] = []
+		for x in range(GRID_SIZE):
+			smoothed.append([])
+			for y in range(GRID_SIZE):
+				smoothed[x].append(heightmap[x][y])
+		
+		for x in range(GRID_SIZE):
+			for y in range(GRID_SIZE):
+				var current_height = heightmap[x][y]
+				var current_terrain = terrain[x][y]
+				
+				# Don't smooth water - keep it flat
+				if current_terrain in ["deep_sea", "coast"]:
+					smoothed[x][y] = current_height
+					continue
+				
+				# Gather neighbor heights
+				var total = current_height
+				var count = 1
+				var max_neighbor_diff: float = 0.0
+				
+				for dx in [-1, 0, 1]:
+					for dy in [-1, 0, 1]:
+						if dx == 0 and dy == 0:
+							continue
+						var nx = x + dx
+						var ny = y + dy
+						if nx >= 0 and nx < GRID_SIZE and ny >= 0 and ny < GRID_SIZE:
+							var neighbor_height = heightmap[nx][ny]
+							var neighbor_terrain = terrain[nx][ny]
+							
+							# Skip water neighbors for land smoothing
+							if neighbor_terrain in ["deep_sea", "coast"]:
+								continue
+							
+							total += neighbor_height
+							count += 1
+							max_neighbor_diff = max(max_neighbor_diff, abs(current_height - neighbor_height))
+				
+				# Calculate smoothed height
+				var avg_height = total / count
+				
+				# Smooth more aggressively if there's a big height difference
+				var blend_factor = 0.3  # Base smoothing
+				if max_neighbor_diff > 30:
+					blend_factor = 0.5  # More smoothing for steep transitions
+				if max_neighbor_diff > 60:
+					blend_factor = 0.7  # Even more for extreme differences
+				
+				smoothed[x][y] = lerp(current_height, avg_height, blend_factor)
+		
+		# Copy smoothed back to heightmap
+		for x in range(GRID_SIZE):
+			for y in range(GRID_SIZE):
+				heightmap[x][y] = smoothed[x][y]
+	
+	print("WorldGrid: Heightmap smoothed (%d iterations)" % iterations)
 
 
 func _is_valid_pos(pos: Vector2i) -> bool:
