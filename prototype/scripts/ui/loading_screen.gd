@@ -51,7 +51,12 @@ func set_progress(percent: float, status: String = "") -> void:
 
 func fade_out(duration: float = 0.5) -> void:
 	var tween = create_tween()
-	tween.tween_property(get_parent(), "modulate", Color(1, 1, 1, 0), duration)
+	# Fade this TextureRect instead of parent CanvasLayer
+	tween.tween_property(self, "modulate", Color(1, 1, 1, 0), duration)
+	# Also fade progress container
+	var progress_container = get_parent().get_node_or_null("ProgressContainer")
+	if progress_container:
+		tween.parallel().tween_property(progress_container, "modulate", Color(1, 1, 1, 0), duration)
 	await tween.finished
 	loading_complete.emit()
 	get_parent().queue_free()
