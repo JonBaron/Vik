@@ -27,22 +27,8 @@ var drag_start_x: float = 0.0
 # Ship builder data (loaded from JSON)
 var builder_data: Dictionary = {}
 
-# Ship categories for display - historisk korrekte typer fra 400-1100 e.Kr
-var ship_categories: Array = [
-	{"id": "stokkebat", "name": "Stokkebåt", "min": 2, "max": 2},
-	{"id": "pram", "name": "Pram", "min": 3, "max": 4},
-	{"id": "faering", "name": "Færing", "min": 5, "max": 6},
-	{"id": "sexaering", "name": "Seksæring", "min": 7, "max": 8},
-	{"id": "attring", "name": "Åttring", "min": 9, "max": 10},
-	{"id": "tiaering", "name": "Tiæring", "min": 11, "max": 12},
-	{"id": "byrding", "name": "Byrding", "min": 13, "max": 15},
-	{"id": "karfi", "name": "Karfi", "min": 14, "max": 17},
-	{"id": "knarr", "name": "Knarr", "min": 16, "max": 19},
-	{"id": "karve", "name": "Karve", "min": 18, "max": 21},
-	{"id": "snekkje", "name": "Snekkje", "min": 20, "max": 24},
-	{"id": "skeid", "name": "Skeid", "min": 24, "max": 27},
-	{"id": "dreki", "name": "Dreki", "min": 27, "max": 30},
-]
+# Ship categories loaded from JSON
+var ship_categories: Array = []
 
 
 func _ready() -> void:
@@ -76,14 +62,41 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _load_builder_data() -> void:
-	# Try to load ship builder data
-	var file = FileAccess.open("res://data/ship_builder.json", FileAccess.READ)
+	# Load ship builder data from GameData
+	var path = "res://../GameData/ship_builder.json"
+	var file = FileAccess.open(path, FileAccess.READ)
 	if file:
 		var json = JSON.new()
 		var error = json.parse(file.get_as_text())
 		if error == OK:
 			builder_data = json.data
+			# Load categories from JSON
+			if builder_data.has("ship_categories") and builder_data.ship_categories.has("categories"):
+				ship_categories = []
+				for cat in builder_data.ship_categories.categories:
+					ship_categories.append({
+						"id": cat.id,
+						"name": cat.name,
+						"name_norse": cat.get("name_norse", cat.name),
+						"description": cat.get("description", ""),
+						"era": cat.get("era", ""),
+						"seaworthiness": cat.get("seaworthiness", 5),
+						"prestige": cat.get("prestige", 1),
+						"typical_use": cat.get("typical_use", []),
+						"historical_note": cat.get("historical_note", ""),
+						"min": cat.rib_range[0],
+						"max": cat.rib_range[1]
+					})
+				print("ShipBuilder: Loaded %d ship categories" % ship_categories.size())
 		file.close()
+	else:
+		print("ShipBuilder: Could not load ship_builder.json, using defaults")
+		# Fallback defaults
+		ship_categories = [
+			{"id": "pram", "name": "Pram", "name_norse": "Prámr", "min": 2, "max": 5},
+			{"id": "snekkje", "name": "Snekkje", "name_norse": "Snekkja", "min": 20, "max": 25},
+			{"id": "dreki", "name": "Dreki", "name_norse": "Dreki", "min": 26, "max": 30},
+		]
 
 
 func _connect_signals() -> void:
@@ -114,16 +127,21 @@ func _update_display() -> void:
 	if rib_count_label:
 		rib_count_label.text = str(current_ribs)
 	
-	# Update ship name based on category
+	# Update ship name based on category - show Norse name
 	var category = _get_ship_category()
 	if ship_name_label:
-		ship_name_label.text = category.name
+		var norse_name = category.get("name_norse", category.name)
+		ship_name_label.text = "%s (%s)" % [category.name, norse_name]
 	
 	# Calculate and display stats
 	var stats = _calculate_ship_stats()
 	if ship_stats_label:
-		ship_stats_label.text = "Lengde: %.1fm | Bredde: %.1fm | Mannskap: %d" % [
-			stats.length, stats.beam, stats.crew
+		var era = category.get("era", "")
+		var seaworthiness = category.get("seaworthiness", 5)
+		var sea_text = _get_seaworthiness_text(seaworthiness)
+		
+		ship_stats_label.text = "Lengde: %.1fm | Bredde: %.1fm | Mannskap: %d\n%s | %s" % [
+			stats.length, stats.beam, stats.crew, sea_text, era
 		]
 	
 	# Update resource requirements
@@ -134,6 +152,20 @@ func _update_display() -> void:
 		decrease_btn.disabled = current_ribs <= MIN_RIBS
 	if increase_btn:
 		increase_btn.disabled = current_ribs >= MAX_RIBS
+
+
+func _get_seaworthiness_text(level: int) -> String:
+	match level:
+		1: return "Innsjø"
+		2: return "Fjord"
+		3: return "Kyst"
+		4: return "Kyst+"
+		5: return "Åpent hav"
+		6: return "Åpent hav+"
+		7: return "Havgående"
+		8: return "Atlanteren"
+		9: return "Verdenshav"
+		_: return "Ukjent"
 
 
 func _get_ship_category() -> Dictionary:
