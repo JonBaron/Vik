@@ -393,59 +393,139 @@ func _place_foliage() -> void:
 
 
 func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale: float = 1.0) -> Node3D:
-	var mesh_instance = MeshInstance3D.new()
-	mesh_instance.position = pos
-	
-	var mat = StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	
 	# Apply random rotation for variety
-	mesh_instance.rotation.y = randf() * TAU
+	var rotation_y = randf() * TAU
 	
 	match foliage_type:
 		"oak_tree", "ash_tree", "birch_tree":
-			# Deciduous tree - scaled
+			# Deciduous tree - single mesh
+			var mesh_instance = MeshInstance3D.new()
+			mesh_instance.position = pos
+			mesh_instance.rotation.y = rotation_y
+			
 			var capsule = CapsuleMesh.new()
 			capsule.radius = 2.5 * size_scale
 			capsule.height = 10.0 * size_scale
 			mesh_instance.mesh = capsule
 			mesh_instance.position.y += 5.0 * size_scale
-			# Slight color variation
+			
+			var mat = StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			var color_var = randf_range(-0.05, 0.05)
 			mat.albedo_color = Color(0.2 + color_var, 0.45 + color_var, 0.2 + color_var)
+			mesh_instance.material_override = mat
+			return mesh_instance
+		
 		"pine_tree", "spruce_tree":
-			# Conifer - scaled
-			var cylinder = CylinderMesh.new()
-			cylinder.top_radius = 0.3 * size_scale
-			cylinder.bottom_radius = 3.5 * size_scale
-			cylinder.height = 12.0 * size_scale
-			mesh_instance.mesh = cylinder
-			mesh_instance.position.y += 6.0 * size_scale
-			# Slight color variation
-			var color_var = randf_range(-0.03, 0.03)
-			mat.albedo_color = Color(0.12 + color_var, 0.35 + color_var, 0.18 + color_var)
+			# Norwegian pine tree with trunk and needle crown
+			return _create_pine_tree(pos, size_scale, rotation_y)
+		
 		"rocks", "boulders":
 			# Rock - scaled
+			var mesh_instance = MeshInstance3D.new()
+			mesh_instance.position = pos
+			mesh_instance.rotation.y = rotation_y
+			
 			var box = BoxMesh.new()
 			var base_size = Vector3(2.0 + randf() * 2, 1.5 + randf(), 2.0 + randf() * 2)
 			box.size = base_size * size_scale
 			mesh_instance.mesh = box
 			mesh_instance.position.y += 0.75 * size_scale
+			
+			var mat = StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			mat.albedo_color = Color(0.5, 0.48, 0.45)
+			mesh_instance.material_override = mat
+			return mesh_instance
+		
 		"reeds", "grass_tufts", "flowers":
 			# Small vegetation - skip for now
 			return null
+		
 		"dead_tree", "stumps":
 			# Dead tree - scaled
+			var mesh_instance = MeshInstance3D.new()
+			mesh_instance.position = pos
+			mesh_instance.rotation.y = rotation_y
+			
 			var cylinder = CylinderMesh.new()
 			cylinder.top_radius = 0.4 * size_scale
 			cylinder.bottom_radius = 0.6 * size_scale
 			cylinder.height = 4.0 * size_scale
 			mesh_instance.mesh = cylinder
 			mesh_instance.position.y += 2.0 * size_scale
+			
+			var mat = StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			mat.albedo_color = Color(0.4, 0.35, 0.28)
+			mesh_instance.material_override = mat
+			return mesh_instance
+		
 		_:
 			return null
 	
-	mesh_instance.material_override = mat
-	return mesh_instance
+	return null
+
+
+func _create_pine_tree(pos: Vector3, size_scale: float, rotation_y: float) -> Node3D:
+	# Create a Norwegian pine tree with:
+	# - Gray/brown bark at the bottom of trunk
+	# - Orange/rusty bark higher up
+	# - Green needle crown on top
+	
+	var tree_root = Node3D.new()
+	tree_root.position = pos
+	tree_root.rotation.y = rotation_y
+	
+	var trunk_height = 8.0 * size_scale
+	var crown_height = 6.0 * size_scale
+	var trunk_radius = 0.4 * size_scale
+	
+	# Lower trunk - gray bark
+	var lower_trunk = MeshInstance3D.new()
+	var lower_cyl = CylinderMesh.new()
+	lower_cyl.top_radius = trunk_radius * 0.9
+	lower_cyl.bottom_radius = trunk_radius
+	lower_cyl.height = trunk_height * 0.4
+	lower_trunk.mesh = lower_cyl
+	lower_trunk.position.y = trunk_height * 0.2
+	
+	var lower_mat = StandardMaterial3D.new()
+	lower_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lower_mat.albedo_color = Color(0.35, 0.32, 0.28)  # Gray-brown bark
+	lower_trunk.material_override = lower_mat
+	tree_root.add_child(lower_trunk)
+	
+	# Upper trunk - orange/rusty bark
+	var upper_trunk = MeshInstance3D.new()
+	var upper_cyl = CylinderMesh.new()
+	upper_cyl.top_radius = trunk_radius * 0.6
+	upper_cyl.bottom_radius = trunk_radius * 0.9
+	upper_cyl.height = trunk_height * 0.6
+	upper_trunk.mesh = upper_cyl
+	upper_trunk.position.y = trunk_height * 0.4 + trunk_height * 0.3
+	
+	var upper_mat = StandardMaterial3D.new()
+	upper_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	upper_mat.albedo_color = Color(0.6, 0.35, 0.2)  # Orange-rusty bark
+	upper_trunk.material_override = upper_mat
+	tree_root.add_child(upper_trunk)
+	
+	# Crown - green needle layers (cone shape)
+	var crown = MeshInstance3D.new()
+	var crown_cone = CylinderMesh.new()
+	crown_cone.top_radius = 0.2 * size_scale
+	crown_cone.bottom_radius = 2.5 * size_scale
+	crown_cone.height = crown_height
+	crown.mesh = crown_cone
+	crown.position.y = trunk_height + crown_height * 0.4
+	
+	var crown_mat = StandardMaterial3D.new()
+	crown_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# Slight color variation for realism
+	var color_var = randf_range(-0.03, 0.03)
+	crown_mat.albedo_color = Color(0.1 + color_var, 0.28 + color_var, 0.12 + color_var)  # Dark green needles
+	crown.material_override = crown_mat
+	tree_root.add_child(crown)
+	
+	return tree_root

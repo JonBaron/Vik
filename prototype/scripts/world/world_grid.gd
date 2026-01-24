@@ -1,13 +1,13 @@
 class_name WorldGrid
 extends Node
-## Logical 32x32 grid for terrain and buildings
+## Logical 50x50 grid for terrain and buildings
 ## Each tile represents a significant area: a forest, a farm, a building site, etc.
 
 signal terrain_generated()
 signal building_added(position: Vector2i, building_id: String)
 
-const GRID_SIZE: int = 32
-const TILE_SIZE: float = 40.0  # meters - each tile is 40x40m, total map 1280x1280m
+const GRID_SIZE: int = 50
+const TILE_SIZE: float = 26.0  # meters - each tile is 26x26m, total map 1300x1300m
 
 # 2D array of terrain type IDs
 var terrain: Array[Array] = []
@@ -387,9 +387,9 @@ func _calculate_heightmap() -> void:
 
 
 func _smooth_heightmap() -> void:
-	# Smooth out sharp height transitions to avoid unnatural artifacts
-	# Run multiple passes for better smoothing
-	var iterations = 2
+	# Light smoothing to keep dramatic terrain while avoiding extreme spikes
+	# Only 1 pass with gentle blending
+	var iterations = 1
 	
 	for _pass in range(iterations):
 		# Create a copy to read from while writing to original
@@ -406,6 +406,11 @@ func _smooth_heightmap() -> void:
 				
 				# Don't smooth water - keep it flat
 				if current_terrain in ["deep_sea", "coast"]:
+					smoothed[x][y] = current_height
+					continue
+				
+				# Don't smooth mountains and hills - keep them dramatic
+				if current_terrain in ["mountain", "hills"]:
 					smoothed[x][y] = current_height
 					continue
 				
@@ -435,12 +440,12 @@ func _smooth_heightmap() -> void:
 				# Calculate smoothed height
 				var avg_height = total / count
 				
-				# Smooth more aggressively if there's a big height difference
-				var blend_factor = 0.3  # Base smoothing
-				if max_neighbor_diff > 30:
-					blend_factor = 0.5  # More smoothing for steep transitions
-				if max_neighbor_diff > 60:
-					blend_factor = 0.7  # Even more for extreme differences
+				# Very gentle smoothing - only for extreme spikes
+				var blend_factor = 0.0  # No smoothing by default
+				if max_neighbor_diff > 80:
+					blend_factor = 0.15  # Light smoothing only for extreme spikes
+				if max_neighbor_diff > 120:
+					blend_factor = 0.25  # A bit more for really extreme cases
 				
 				smoothed[x][y] = lerp(current_height, avg_height, blend_factor)
 		
