@@ -18,11 +18,20 @@ var current_hover_tile: Vector2i = Vector2i(-1, -1)
 var ship_builder_scene = preload("res://scenes/ship_builder.tscn")
 var ship_builder_instance: Control = null
 
+# Loading screen
+var loading_screen_scene = preload("res://scenes/loading_screen.tscn")
+var loading_screen: CanvasLayer = null
+
 # Built ships
 var ships: Array[Dictionary] = []
 
 
 func _ready() -> void:
+	# Show loading screen first
+	_show_loading_screen()
+	await get_tree().process_frame
+	_update_loading(10, "Initialiserer...")
+	
 	# Get node references safely
 	world_grid = $WorldGrid as WorldGrid
 	terrain_renderer = $TerrainRenderer as TerrainRenderer
@@ -51,11 +60,14 @@ func _ready() -> void:
 	if ship_btn:
 		ship_btn.pressed.connect(open_ship_builder)
 	
+	_update_loading(20, "Genererer verden...")
 	print("Main: Starting world generation...")
 	
 	# Generate world with a delay to ensure everything is ready
 	await get_tree().process_frame
 	world_grid.generate_world()
+	
+	_update_loading(80, "Forbereder ressurser...")
 	
 	# Setup resource display
 	_setup_resource_display()
@@ -63,13 +75,43 @@ func _ready() -> void:
 	# Create tile hover marker
 	_create_tile_marker()
 	
+	_update_loading(100, "Ferdig!")
+	await get_tree().create_timer(0.3).timeout
+	
+	# Hide loading screen
+	_hide_loading_screen()
+	
 	print("Main: Ready!")
 
 
+func _show_loading_screen() -> void:
+	loading_screen = loading_screen_scene.instantiate()
+	add_child(loading_screen)
+
+
+func _update_loading(percent: float, status: String) -> void:
+	if loading_screen:
+		var bg = loading_screen.get_node_or_null("Background")
+		if bg and bg.has_method("set_progress"):
+			bg.set_progress(percent, status)
+
+
+func _hide_loading_screen() -> void:
+	if loading_screen:
+		var bg = loading_screen.get_node_or_null("Background")
+		if bg and bg.has_method("fade_out"):
+			bg.fade_out(0.5)
+		else:
+			loading_screen.queue_free()
+		loading_screen = null
+
+
 func _on_terrain_generated() -> void:
+	_update_loading(50, "Bygger landskap...")
 	print("Main: Terrain generated, creating 3D mesh...")
 	terrain_renderer.generate_terrain()
 	
+	_update_loading(70, "Plasserer bygninger...")
 	# Place some starting buildings for testing
 	_place_starting_buildings()
 	print("Main: 3D terrain ready!")
