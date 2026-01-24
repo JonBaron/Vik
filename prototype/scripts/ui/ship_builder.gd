@@ -14,8 +14,11 @@ signal ship_built(ship_data: Dictionary)
 #@onready var resource_list: VBoxContainer = $CenterContainer/MainPanel/ResourceList
 var resource_list: VBoxContainer = null
 @onready var build_btn: Button = $CenterContainer/MainPanel/BuildButton
-@onready var ship_preview: SubViewport = $CenterContainer/MainPanel/PreviewContainer/SubViewportContainer/SubViewport
-@onready var ship_mesh_container: Node3D = $CenterContainer/MainPanel/PreviewContainer/SubViewportContainer/SubViewport/ShipPreview
+# Temporarily removed to debug blue rectangle
+#@onready var ship_preview: SubViewport = $CenterContainer/MainPanel/PreviewContainer/SubViewportContainer/SubViewport
+#@onready var ship_mesh_container: Node3D = $CenterContainer/MainPanel/PreviewContainer/SubViewportContainer/SubViewport/ShipPreview
+var ship_preview: SubViewport = null
+var ship_mesh_container: Node3D = null
 @onready var close_btn: Button = $CenterContainer/MainPanel/CloseButton
 
 # Ship parameters
