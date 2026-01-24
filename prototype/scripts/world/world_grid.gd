@@ -84,8 +84,8 @@ func _setup_noise() -> void:
 
 
 func _generate_terrain() -> void:
-	# Natural coastal slope: high land in north, deep sea in south
-	# Like a real coastline sloping down toward the ocean
+	# Vestland-style terrain: dramatic steep slopes from fjord to mountain
+	# Bratt stigning fra sjø til høyfjell
 	
 	for x in range(GRID_SIZE):
 		for y in range(GRID_SIZE):
@@ -94,57 +94,72 @@ func _generate_terrain() -> void:
 			var forest = forest_noise.get_noise_2d(x, y)
 			
 			# North-south gradient: y=0 is NORTH (high), y=127 is SOUTH (sea)
-			# Creates natural coastal slope
+			# Vestland-style: steep gradient, dramatic terrain
 			var ns_gradient = 1.0 - (float(y) / float(GRID_SIZE))  # 1.0 at north, 0.0 at south
 			
-			# Combine gradient with noise for natural variation
-			# Gradient dominates (0.7) with noise adding variation (0.5)
-			var elevation = (ns_gradient * 0.7) + (noise_elevation * 0.5) - 0.2
+			# Steep Vestland terrain:
+			# - Strong gradient (0.9) for dramatic slope
+			# - Less noise influence (0.4) so terrain follows the slope
+			# - Offset (-0.15) to push coastline further south
+			var elevation = (ns_gradient * 0.9) + (noise_elevation * 0.4) - 0.15
 			
 			terrain[x][y] = _determine_terrain_type(elevation, moisture, forest)
 
 
 func _determine_terrain_type(elevation: float, moisture: float, forest: float) -> String:
-	# Natural coastal slope: deep_sea (south) -> hills (north)
-	# elevation ranges roughly from -0.2 (far south) to 1.0 (far north)
+	# Vestland-style terrain zones: steep transitions, dramatic landscape
+	# elevation ranges from -0.15 (far south/sea) to ~1.3 (far north/mountains)
 	
-	if elevation < -0.15:
+	if elevation < -0.1:
 		return "deep_sea"
-	elif elevation < 0.0:
+	elif elevation < 0.05:
 		return "coast"
-	elif elevation < 0.1:
+	elif elevation < 0.12:
+		# Narrow beach/shore zone - typical Vestland
 		return "beach"
-	elif elevation < 0.3:
-		# Lowland (coastal areas)
+	elif elevation < 0.25:
+		# Narrow lowland strip along coast
 		if moisture > 0.4:
 			return "bog"
-		elif forest > 0.3:
-			return "mixed_forest"
-		elif moisture > 0.0:
-			return "farmland"
-		else:
-			return "meadow"
-	elif elevation < 0.5:
-		# Midland (middle of map)
-		if forest > 0.5:
-			return "hard_wood_forest"
 		elif forest > 0.2:
 			return "mixed_forest"
-		elif moisture < 0.0:
+		else:
+			return "meadow"
+	elif elevation < 0.4:
+		# Lower hillside - oak forests
+		if forest > 0.4:
+			return "hard_wood_forest"
+		elif forest > 0.1:
+			return "mixed_forest"
+		elif moisture > 0.3:
+			return "bog"
+		else:
+			return "farmland"
+	elif elevation < 0.6:
+		# Mid hillside - mixed terrain
+		if forest > 0.3:
+			return "mixed_forest"
+		elif moisture < -0.2:
 			return "meadow"
 		else:
 			return "clearing"
-	elif elevation < 0.7:
-		# Highland (northern areas)
+	elif elevation < 0.75:
+		# Upper hillside - pine forests and hills
+		if forest > 0.2:
+			return "soft_wood_forest"
+		else:
+			return "hills"
+	elif elevation < 0.9:
+		# Highland - steep hills
 		if forest > 0.3:
 			return "soft_wood_forest"
-		elif forest > 0.0:
-			return "mixed_forest"
 		else:
 			return "hills"
 	else:
-		# High ground (far north) - hills and occasional peaks
-		if elevation > 0.85 and forest < 0.0:
+		# Mountain zone - Vestland peaks
+		if elevation > 1.0:
+			return "mountain"
+		elif forest < -0.1:
 			return "mountain"
 		else:
 			return "hills"
