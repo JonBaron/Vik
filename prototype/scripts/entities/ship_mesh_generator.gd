@@ -445,16 +445,16 @@ static func _create_oars(length: float, beam: float, rib_count: int) -> Node3D:
 		# Gunwale height
 		var gunwale_y = depth * 0.6
 		
-		# Starboard oar (negative Z, pointing straight out perpendicular to keel)
+		# Starboard oar (negative Z side, pointing outward in -Z direction)
 		var starboard_oar = _create_single_oar(oar_length, oar_thickness, oar_mat)
-		starboard_oar.position = Vector3(x, gunwale_y, -oar_offset)
-		# No rotation - oar points straight out along Z axis
+		starboard_oar.position = Vector3(x, gunwale_y, -local_half_beam)
+		starboard_oar.rotation.y = deg_to_rad(180)  # Rotate to point outward (-Z)
 		oars_root.add_child(starboard_oar)
 		
-		# Port oar (positive Z, pointing straight out perpendicular to keel)
+		# Port oar (positive Z side, pointing outward in +Z direction)
 		var port_oar = _create_single_oar(oar_length, oar_thickness, oar_mat)
-		port_oar.position = Vector3(x, gunwale_y, oar_offset)
-		port_oar.rotation.y = deg_to_rad(180)  # Point opposite direction
+		port_oar.position = Vector3(x, gunwale_y, local_half_beam)
+		# No rotation needed - mesh already points in +Z direction
 		oars_root.add_child(port_oar)
 	
 	return oars_root
