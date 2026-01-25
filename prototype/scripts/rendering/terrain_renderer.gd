@@ -351,14 +351,14 @@ func _create_water_mesh() -> MeshInstance3D:
 		var shader_mat = ShaderMaterial.new()
 		shader_mat.shader = shader
 		
-		# Set shader parameters for Nordic sea
-		shader_mat.set_shader_parameter("deep_color", Color(0.05, 0.12, 0.22, 1.0))
-		shader_mat.set_shader_parameter("shallow_color", Color(0.1, 0.25, 0.35, 1.0))
-		shader_mat.set_shader_parameter("wave_speed", 0.25)
-		shader_mat.set_shader_parameter("wave_height", 0.12)
-		shader_mat.set_shader_parameter("wave_scale", 0.015)
-		shader_mat.set_shader_parameter("metallic", 0.75)
-		shader_mat.set_shader_parameter("roughness", 0.02)
+		# Set shader parameters for Nordic sea - calm, non-blinding water
+		shader_mat.set_shader_parameter("deep_color", Color(0.06, 0.14, 0.24, 1.0))
+		shader_mat.set_shader_parameter("shallow_color", Color(0.12, 0.28, 0.38, 1.0))
+		shader_mat.set_shader_parameter("wave_speed", 0.2)
+		shader_mat.set_shader_parameter("wave_height", 0.08)
+		shader_mat.set_shader_parameter("wave_scale", 0.012)
+		shader_mat.set_shader_parameter("metallic", 0.1)   # Low metallic - less mirror-like
+		shader_mat.set_shader_parameter("roughness", 0.5)  # Higher roughness - softer reflections
 		
 		mesh_instance.material_override = shader_mat
 		print("TerrainRenderer: Using animated water shader")

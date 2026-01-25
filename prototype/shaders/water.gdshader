@@ -4,8 +4,8 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 // Water parameters
 uniform vec4 deep_color : source_color = vec4(0.05, 0.15, 0.25, 1.0);
 uniform vec4 shallow_color : source_color = vec4(0.1, 0.3, 0.4, 1.0);
-uniform float metallic : hint_range(0.0, 1.0) = 0.7;
-uniform float roughness : hint_range(0.0, 1.0) = 0.05;
+uniform float metallic : hint_range(0.0, 1.0) = 0.1;  // Low metallic to reduce harsh reflections
+uniform float roughness : hint_range(0.0, 1.0) = 0.4;  // Higher roughness for softer look
 
 // Wave parameters
 uniform float wave_speed : hint_range(0.0, 2.0) = 0.3;
@@ -33,22 +33,19 @@ void vertex() {
 }
 
 void fragment() {
-	// Fresnel effect - more reflection at grazing angles
-	float fresnel = pow(1.0 - dot(NORMAL, VIEW), 3.0);
-	fresnel = clamp(fresnel, 0.0, 1.0);
+	// Fresnel effect - more reflection at grazing angles (reduced intensity)
+	float fresnel = pow(1.0 - dot(NORMAL, VIEW), 4.0);
+	fresnel = clamp(fresnel, 0.0, 0.6);  // Cap fresnel to prevent too much reflection
 	
 	// Mix deep and shallow color based on fresnel
-	vec3 water_color = mix(deep_color.rgb, shallow_color.rgb, fresnel * 0.5);
+	vec3 water_color = mix(deep_color.rgb, shallow_color.rgb, fresnel * 0.3);
 	
-	// Add subtle sparkle/highlights (reduced intensity)
-	float sparkle = pow(max(dot(reflect(-VIEW, NORMAL), vec3(0.5, 1.0, 0.3)), 0.0), 128.0);
-	water_color += vec3(sparkle * 0.1);
+	// No sparkle - removed to prevent blinding highlights
 	
 	ALBEDO = water_color;
 	METALLIC = metallic;
-	ROUGHNESS = roughness + (1.0 - fresnel) * 0.1;
+	ROUGHNESS = roughness;  // Constant roughness for matte water look
+	SPECULAR = 0.2;  // Reduced specular reflection
 	
-	// Rim lighting for edge glow
-	RIM = 0.2;
-	RIM_TINT = 0.3;
+	// No rim lighting - removed to reduce white edges
 }
