@@ -388,7 +388,7 @@ static func _create_hull_mesh(length: float, beam: float) -> MeshInstance3D:
 	return mesh_instance
 
 
-## Create oars for the ship (1 pair per rib)
+## Create oars for the ship (1 pair per rib - 1, so oars fit between ribs)
 static func _create_oars(length: float, beam: float, rib_count: int) -> Node3D:
 	var oars_root = Node3D.new()
 	oars_root.name = "Oars"
@@ -396,6 +396,9 @@ static func _create_oars(length: float, beam: float, rib_count: int) -> Node3D:
 	var half_l = length * 0.5
 	var half_b = beam * 0.5
 	var depth = beam * 0.35
+	
+	# Number of oar pairs = ribs - 1 (oars sit between ribs)
+	var oar_pairs = max(1, rib_count - 1)
 	
 	# Oar dimensions scale with ship size
 	var oar_length = beam * 1.8  # Oars extend past the beam
@@ -406,10 +409,10 @@ static func _create_oars(length: float, beam: float, rib_count: int) -> Node3D:
 	oar_mat.albedo_color = Color(0.6, 0.48, 0.32)  # Lighter ash/pine color
 	oar_mat.roughness = 0.65
 	
-	# Place oars along the ship (skip bow and stern)
-	for i in range(rib_count):
-		# Position along ship (10% to 90% of length)
-		var t = 0.1 + (float(i) / float(rib_count - 1)) * 0.8 if rib_count > 1 else 0.5
+	# Place oars along the ship (between ribs)
+	for i in range(oar_pairs):
+		# Position along ship (15% to 85% of length, centered between ribs)
+		var t = 0.15 + (float(i) / float(max(1, oar_pairs - 1))) * 0.7 if oar_pairs > 1 else 0.5
 		var x = half_l * (1.0 - 2.0 * t)
 		
 		# Hull width at this position

@@ -204,20 +204,23 @@ func _draw_planking(center: Vector2, length: float, beam: float) -> void:
 
 
 func _draw_oars(center: Vector2, length: float, beam: float) -> void:
-	# Draw oars - 1 pair per rib
+	# Draw oars - 1 pair per (rib - 1), oars sit between ribs
 	var half_length = length * 0.5
 	var half_beam = beam * 0.5
 	
 	# Oar color - lighter wood
 	var oar_color = Color(0.6, 0.48, 0.32)
 	
+	# Number of oar pairs = ribs - 1
+	var oar_pairs = max(1, rib_count - 1)
+	
 	# Oar length extends past hull
 	var oar_length = beam * 0.8
 	var oar_thickness = 1.5 + rib_count * 0.1
 	
-	for i in range(rib_count):
-		# Position oars evenly (10% to 90% of length)
-		var t = 0.1 + (float(i) / float(rib_count - 1)) * 0.8 if rib_count > 1 else 0.5
+	for i in range(oar_pairs):
+		# Position oars evenly (15% to 85% of length, centered between ribs)
+		var t = 0.15 + (float(i) / float(max(1, oar_pairs - 1))) * 0.7 if oar_pairs > 1 else 0.5
 		
 		# Hull width at this position
 		var width_factor = pow(sin(t * PI), 0.85)

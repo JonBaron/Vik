@@ -411,8 +411,9 @@ func _place_ship_on_water(ship_data: Dictionary) -> void:
 	# Add to scene
 	add_child(ship_node)
 	
-	var oar_count = rib_count * 2
-	print("Placed ship '%s' with %d oars at tile (%d, %d)" % [ship_data.name, oar_count, water_tile.x, water_tile.y])
+	var oar_pairs = max(1, rib_count - 1)
+	var oar_count = oar_pairs * 2
+	print("Placed ship '%s' with %d oars (%d pairs) at tile (%d, %d)" % [ship_data.name, oar_count, oar_pairs, water_tile.x, water_tile.y])
 
 
 func _find_water_tile() -> Vector2i:
