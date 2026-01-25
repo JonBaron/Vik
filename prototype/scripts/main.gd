@@ -75,7 +75,7 @@ func _ready() -> void:
 	# Create tile hover marker
 	_create_tile_marker()
 	
-	_update_loading(100, "Ferdig!")
+	_update_loading(90, "Ferdig!")
 	await get_tree().create_timer(0.3).timeout
 	
 	# Hide loading screen
