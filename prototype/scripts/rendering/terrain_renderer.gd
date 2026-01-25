@@ -322,9 +322,9 @@ func _create_water_mesh() -> MeshInstance3D:
 	# Nordic sea water material - deep and opaque
 	var mat = StandardMaterial3D.new()
 	
-	# Dark Nordic sea color - much less transparent
-	mat.albedo_color = Color(0.10, 0.20, 0.26, 0.95)  # Vestlandsk fjord
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	# Dark Nordic sea color - fully opaque
+	mat.albedo_color = Color(0.08, 0.18, 0.28, 1.0)  # Vestlandsk fjord - no transparency
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	
 	# Reflective water surface
 	mat.roughness = 0.05
