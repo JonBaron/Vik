@@ -522,7 +522,6 @@ func _spawn_all_ships_for_testing() -> void:
 		
 		ship_count += 1
 		
-		var oar_pairs = max(1, rib_count - 1)
 		var has_mast = " [mast]" if rib_count >= 5 else ""
 		print("  %s: %d ribs, %.1fm x %.1fm at tile (%d, %d)%s" % [ship_name, rib_count, length, beam, x_tile, y_tile, has_mast])
 	
