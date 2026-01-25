@@ -223,6 +223,13 @@ static func create_ship_with_oars(length: float, beam: float, rib_count: int) ->
 		var mast = _create_mast(length, beam, rib_count)
 		ship_root.add_child(mast)
 	
+	# Add wake effects (oar splashes and hull wake)
+	var oar_wakes = _create_oar_wakes(length, beam, rib_count)
+	ship_root.add_child(oar_wakes)
+	
+	var hull_wake = _create_hull_wake(length, beam)
+	ship_root.add_child(hull_wake)
+	
 	return ship_root
 
 
@@ -676,3 +683,184 @@ static func _create_mast(length: float, beam: float, rib_count: int) -> Node3D:
 	mast_root.add_child(yard)
 	
 	return mast_root
+
+
+## Create small white splash circles where oars hit water
+static func _create_oar_wakes(length: float, beam: float, rib_count: int) -> Node3D:
+	var wakes_root = Node3D.new()
+	wakes_root.name = "OarWakes"
+	
+	var half_l = length * 0.5
+	var half_b = beam * 0.5
+	var oar_pairs = max(1, rib_count - 1)
+	var oar_length = beam * 1.8
+	
+	# Create shared wake material (semi-transparent white)
+	var wake_mat = StandardMaterial3D.new()
+	wake_mat.albedo_color = Color(1.0, 1.0, 1.0, 0.6)
+	wake_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wake_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	wake_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	
+	# Place wake splash at each oar tip
+	for i in range(oar_pairs):
+		var t = 0.25 + (float(i) / float(max(1, oar_pairs - 1))) * 0.5 if oar_pairs > 1 else 0.5
+		var x = half_l * (1.0 - 2.0 * t)
+		
+		var width_factor = pow(sin(t * PI), 0.85)
+		var local_half_beam = half_b * width_factor
+		
+		# Oar tip position (90% of oar length extends outward)
+		var oar_tip_distance = local_half_beam + oar_length * 0.85
+		
+		# Water level (slightly below ship)
+		var water_y = -0.1
+		
+		# Wake size scales with oar/ship size
+		var wake_radius = 0.15 + rib_count * 0.01
+		
+		# Starboard wake
+		var starboard_wake = _create_wake_circle(wake_radius, wake_mat)
+		starboard_wake.position = Vector3(x, water_y, -oar_tip_distance)
+		wakes_root.add_child(starboard_wake)
+		
+		# Port wake
+		var port_wake = _create_wake_circle(wake_radius, wake_mat)
+		port_wake.position = Vector3(x, water_y, oar_tip_distance)
+		wakes_root.add_child(port_wake)
+	
+	return wakes_root
+
+
+## Create a single wake circle mesh
+static func _create_wake_circle(radius: float, mat: StandardMaterial3D) -> MeshInstance3D:
+	var wake = MeshInstance3D.new()
+	wake.name = "WakeSplash"
+	
+	# Create a flat disc mesh
+	var vertices = PackedVector3Array()
+	var indices = PackedInt32Array()
+	var segments = 12
+	
+	# Center vertex
+	vertices.append(Vector3(0, 0, 0))
+	
+	# Ring vertices
+	for i in range(segments):
+		var angle = float(i) / float(segments) * TAU
+		vertices.append(Vector3(cos(angle) * radius, 0, sin(angle) * radius))
+	
+	# Triangle fan indices
+	for i in range(segments):
+		indices.append(0)  # Center
+		indices.append(i + 1)
+		indices.append(((i + 1) % segments) + 1)
+	
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_INDEX] = indices
+	
+	var mesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	
+	wake.mesh = mesh
+	wake.material_override = mat
+	
+	return wake
+
+
+## Create hull wake (V-shaped trail behind ship)
+static func _create_hull_wake(length: float, beam: float) -> Node3D:
+	var wake_root = Node3D.new()
+	wake_root.name = "HullWake"
+	
+	var half_l = length * 0.5
+	
+	# Wake material - semi-transparent white foam
+	var wake_mat = StandardMaterial3D.new()
+	wake_mat.albedo_color = Color(0.95, 0.97, 1.0, 0.4)
+	wake_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	wake_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	wake_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	
+	# Create V-shaped wake mesh behind stern
+	var wake_mesh = MeshInstance3D.new()
+	wake_mesh.name = "WakeTrail"
+	
+	var vertices = PackedVector3Array()
+	var colors = PackedColorArray()
+	var indices = PackedInt32Array()
+	
+	var wake_length = length * 0.8
+	var wake_width = beam * 0.6
+	var segments = 8
+	
+	# Start at stern
+	var stern_x = -half_l
+	var water_y = -0.05
+	
+	# Create tapered V-shape vertices
+	for i in range(segments + 1):
+		var t = float(i) / float(segments)
+		var x = stern_x - t * wake_length
+		var width = wake_width * (1.0 - t * 0.7)  # Narrows towards end
+		var alpha = 0.5 * (1.0 - t)  # Fades out
+		
+		# Left edge
+		vertices.append(Vector3(x, water_y, -width))
+		colors.append(Color(1.0, 1.0, 1.0, alpha))
+		
+		# Center
+		vertices.append(Vector3(x, water_y, 0))
+		colors.append(Color(1.0, 1.0, 1.0, alpha * 0.3))
+		
+		# Right edge
+		vertices.append(Vector3(x, water_y, width))
+		colors.append(Color(1.0, 1.0, 1.0, alpha))
+	
+	# Create triangles
+	for i in range(segments):
+		var row = i * 3
+		var next_row = (i + 1) * 3
+		
+		# Left side triangles
+		indices.append(row)
+		indices.append(next_row)
+		indices.append(row + 1)
+		
+		indices.append(row + 1)
+		indices.append(next_row)
+		indices.append(next_row + 1)
+		
+		# Right side triangles
+		indices.append(row + 1)
+		indices.append(next_row + 1)
+		indices.append(row + 2)
+		
+		indices.append(row + 2)
+		indices.append(next_row + 1)
+		indices.append(next_row + 2)
+	
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	
+	var mesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	
+	wake_mesh.mesh = mesh
+	
+	# Use vertex colors for alpha
+	var vertex_color_mat = StandardMaterial3D.new()
+	vertex_color_mat.vertex_color_use_as_albedo = true
+	vertex_color_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	vertex_color_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	vertex_color_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	wake_mesh.material_override = vertex_color_mat
+	
+	wake_root.add_child(wake_mesh)
+	
+	return wake_root
