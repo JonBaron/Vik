@@ -81,7 +81,16 @@ func _show_loading_screen() -> void:
 	add_child(loading_screen)
 
 
+var _loading_start_time: int = 0
+
 func _update_loading(percent: float, status: String) -> void:
+	if _loading_start_time == 0:
+		_loading_start_time = Time.get_ticks_msec()
+	
+	var elapsed_ms = Time.get_ticks_msec() - _loading_start_time
+	var elapsed_sec = elapsed_ms / 1000.0
+	print("[Loading %.2fs] %d%% - %s" % [elapsed_sec, int(percent), status])
+	
 	if loading_screen:
 		var bg = loading_screen.get_node_or_null("Background")
 		if bg and bg.has_method("set_progress"):
@@ -89,6 +98,10 @@ func _update_loading(percent: float, status: String) -> void:
 
 
 func _hide_loading_screen() -> void:
+	var total_time = (Time.get_ticks_msec() - _loading_start_time) / 1000.0
+	print("[Loading %.2fs] Complete!" % total_time)
+	_loading_start_time = 0  # Reset for next loading
+	
 	if loading_screen:
 		var bg = loading_screen.get_node_or_null("Background")
 		if bg and bg.has_method("fade_out"):
