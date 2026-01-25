@@ -72,21 +72,8 @@ func _ready() -> void:
 	await get_tree().process_frame
 	world_grid.generate_world()
 	
-	_update_loading(80, "Forbereder ressurser...")
-	
-	# Setup resource display
-	_setup_resource_display()
-	
-	# Create tile hover marker
-	_create_tile_marker()
-	
-	_update_loading(90, "Ferdig!")
-	await get_tree().create_timer(0.3).timeout
-	
-	# Hide loading screen
-	_hide_loading_screen()
-	
-	print("Main: Ready!")
+	# Note: The rest of the loading happens in _on_terrain_generated()
+	# which is called via signal when world generation is complete
 
 
 func _show_loading_screen() -> void:
@@ -112,19 +99,31 @@ func _hide_loading_screen() -> void:
 
 
 func _on_terrain_generated() -> void:
-	_update_loading(50, "Bygger landskap...")
+	_update_loading(40, "Bygger landskap...")
 	print("Main: Terrain generated, creating 3D mesh...")
+	
+	# Allow UI to update
+	await get_tree().process_frame
 	terrain_renderer.generate_terrain()
 	
-	_update_loading(70, "Plasserer bygninger...")
-	# Place some starting buildings for testing
+	_update_loading(55, "Plasserer bygninger...")
+	await get_tree().process_frame
 	_place_starting_buildings()
 	
-	_update_loading(85, "Genererer skip...")
-	# Generate all ships for testing
+	_update_loading(70, "Genererer skip...")
+	await get_tree().process_frame
 	_spawn_all_ships_for_testing()
 	
-	print("Main: 3D terrain ready!")
+	_update_loading(85, "Forbereder ressurser...")
+	await get_tree().process_frame
+	_setup_resource_display()
+	_create_tile_marker()
+	
+	_update_loading(95, "Ferdig!")
+	await get_tree().create_timer(0.3).timeout
+	
+	_hide_loading_screen()
+	print("Main: Ready!")
 
 
 func _place_starting_buildings() -> void:
