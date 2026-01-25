@@ -192,8 +192,8 @@ func _hull_width_factor(t: float) -> float:
 	return pow(width_factor, exponent)
 
 
-## Create a detailed ship with hull and oars
-## rib_count determines the number of oar pairs (1 pair per rib)
+## Create a detailed ship with hull, oars, and accessories
+## rib_count determines the number of oar pairs (1 pair per rib - 1)
 static func create_ship_with_oars(length: float, beam: float, rib_count: int) -> Node3D:
 	var ship_root = Node3D.new()
 	ship_root.name = "Ship"
@@ -202,9 +202,21 @@ static func create_ship_with_oars(length: float, beam: float, rib_count: int) ->
 	var hull = _create_hull_mesh(length, beam)
 	ship_root.add_child(hull)
 	
-	# Create oars (1 pair per rib)
+	# Create oars (1 pair per rib - 1)
 	var oars = _create_oars(length, beam, rib_count)
 	ship_root.add_child(oars)
+	
+	var oar_pairs = max(1, rib_count - 1)
+	
+	# Add steering oar (styreåre) for 3+ oar pairs (4+ ribs)
+	if oar_pairs >= 3:
+		var steering_oar = _create_steering_oar(length, beam)
+		ship_root.add_child(steering_oar)
+	
+	# Add mast step (mastefot) for 4+ oar pairs (5+ ribs)
+	if oar_pairs >= 4:
+		var mast_step = _create_mast_step(length, beam)
+		ship_root.add_child(mast_step)
 	
 	return ship_root
 
@@ -496,3 +508,104 @@ static func _create_single_oar(oar_length: float, thickness: float, oar_mat: Sta
 	oar.material_override = oar_mat
 	
 	return oar
+
+
+## Create steering oar (styreåre) on starboard side near stern
+static func _create_steering_oar(length: float, beam: float) -> MeshInstance3D:
+	var steering_oar = MeshInstance3D.new()
+	steering_oar.name = "SteeringOar"
+	
+	var half_l = length * 0.5
+	var half_b = beam * 0.5
+	var depth = beam * 0.35
+	
+	# Steering oar is larger than regular oars
+	var rudder_length = beam * 2.0
+	var rudder_thickness = 0.08
+	
+	# Position: near stern (85%), starboard side
+	var stern_t = 0.85
+	var width_factor = pow(sin(stern_t * PI), 0.85)
+	var hull_edge = half_b * width_factor
+	var x_pos = half_l * (1.0 - 2.0 * stern_t)
+	var gunwale_y = depth * 0.6
+	
+	# Create rudder mesh (simple box for now)
+	var vertices = PackedVector3Array()
+	var indices = PackedInt32Array()
+	
+	var w = rudder_thickness
+	var h = rudder_length * 0.15  # Blade width
+	var l = rudder_length
+	
+	# Simple box vertices
+	vertices.append(Vector3(-w, -h, 0))      # 0
+	vertices.append(Vector3(w, -h, 0))       # 1
+	vertices.append(Vector3(w, h, 0))        # 2
+	vertices.append(Vector3(-w, h, 0))       # 3
+	vertices.append(Vector3(-w, -h * 0.5, l))  # 4 (blade wider)
+	vertices.append(Vector3(w, -h * 0.5, l))   # 5
+	vertices.append(Vector3(w, h * 0.5, l))    # 6
+	vertices.append(Vector3(-w, h * 0.5, l))   # 7
+	
+	# Box faces
+	indices.append_array([0, 1, 2, 0, 2, 3])  # Front
+	indices.append_array([4, 6, 5, 4, 7, 6])  # Back
+	indices.append_array([0, 4, 5, 0, 5, 1])  # Bottom
+	indices.append_array([3, 2, 6, 3, 6, 7])  # Top
+	indices.append_array([0, 3, 7, 0, 7, 4])  # Left
+	indices.append_array([1, 5, 6, 1, 6, 2])  # Right
+	
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_INDEX] = indices
+	
+	var mesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	steering_oar.mesh = mesh
+	
+	# Position and rotate
+	steering_oar.position = Vector3(x_pos, gunwale_y, -hull_edge - 0.1)
+	steering_oar.rotation.x = deg_to_rad(-25)  # Angled into water
+	steering_oar.rotation.y = deg_to_rad(-10)
+	
+	# Material
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.55, 0.42, 0.28)
+	mat.roughness = 0.7
+	steering_oar.material_override = mat
+	
+	return steering_oar
+
+
+## Create mast step (mastefot) in center of ship
+static func _create_mast_step(length: float, beam: float) -> MeshInstance3D:
+	var mast_step = MeshInstance3D.new()
+	mast_step.name = "MastStep"
+	
+	var depth = beam * 0.35
+	
+	# Mast step dimensions - rectangular block
+	var step_length = beam * 0.4
+	var step_width = beam * 0.15
+	var step_height = depth * 0.3
+	
+	# Position: slightly forward of center
+	var x_pos = length * 0.1
+	var y_pos = depth * 0.5  # On deck
+	
+	# Create box mesh
+	var box = BoxMesh.new()
+	box.size = Vector3(step_length, step_height, step_width)
+	mast_step.mesh = box
+	
+	mast_step.position = Vector3(x_pos, y_pos, 0)
+	
+	# Material - darker wood
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.35, 0.25, 0.15)
+	mat.roughness = 0.75
+	mast_step.material_override = mat
+	
+	return mast_step

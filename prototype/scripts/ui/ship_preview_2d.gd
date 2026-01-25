@@ -101,11 +101,20 @@ func _draw() -> void:
 	var keel_end = center + Vector2(length_px * 0.48, 0)
 	draw_line(keel_start, keel_end, keel_color, 3.0, true)
 	
-	# Draw oars (1 pair per rib)
+	# Draw oars (1 pair per rib - 1)
 	_draw_oars(center, length_px, beam_px)
+	
+	# Draw steering oar (styreåre) on starboard side (3+ oar pairs = 4+ ribs)
+	var oar_pairs = max(1, rib_count - 1)
+	if oar_pairs >= 3:
+		_draw_steering_oar(center, length_px, beam_px)
 	
 	# Draw ribs (thwarts/crossbeams)
 	_draw_ribs(center, length_px, beam_px)
+	
+	# Draw mast step (mastefot) for 4+ oar pairs (5+ ribs)
+	if oar_pairs >= 4:
+		_draw_mast_step(center, length_px, beam_px)
 	
 	# Draw stems at bow and stern
 	_draw_stems(center, length_px, beam_px)
@@ -309,3 +318,62 @@ func _draw_stems(center: Vector2, length: float, beam: float) -> void:
 	stern_points.append(Vector2(stern_x - stem_length * 0.5, center.y + stem_base * 0.25 + curve_offset))
 	
 	draw_colored_polygon(stern_points, keel_color)
+
+
+func _draw_steering_oar(center: Vector2, length: float, beam: float) -> void:
+	# Styreåre (steering oar) on starboard side, near stern
+	var half_length = length * 0.5
+	var half_beam = beam * 0.5
+	
+	# Steering oar color - same as oars
+	var oar_color = Color(0.6, 0.48, 0.32)
+	
+	# Position: near stern, starboard side (top in 2D view)
+	var stern_t = 0.85  # 85% towards stern
+	var width_factor = pow(sin(stern_t * PI), 0.85)
+	var hull_edge = half_beam * width_factor
+	
+	var x = center.x + half_length * (1.0 - 2.0 * stern_t)
+	
+	# Steering oar is longer and thicker than regular oars
+	var rudder_length = beam * 1.2
+	var rudder_thickness = 3.0 + rib_count * 0.15
+	
+	# Start at hull edge, extend outward at angle
+	var start = Vector2(x, center.y - hull_edge)
+	var end = Vector2(x - rudder_length * 0.3, center.y - hull_edge - rudder_length)
+	
+	draw_line(start, end, oar_color, rudder_thickness, true)
+	
+	# Draw rudder blade (wider oval at end)
+	var blade_width = 5.0 + rib_count * 0.2
+	var blade_height = blade_width * 2.0
+	draw_circle(end, blade_width, oar_color)
+
+
+func _draw_mast_step(center: Vector2, length: float, beam: float) -> void:
+	# Mastefot (mast step) - rectangular block in center of ship
+	var half_beam = beam * 0.5
+	
+	# Mast step color - darker wood
+	var mast_color = Color(0.35, 0.25, 0.15)
+	
+	# Position: slightly forward of center (about 40% from bow)
+	var mast_x = center.x + length * 0.1
+	
+	# Size scales with ship
+	var step_width = 8.0 + rib_count * 0.4
+	var step_height = 4.0 + rib_count * 0.2
+	
+	# Draw mast step as rectangle
+	var step_rect = Rect2(
+		mast_x - step_width * 0.5,
+		center.y - step_height * 0.5,
+		step_width,
+		step_height
+	)
+	draw_rect(step_rect, mast_color)
+	
+	# Draw mast hole in center
+	var hole_radius = 2.0 + rib_count * 0.1
+	draw_circle(Vector2(mast_x, center.y), hole_radius, keel_color)
