@@ -60,20 +60,27 @@ func _ready() -> void:
 	if ship_btn:
 		ship_btn.pressed.connect(open_ship_builder)
 	
-	# Connect regenerate button
-	var regen_btn = $UI/RegenerateBtn as Button
-	if regen_btn:
-		regen_btn.pressed.connect(regenerate_world)
+	# Connect new game button
+	var new_game_btn = $UI/NewGameBtn as Button
+	if new_game_btn:
+		new_game_btn.pressed.connect(new_game)
 	
-	_update_loading(20, "Genererer verden...")
-	print("Main: Starting world generation...")
+	# Connect save game button
+	var save_game_btn = $UI/SaveGameBtn as Button
+	if save_game_btn:
+		save_game_btn.pressed.connect(save_game)
 	
-	# Generate world with a delay to ensure everything is ready
-	await get_tree().process_frame
-	world_grid.generate_world()
-	
-	# Note: The rest of the loading happens in _on_terrain_generated()
-	# which is called via signal when world generation is complete
+	# Check for existing save game
+	if SaveSystem.save_exists():
+		_update_loading(20, "Laster lagret spill...")
+		print("Main: Loading saved game...")
+		await get_tree().process_frame
+		_load_saved_game()
+	else:
+		# No save exists - show "New Game" prompt
+		_update_loading(0, "")
+		_show_new_game_prompt()
+		return  # Don't continue - wait for user to click New Game
 
 
 func _show_loading_screen() -> void:
@@ -572,23 +579,101 @@ func _spawn_ship_at_tile(ship_def: Dictionary, tile_pos: Vector2i) -> void:
 	print("  %s: %d spant, %d årer%s" % [ship_def.get("name", "?"), rib_count, oar_pairs * 2, has_mast])
 
 
-# World regeneration
+# Game management
 
-func regenerate_world() -> void:
-	print("Main: Regenerating world...")
+func new_game() -> void:
+	print("Main: Starting new game...")
 	
 	# Show loading screen
 	_show_loading_screen()
 	await get_tree().process_frame
-	_update_loading(10, "Regenererer...")
+	_update_loading(10, "Starter nytt spill...")
 	
 	# Clear existing terrain mesh
 	terrain_renderer.clear_terrain()
 	
-	_update_loading(30, "Genererer nytt landskap...")
+	# Clear any existing ships
+	_clear_ships()
+	
+	_update_loading(30, "Genererer verden...")
 	await get_tree().process_frame
 	
 	# Generate new world with new random seed
 	world_grid.generate_world()
 	
 	# The rest happens in _on_terrain_generated callback
+
+
+func save_game() -> void:
+	print("Main: Saving game...")
+	if SaveSystem.save_game(world_grid):
+		print("Main: Game saved successfully!")
+	else:
+		push_error("Main: Failed to save game!")
+
+
+func _load_saved_game() -> void:
+	var save_data = SaveSystem.load_game()
+	if save_data.is_empty():
+		push_warning("Main: No save data, generating new world")
+		world_grid.generate_world()
+		return
+	
+	_update_loading(30, "Gjenoppretter verden...")
+	await get_tree().process_frame
+	
+	# Apply game state
+	SaveSystem.apply_game_state(save_data)
+	
+	_update_loading(50, "Bygger kart...")
+	await get_tree().process_frame
+	
+	# Apply world data (terrain, heights, buildings)
+	SaveSystem.apply_world_data(world_grid, save_data)
+	
+	# Emit signal to trigger terrain rendering
+	world_grid.terrain_generated.emit()
+
+
+func _show_new_game_prompt() -> void:
+	# Update loading screen to show "New Game" button instead of progress
+	if loading_screen:
+		var bg = loading_screen.get_node_or_null("Background")
+		if bg and bg.has_method("show_new_game_prompt"):
+			# Connect signal for when user clicks "New Game"
+			if bg.has_signal("new_game_requested"):
+				bg.new_game_requested.connect(_on_new_game_from_loading)
+			bg.show_new_game_prompt()
+		else:
+			# Fallback - just hide loading and let UI buttons handle it
+			_hide_loading_screen()
+
+
+func _on_new_game_from_loading() -> void:
+	# Called when user clicks "New Game" from loading screen
+	_update_loading(20, "Genererer verden...")
+	print("Main: Starting world generation...")
+	await get_tree().process_frame
+	world_grid.generate_world()
+
+
+func _clear_ships() -> void:
+	# Remove all spawned ships
+	for child in get_children():
+		if child.name.begins_with("ShipMotion"):
+			child.queue_free()
+
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		# ESC to close dialogs
+		pass
+	elif event is InputEventKey and event.pressed:
+		match event.keycode:
+			KEY_N:
+				new_game()
+			KEY_S:
+				if event.ctrl_pressed:
+					save_game()
+			KEY_B:
+				open_ship_builder()

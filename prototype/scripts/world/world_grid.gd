@@ -475,10 +475,20 @@ func get_terrain_at(pos: Vector2i) -> String:
 	return terrain[pos.x][pos.y]
 
 
+func set_terrain_at(pos: Vector2i, terrain_type: String) -> void:
+	if _is_valid_pos(pos):
+		terrain[pos.x][pos.y] = terrain_type
+
+
 func get_height_at(pos: Vector2i) -> float:
 	if not _is_valid_pos(pos):
 		return 0.0
 	return heightmap[pos.x][pos.y]
+
+
+func set_height_at(pos: Vector2i, height: float) -> void:
+	if _is_valid_pos(pos):
+		heightmap[pos.x][pos.y] = height
 
 
 func can_build_at(pos: Vector2i, building_id: String) -> bool:

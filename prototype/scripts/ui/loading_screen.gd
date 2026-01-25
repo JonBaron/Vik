@@ -3,8 +3,11 @@ extends TextureRect
 
 var progress_bar: ProgressBar
 var status_label: Label
+var new_game_btn: Button
+var progress_container: Control
 
 signal loading_complete
+signal new_game_requested
 
 
 func _ready() -> void:
@@ -21,6 +24,7 @@ func _ready() -> void:
 		modulate = Color(0.1, 0.1, 0.15)
 	
 	_setup_progress()
+	_setup_new_game_button()
 
 
 func _load_image_texture(path: String) -> ImageTexture:
@@ -37,9 +41,27 @@ func _load_image_texture(path: String) -> ImageTexture:
 
 func _setup_progress() -> void:
 	# Get references
+	progress_container = get_parent().get_node_or_null("ProgressContainer")
 	progress_bar = get_parent().get_node_or_null("ProgressContainer/ProgressBar")
 	status_label = get_parent().get_node_or_null("ProgressContainer/StatusLabel")
 	set_progress(0, "Starter...")
+
+
+func _setup_new_game_button() -> void:
+	# Create "New Game" button (hidden by default)
+	new_game_btn = Button.new()
+	new_game_btn.name = "NewGameButton"
+	new_game_btn.text = "Nytt Spill"
+	new_game_btn.custom_minimum_size = Vector2(200, 60)
+	new_game_btn.add_theme_font_size_override("font_size", 24)
+	new_game_btn.visible = false
+	
+	# Center the button
+	new_game_btn.anchors_preset = Control.PRESET_CENTER
+	new_game_btn.position = Vector2(-100, 50)  # Offset from center
+	
+	new_game_btn.pressed.connect(_on_new_game_pressed)
+	get_parent().add_child(new_game_btn)
 
 
 func set_progress(percent: float, status: String = "") -> void:
@@ -49,6 +71,30 @@ func set_progress(percent: float, status: String = "") -> void:
 		status_label.text = status
 
 
+func show_new_game_prompt() -> void:
+	# Hide progress bar, show New Game button
+	if progress_container:
+		progress_container.visible = false
+	if new_game_btn:
+		new_game_btn.visible = true
+		# Center it properly
+		var parent_size = get_parent().size
+		new_game_btn.position = Vector2(
+			(parent_size.x - new_game_btn.size.x) * 0.5,
+			parent_size.y * 0.6
+		)
+
+
+func _on_new_game_pressed() -> void:
+	# Hide button, show progress
+	if new_game_btn:
+		new_game_btn.visible = false
+	if progress_container:
+		progress_container.visible = true
+	
+	new_game_requested.emit()
+
+
 func fade_out(duration: float = 0.5) -> void:
 	# Fade this TextureRect
 	var tween = create_tween()
@@ -56,9 +102,12 @@ func fade_out(duration: float = 0.5) -> void:
 	tween.tween_property(self, "modulate:a", 0.0, duration)
 	
 	# Also fade progress container
-	var progress_container = get_parent().get_node_or_null("ProgressContainer")
 	if progress_container:
 		tween.tween_property(progress_container, "modulate:a", 0.0, duration)
+	
+	# Fade new game button if visible
+	if new_game_btn and new_game_btn.visible:
+		tween.tween_property(new_game_btn, "modulate:a", 0.0, duration)
 	
 	await get_tree().create_timer(duration).timeout
 	loading_complete.emit()
