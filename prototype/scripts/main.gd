@@ -663,5 +663,3 @@ func _clear_ships() -> void:
 	for child in get_children():
 		if child.name.begins_with("ShipMotion"):
 			child.queue_free()
-
-

@@ -61,7 +61,7 @@ func _setup_new_game_button() -> void:
 	new_game_btn.position = Vector2(-100, 50)  # Offset from center
 	
 	new_game_btn.pressed.connect(_on_new_game_pressed)
-	get_parent().add_child(new_game_btn)
+	get_parent().add_child.call_deferred(new_game_btn)
 
 
 func set_progress(percent: float, status: String = "") -> void:
