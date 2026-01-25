@@ -52,6 +52,7 @@ func generate_world(seed_value: int = 0) -> void:
 	
 	_setup_noise()
 	_generate_terrain()
+	_ensure_southern_ocean()  # Force ocean on southern edge
 	_carve_fjords()
 	_place_starting_area()
 	_validate_map()
@@ -106,6 +107,36 @@ func _generate_terrain() -> void:
 			var elevation = (ns_gradient * 0.9) + (noise_elevation * 0.4) - 0.15
 			
 			terrain[x][y] = _determine_terrain_type(elevation, moisture, forest)
+
+
+func _ensure_southern_ocean() -> void:
+	# Force ocean/sea on southern edge with decreasing probability northward
+	# Y=31 (southernmost): 100% deep sea
+	# Y=30: 90% chance, Y=29: 80% chance, etc.
+	
+	for x in range(GRID_SIZE):
+		for y in range(GRID_SIZE):
+			# Calculate distance from southern edge (Y = GRID_SIZE - 1 is south)
+			var distance_from_south = GRID_SIZE - 1 - y
+			
+			if distance_from_south == 0:
+				# Y=31 (southernmost row): always deep sea
+				terrain[x][y] = "deep_sea"
+			elif distance_from_south <= 10:
+				# Y=30 to Y=21: decreasing chance of sea
+				# distance=1 -> 90% chance, distance=2 -> 80%, etc.
+				var sea_chance = 1.0 - (distance_from_south * 0.1)
+				
+				if randf() < sea_chance:
+					# Make it sea - deeper at south, shallower at north
+					if distance_from_south <= 2:
+						terrain[x][y] = "deep_sea"
+					elif distance_from_south <= 4:
+						terrain[x][y] = "coast"
+					else:
+						# Might become shallow water or coast
+						if randf() < 0.5:
+							terrain[x][y] = "coast"
 
 
 func _determine_terrain_type(elevation: float, moisture: float, forest: float) -> String:
