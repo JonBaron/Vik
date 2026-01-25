@@ -421,10 +421,10 @@ static func _create_oars(length: float, beam: float, rib_count: int) -> Node3D:
 	oar_mat.albedo_color = Color(0.6, 0.48, 0.32)  # Lighter ash/pine color
 	oar_mat.roughness = 0.65
 	
-	# Place oars along the ship (between ribs)
+	# Place oars along the ship (between ribs, compressed towards center)
 	for i in range(oar_pairs):
-		# Position along ship (15% to 85% of length, centered between ribs)
-		var t = 0.15 + (float(i) / float(max(1, oar_pairs - 1))) * 0.7 if oar_pairs > 1 else 0.5
+		# Position along ship (25% to 75% of length, compressed towards center)
+		var t = 0.25 + (float(i) / float(max(1, oar_pairs - 1))) * 0.5 if oar_pairs > 1 else 0.5
 		var x = half_l * (1.0 - 2.0 * t)
 		
 		# Hull width at this position
@@ -579,20 +579,21 @@ static func _create_steering_oar(length: float, beam: float) -> MeshInstance3D:
 	return steering_oar
 
 
-## Create mast step (mastefot) in center of ship
+## Create mast step (mastefot) at 25% from bow
 static func _create_mast_step(length: float, beam: float) -> MeshInstance3D:
 	var mast_step = MeshInstance3D.new()
 	mast_step.name = "MastStep"
 	
 	var depth = beam * 0.35
+	var half_l = length * 0.5
 	
 	# Mast step dimensions - rectangular block
 	var step_length = beam * 0.4
 	var step_width = beam * 0.15
 	var step_height = depth * 0.3
 	
-	# Position: slightly forward of center
-	var x_pos = length * 0.1
+	# Position: 25% from bow (t=0.25, x = half_l * (1 - 2*0.25) = half_l * 0.5)
+	var x_pos = half_l * 0.5
 	var y_pos = depth * 0.5  # On deck
 	
 	# Create box mesh

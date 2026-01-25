@@ -228,8 +228,8 @@ func _draw_oars(center: Vector2, length: float, beam: float) -> void:
 	var oar_thickness = 1.5 + rib_count * 0.1
 	
 	for i in range(oar_pairs):
-		# Position oars evenly (15% to 85% of length, centered between ribs)
-		var t = 0.15 + (float(i) / float(max(1, oar_pairs - 1))) * 0.7 if oar_pairs > 1 else 0.5
+		# Position oars evenly (25% to 75% of length, compressed towards center)
+		var t = 0.25 + (float(i) / float(max(1, oar_pairs - 1))) * 0.5 if oar_pairs > 1 else 0.5
 		
 		# Hull width at this position
 		var width_factor = pow(sin(t * PI), 0.85)
@@ -353,13 +353,13 @@ func _draw_steering_oar(center: Vector2, length: float, beam: float) -> void:
 
 func _draw_mast_step(center: Vector2, length: float, beam: float) -> void:
 	# Mastefot (mast step) - rectangular block in center of ship
-	var half_beam = beam * 0.5
+	var half_length = length * 0.5
 	
 	# Mast step color - darker wood
 	var mast_color = Color(0.35, 0.25, 0.15)
 	
-	# Position: slightly forward of center (about 40% from bow)
-	var mast_x = center.x + length * 0.1
+	# Position: 25% from bow (t=0.25, so x = half_length * (1 - 2*0.25) = half_length * 0.5)
+	var mast_x = center.x + half_length * 0.5
 	
 	# Size scales with ship
 	var step_width = 8.0 + rib_count * 0.4
