@@ -1,11 +1,11 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+render_mode blend_mix, depth_draw_always, cull_back, diffuse_burley, specular_schlick_ggx;
 
 // Water parameters
-uniform vec4 deep_color : source_color = vec4(0.05, 0.15, 0.25, 1.0);
-uniform vec4 shallow_color : source_color = vec4(0.12, 0.32, 0.42, 1.0);
-uniform float metallic : hint_range(0.0, 1.0) = 0.3;  // Moderate metallic for reflections
-uniform float roughness : hint_range(0.0, 1.0) = 0.25;  // Lower roughness for shinier look
+uniform vec4 deep_color : source_color = vec4(0.05, 0.15, 0.25, 0.9);  // 10% transparent
+uniform vec4 shallow_color : source_color = vec4(0.12, 0.32, 0.42, 0.9);
+uniform float metallic : hint_range(0.0, 1.0) = 0.5;  // More metallic for shiny reflections
+uniform float roughness : hint_range(0.0, 1.0) = 0.15;  // Lower roughness for shinier look
 
 // Wave parameters
 uniform float wave_speed : hint_range(0.0, 2.0) = 0.3;
@@ -45,7 +45,8 @@ void fragment() {
 	water_color += vec3(sparkle);
 	
 	ALBEDO = water_color;
+	ALPHA = deep_color.a;  // 10% transparency
 	METALLIC = metallic;
 	ROUGHNESS = roughness;
-	SPECULAR = 0.4;  // Moderate specular
+	SPECULAR = 0.6;  // Higher specular for shiny reflections
 }

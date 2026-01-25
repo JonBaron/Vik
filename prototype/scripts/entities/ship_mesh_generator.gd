@@ -233,8 +233,9 @@ static func create_ship_with_oars(length: float, beam: float, rib_count: int) ->
 	var oar_wakes = _create_oar_wakes(length, beam, rib_count)
 	ship_root.add_child(oar_wakes)
 	
-	var hull_wake = _create_hull_wake(length, beam)
-	ship_root.add_child(hull_wake)
+	# Hull wake disabled - ships are stationary/bobbing
+	#var hull_wake = _create_hull_wake(length, beam)
+	#ship_root.add_child(hull_wake)
 	
 	return ship_root
 
@@ -700,8 +701,8 @@ static func _create_stem(length: float, beam: float, rib_count: int, is_bow: boo
 	var half_l = length * 0.5
 	var depth = beam * 0.35
 	
-	# Stem height scales with ship size
-	var stem_height = depth * 1.5 + rib_count * 0.08
+	# Stem height scales with ship size (reduced height)
+	var stem_height = depth * 0.9 + rib_count * 0.05
 	var stem_thickness = 0.06 + rib_count * 0.003
 	
 	# Create curved stem using vertices
