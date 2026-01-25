@@ -119,6 +119,11 @@ func _on_terrain_generated() -> void:
 	_update_loading(70, "Plasserer bygninger...")
 	# Place some starting buildings for testing
 	_place_starting_buildings()
+	
+	_update_loading(85, "Genererer skip...")
+	# Generate all ships for testing
+	_spawn_all_ships_for_testing()
+	
 	print("Main: 3D terrain ready!")
 
 
@@ -450,6 +455,106 @@ func _find_water_tile() -> Vector2i:
 		return water_tiles[randi() % water_tiles.size()]
 	
 	return Vector2i(-1, -1)
+
+
+## Spawn all ship types for testing - placed along the southern edge
+func _spawn_all_ships_for_testing() -> void:
+	print("Main: Spawning all ship types for testing...")
+	
+	# Load ship data from JSON
+	var file = FileAccess.open("res://GameData/ships.json", FileAccess.READ)
+	if not file:
+		push_warning("Could not load ships.json for testing")
+		return
+	
+	var json = JSON.new()
+	var parse_result = json.parse(file.get_as_text())
+	file.close()
+	
+	if parse_result != OK:
+		push_warning("Failed to parse ships.json")
+		return
+	
+	var data = json.data
+	var ship_list = data.get("ships", [])
+	
+	# Find water tiles along the southern edge (highest Y values)
+	var water_tiles_south = _find_southern_water_tiles()
+	
+	if water_tiles_south.is_empty():
+		push_warning("No water tiles found in southern edge!")
+		return
+	
+	print("Found %d water tiles in south" % water_tiles_south.size())
+	
+	# Place each ship type
+	var tile_index = 0
+	for ship_def in ship_list:
+		if tile_index >= water_tiles_south.size():
+			print("Ran out of water tiles, placed %d ships" % tile_index)
+			break
+		
+		var tile_pos = water_tiles_south[tile_index]
+		_spawn_ship_at_tile(ship_def, tile_pos)
+		tile_index += 1
+	
+	print("Main: Spawned %d test ships" % tile_index)
+
+
+func _find_southern_water_tiles() -> Array[Vector2i]:
+	var grid_size = world_grid.GRID_SIZE
+	var water_tiles: Array[Vector2i] = []
+	
+	# Search from south (high Y) going north, find water tiles
+	for y in range(grid_size - 1, -1, -1):
+		for x in range(grid_size):
+			var terrain = world_grid.get_terrain_at(Vector2i(x, y))
+			if terrain in ["deep_sea", "shallow_water", "coastal_water"]:
+				water_tiles.append(Vector2i(x, y))
+		
+		# Once we have enough tiles, stop
+		if water_tiles.size() >= 15:
+			break
+	
+	# Sort by X to spread ships out
+	water_tiles.sort_custom(func(a, b): return a.x < b.x)
+	
+	return water_tiles
+
+
+func _spawn_ship_at_tile(ship_def: Dictionary, tile_pos: Vector2i) -> void:
+	var dims = ship_def.get("dimensions", {})
+	var length = dims.get("length_m", 5.0)
+	var beam = dims.get("breadth_m", 2.0)
+	var hull_params = ship_def.get("hull", {})
+	var strake_count = hull_params.get("strake_count", 5)
+	var rib_count = strake_count  # Use strake count as rib count
+	
+	# Create the 3D ship
+	var ship_node = ShipMeshGenerator.create_ship_with_oars(length, beam, rib_count)
+	ship_node.name = "TestShip_" + ship_def.get("id", "unknown")
+	
+	# Calculate world position
+	var tile_size = world_grid.TILE_SIZE
+	var world_x = (tile_pos.x + 0.5) * tile_size
+	var world_z = (tile_pos.y + 0.5) * tile_size
+	var water_level = 0.1
+	
+	# Create motion node for bobbing animation
+	var motion_node = ShipMotion.new()
+	motion_node.name = "ShipMotion_" + ship_def.get("id", "unknown")
+	motion_node.set_ship_size(rib_count)
+	motion_node.position = Vector3(world_x, water_level, world_z)
+	
+	# Face ships toward "camera" (north) for testing
+	motion_node.rotation.y = PI  # Face north
+	
+	motion_node.add_child(ship_node)
+	add_child(motion_node)
+	
+	var oar_pairs = max(1, rib_count - 1)
+	var has_mast = " [mast]" if rib_count >= 5 else ""
+	print("  %s: %d spant, %d årer%s" % [ship_def.get("name", "?"), rib_count, oar_pairs * 2, has_mast])
 
 
 # World regeneration
