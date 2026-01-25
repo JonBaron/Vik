@@ -202,6 +202,12 @@ static func create_ship_with_oars(length: float, beam: float, rib_count: int) ->
 	var hull = _create_hull_mesh(length, beam, rib_count)
 	ship_root.add_child(hull)
 	
+	# Create curved stem/stern posts (stavner)
+	var bow_stem = _create_stem(length, beam, rib_count, true)  # Bow (forward)
+	ship_root.add_child(bow_stem)
+	var stern_stem = _create_stem(length, beam, rib_count, false)  # Stern (aft)
+	ship_root.add_child(stern_stem)
+	
 	# Create oars (1 pair per rib - 1)
 	var oars = _create_oars(length, beam, rib_count)
 	ship_root.add_child(oars)
@@ -683,6 +689,92 @@ static func _create_mast(length: float, beam: float, rib_count: int) -> Node3D:
 	mast_root.add_child(yard)
 	
 	return mast_root
+
+
+## Create curved viking stem/stern post (stavn)
+## is_bow: true for forward stem, false for stern post
+static func _create_stem(length: float, beam: float, rib_count: int, is_bow: bool) -> MeshInstance3D:
+	var stem = MeshInstance3D.new()
+	stem.name = "BowStem" if is_bow else "SternPost"
+	
+	var half_l = length * 0.5
+	var depth = beam * 0.35
+	
+	# Stem height scales with ship size
+	var stem_height = depth * 1.5 + rib_count * 0.08
+	var stem_thickness = 0.06 + rib_count * 0.003
+	
+	# Create curved stem using vertices
+	var vertices = PackedVector3Array()
+	var indices = PackedInt32Array()
+	
+	var curve_segments = 12
+	var radial_segments = 6
+	
+	# Generate curved path for stem (quarter circle curving upward and back/forward)
+	for i in range(curve_segments + 1):
+		var t = float(i) / float(curve_segments)
+		
+		# Curve: starts at hull end, curves up and slightly back
+		var curve_angle = t * PI * 0.45  # About 80 degrees of curve
+		
+		# Position along curve
+		var curve_x: float
+		var curve_y: float
+		
+		if is_bow:
+			# Bow curves forward and up
+			curve_x = half_l + sin(curve_angle) * stem_height * 0.4
+			curve_y = depth * 0.3 + t * stem_height
+		else:
+			# Stern curves backward and up
+			curve_x = -half_l - sin(curve_angle) * stem_height * 0.4
+			curve_y = depth * 0.3 + t * stem_height
+		
+		# Thickness tapers towards top
+		var local_thickness = stem_thickness * (1.0 - t * 0.5)
+		
+		# Generate circular cross-section at this point
+		for j in range(radial_segments):
+			var angle = float(j) / float(radial_segments) * TAU
+			var offset_y = cos(angle) * local_thickness
+			var offset_z = sin(angle) * local_thickness
+			
+			vertices.append(Vector3(curve_x, curve_y + offset_y, offset_z))
+	
+	# Generate indices for tube mesh
+	for i in range(curve_segments):
+		for j in range(radial_segments):
+			var v0 = i * radial_segments + j
+			var v1 = i * radial_segments + ((j + 1) % radial_segments)
+			var v2 = (i + 1) * radial_segments + j
+			var v3 = (i + 1) * radial_segments + ((j + 1) % radial_segments)
+			
+			indices.append(v0)
+			indices.append(v1)
+			indices.append(v2)
+			
+			indices.append(v1)
+			indices.append(v3)
+			indices.append(v2)
+	
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_INDEX] = indices
+	
+	var mesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	
+	stem.mesh = mesh
+	
+	# Dark wood material
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.40, 0.28, 0.16)
+	mat.roughness = 0.75
+	stem.material_override = mat
+	
+	return stem
 
 
 ## Create small white splash circles where oars hit water
