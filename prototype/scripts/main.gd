@@ -374,7 +374,62 @@ func _on_modal_overlay_input(event: InputEvent) -> void:
 func _on_ship_built(ship_data: Dictionary) -> void:
 	ships.append(ship_data)
 	print("New ship added: %s" % ship_data.name)
+	
+	# Create 3D ship and place it on water
+	_place_ship_on_water(ship_data)
+	
 	close_ship_builder()
+
+
+func _place_ship_on_water(ship_data: Dictionary) -> void:
+	# Find a deep sea tile for the ship
+	var water_tile = _find_water_tile()
+	if water_tile == Vector2i(-1, -1):
+		push_warning("No water tile found to place ship!")
+		return
+	
+	# Create 3D ship mesh
+	var ship_mesh = ShipMeshGenerator.create_simple_ship(ship_data.length, ship_data.beam)
+	ship_mesh.name = "Ship_%d" % ships.size()
+	
+	# Calculate world position (center of tile, at water level)
+	var tile_size = world_grid.TILE_SIZE
+	var world_x = (water_tile.x + 0.5) * tile_size
+	var world_z = (water_tile.y + 0.5) * tile_size
+	var water_level = 0.1  # Slightly above water surface
+	
+	ship_mesh.position = Vector3(world_x, water_level, world_z)
+	
+	# Random rotation for variety
+	ship_mesh.rotation.y = randf() * TAU
+	
+	# Add to scene
+	add_child(ship_mesh)
+	
+	print("Placed ship '%s' at tile (%d, %d)" % [ship_data.name, water_tile.x, water_tile.y])
+
+
+func _find_water_tile() -> Vector2i:
+	# Find a deep sea or shallow water tile
+	var grid_size = world_grid.GRID_SIZE
+	var water_tiles: Array[Vector2i] = []
+	var deep_water_tiles: Array[Vector2i] = []
+	
+	for x in range(grid_size):
+		for y in range(grid_size):
+			var terrain = world_grid.get_terrain_at(Vector2i(x, y))
+			if terrain == "deep_sea":
+				deep_water_tiles.append(Vector2i(x, y))
+			elif terrain == "shallow_water" or terrain == "coastal_water":
+				water_tiles.append(Vector2i(x, y))
+	
+	# Prefer deep water, then any water
+	if deep_water_tiles.size() > 0:
+		return deep_water_tiles[randi() % deep_water_tiles.size()]
+	elif water_tiles.size() > 0:
+		return water_tiles[randi() % water_tiles.size()]
+	
+	return Vector2i(-1, -1)
 
 
 # World regeneration

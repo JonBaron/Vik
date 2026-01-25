@@ -261,13 +261,12 @@ func _update_resource_display() -> void:
 
 
 func _on_build_pressed() -> void:
-	var resources = _calculate_resources()
-	
-	# Check and spend resources
-	for resource_id in resources:
-		if not GameState.remove_resource(resource_id, resources[resource_id]):
-			push_error("Failed to spend resources for ship")
-			return
+	# Resource check temporarily disabled for testing
+	#var resources = _calculate_resources()
+	#for resource_id in resources:
+	#	if not GameState.remove_resource(resource_id, resources[resource_id]):
+	#		push_error("Failed to spend resources for ship")
+	#		return
 	
 	# Create ship data
 	var stats = _calculate_ship_stats()
@@ -279,6 +278,7 @@ func _on_build_pressed() -> void:
 		"name": category.name,
 		"length": stats.length,
 		"beam": stats.beam,
+		"depth": stats.depth,
 		"crew": stats.crew,
 		"cargo": stats.cargo,
 		"durability": 100,
