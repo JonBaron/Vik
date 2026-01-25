@@ -67,10 +67,7 @@ func _calculate_dimensions() -> void:
 	# Min ship (2 ribs, ~5m) fills ~10% of UI width
 	
 	var available_width = size.x - 40  # small margins
-	var available_height = size.y - 20
-	
 	var max_ship_length = 36.0  # 30 ribs
-	var min_ship_length = 5.2   # 2 ribs
 	
 	# Scale factor for max ship to fill 95% of width
 	var max_scale = (available_width * 0.95) / max_ship_length
