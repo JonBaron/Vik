@@ -61,6 +61,7 @@ func generate_terrain() -> void:
 			push_error("TerrainRenderer: No WorldGrid found!")
 			return
 	
+	var start_time = Time.get_ticks_msec()
 	print("TerrainRenderer: Generating terrain mesh...")
 	
 	# Remove old meshes
@@ -78,17 +79,25 @@ func generate_terrain() -> void:
 	# Wait a frame for cleanup
 	await get_tree().process_frame
 	
-	# Generate new meshes
+	# Generate terrain mesh
+	var t1 = Time.get_ticks_msec()
 	terrain_mesh_instance = _create_terrain_mesh()
 	add_child(terrain_mesh_instance)
+	print("  Terrain mesh: %.2fs" % ((Time.get_ticks_msec() - t1) / 1000.0))
 	
+	# Generate water mesh
+	var t2 = Time.get_ticks_msec()
 	water_mesh_instance = _create_water_mesh()
 	add_child(water_mesh_instance)
+	print("  Water mesh: %.2fs" % ((Time.get_ticks_msec() - t2) / 1000.0))
 	
 	# Place foliage (limited for performance)
+	var t3 = Time.get_ticks_msec()
 	_place_foliage()
+	print("  Foliage: %.2fs" % ((Time.get_ticks_msec() - t3) / 1000.0))
 	
-	print("TerrainRenderer: Terrain mesh generated with %d foliage objects" % foliage_container.get_child_count())
+	var total_time = (Time.get_ticks_msec() - start_time) / 1000.0
+	print("TerrainRenderer: Complete in %.2fs with %d foliage objects" % [total_time, foliage_container.get_child_count()])
 
 
 func _create_terrain_mesh() -> MeshInstance3D:
