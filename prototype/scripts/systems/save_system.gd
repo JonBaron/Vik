@@ -65,8 +65,7 @@ static func load_game() -> Dictionary:
 static func _serialize_game_state() -> Dictionary:
 	return {
 		"tick_count": GameState.tick_count,
-		"resources": GameState.resources.duplicate(),
-		"buildings": GameState.buildings.duplicate()
+		"resources": GameState.resources.duplicate()
 	}
 
 
@@ -114,7 +113,6 @@ static func apply_game_state(data: Dictionary) -> void:
 		var gs = data.game_state
 		GameState.tick_count = gs.get("tick_count", 0)
 		GameState.resources = gs.get("resources", {})
-		GameState.buildings = gs.get("buildings", [])
 
 
 static func apply_world_data(world_grid: WorldGrid, data: Dictionary) -> void:
