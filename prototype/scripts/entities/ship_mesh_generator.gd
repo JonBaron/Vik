@@ -51,19 +51,19 @@ func generate_from_params(params: Dictionary) -> void:
 	generate_mesh()
 
 
-## Generate the 3D ship mesh
+## Generate the 3D ship mesh (instance method)
 func generate_mesh() -> void:
 	# Remove old mesh if exists
 	if hull_mesh:
 		hull_mesh.queue_free()
 	
 	hull_mesh = MeshInstance3D.new()
-	hull_mesh.mesh = _create_hull_mesh()
+	hull_mesh.mesh = _create_instance_hull_mesh()
 	hull_mesh.material_override = material
 	add_child(hull_mesh)
 
 
-func _create_hull_mesh() -> ArrayMesh:
+func _create_instance_hull_mesh() -> ArrayMesh:
 	var mesh = ArrayMesh.new()
 	var vertices = PackedVector3Array()
 	var indices = PackedInt32Array()
