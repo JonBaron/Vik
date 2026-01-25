@@ -3,6 +3,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 
 // Terrain colors by elevation
 uniform vec4 beach_color : source_color = vec4(0.76, 0.70, 0.50, 1.0);
+uniform vec4 bog_color : source_color = vec4(0.45, 0.38, 0.25, 1.0);  // Brown bog/myr color
 uniform vec4 grass_color : source_color = vec4(0.25, 0.40, 0.18, 1.0);
 uniform vec4 forest_color : source_color = vec4(0.15, 0.28, 0.12, 1.0);
 uniform vec4 rock_color : source_color = vec4(0.35, 0.33, 0.30, 1.0);
@@ -10,6 +11,7 @@ uniform vec4 snow_color : source_color = vec4(0.95, 0.97, 1.0, 1.0);
 
 // Height thresholds (world Y coordinates)
 uniform float beach_height : hint_range(-10.0, 50.0) = 5.0;
+uniform float bog_height : hint_range(0.0, 50.0) = 15.0;  // Bog zone between beach and grass
 uniform float grass_height : hint_range(0.0, 100.0) = 20.0;
 uniform float forest_height : hint_range(0.0, 200.0) = 80.0;
 uniform float rock_height : hint_range(0.0, 300.0) = 200.0;
@@ -18,6 +20,7 @@ uniform float rock_height : hint_range(0.0, 300.0) = 200.0;
 uniform float detail_scale : hint_range(0.01, 1.0) = 0.1;
 uniform float detail_strength : hint_range(0.0, 1.0) = 0.3;
 uniform float slope_rock_threshold : hint_range(0.0, 1.0) = 0.7;
+uniform float bog_flatness_threshold : hint_range(0.0, 0.5) = 0.15;  // How flat for bog
 
 // Roughness
 uniform float base_roughness : hint_range(0.0, 1.0) = 0.85;
@@ -69,6 +72,11 @@ void fragment() {
 	float height_noise = fbm(world_pos.xz * detail_scale) * 5.0;
 	float adjusted_height = height + height_noise;
 	
+	// Bog/myr noise - creates patchy bog areas
+	float bog_noise = fbm(world_pos.xz * 0.03);
+	bool is_bog_zone = adjusted_height > beach_height && adjusted_height < bog_height 
+					   && slope < bog_flatness_threshold && bog_noise > 0.4;
+	
 	// Determine base color by elevation
 	vec3 terrain_color;
 	
@@ -76,6 +84,19 @@ void fragment() {
 		// Beach/shore
 		float t = smoothstep(beach_height - 3.0, beach_height, adjusted_height);
 		terrain_color = mix(beach_color.rgb, grass_color.rgb, t);
+	} else if (is_bog_zone) {
+		// Bog/myr - flat lowland areas
+		// Add variation within bog for realistic look
+		float bog_detail = fbm(world_pos.xz * 0.15);
+		vec3 dark_bog = bog_color.rgb * 0.75;  // Darker wet patches
+		vec3 light_bog = bog_color.rgb * 1.15;  // Lighter dry patches
+		terrain_color = mix(dark_bog, light_bog, bog_detail);
+		
+		// Add some green tufts
+		float tuft_noise = fbm(world_pos.xz * 0.5);
+		if (tuft_noise > 0.6) {
+			terrain_color = mix(terrain_color, grass_color.rgb * 0.8, (tuft_noise - 0.6) * 2.0);
+		}
 	} else if (adjusted_height < grass_height) {
 		// Grassland
 		float t = smoothstep(beach_height, grass_height, adjusted_height);
@@ -108,7 +129,15 @@ void fragment() {
 	terrain_color = mix(terrain_color, terrain_color * 1.1, color_variation * 0.2);
 	
 	ALBEDO = terrain_color;
-	ROUGHNESS = base_roughness - slope * 0.2;  // Rocky slopes are slightly shinier
+	
+	// Bog is rougher/matte, rocky slopes slightly shinier
+	float roughness_value = base_roughness;
+	if (is_bog_zone) {
+		roughness_value = 0.95;  // Very matte bog
+	} else {
+		roughness_value = base_roughness - slope * 0.2;
+	}
+	ROUGHNESS = roughness_value;
 	METALLIC = 0.0;
 	
 	// Subtle normal perturbation for micro-detail
