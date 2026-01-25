@@ -1,4 +1,4 @@
-extends Node
+extends RefCounted
 class_name ShipNameGenerator
 ## Generates unique Norse ship names from a predefined list
 

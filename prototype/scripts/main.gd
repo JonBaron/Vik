@@ -1,6 +1,9 @@
 extends Node3D
 ## Main game controller
 
+# Preload scripts with class_name to ensure they're available
+const ShipNameGeneratorScript = preload("res://scripts/systems/ship_name_generator.gd")
+
 var world_grid: WorldGrid
 var terrain_renderer: TerrainRenderer
 var tick_label: Label
@@ -414,7 +417,7 @@ func _place_ship_on_water(ship_data: Dictionary) -> void:
 		return
 	
 	# Get unique Norse name for this ship
-	var ship_name = ShipNameGenerator.get_unique_name()
+	var ship_name = ShipNameGeneratorScript.get_unique_name()
 	
 	# Create 3D ship with hull and oars (1 oar pair per rib)
 	var rib_count = ship_data.get("ribs", 5)
@@ -501,7 +504,7 @@ func _spawn_all_ships_for_testing() -> void:
 		var world_z = (y_tile + 0.5) * tile_size  # Center of tile
 		
 		# Get unique Norse name for this ship
-		var ship_name = ShipNameGenerator.get_unique_name()
+		var ship_name = ShipNameGeneratorScript.get_unique_name()
 		
 		# Create ship
 		var ship_node = ShipMeshGenerator.create_ship_with_oars(length, beam, rib_count)
@@ -597,7 +600,7 @@ func new_game() -> void:
 	
 	# Clear any existing ships and reset ship names
 	_clear_ships()
-	ShipNameGenerator.reset()
+	ShipNameGeneratorScript.reset()
 	
 	_update_loading(30, "Genererer verden...")
 	await get_tree().process_frame
