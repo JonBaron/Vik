@@ -59,8 +59,8 @@ func _setup_title() -> void:
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	
-	# Large font size for title
-	title_label.add_theme_font_size_override("font_size", 72)
+	# Large font size for title (20% bigger)
+	title_label.add_theme_font_size_override("font_size", 86)
 	
 	# Golden/bronze color for Norse feel
 	title_label.add_theme_color_override("font_color", Color(0.85, 0.70, 0.40))
@@ -87,13 +87,38 @@ func _setup_new_game_button() -> void:
 	new_game_btn = Button.new()
 	new_game_btn.name = "NewGameButton"
 	new_game_btn.text = "Nytt Spill"
-	new_game_btn.custom_minimum_size = Vector2(200, 60)
-	new_game_btn.add_theme_font_size_override("font_size", 24)
+	new_game_btn.custom_minimum_size = Vector2(220, 55)
 	new_game_btn.visible = false
 	
-	# Center the button
-	new_game_btn.anchors_preset = Control.PRESET_CENTER
-	new_game_btn.position = Vector2(-100, 50)  # Offset from center
+	# Style the button with Norse theme
+	new_game_btn.add_theme_font_size_override("font_size", 26)
+	new_game_btn.add_theme_color_override("font_color", Color(0.95, 0.90, 0.75))
+	new_game_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.95, 0.80))
+	new_game_btn.add_theme_color_override("font_pressed_color", Color(0.85, 0.75, 0.55))
+	
+	# Create stylebox for normal state
+	var style_normal = StyleBoxFlat.new()
+	style_normal.bg_color = Color(0.35, 0.25, 0.15, 0.9)
+	style_normal.border_color = Color(0.7, 0.55, 0.35)
+	style_normal.set_border_width_all(3)
+	style_normal.set_corner_radius_all(8)
+	style_normal.content_margin_left = 20
+	style_normal.content_margin_right = 20
+	style_normal.content_margin_top = 10
+	style_normal.content_margin_bottom = 10
+	new_game_btn.add_theme_stylebox_override("normal", style_normal)
+	
+	# Hover state
+	var style_hover = style_normal.duplicate()
+	style_hover.bg_color = Color(0.45, 0.35, 0.20, 0.95)
+	style_hover.border_color = Color(0.85, 0.70, 0.45)
+	new_game_btn.add_theme_stylebox_override("hover", style_hover)
+	
+	# Pressed state
+	var style_pressed = style_normal.duplicate()
+	style_pressed.bg_color = Color(0.25, 0.18, 0.10, 0.95)
+	style_pressed.border_color = Color(0.6, 0.45, 0.30)
+	new_game_btn.add_theme_stylebox_override("pressed", style_pressed)
 	
 	new_game_btn.pressed.connect(_on_new_game_pressed)
 	get_parent().add_child.call_deferred(new_game_btn)
@@ -107,16 +132,16 @@ func set_progress(percent: float, status: String = "") -> void:
 
 
 func show_new_game_prompt() -> void:
-	# Hide progress bar, show New Game button
+	# Hide progress bar, show New Game button in same location
 	if progress_container:
 		progress_container.visible = false
 	if new_game_btn:
 		new_game_btn.visible = true
-		# Center it properly using viewport size
+		# Position button where the progress bar was (bottom area)
 		var viewport_size = get_viewport().get_visible_rect().size
 		new_game_btn.position = Vector2(
 			(viewport_size.x - new_game_btn.custom_minimum_size.x) * 0.5,
-			viewport_size.y * 0.6
+			viewport_size.y * 0.85 - new_game_btn.custom_minimum_size.y * 0.5
 		)
 
 
