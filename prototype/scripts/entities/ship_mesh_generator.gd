@@ -192,58 +192,163 @@ func _hull_width_factor(t: float) -> float:
 	return pow(width_factor, exponent)
 
 
-## Create a simple low-poly ship for distant view
+## Create a detailed ship mesh using Bezier curves
 static func create_simple_ship(length: float, beam: float) -> MeshInstance3D:
 	var mesh_instance = MeshInstance3D.new()
 	
-	# Create simple box-like hull
-	var vertices = PackedVector3Array()
-	var indices = PackedInt32Array()
-	
 	var half_l = length * 0.5
 	var half_b = beam * 0.5
-	var depth = beam * 0.3
+	var depth = beam * 0.35
 	
-	# Simple pointed hull shape (8 vertices)
-	# Bow
-	vertices.append(Vector3(half_l, 0, 0))  # 0: Bow point
-	# Stern
-	vertices.append(Vector3(-half_l * 0.9, 0, 0))  # 1: Stern point
-	# Deck corners
-	vertices.append(Vector3(half_l * 0.3, depth * 0.5, -half_b))  # 2: Starboard bow
-	vertices.append(Vector3(-half_l * 0.5, depth * 0.5, -half_b))  # 3: Starboard stern
-	vertices.append(Vector3(-half_l * 0.5, depth * 0.5, half_b))  # 4: Port stern
-	vertices.append(Vector3(half_l * 0.3, depth * 0.5, half_b))  # 5: Port bow
-	# Keel
-	vertices.append(Vector3(half_l * 0.3, -depth * 0.5, 0))  # 6: Bow keel
-	vertices.append(Vector3(-half_l * 0.5, -depth * 0.5, 0))  # 7: Stern keel
+	# Higher detail segments
+	var segments_length = 32  # Along ship length
+	var segments_cross = 8    # Around cross-section (half, mirrored)
 	
-	# Deck
-	indices.append_array([0, 2, 5])  # Bow deck
-	indices.append_array([2, 3, 5])
-	indices.append_array([5, 3, 4])  # Mid/stern deck
+	var vertices = PackedVector3Array()
+	var normals = PackedVector3Array()
+	var indices = PackedInt32Array()
 	
-	# Starboard side
-	indices.append_array([0, 6, 2])
-	indices.append_array([2, 6, 7])
-	indices.append_array([2, 7, 3])
+	# Generate hull vertices using Bezier curves
+	# Starboard side (negative Z)
+	for i in range(segments_length + 1):
+		var t = float(i) / float(segments_length)  # 0 = bow, 1 = stern
+		var x = half_l * (1.0 - 2.0 * t)
+		
+		# Hull width using sin curve (same as 2D)
+		var width_factor = sin(t * PI)
+		width_factor = pow(width_factor, 0.85)  # Fuller curve
+		var local_half_beam = half_b * width_factor
+		
+		# Generate cross-section points
+		for j in range(segments_cross + 1):
+			var h = float(j) / float(segments_cross)  # 0 = keel, 1 = gunwale
+			
+			# V-hull cross-section with curve
+			var cross_width = local_half_beam * pow(h, 0.6)
+			var y = h * depth - depth * 0.4  # Keel below waterline
+			
+			# Add slight outward curve to hull sides
+			var hull_curve = sin(h * PI * 0.5) * 0.1 * local_half_beam
+			cross_width += hull_curve
+			
+			vertices.append(Vector3(x, y, -cross_width))
 	
-	# Port side
-	indices.append_array([0, 5, 6])
-	indices.append_array([5, 7, 6])
-	indices.append_array([5, 4, 7])
+	# Port side (positive Z) - mirror
+	for i in range(segments_length + 1):
+		var t = float(i) / float(segments_length)
+		var x = half_l * (1.0 - 2.0 * t)
+		
+		var width_factor = sin(t * PI)
+		width_factor = pow(width_factor, 0.85)
+		var local_half_beam = half_b * width_factor
+		
+		for j in range(segments_cross + 1):
+			var h = float(j) / float(segments_cross)
+			var cross_width = local_half_beam * pow(h, 0.6)
+			var y = h * depth - depth * 0.4
+			var hull_curve = sin(h * PI * 0.5) * 0.1 * local_half_beam
+			cross_width += hull_curve
+			
+			vertices.append(Vector3(x, y, cross_width))
 	
-	# Stern
-	indices.append_array([3, 7, 4])
-	indices.append_array([4, 7, 1])
+	# Generate indices for starboard side
+	var verts_per_section = segments_cross + 1
+	for i in range(segments_length):
+		for j in range(segments_cross):
+			var v0 = i * verts_per_section + j
+			var v1 = v0 + 1
+			var v2 = (i + 1) * verts_per_section + j
+			var v3 = v2 + 1
+			
+			indices.append(v0)
+			indices.append(v2)
+			indices.append(v1)
+			
+			indices.append(v1)
+			indices.append(v2)
+			indices.append(v3)
 	
-	# Bottom
-	indices.append_array([6, 1, 7])
-	indices.append_array([6, 0, 1])
+	# Generate indices for port side
+	var port_offset = (segments_length + 1) * verts_per_section
+	for i in range(segments_length):
+		for j in range(segments_cross):
+			var v0 = port_offset + i * verts_per_section + j
+			var v1 = v0 + 1
+			var v2 = port_offset + (i + 1) * verts_per_section + j
+			var v3 = v2 + 1
+			
+			# Reverse winding for port side
+			indices.append(v0)
+			indices.append(v1)
+			indices.append(v2)
+			
+			indices.append(v1)
+			indices.append(v3)
+			indices.append(v2)
 	
+	# Connect keel (bottom vertices)
+	for i in range(segments_length):
+		var starboard_keel = i * verts_per_section
+		var port_keel = port_offset + i * verts_per_section
+		var next_starboard = (i + 1) * verts_per_section
+		var next_port = port_offset + (i + 1) * verts_per_section
+		
+		indices.append(starboard_keel)
+		indices.append(next_starboard)
+		indices.append(port_keel)
+		
+		indices.append(port_keel)
+		indices.append(next_starboard)
+		indices.append(next_port)
+	
+	# Connect gunwale (top edge) - create deck/inside
+	for i in range(segments_length):
+		var starboard_top = i * verts_per_section + segments_cross
+		var port_top = port_offset + i * verts_per_section + segments_cross
+		var next_starboard_top = (i + 1) * verts_per_section + segments_cross
+		var next_port_top = port_offset + (i + 1) * verts_per_section + segments_cross
+		
+		# Deck surface
+		indices.append(starboard_top)
+		indices.append(port_top)
+		indices.append(next_starboard_top)
+		
+		indices.append(port_top)
+		indices.append(next_port_top)
+		indices.append(next_starboard_top)
+	
+	# Calculate smooth normals
+	normals.resize(vertices.size())
+	for idx in range(vertices.size()):
+		normals[idx] = Vector3.ZERO
+	
+	# Accumulate face normals to vertices
+	for idx in range(0, indices.size(), 3):
+		var i0 = indices[idx]
+		var i1 = indices[idx + 1]
+		var i2 = indices[idx + 2]
+		
+		var v0 = vertices[i0]
+		var v1 = vertices[i1]
+		var v2 = vertices[i2]
+		
+		var edge1 = v1 - v0
+		var edge2 = v2 - v0
+		var face_normal = edge1.cross(edge2).normalized()
+		
+		normals[i0] += face_normal
+		normals[i1] += face_normal
+		normals[i2] += face_normal
+	
+	# Normalize all vertex normals
+	for idx in range(normals.size()):
+		normals[idx] = normals[idx].normalized()
+	
+	# Create mesh arrays
 	var arrays = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_INDEX] = indices
 	
 	var mesh = ArrayMesh.new()
@@ -251,9 +356,11 @@ static func create_simple_ship(length: float, beam: float) -> MeshInstance3D:
 	
 	mesh_instance.mesh = mesh
 	
+	# Create wood material
 	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.45, 0.30, 0.18)
-	mat.roughness = 0.8
+	mat.albedo_color = Color(0.5, 0.35, 0.2)  # Warm wood color
+	mat.roughness = 0.75
+	mat.metallic = 0.0
 	mesh_instance.material_override = mat
 	
 	return mesh_instance
