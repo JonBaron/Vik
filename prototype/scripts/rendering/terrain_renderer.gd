@@ -310,41 +310,43 @@ func _create_water_mesh() -> MeshInstance3D:
 	var tile_size = world_grid.TILE_SIZE
 	var world_size = grid_size * tile_size
 	
-	# Create a higher-detail plane for water
+	# Create a higher-detail plane for water (more subdivisions = smoother waves)
 	var plane_mesh = PlaneMesh.new()
 	plane_mesh.size = Vector2(world_size, world_size)
-	plane_mesh.subdivide_width = 64
-	plane_mesh.subdivide_depth = 64
+	plane_mesh.subdivide_width = 128
+	plane_mesh.subdivide_depth = 128
 	
 	mesh_instance.mesh = plane_mesh
 	mesh_instance.position = Vector3(world_size / 2, WATER_LEVEL - 0.3, world_size / 2)
 	
-	# Nordic sea water material - deep and opaque
-	var mat = StandardMaterial3D.new()
-	
-	# Dark Nordic sea color - fully opaque
-	mat.albedo_color = Color(0.08, 0.18, 0.28, 1.0)  # Vestlandsk fjord - no transparency
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-	
-	# Reflective water surface
-	mat.roughness = 0.05
-	mat.metallic = 0.6
-	mat.metallic_specular = 0.8
-	
-	# Subtle rim/fresnel effect for realism
-	mat.rim_enabled = true
-	mat.rim = 0.3
-	mat.rim_tint = 0.5
-	
-	# Clearcoat for wet sheen
-	mat.clearcoat_enabled = true
-	mat.clearcoat = 0.4
-	mat.clearcoat_roughness = 0.1
-	
-	# Render both sides
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	
-	mesh_instance.material_override = mat
+	# Try to load water shader for animated waves
+	var shader = load("res://shaders/water.gdshader")
+	if shader:
+		var shader_mat = ShaderMaterial.new()
+		shader_mat.shader = shader
+		
+		# Set shader parameters for Nordic sea
+		shader_mat.set_shader_parameter("deep_color", Color(0.05, 0.12, 0.22, 1.0))
+		shader_mat.set_shader_parameter("shallow_color", Color(0.1, 0.25, 0.35, 1.0))
+		shader_mat.set_shader_parameter("wave_speed", 0.25)
+		shader_mat.set_shader_parameter("wave_height", 0.12)
+		shader_mat.set_shader_parameter("wave_scale", 0.015)
+		shader_mat.set_shader_parameter("metallic", 0.75)
+		shader_mat.set_shader_parameter("roughness", 0.02)
+		
+		mesh_instance.material_override = shader_mat
+		print("TerrainRenderer: Using animated water shader")
+	else:
+		# Fallback to standard material
+		var mat = StandardMaterial3D.new()
+		mat.albedo_color = Color(0.08, 0.18, 0.28, 1.0)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+		mat.roughness = 0.05
+		mat.metallic = 0.6
+		mat.rim_enabled = true
+		mat.rim = 0.3
+		mesh_instance.material_override = mat
+		print("TerrainRenderer: Using fallback water material")
 	
 	return mesh_instance
 
