@@ -160,11 +160,37 @@ func _create_terrain_mesh() -> MeshInstance3D:
 	var mesh = surface_tool.commit()
 	mesh_instance.mesh = mesh
 	
-	# Create material
-	var mat = StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.85
-	mesh_instance.material_override = mat
+	# Try to load terrain shader for enhanced visuals
+	var shader = load("res://shaders/terrain.gdshader")
+	if shader:
+		var shader_mat = ShaderMaterial.new()
+		shader_mat.shader = shader
+		
+		# Set shader parameters for Norwegian terrain
+		shader_mat.set_shader_parameter("beach_color", Color(0.76, 0.70, 0.50))
+		shader_mat.set_shader_parameter("grass_color", Color(0.28, 0.42, 0.20))
+		shader_mat.set_shader_parameter("forest_color", Color(0.15, 0.30, 0.12))
+		shader_mat.set_shader_parameter("rock_color", Color(0.38, 0.36, 0.33))
+		shader_mat.set_shader_parameter("snow_color", Color(0.95, 0.97, 1.0))
+		
+		shader_mat.set_shader_parameter("beach_height", 1.5)
+		shader_mat.set_shader_parameter("grass_height", 12.0)
+		shader_mat.set_shader_parameter("forest_height", 35.0)
+		shader_mat.set_shader_parameter("rock_height", 60.0)
+		
+		shader_mat.set_shader_parameter("detail_scale", 0.08)
+		shader_mat.set_shader_parameter("detail_strength", 0.25)
+		shader_mat.set_shader_parameter("slope_rock_threshold", 0.65)
+		
+		mesh_instance.material_override = shader_mat
+		print("TerrainRenderer: Using terrain shader with height-based texturing")
+	else:
+		# Fallback to standard material with vertex colors
+		var mat = StandardMaterial3D.new()
+		mat.vertex_color_use_as_albedo = true
+		mat.roughness = 0.85
+		mesh_instance.material_override = mat
+		print("TerrainRenderer: Using fallback vertex color material")
 	
 	# Add collision for raycasting
 	mesh_instance.create_trimesh_collision()

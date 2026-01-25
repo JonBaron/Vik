@@ -1,0 +1,118 @@
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+
+// Terrain colors by elevation
+uniform vec4 beach_color : source_color = vec4(0.76, 0.70, 0.50, 1.0);
+uniform vec4 grass_color : source_color = vec4(0.25, 0.40, 0.18, 1.0);
+uniform vec4 forest_color : source_color = vec4(0.15, 0.28, 0.12, 1.0);
+uniform vec4 rock_color : source_color = vec4(0.35, 0.33, 0.30, 1.0);
+uniform vec4 snow_color : source_color = vec4(0.95, 0.97, 1.0, 1.0);
+
+// Height thresholds (world Y coordinates)
+uniform float beach_height : hint_range(-10.0, 50.0) = 2.0;
+uniform float grass_height : hint_range(0.0, 100.0) = 15.0;
+uniform float forest_height : hint_range(0.0, 150.0) = 40.0;
+uniform float rock_height : hint_range(0.0, 200.0) = 70.0;
+
+// Detail parameters
+uniform float detail_scale : hint_range(0.01, 1.0) = 0.1;
+uniform float detail_strength : hint_range(0.0, 1.0) = 0.3;
+uniform float slope_rock_threshold : hint_range(0.0, 1.0) = 0.7;
+
+// Roughness
+uniform float base_roughness : hint_range(0.0, 1.0) = 0.85;
+
+varying vec3 world_pos;
+varying vec3 world_normal;
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_normal = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+}
+
+// Simple noise function for detail variation
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	
+	float a = hash(i);
+	float b = hash(i + vec2(1.0, 0.0));
+	float c = hash(i + vec2(0.0, 1.0));
+	float d = hash(i + vec2(1.0, 1.0));
+	
+	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float fbm(vec2 p) {
+	float value = 0.0;
+	float amplitude = 0.5;
+	for (int i = 0; i < 4; i++) {
+		value += amplitude * noise(p);
+		p *= 2.0;
+		amplitude *= 0.5;
+	}
+	return value;
+}
+
+void fragment() {
+	float height = world_pos.y;
+	
+	// Calculate slope from normal (0 = flat, 1 = vertical)
+	float slope = 1.0 - abs(dot(normalize(world_normal), vec3(0.0, 1.0, 0.0)));
+	
+	// Add noise variation to height for natural transitions
+	float height_noise = fbm(world_pos.xz * detail_scale) * 5.0;
+	float adjusted_height = height + height_noise;
+	
+	// Determine base color by elevation
+	vec3 terrain_color;
+	
+	if (adjusted_height < beach_height) {
+		// Beach/shore
+		float t = smoothstep(beach_height - 3.0, beach_height, adjusted_height);
+		terrain_color = mix(beach_color.rgb, grass_color.rgb, t);
+	} else if (adjusted_height < grass_height) {
+		// Grassland
+		float t = smoothstep(beach_height, grass_height, adjusted_height);
+		terrain_color = mix(grass_color.rgb, forest_color.rgb, t);
+	} else if (adjusted_height < forest_height) {
+		// Forest zone
+		float t = smoothstep(grass_height, forest_height, adjusted_height);
+		terrain_color = mix(forest_color.rgb, rock_color.rgb, t);
+	} else if (adjusted_height < rock_height) {
+		// Rocky highlands
+		float t = smoothstep(forest_height, rock_height, adjusted_height);
+		terrain_color = mix(rock_color.rgb, snow_color.rgb, t);
+	} else {
+		// Snow caps
+		terrain_color = snow_color.rgb;
+	}
+	
+	// Steep slopes become rocky regardless of height
+	if (slope > slope_rock_threshold) {
+		float rock_blend = smoothstep(slope_rock_threshold, 1.0, slope);
+		terrain_color = mix(terrain_color, rock_color.rgb, rock_blend * 0.7);
+	}
+	
+	// Add detail variation
+	float detail = fbm(world_pos.xz * detail_scale * 5.0);
+	terrain_color *= 0.85 + detail * detail_strength;
+	
+	// Subtle color variation
+	float color_variation = fbm(world_pos.xz * 0.02);
+	terrain_color = mix(terrain_color, terrain_color * 1.1, color_variation * 0.2);
+	
+	ALBEDO = terrain_color;
+	ROUGHNESS = base_roughness - slope * 0.2;  // Rocky slopes are slightly shinier
+	METALLIC = 0.0;
+	
+	// Subtle normal perturbation for micro-detail
+	float nx = fbm(world_pos.xz * detail_scale * 10.0 + vec2(0.1, 0.0)) - 0.5;
+	float nz = fbm(world_pos.xz * detail_scale * 10.0 + vec2(0.0, 0.1)) - 0.5;
+	NORMAL = normalize(NORMAL + vec3(nx, 0.0, nz) * 0.15);
+}
