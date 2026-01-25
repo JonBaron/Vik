@@ -551,17 +551,21 @@ static func _create_shields(length: float, beam: float, rib_count: int) -> Node3
 	var depth = beam * 0.35
 	var oar_pairs = max(1, rib_count - 1)
 	
-	# Shield size scales with ship
-	var shield_radius = 0.15 + rib_count * 0.008
+	# Shield size scales with ship (15% larger)
+	var shield_radius = (0.15 + rib_count * 0.008) * 1.15
 	
-	# Shield colors - alternating for variety
-	var colors = [
+	# Available shield colors
+	var all_colors = [
 		Color(0.7, 0.15, 0.1),   # Red
 		Color(0.8, 0.75, 0.2),   # Yellow/gold
 		Color(0.15, 0.15, 0.6),  # Blue
 		Color(0.2, 0.5, 0.2),    # Green
 		Color(0.1, 0.1, 0.1),    # Black
 	]
+	
+	# Pick 2 colors for this ship based on rib_count (deterministic)
+	var color1 = all_colors[rib_count % all_colors.size()]
+	var color2 = all_colors[(rib_count + 2) % all_colors.size()]
 	
 	# Place shields between oar positions
 	for i in range(oar_pairs):
@@ -575,20 +579,19 @@ static func _create_shields(length: float, beam: float, rib_count: int) -> Node3
 		# Offset shields slightly from oar positions
 		var shield_x = x + (length * 0.02)  # Slight forward offset
 		
-		# Pick alternating colors
-		var color = colors[i % colors.size()]
+		# Alternate between the 2 ship colors
+		var color = color1 if (i % 2 == 0) else color2
 		
-		# Starboard shield
+		# Starboard shield - rotated to stand upright along hull
 		var starboard_shield = _create_single_shield(shield_radius, color)
 		starboard_shield.position = Vector3(shield_x, gunwale_y, -local_half_beam - 0.02)
-		starboard_shield.rotation.x = deg_to_rad(90)  # Face outward
+		starboard_shield.rotation.y = deg_to_rad(90)  # Face outward from hull
 		shields_root.add_child(starboard_shield)
 		
-		# Port shield (different color offset)
-		var port_color = colors[(i + 2) % colors.size()]
-		var port_shield = _create_single_shield(shield_radius, port_color)
+		# Port shield - same color pattern
+		var port_shield = _create_single_shield(shield_radius, color)
 		port_shield.position = Vector3(shield_x, gunwale_y, local_half_beam + 0.02)
-		port_shield.rotation.x = deg_to_rad(-90)  # Face outward (opposite side)
+		port_shield.rotation.y = deg_to_rad(-90)  # Face outward (opposite side)
 		shields_root.add_child(port_shield)
 	
 	return shields_root
