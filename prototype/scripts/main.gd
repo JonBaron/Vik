@@ -300,22 +300,23 @@ func _input(event: InputEvent) -> void:
 		if current_hover_tile != Vector2i(-1, -1) and not ship_builder_instance:
 			_handle_tile_click(current_hover_tile)
 	
-	# Open ship builder with B key
-	if event is InputEventKey and event.pressed and event.keycode == KEY_B:
-		if ship_builder_instance:
-			close_ship_builder()
-		else:
-			open_ship_builder()
-	
-	# Regenerate world with R key
-	if event is InputEventKey and event.pressed and event.keycode == KEY_R:
-		if not ship_builder_instance:  # Don't regenerate while in ship builder
-			regenerate_world()
-	
-	# Close ship builder with Escape
-	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		if ship_builder_instance:
-			close_ship_builder()
+	# Keyboard shortcuts
+	if event is InputEventKey and event.pressed:
+		match event.keycode:
+			KEY_B:
+				if ship_builder_instance:
+					close_ship_builder()
+				else:
+					open_ship_builder()
+			KEY_N:
+				if not ship_builder_instance:
+					new_game()
+			KEY_S:
+				if event.ctrl_pressed:
+					save_game()
+			KEY_ESCAPE:
+				if ship_builder_instance:
+					close_ship_builder()
 
 
 func _handle_tile_click(tile_pos: Vector2i) -> void:
@@ -664,16 +665,3 @@ func _clear_ships() -> void:
 			child.queue_free()
 
 
-func _input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
-		# ESC to close dialogs
-		pass
-	elif event is InputEventKey and event.pressed:
-		match event.keycode:
-			KEY_N:
-				new_game()
-			KEY_S:
-				if event.ctrl_pressed:
-					save_game()
-			KEY_B:
-				open_ship_builder()
