@@ -5,6 +5,7 @@ var progress_bar: ProgressBar
 var status_label: Label
 var new_game_btn: Button
 var progress_container: Control
+var title_label: Label
 
 signal loading_complete
 signal new_game_requested
@@ -24,6 +25,7 @@ func _ready() -> void:
 		modulate = Color(0.1, 0.1, 0.15)
 	
 	_setup_progress()
+	_setup_title()
 	_setup_new_game_button()
 
 
@@ -45,6 +47,39 @@ func _setup_progress() -> void:
 	progress_bar = get_parent().get_node_or_null("ProgressContainer/ProgressBar")
 	status_label = get_parent().get_node_or_null("ProgressContainer/StatusLabel")
 	set_progress(0, "Starter...")
+
+
+func _setup_title() -> void:
+	# Create game title with Norse-inspired styling
+	title_label = Label.new()
+	title_label.name = "TitleLabel"
+	title_label.text = "FJORDS & SHIPS"
+	
+	# Style the title
+	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	
+	# Large font size for title
+	title_label.add_theme_font_size_override("font_size", 72)
+	
+	# Golden/bronze color for Norse feel
+	title_label.add_theme_color_override("font_color", Color(0.85, 0.70, 0.40))
+	
+	# Add shadow for depth
+	title_label.add_theme_color_override("font_shadow_color", Color(0.1, 0.08, 0.05, 0.8))
+	title_label.add_theme_constant_override("shadow_offset_x", 3)
+	title_label.add_theme_constant_override("shadow_offset_y", 3)
+	
+	# Add outline for readability
+	title_label.add_theme_color_override("font_outline_color", Color(0.2, 0.15, 0.08))
+	title_label.add_theme_constant_override("outline_size", 4)
+	
+	# Position at top center
+	title_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	title_label.offset_top = 80
+	title_label.offset_bottom = 180
+	
+	get_parent().add_child.call_deferred(title_label)
 
 
 func _setup_new_game_button() -> void:
@@ -104,6 +139,10 @@ func fade_out(duration: float = 0.5) -> void:
 	# Also fade progress container
 	if progress_container:
 		tween.tween_property(progress_container, "modulate:a", 0.0, duration)
+	
+	# Fade title
+	if title_label:
+		tween.tween_property(title_label, "modulate:a", 0.0, duration)
 	
 	# Fade new game button if visible
 	if new_game_btn and new_game_btn.visible:
