@@ -515,7 +515,8 @@ func _spawn_all_ships_for_testing() -> void:
 		motion_node.name = "Ship_" + ship_name
 		motion_node.set_ship_size(rib_count)
 		motion_node.position = Vector3(world_x, water_level, world_z)
-		motion_node.rotation.y = PI  # Face north
+		# Rotate each ship 30 degrees more than the previous to avoid overlap
+		motion_node.rotation.y = PI + deg_to_rad(30 * ship_count)
 		
 		motion_node.add_child(ship_node)
 		add_child(motion_node)
