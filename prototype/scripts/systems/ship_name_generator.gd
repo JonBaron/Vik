@@ -11,7 +11,18 @@ static func _load_names() -> void:
 	if _loaded:
 		return
 	
-	var file = FileAccess.open("res://GameData/ship_names.json", FileAccess.READ)
+	# Try multiple paths since GameData is outside the Godot project folder
+	var paths = [
+		"res://../GameData/ship_names.json",
+		"res://GameData/ship_names.json"
+	]
+	
+	var file: FileAccess = null
+	for path in paths:
+		file = FileAccess.open(path, FileAccess.READ)
+		if file:
+			break
+	
 	if not file:
 		push_warning("ShipNameGenerator: Could not load ship_names.json")
 		_names = ["Skip", "Båt", "Fartøy"]  # Fallback
