@@ -469,48 +469,51 @@ func _find_water_tile() -> Vector2i:
 	return Vector2i(-1, -1)
 
 
-## Spawn all ship types for testing - placed along the southern edge
+## Spawn test ships with 2-30 ribs in a row along Y=30
 func _spawn_all_ships_for_testing() -> void:
-	print("Main: Spawning all ship types for testing...")
+	print("Main: Spawning test ships (2-30 ribs)...")
 	
-	# Load ship data from JSON
-	var file = FileAccess.open("res://GameData/ships.json", FileAccess.READ)
-	if not file:
-		push_warning("Could not load ships.json for testing")
-		return
+	var tile_size = world_grid.TILE_SIZE
+	var y_tile = 30  # Fixed Y position (tile coordinate)
+	var world_z = (y_tile + 0.5) * tile_size
+	var water_level = 0.1
 	
-	var json = JSON.new()
-	var parse_result = json.parse(file.get_as_text())
-	file.close()
-	
-	if parse_result != OK:
-		push_warning("Failed to parse ships.json")
-		return
-	
-	var data = json.data
-	var ship_list = data.get("ships", [])
-	
-	# Find water tiles along the southern edge (highest Y values)
-	var water_tiles_south = _find_southern_water_tiles()
-	
-	if water_tiles_south.is_empty():
-		push_warning("No water tiles found in southern edge!")
-		return
-	
-	print("Found %d water tiles in south" % water_tiles_south.size())
-	
-	# Place each ship type
-	var tile_index = 0
-	for ship_def in ship_list:
-		if tile_index >= water_tiles_south.size():
-			print("Ran out of water tiles, placed %d ships" % tile_index)
-			break
+	# Generate ships from 2 to 30 ribs
+	var ship_count = 0
+	for rib_count in range(2, 31):
+		# Calculate dimensions based on rib count
+		# Length scales roughly linearly with ribs
+		var length = 3.0 + (rib_count - 2) * 1.0  # 3m for 2 ribs, ~31m for 30 ribs
+		var beam = 1.0 + rib_count * 0.15  # Beam scales with size
 		
-		var tile_pos = water_tiles_south[tile_index]
-		_spawn_ship_at_tile(ship_def, tile_pos)
-		tile_index += 1
+		# X position: spread ships out with spacing based on length
+		var x_offset = 5.0  # Starting offset
+		for i in range(2, rib_count):
+			x_offset += 4.0 + i * 0.4  # Cumulative spacing
+		
+		var world_x = x_offset
+		
+		# Create ship
+		var ship_node = ShipMeshGenerator.create_ship_with_oars(length, beam, rib_count)
+		ship_node.name = "TestShip_%d_ribs" % rib_count
+		
+		# Create motion node for bobbing
+		var motion_node = ShipMotion.new()
+		motion_node.name = "ShipMotion_%d" % rib_count
+		motion_node.set_ship_size(rib_count)
+		motion_node.position = Vector3(world_x, water_level, world_z)
+		motion_node.rotation.y = PI  # Face north
+		
+		motion_node.add_child(ship_node)
+		add_child(motion_node)
+		
+		ship_count += 1
+		
+		var oar_pairs = max(1, rib_count - 1)
+		var has_mast = " [mast]" if rib_count >= 5 else ""
+		print("  Ship %d: %d ribs, %.1fm x %.1fm, %d oars%s" % [rib_count, rib_count, length, beam, oar_pairs * 2, has_mast])
 	
-	print("Main: Spawned %d test ships" % tile_index)
+	print("Main: Spawned %d test ships (2-30 ribs)" % ship_count)
 
 
 func _find_southern_water_tiles() -> Array[Vector2i]:
