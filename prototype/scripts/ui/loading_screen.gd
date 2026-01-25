@@ -77,11 +77,11 @@ func show_new_game_prompt() -> void:
 		progress_container.visible = false
 	if new_game_btn:
 		new_game_btn.visible = true
-		# Center it properly
-		var parent_size = get_parent().size
+		# Center it properly using viewport size
+		var viewport_size = get_viewport().get_visible_rect().size
 		new_game_btn.position = Vector2(
-			(parent_size.x - new_game_btn.size.x) * 0.5,
-			parent_size.y * 0.6
+			(viewport_size.x - new_game_btn.custom_minimum_size.x) * 0.5,
+			viewport_size.y * 0.6
 		)
 
 
