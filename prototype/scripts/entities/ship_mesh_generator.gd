@@ -218,6 +218,11 @@ static func create_ship_with_oars(length: float, beam: float, rib_count: int) ->
 		var mast_step = _create_mast_step(length, beam)
 		ship_root.add_child(mast_step)
 	
+	# Add mast for ships with 5+ ribs (4+ oar pairs)
+	if rib_count >= 5:
+		var mast = _create_mast(length, beam, rib_count)
+		ship_root.add_child(mast)
+	
 	return ship_root
 
 
@@ -524,23 +529,23 @@ static func _create_steering_oar(length: float, beam: float) -> MeshInstance3D:
 	var half_b = beam * 0.5
 	var depth = beam * 0.35
 	
-	# Steering oar is larger than regular oars
-	var rudder_length = beam * 2.0
-	var rudder_thickness = 0.08
+	# Steering oar - scaled appropriately (not too large)
+	var rudder_length = beam * 0.6  # Much smaller
+	var rudder_thickness = 0.03
 	
-	# Position: near stern (85%), starboard side
-	var stern_t = 0.85
-	var width_factor = pow(sin(stern_t * PI), 0.85)
+	# Position: near stern (80%), starboard side
+	var stern_t = 0.80
+	var width_factor = pow(sin(stern_t * PI), 1.2)
 	var hull_edge = half_b * width_factor
 	var x_pos = half_l * (1.0 - 2.0 * stern_t)
-	var gunwale_y = depth * 0.6
+	var gunwale_y = depth * 0.4
 	
-	# Create rudder mesh (simple box for now)
+	# Create rudder mesh (simple tapered box)
 	var vertices = PackedVector3Array()
 	var indices = PackedInt32Array()
 	
 	var w = rudder_thickness
-	var h = rudder_length * 0.15  # Blade width
+	var h = rudder_length * 0.08  # Narrower blade
 	var l = rudder_length
 	
 	# Simple box vertices
@@ -615,3 +620,54 @@ static func _create_mast_step(length: float, beam: float) -> MeshInstance3D:
 	mast_step.material_override = mat
 	
 	return mast_step
+
+
+## Create mast for sailing ships (5+ ribs)
+static func _create_mast(length: float, beam: float, rib_count: int) -> Node3D:
+	var mast_root = Node3D.new()
+	mast_root.name = "Mast"
+	
+	var depth = beam * 0.35
+	var half_l = length * 0.5
+	
+	# Mast height scales with ship size
+	var mast_height = length * 0.4 + rib_count * 0.1
+	var mast_radius = 0.03 + rib_count * 0.003
+	
+	# Position: at mast step (25% from bow)
+	var x_pos = half_l * 0.5
+	var y_pos = depth * 0.5
+	
+	# Create mast pole (cylinder)
+	var mast_pole = MeshInstance3D.new()
+	mast_pole.name = "MastPole"
+	var cylinder = CylinderMesh.new()
+	cylinder.height = mast_height
+	cylinder.top_radius = mast_radius * 0.6  # Tapers at top
+	cylinder.bottom_radius = mast_radius
+	cylinder.radial_segments = 8
+	mast_pole.mesh = cylinder
+	mast_pole.position = Vector3(x_pos, y_pos + mast_height * 0.5, 0)
+	
+	var mast_mat = StandardMaterial3D.new()
+	mast_mat.albedo_color = Color(0.45, 0.32, 0.18)
+	mast_mat.roughness = 0.8
+	mast_pole.material_override = mast_mat
+	mast_root.add_child(mast_pole)
+	
+	# Create yard (crossbeam for sail) - horizontal
+	var yard = MeshInstance3D.new()
+	yard.name = "Yard"
+	var yard_mesh = CylinderMesh.new()
+	var yard_length = beam * 1.5 + rib_count * 0.1
+	yard_mesh.height = yard_length
+	yard_mesh.top_radius = mast_radius * 0.4
+	yard_mesh.bottom_radius = mast_radius * 0.4
+	yard_mesh.radial_segments = 6
+	yard.mesh = yard_mesh
+	yard.position = Vector3(x_pos, y_pos + mast_height * 0.85, 0)
+	yard.rotation.x = deg_to_rad(90)  # Horizontal
+	yard.material_override = mast_mat
+	mast_root.add_child(yard)
+	
+	return mast_root

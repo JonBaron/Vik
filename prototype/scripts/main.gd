@@ -408,12 +408,25 @@ func _place_ship_on_water(ship_data: Dictionary) -> void:
 	# Random rotation for variety
 	ship_node.rotation.y = randf() * TAU
 	
-	# Add to scene
-	add_child(ship_node)
+	# Add bobbing/swaying animation
+	# We need to wrap the ship in a ShipMotion node
+	var motion_node = ShipMotion.new()
+	motion_node.name = "ShipMotion_%d" % ships.size()
+	motion_node.set_ship_size(rib_count)
+	motion_node.position = ship_node.position
+	motion_node.rotation = ship_node.rotation
+	
+	# Reset ship_node position since motion_node will handle it
+	ship_node.position = Vector3.ZERO
+	ship_node.rotation.y = 0
+	
+	motion_node.add_child(ship_node)
+	add_child(motion_node)
 	
 	var oar_pairs = max(1, rib_count - 1)
 	var oar_count = oar_pairs * 2
-	print("Placed ship '%s' with %d oars (%d pairs) at tile (%d, %d)" % [ship_data.name, oar_count, oar_pairs, water_tile.x, water_tile.y])
+	var has_mast = "med mast" if rib_count >= 5 else ""
+	print("Placed ship '%s' with %d oars %s at tile (%d, %d)" % [ship_data.name, oar_count, has_mast, water_tile.x, water_tile.y])
 
 
 func _find_water_tile() -> Vector2i:

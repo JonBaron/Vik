@@ -116,6 +116,10 @@ func _draw() -> void:
 	if oar_pairs >= 4:
 		_draw_mast_step(center, length_px, beam_px)
 	
+	# Draw mast for 5+ ribs
+	if rib_count >= 5:
+		_draw_mast(center, length_px, beam_px)
+	
 	# Draw stems at bow and stern
 	_draw_stems(center, length_px, beam_px)
 
@@ -380,3 +384,27 @@ func _draw_mast_step(center: Vector2, length: float, beam: float) -> void:
 	# Draw mast hole in center
 	var hole_radius = 2.0 + rib_count * 0.1
 	draw_circle(Vector2(mast_x, center.y), hole_radius, keel_color)
+
+
+func _draw_mast(center: Vector2, length: float, beam: float) -> void:
+	# Draw mast as a circle (top-down view)
+	var half_length = length * 0.5
+	
+	# Mast position: 25% from bow
+	var mast_x = center.x + half_length * 0.5
+	
+	# Mast color
+	var mast_color = Color(0.45, 0.32, 0.18)
+	
+	# Mast radius scales with ship
+	var mast_radius = 3.0 + rib_count * 0.15
+	
+	# Draw mast circle
+	draw_circle(Vector2(mast_x, center.y), mast_radius, mast_color)
+	
+	# Draw yard (crossbeam) as a line
+	var yard_length = beam * 0.5
+	var yard_start = Vector2(mast_x, center.y - yard_length)
+	var yard_end = Vector2(mast_x, center.y + yard_length)
+	var yard_thickness = 2.0 + rib_count * 0.08
+	draw_line(yard_start, yard_end, mast_color, yard_thickness, true)
