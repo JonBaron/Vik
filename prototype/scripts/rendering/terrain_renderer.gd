@@ -173,10 +173,10 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("rock_color", Color(0.38, 0.36, 0.33))
 		shader_mat.set_shader_parameter("snow_color", Color(0.95, 0.97, 1.0))
 		
-		shader_mat.set_shader_parameter("beach_height", 1.5)
-		shader_mat.set_shader_parameter("grass_height", 12.0)
-		shader_mat.set_shader_parameter("forest_height", 35.0)
-		shader_mat.set_shader_parameter("rock_height", 60.0)
+		shader_mat.set_shader_parameter("beach_height", 5.0)   # Sand up to 5m
+		shader_mat.set_shader_parameter("grass_height", 25.0)  # Grass up to 25m
+		shader_mat.set_shader_parameter("forest_height", 80.0) # Forest up to 80m
+		shader_mat.set_shader_parameter("rock_height", 200.0)  # Rock up to 200m, snow above
 		
 		shader_mat.set_shader_parameter("detail_scale", 0.08)
 		shader_mat.set_shader_parameter("detail_strength", 0.25)

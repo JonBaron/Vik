@@ -40,9 +40,9 @@ void fragment() {
 	// Mix deep and shallow color based on fresnel
 	vec3 water_color = mix(deep_color.rgb, shallow_color.rgb, fresnel * 0.5);
 	
-	// Add slight sparkle/highlights
-	float sparkle = pow(max(dot(reflect(-VIEW, NORMAL), vec3(0.5, 1.0, 0.3)), 0.0), 64.0);
-	water_color += vec3(sparkle * 0.3);
+	// Add subtle sparkle/highlights (reduced intensity)
+	float sparkle = pow(max(dot(reflect(-VIEW, NORMAL), vec3(0.5, 1.0, 0.3)), 0.0), 128.0);
+	water_color += vec3(sparkle * 0.1);
 	
 	ALBEDO = water_color;
 	METALLIC = metallic;

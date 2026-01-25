@@ -9,10 +9,10 @@ uniform vec4 rock_color : source_color = vec4(0.35, 0.33, 0.30, 1.0);
 uniform vec4 snow_color : source_color = vec4(0.95, 0.97, 1.0, 1.0);
 
 // Height thresholds (world Y coordinates)
-uniform float beach_height : hint_range(-10.0, 50.0) = 2.0;
-uniform float grass_height : hint_range(0.0, 100.0) = 15.0;
-uniform float forest_height : hint_range(0.0, 150.0) = 40.0;
-uniform float rock_height : hint_range(0.0, 200.0) = 70.0;
+uniform float beach_height : hint_range(-10.0, 50.0) = 5.0;
+uniform float grass_height : hint_range(0.0, 100.0) = 20.0;
+uniform float forest_height : hint_range(0.0, 200.0) = 80.0;
+uniform float rock_height : hint_range(0.0, 300.0) = 200.0;
 
 // Detail parameters
 uniform float detail_scale : hint_range(0.01, 1.0) = 0.1;
