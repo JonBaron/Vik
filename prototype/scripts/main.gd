@@ -413,6 +413,9 @@ func _place_ship_on_water(ship_data: Dictionary) -> void:
 		push_warning("No water tile found to place ship!")
 		return
 	
+	# Get unique Norse name for this ship
+	var ship_name = ShipNameGenerator.get_unique_name()
+	
 	# Create 3D ship with hull and oars (1 oar pair per rib)
 	var rib_count = ship_data.get("ribs", 5)
 	var ship_node = ShipMeshGenerator.create_ship_with_oars(
@@ -420,7 +423,7 @@ func _place_ship_on_water(ship_data: Dictionary) -> void:
 		ship_data.beam, 
 		rib_count
 	)
-	ship_node.name = "Ship_%d" % ships.size()
+	ship_node.name = ship_name
 	
 	# Calculate world position (center of tile, at water level)
 	var tile_size = world_grid.TILE_SIZE
@@ -436,7 +439,7 @@ func _place_ship_on_water(ship_data: Dictionary) -> void:
 	# Add bobbing/swaying animation
 	# We need to wrap the ship in a ShipMotion node
 	var motion_node = ShipMotion.new()
-	motion_node.name = "ShipMotion_%d" % ships.size()
+	motion_node.name = "Ship_" + ship_name
 	motion_node.set_ship_size(rib_count)
 	motion_node.position = ship_node.position
 	motion_node.rotation = ship_node.rotation
@@ -450,8 +453,8 @@ func _place_ship_on_water(ship_data: Dictionary) -> void:
 	
 	var oar_pairs = max(1, rib_count - 1)
 	var oar_count = oar_pairs * 2
-	var has_mast = "med mast" if rib_count >= 5 else ""
-	print("Placed ship '%s' with %d oars %s at tile (%d, %d)" % [ship_data.name, oar_count, has_mast, water_tile.x, water_tile.y])
+	var has_mast = " med mast" if rib_count >= 5 else ""
+	print("Bygget skip '%s' (%s) med %d årer%s ved tile (%d, %d)" % [ship_name, ship_data.name, oar_count, has_mast, water_tile.x, water_tile.y])
 
 
 func _find_water_tile() -> Vector2i:
@@ -497,13 +500,16 @@ func _spawn_all_ships_for_testing() -> void:
 		var world_x = (x_tile + 0.5) * tile_size  # Center of tile
 		var world_z = (y_tile + 0.5) * tile_size  # Center of tile
 		
+		# Get unique Norse name for this ship
+		var ship_name = ShipNameGenerator.get_unique_name()
+		
 		# Create ship
 		var ship_node = ShipMeshGenerator.create_ship_with_oars(length, beam, rib_count)
-		ship_node.name = "TestShip_%d_ribs" % rib_count
+		ship_node.name = ship_name
 		
 		# Create motion node for bobbing
 		var motion_node = ShipMotion.new()
-		motion_node.name = "ShipMotion_%d" % rib_count
+		motion_node.name = "Ship_" + ship_name
 		motion_node.set_ship_size(rib_count)
 		motion_node.position = Vector3(world_x, water_level, world_z)
 		motion_node.rotation.y = PI  # Face north
@@ -515,7 +521,7 @@ func _spawn_all_ships_for_testing() -> void:
 		
 		var oar_pairs = max(1, rib_count - 1)
 		var has_mast = " [mast]" if rib_count >= 5 else ""
-		print("  Ship %d: %d ribs, %.1fm x %.1fm at tile (%d, %d)%s" % [rib_count, rib_count, length, beam, x_tile, y_tile, has_mast])
+		print("  %s: %d ribs, %.1fm x %.1fm at tile (%d, %d)%s" % [ship_name, rib_count, length, beam, x_tile, y_tile, has_mast])
 	
 	print("Main: Spawned %d test ships (2-30 ribs)" % ship_count)
 
@@ -589,8 +595,9 @@ func new_game() -> void:
 	# Clear existing terrain mesh
 	terrain_renderer.clear_terrain()
 	
-	# Clear any existing ships
+	# Clear any existing ships and reset ship names
 	_clear_ships()
+	ShipNameGenerator.reset()
 	
 	_update_loading(30, "Genererer verden...")
 	await get_tree().process_frame
