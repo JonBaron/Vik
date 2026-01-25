@@ -354,11 +354,10 @@ func _draw_steering_oar(center: Vector2, length: float, beam: float) -> void:
 	
 	# Draw rudder blade (wider oval at end)
 	var blade_width = 5.0 + rib_count * 0.2
-	var blade_height = blade_width * 2.0
 	draw_circle(end, blade_width, oar_color)
 
 
-func _draw_mast_step(center: Vector2, length: float, beam: float) -> void:
+func _draw_mast_step(center: Vector2, length: float, _beam: float) -> void:
 	# Mastefot (mast step) - rectangular block in center of ship
 	var half_length = length * 0.5
 	
