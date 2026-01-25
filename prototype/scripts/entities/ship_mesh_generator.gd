@@ -212,6 +212,10 @@ static func create_ship_with_oars(length: float, beam: float, rib_count: int) ->
 	var oars = _create_oars(length, beam, rib_count)
 	ship_root.add_child(oars)
 	
+	# Create shields along the gunwale (between oars)
+	var shields = _create_shields(length, beam, rib_count)
+	ship_root.add_child(shields)
+	
 	var oar_pairs = max(1, rib_count - 1)
 	
 	# Add steering oar (styreåre) for 3+ oar pairs (4+ ribs)
@@ -537,6 +541,126 @@ static func _create_single_oar(oar_length: float, thickness: float, oar_mat: Sta
 	return oar
 
 
+## Create viking shields along the gunwale
+static func _create_shields(length: float, beam: float, rib_count: int) -> Node3D:
+	var shields_root = Node3D.new()
+	shields_root.name = "Shields"
+	
+	var half_l = length * 0.5
+	var half_b = beam * 0.5
+	var depth = beam * 0.35
+	var oar_pairs = max(1, rib_count - 1)
+	
+	# Shield size scales with ship
+	var shield_radius = 0.15 + rib_count * 0.008
+	
+	# Shield colors - alternating for variety
+	var colors = [
+		Color(0.7, 0.15, 0.1),   # Red
+		Color(0.8, 0.75, 0.2),   # Yellow/gold
+		Color(0.15, 0.15, 0.6),  # Blue
+		Color(0.2, 0.5, 0.2),    # Green
+		Color(0.1, 0.1, 0.1),    # Black
+	]
+	
+	# Place shields between oar positions
+	for i in range(oar_pairs):
+		var t = 0.25 + (float(i) / float(max(1, oar_pairs - 1))) * 0.5 if oar_pairs > 1 else 0.5
+		var x = half_l * (1.0 - 2.0 * t)
+		
+		var width_factor = pow(sin(t * PI), 0.85)
+		var local_half_beam = half_b * width_factor
+		var gunwale_y = depth * 0.65
+		
+		# Offset shields slightly from oar positions
+		var shield_x = x + (length * 0.02)  # Slight forward offset
+		
+		# Pick alternating colors
+		var color = colors[i % colors.size()]
+		
+		# Starboard shield
+		var starboard_shield = _create_single_shield(shield_radius, color)
+		starboard_shield.position = Vector3(shield_x, gunwale_y, -local_half_beam - 0.02)
+		starboard_shield.rotation.x = deg_to_rad(90)  # Face outward
+		shields_root.add_child(starboard_shield)
+		
+		# Port shield (different color offset)
+		var port_color = colors[(i + 2) % colors.size()]
+		var port_shield = _create_single_shield(shield_radius, port_color)
+		port_shield.position = Vector3(shield_x, gunwale_y, local_half_beam + 0.02)
+		port_shield.rotation.x = deg_to_rad(-90)  # Face outward (opposite side)
+		shields_root.add_child(port_shield)
+	
+	return shields_root
+
+
+## Create a single round viking shield
+static func _create_single_shield(radius: float, color: Color) -> MeshInstance3D:
+	var shield = MeshInstance3D.new()
+	shield.name = "Shield"
+	
+	# Create flat disc mesh
+	var vertices = PackedVector3Array()
+	var indices = PackedInt32Array()
+	var segments = 12
+	
+	# Center vertex
+	vertices.append(Vector3(0, 0, 0))
+	
+	# Ring vertices
+	for i in range(segments):
+		var angle = float(i) / float(segments) * TAU
+		vertices.append(Vector3(cos(angle) * radius, sin(angle) * radius, 0))
+	
+	# Triangle fan
+	for i in range(segments):
+		indices.append(0)
+		indices.append(i + 1)
+		indices.append(((i + 1) % segments) + 1)
+	
+	# Add rim vertices for thickness
+	var rim_depth = radius * 0.1
+	var rim_start = vertices.size()
+	
+	for i in range(segments):
+		var angle = float(i) / float(segments) * TAU
+		vertices.append(Vector3(cos(angle) * radius, sin(angle) * radius, rim_depth))
+	
+	# Rim triangles (side of shield)
+	for i in range(segments):
+		var v0 = i + 1
+		var v1 = ((i + 1) % segments) + 1
+		var v2 = rim_start + i
+		var v3 = rim_start + ((i + 1) % segments)
+		
+		indices.append(v0)
+		indices.append(v2)
+		indices.append(v1)
+		
+		indices.append(v1)
+		indices.append(v2)
+		indices.append(v3)
+	
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_INDEX] = indices
+	
+	var mesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	
+	shield.mesh = mesh
+	
+	# Shield material
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.6
+	mat.metallic = 0.1
+	shield.material_override = mat
+	
+	return shield
+
+
 ## Create steering oar (styreåre) on starboard side near stern
 static func _create_steering_oar(length: float, beam: float) -> MeshInstance3D:
 	var steering_oar = MeshInstance3D.new()
@@ -592,10 +716,11 @@ static func _create_steering_oar(length: float, beam: float) -> MeshInstance3D:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	steering_oar.mesh = mesh
 	
-	# Position and rotate
+	# Position and rotate (90 degree rotation so blade is vertical)
 	steering_oar.position = Vector3(x_pos, gunwale_y, -hull_edge - 0.1)
 	steering_oar.rotation.x = deg_to_rad(-25)  # Angled into water
 	steering_oar.rotation.y = deg_to_rad(-10)
+	steering_oar.rotation.z = deg_to_rad(90)   # Rotate blade vertical
 	
 	# Material
 	var mat = StandardMaterial3D.new()
