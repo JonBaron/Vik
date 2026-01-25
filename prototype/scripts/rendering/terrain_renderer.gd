@@ -128,7 +128,11 @@ func _create_terrain_mesh() -> MeshInstance3D:
 				continue
 			
 			# Color based on terrain type
+			# Use alpha channel to encode terrain info for shader:
+			# Alpha = 1.0 for bog/wetland tiles, 0.0 for others
 			var color = _get_terrain_color(terrain_type)
+			var is_bog_tile = terrain_type in ["wetland", "bog", "marsh", "myr"]
+			color.a = 1.0 if is_bog_tile else 0.0
 			
 			# Create subdivided mesh within this tile
 			for sx in range(SUBDIVISIONS):

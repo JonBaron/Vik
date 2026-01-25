@@ -27,10 +27,12 @@ uniform float base_roughness : hint_range(0.0, 1.0) = 0.85;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
+varying float is_bog_tile;  // From vertex color alpha: 1.0 = bog, 0.0 = not bog
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
+	is_bog_tile = COLOR.a;  // Read tile type from vertex color alpha
 }
 
 // Simple noise function for detail variation
@@ -72,10 +74,12 @@ void fragment() {
 	float height_noise = fbm(world_pos.xz * detail_scale) * 5.0;
 	float adjusted_height = height + height_noise;
 	
-	// Bog/myr noise - creates patchy bog areas
+	// Bog/myr - only on tiles marked as bog (vertex alpha = 1.0)
+	// Plus height/slope requirements for natural look
 	float bog_noise = fbm(world_pos.xz * 0.03);
-	bool is_bog_zone = adjusted_height > beach_height && adjusted_height < bog_height 
-					   && slope < bog_flatness_threshold && bog_noise > 0.4;
+	bool is_bog_zone = is_bog_tile > 0.5 
+					   && adjusted_height > beach_height && adjusted_height < bog_height 
+					   && slope < bog_flatness_threshold;
 	
 	// Determine base color by elevation
 	vec3 terrain_color;
