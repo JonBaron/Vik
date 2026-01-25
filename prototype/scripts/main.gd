@@ -477,29 +477,25 @@ func _find_water_tile() -> Vector2i:
 	return Vector2i(-1, -1)
 
 
-## Spawn test ships with 2-30 ribs in a row along Y=30
+## Spawn test ships with 2-30 ribs in a row along Y=30 - one ship per tile
 func _spawn_all_ships_for_testing() -> void:
 	print("Main: Spawning test ships (2-30 ribs)...")
 	
-	var tile_size = world_grid.TILE_SIZE
+	var tile_size = world_grid.TILE_SIZE  # 32m per tile
 	var y_tile = 30  # Fixed Y position (tile coordinate)
-	var world_z = (y_tile + 0.5) * tile_size
 	var water_level = 0.1
 	
-	# Generate ships from 2 to 30 ribs
+	# Generate ships from 2 to 30 ribs - one per tile
 	var ship_count = 0
 	for rib_count in range(2, 31):
 		# Calculate dimensions based on rib count
-		# Length scales roughly linearly with ribs
 		var length = 3.0 + (rib_count - 2) * 1.0  # 3m for 2 ribs, ~31m for 30 ribs
 		var beam = 1.0 + rib_count * 0.15  # Beam scales with size
 		
-		# X position: spread ships out with spacing based on length
-		var x_offset = 5.0  # Starting offset
-		for i in range(2, rib_count):
-			x_offset += 4.0 + i * 0.4  # Cumulative spacing
-		
-		var world_x = x_offset
+		# One ship per tile - tile X = ship_count, centered in tile
+		var x_tile = ship_count
+		var world_x = (x_tile + 0.5) * tile_size  # Center of tile
+		var world_z = (y_tile + 0.5) * tile_size  # Center of tile
 		
 		# Create ship
 		var ship_node = ShipMeshGenerator.create_ship_with_oars(length, beam, rib_count)
@@ -519,7 +515,7 @@ func _spawn_all_ships_for_testing() -> void:
 		
 		var oar_pairs = max(1, rib_count - 1)
 		var has_mast = " [mast]" if rib_count >= 5 else ""
-		print("  Ship %d: %d ribs, %.1fm x %.1fm, %d oars%s" % [rib_count, rib_count, length, beam, oar_pairs * 2, has_mast])
+		print("  Ship %d: %d ribs, %.1fm x %.1fm at tile (%d, %d)%s" % [rib_count, rib_count, length, beam, x_tile, y_tile, has_mast])
 	
 	print("Main: Spawned %d test ships (2-30 ribs)" % ship_count)
 
