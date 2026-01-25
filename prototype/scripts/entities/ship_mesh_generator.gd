@@ -1,0 +1,259 @@
+extends Node3D
+class_name ShipMeshGenerator
+## Generates procedural 3D ship meshes using Bezier curves
+## Based on hull parameters from GameData/ships.json
+
+# Hull parameters (from JSON)
+var ship_length: float = 10.0
+var ship_beam: float = 2.5
+var ship_depth: float = 0.8  # Height from keel to gunwale
+var hull_fullness: float = 0.85
+var stem_height_ratio: float = 0.6
+var stem_curve: float = 0.5
+var beam_position: float = 0.0
+var strake_count: int = 8
+
+# Generated mesh
+var hull_mesh: MeshInstance3D
+var material: StandardMaterial3D
+
+
+func _ready() -> void:
+	_create_material()
+
+
+func _create_material() -> void:
+	material = StandardMaterial3D.new()
+	material.albedo_color = Color(0.45, 0.30, 0.18)  # Wood color
+	material.roughness = 0.8
+	material.metallic = 0.0
+
+
+## Generate ship from hull parameters dictionary
+func generate_from_params(params: Dictionary) -> void:
+	if params.has("length_m"):
+		ship_length = params.length_m
+	if params.has("breadth_m") or params.has("beam_m"):
+		ship_beam = params.get("breadth_m", params.get("beam_m", 2.5))
+	if params.has("hull_fullness"):
+		hull_fullness = params.hull_fullness
+	if params.has("stem_height_ratio"):
+		stem_height_ratio = params.stem_height_ratio
+	if params.has("stem_curve"):
+		stem_curve = params.stem_curve
+	if params.has("beam_position"):
+		beam_position = params.beam_position
+	if params.has("strake_count"):
+		strake_count = params.strake_count
+	if params.has("keel_depth_ratio"):
+		ship_depth = ship_beam * params.keel_depth_ratio * 2.5
+	
+	generate_mesh()
+
+
+## Generate the 3D ship mesh
+func generate_mesh() -> void:
+	# Remove old mesh if exists
+	if hull_mesh:
+		hull_mesh.queue_free()
+	
+	hull_mesh = MeshInstance3D.new()
+	hull_mesh.mesh = _create_hull_mesh()
+	hull_mesh.material_override = material
+	add_child(hull_mesh)
+
+
+func _create_hull_mesh() -> ArrayMesh:
+	var mesh = ArrayMesh.new()
+	var vertices = PackedVector3Array()
+	var indices = PackedInt32Array()
+	var normals = PackedVector3Array()
+	
+	var segments_length = 24  # Along ship length
+	var segments_height = 6   # From keel to gunwale
+	
+	var half_length = ship_length * 0.5
+	var half_beam = ship_beam * 0.5
+	
+	# Generate hull vertices
+	# The hull is a 3D surface defined by:
+	# - Bezier curve along length (same as 2D)
+	# - Cross-section shape (V-hull with rounded bottom)
+	
+	for i in range(segments_length + 1):
+		var t = float(i) / float(segments_length)  # 0 = bow, 1 = stern
+		
+		# X position along ship
+		var x = half_length * (1.0 - 2.0 * t)
+		
+		# Hull width at this position (from 2D Bezier)
+		var width_factor = _hull_width_factor(t)
+		var local_half_beam = half_beam * width_factor
+		
+		# Generate cross-section at this position
+		for j in range(segments_height + 1):
+			var h = float(j) / float(segments_height)  # 0 = keel, 1 = gunwale
+			
+			# Cross-section shape: V-hull with slight curve
+			# At keel (h=0): width = 0
+			# At gunwale (h=1): width = local_half_beam
+			var cross_width = local_half_beam * pow(h, 0.7)  # Slight V-shape
+			var y = h * ship_depth - ship_depth * 0.3  # Keel below waterline
+			
+			# Add vertices for both sides (starboard and port)
+			vertices.append(Vector3(x, y, -cross_width))  # Starboard
+	
+	# Now add port side vertices
+	for i in range(segments_length + 1):
+		var t = float(i) / float(segments_length)
+		var x = half_length * (1.0 - 2.0 * t)
+		var width_factor = _hull_width_factor(t)
+		var local_half_beam = half_beam * width_factor
+		
+		for j in range(segments_height + 1):
+			var h = float(j) / float(segments_height)
+			var cross_width = local_half_beam * pow(h, 0.7)
+			var y = h * ship_depth - ship_depth * 0.3
+			vertices.append(Vector3(x, y, cross_width))  # Port
+	
+	# Generate indices for starboard side
+	var verts_per_section = segments_height + 1
+	for i in range(segments_length):
+		for j in range(segments_height):
+			var v0 = i * verts_per_section + j
+			var v1 = v0 + 1
+			var v2 = (i + 1) * verts_per_section + j
+			var v3 = v2 + 1
+			
+			# Two triangles per quad
+			indices.append(v0)
+			indices.append(v2)
+			indices.append(v1)
+			
+			indices.append(v1)
+			indices.append(v2)
+			indices.append(v3)
+	
+	# Generate indices for port side
+	var port_offset = (segments_length + 1) * verts_per_section
+	for i in range(segments_length):
+		for j in range(segments_height):
+			var v0 = port_offset + i * verts_per_section + j
+			var v1 = v0 + 1
+			var v2 = port_offset + (i + 1) * verts_per_section + j
+			var v3 = v2 + 1
+			
+			# Reverse winding for port side
+			indices.append(v0)
+			indices.append(v1)
+			indices.append(v2)
+			
+			indices.append(v1)
+			indices.append(v3)
+			indices.append(v2)
+	
+	# Connect keel (bottom vertices)
+	for i in range(segments_length):
+		var starboard_keel = i * verts_per_section
+		var port_keel = port_offset + i * verts_per_section
+		var next_starboard = (i + 1) * verts_per_section
+		var next_port = port_offset + (i + 1) * verts_per_section
+		
+		indices.append(starboard_keel)
+		indices.append(next_starboard)
+		indices.append(port_keel)
+		
+		indices.append(port_keel)
+		indices.append(next_starboard)
+		indices.append(next_port)
+	
+	# Calculate normals (simple approximation)
+	normals.resize(vertices.size())
+	for idx in range(normals.size()):
+		normals[idx] = Vector3.UP  # Will be recalculated
+	
+	# Create mesh arrays
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_INDEX] = indices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	
+	return mesh
+
+
+func _hull_width_factor(t: float) -> float:
+	# Same Bezier curve as 2D preview
+	var t_shifted = t - beam_position
+	var width_factor = sin(clamp(t_shifted, 0.0, 1.0) * PI)
+	var exponent = 1.0 / hull_fullness * 0.85
+	return pow(width_factor, exponent)
+
+
+## Create a simple low-poly ship for distant view
+static func create_simple_ship(length: float, beam: float) -> MeshInstance3D:
+	var mesh_instance = MeshInstance3D.new()
+	
+	# Create simple box-like hull
+	var vertices = PackedVector3Array()
+	var indices = PackedInt32Array()
+	
+	var half_l = length * 0.5
+	var half_b = beam * 0.5
+	var depth = beam * 0.3
+	
+	# Simple pointed hull shape (8 vertices)
+	# Bow
+	vertices.append(Vector3(half_l, 0, 0))  # 0: Bow point
+	# Stern
+	vertices.append(Vector3(-half_l * 0.9, 0, 0))  # 1: Stern point
+	# Deck corners
+	vertices.append(Vector3(half_l * 0.3, depth * 0.5, -half_b))  # 2: Starboard bow
+	vertices.append(Vector3(-half_l * 0.5, depth * 0.5, -half_b))  # 3: Starboard stern
+	vertices.append(Vector3(-half_l * 0.5, depth * 0.5, half_b))  # 4: Port stern
+	vertices.append(Vector3(half_l * 0.3, depth * 0.5, half_b))  # 5: Port bow
+	# Keel
+	vertices.append(Vector3(half_l * 0.3, -depth * 0.5, 0))  # 6: Bow keel
+	vertices.append(Vector3(-half_l * 0.5, -depth * 0.5, 0))  # 7: Stern keel
+	
+	# Deck
+	indices.append_array([0, 2, 5])  # Bow deck
+	indices.append_array([2, 3, 5])
+	indices.append_array([5, 3, 4])  # Mid/stern deck
+	
+	# Starboard side
+	indices.append_array([0, 6, 2])
+	indices.append_array([2, 6, 7])
+	indices.append_array([2, 7, 3])
+	
+	# Port side
+	indices.append_array([0, 5, 6])
+	indices.append_array([5, 7, 6])
+	indices.append_array([5, 4, 7])
+	
+	# Stern
+	indices.append_array([3, 7, 4])
+	indices.append_array([4, 7, 1])
+	
+	# Bottom
+	indices.append_array([6, 1, 7])
+	indices.append_array([6, 0, 1])
+	
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_INDEX] = indices
+	
+	var mesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	
+	mesh_instance.mesh = mesh
+	
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.45, 0.30, 0.18)
+	mat.roughness = 0.8
+	mesh_instance.material_override = mat
+	
+	return mesh_instance

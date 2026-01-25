@@ -1,9 +1,17 @@
 extends Control
 ## 2D Ship Preview - draws ship from above (deck view)
 ## Uses Bezier splines for authentic Viking ship hull curves
+## Hull parameters from GameData/ships.json
 
-# Ship parameters
+# Ship parameters (from JSON hull config)
 var rib_count: int = 5
+var hull_fullness: float = 0.85      # Bezier exponent (0.7=slank, 1.0=fyldig)
+var stem_height_ratio: float = 0.6   # Stavn høyde relativt til bredde
+var stem_curve: float = 0.5          # Stavnkurve (0=rett, 1=mye bøy)
+var beam_position: float = 0.0       # Hvor bredest punkt er (-0.1 til 0.15)
+var strake_count: int = 8            # Antall bordganger
+
+# Colors
 var ship_color: Color = Color(0.55, 0.40, 0.25)  # Wood brown
 var ship_color_dark: Color = Color(0.45, 0.30, 0.18)  # Darker planks
 var keel_color: Color = Color(0.25, 0.15, 0.08)  # Dark wood
@@ -25,22 +33,45 @@ func update_ship(ribs: int) -> void:
 	queue_redraw()
 
 
-func _calculate_dimensions() -> void:
-	# Base dimensions + scaling per rib
-	# Min ship: 2 ribs = ~5.2m length, 1.26m beam (pram)
-	# Max ship: 30 ribs = ~36m length, 4.9m beam (langskip)
-	ship_length = 3.0 + (rib_count * 1.1)
-	ship_beam = 1.0 + (rib_count * 0.13)
+## Update ship with full hull parameters from JSON
+func update_ship_full(params: Dictionary) -> void:
+	if params.has("rib_count"):
+		rib_count = params.rib_count
+	if params.has("hull_fullness"):
+		hull_fullness = params.hull_fullness
+	if params.has("stem_height_ratio"):
+		stem_height_ratio = params.stem_height_ratio
+	if params.has("stem_curve"):
+		stem_curve = params.stem_curve
+	if params.has("beam_position"):
+		beam_position = params.beam_position
+	if params.has("strake_count"):
+		strake_count = params.strake_count
+	if params.has("length_m"):
+		ship_length = params.length_m
+	if params.has("beam_m"):
+		ship_beam = params.beam_m
 	
-	# Calculate scale based on MAX ship size (30 ribs)
-	var max_length = 3.0 + (30 * 1.1)  # ~36m for 30 ribs
+	_calculate_dimensions()
+	queue_redraw()
+
+
+func _calculate_dimensions() -> void:
+	# Base dimensions + scaling per rib (if not set directly)
+	if ship_length < 1.0:
+		ship_length = 3.0 + (rib_count * 1.1)
+	if ship_beam < 0.5:
+		ship_beam = 1.0 + (rib_count * 0.13)
+	
+	# Calculate scale based on MAX ship size (Gokstad: 23.8m)
+	var max_length = 24.0
 	
 	var available_width = size.x - 60  # margins
 	var available_height = size.y - 40
 	
 	# Scale factor is fixed based on max ship
 	var scale_x = available_width / max_length
-	var scale_y = available_height / (1.0 + 30 * 0.13)
+	var scale_y = available_height / 6.0  # max beam ~5-6m
 	scale_factor = min(scale_x, scale_y)
 
 
@@ -115,23 +146,22 @@ func _bezier_hull_point(t: float, center: Vector2, half_length: float, half_beam
 	# t goes from 0 (bow) to 1 (stern)
 	# side: -1 for starboard (top), +1 for port (bottom)
 	
+	# Shift t based on beam_position (-0.1 to 0.15)
+	# beam_position > 0 moves widest point towards stern
+	var t_shifted = t - beam_position
+	
 	# X position: linear from bow to stern
 	var x = center.x + half_length * (1.0 - 2.0 * t)
 	
 	# Y position: Bezier curve for hull shape
-	# Viking ships have a smooth, symmetric curve
-	# Widest point is roughly at midship (t = 0.5)
+	# Use sin-based curve with hull_fullness exponent
+	# hull_fullness: 0.7=slank, 0.85=normal, 1.0=fyldig
+	var width_factor = sin(clamp(t_shifted, 0.0, 1.0) * PI)
 	
-	# Use a smooth curve that's pointed at both ends
-	# sin-based curve gives nice rounded shape
-	var width_factor = sin(t * PI)
-	
-	# Add slight asymmetry - bow slightly sharper than stern (optional)
-	# For Gokstad Færing style, keep symmetric
-	
-	# Refine the curve for more authentic shape
-	# The hull should curve smoothly, widest at center
-	width_factor = pow(width_factor, 0.85)  # Slightly fuller curve
+	# Apply hull fullness (inverse - lower value = fuller curve)
+	# Convert range: 0.7-1.0 -> exponent that shapes curve
+	var exponent = 1.0 / hull_fullness  # fuller hull = lower exponent
+	width_factor = pow(width_factor, exponent * 0.85)
 	
 	var y = center.y + side * half_beam * width_factor
 	
@@ -139,30 +169,33 @@ func _bezier_hull_point(t: float, center: Vector2, half_length: float, half_beam
 
 
 func _draw_planking(center: Vector2, length: float, beam: float) -> void:
-	# Draw subtle plank lines along the hull
+	# Draw strake (bordgang) lines along the hull
+	# strake_count from hull parameters
 	var half_length = length * 0.5
 	var half_beam = beam * 0.5
-	var num_planks = 3 + int(rib_count / 5)  # More planks on larger ships
+	var num_planks = max(2, strake_count - 1)  # One less line than strakes
 	
 	for p in range(1, num_planks):
 		var plank_ratio = float(p) / float(num_planks)
 		var plank_points = PackedVector2Array()
 		
-		# Draw plank line on starboard side
+		# Draw strake line on starboard side
 		for i in range(0, 25):
 			var t = float(i) / 24.0
 			var base_point = _bezier_hull_point(t, center, half_length, half_beam, -1)
 			var center_point = Vector2(base_point.x, center.y)
-			var plank_point = center_point.lerp(base_point, plank_ratio * 0.9)
+			var plank_point = center_point.lerp(base_point, plank_ratio * 0.92)
 			plank_points.append(plank_point)
 		
-		draw_polyline(plank_points, ship_color_dark, 1.0, true)
+		# Strake line thickness
+		var line_width = 0.8 if strake_count > 10 else 1.0
+		draw_polyline(plank_points, ship_color_dark, line_width, true)
 		
 		# Mirror for port side
 		var port_points = PackedVector2Array()
 		for point in plank_points:
 			port_points.append(Vector2(point.x, center.y + (center.y - point.y)))
-		draw_polyline(port_points, ship_color_dark, 1.0, true)
+		draw_polyline(port_points, ship_color_dark, line_width, true)
 
 
 func _draw_ribs(center: Vector2, length: float, beam: float) -> void:
@@ -195,27 +228,36 @@ func _draw_ribs(center: Vector2, length: float, beam: float) -> void:
 
 func _draw_stems(center: Vector2, length: float, beam: float) -> void:
 	# Bow and stern stems (the curved posts at each end)
+	# Uses stem_height_ratio and stem_curve from hull parameters
 	var half_length = length * 0.5
+	var half_beam = beam * 0.5
 	
-	# Bow stem
+	# Stem size based on hull parameters
+	# stem_height_ratio: 0.3-1.5, relative to beam
+	var stem_base = half_beam * stem_height_ratio * 0.5
+	var stem_length = stem_base * (1.0 + stem_curve)
+	
+	# Bow stem (forstavn)
 	var bow_x = center.x + half_length * 0.98
-	var stem_size = 3.0 + rib_count * 0.4
 	
-	# Draw stem as a small triangle/point
-	var bow_points = PackedVector2Array([
-		Vector2(bow_x, center.y),
-		Vector2(bow_x + stem_size, center.y - stem_size * 0.3),
-		Vector2(bow_x + stem_size * 1.5, center.y),
-		Vector2(bow_x + stem_size, center.y + stem_size * 0.3)
-	])
+	# Draw stem as curved triangular shape
+	var bow_points = PackedVector2Array()
+	bow_points.append(Vector2(bow_x, center.y))
+	
+	# Stem curve based on stem_curve parameter (0=straight, 1=curved)
+	var curve_offset = stem_base * stem_curve * 0.4
+	bow_points.append(Vector2(bow_x + stem_length * 0.5, center.y - stem_base * 0.25 - curve_offset))
+	bow_points.append(Vector2(bow_x + stem_length, center.y))
+	bow_points.append(Vector2(bow_x + stem_length * 0.5, center.y + stem_base * 0.25 + curve_offset))
+	
 	draw_colored_polygon(bow_points, keel_color)
 	
-	# Stern stem (mirror of bow for symmetric Viking ship)
+	# Stern stem (akterstavn) - symmetric for Viking ships
 	var stern_x = center.x - half_length * 0.98
-	var stern_points = PackedVector2Array([
-		Vector2(stern_x, center.y),
-		Vector2(stern_x - stem_size, center.y - stem_size * 0.3),
-		Vector2(stern_x - stem_size * 1.5, center.y),
-		Vector2(stern_x - stem_size, center.y + stem_size * 0.3)
-	])
+	var stern_points = PackedVector2Array()
+	stern_points.append(Vector2(stern_x, center.y))
+	stern_points.append(Vector2(stern_x - stem_length * 0.5, center.y - stem_base * 0.25 - curve_offset))
+	stern_points.append(Vector2(stern_x - stem_length, center.y))
+	stern_points.append(Vector2(stern_x - stem_length * 0.5, center.y + stem_base * 0.25 + curve_offset))
+	
 	draw_colored_polygon(stern_points, keel_color)

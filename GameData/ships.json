@@ -1,5 +1,34 @@
 {
   "$schema": "./schemas/ships.schema.json",
+  "hull_parameters": {
+    "description": "Parametere for prosedural skipsbygging med Bezier-kurver",
+    "parameters": {
+      "hull_fullness": {
+        "description": "Skrogets fylde (0.7=slank, 1.0=fyldig). Eksponent i Bezier-kurve.",
+        "range": [0.6, 1.2]
+      },
+      "stem_height_ratio": {
+        "description": "Stavnhøyde relativt til bredde. Vikingskip har høye, elegante stavner.",
+        "range": [0.3, 1.5]
+      },
+      "stem_curve": {
+        "description": "Stavnkurve (0=rett, 1=mye kurve). Kontrollerer bøyningen.",
+        "range": [0.0, 1.0]
+      },
+      "keel_depth_ratio": {
+        "description": "Kjøldybde relativt til bredde. Dypere = bedre seiling.",
+        "range": [0.1, 0.4]
+      },
+      "strake_count": {
+        "description": "Antall bordganger per side. Bestemmer skroghøyde.",
+        "range": [3, 16]
+      },
+      "beam_position": {
+        "description": "Hvor langs skipet bredden er størst (0=midt, >0=mot hekk).",
+        "range": [-0.1, 0.15]
+      }
+    }
+  },
   "ships": [
     {
       "id": "fiskepram",
@@ -9,6 +38,14 @@
       "dimensions": {
         "length_m": 3,
         "breadth_m": 1.2
+      },
+      "hull": {
+        "hull_fullness": 1.0,
+        "stem_height_ratio": 0.3,
+        "stem_curve": 0.2,
+        "keel_depth_ratio": 0.15,
+        "strake_count": 2,
+        "beam_position": 0.0
       },
       "crew": {
         "min": 1,
@@ -38,6 +75,14 @@
       "dimensions": {
         "length_m": 5,
         "breadth_m": 1.5
+      },
+      "hull": {
+        "hull_fullness": 0.95,
+        "stem_height_ratio": 0.35,
+        "stem_curve": 0.25,
+        "keel_depth_ratio": 0.15,
+        "strake_count": 3,
+        "beam_position": 0.0
       },
       "crew": {
         "min": 1,
@@ -70,6 +115,14 @@
         "breadth_m": 1.8,
         "strakes_per_side": 3
       },
+      "hull": {
+        "hull_fullness": 0.9,
+        "stem_height_ratio": 0.4,
+        "stem_curve": 0.35,
+        "keel_depth_ratio": 0.18,
+        "strake_count": 3,
+        "beam_position": 0.0
+      },
       "crew": {
         "min": 2,
         "max": 3
@@ -101,6 +154,14 @@
         "breadth_m": 2.0,
         "strakes_per_side": 4
       },
+      "hull": {
+        "hull_fullness": 0.88,
+        "stem_height_ratio": 0.45,
+        "stem_curve": 0.4,
+        "keel_depth_ratio": 0.2,
+        "strake_count": 4,
+        "beam_position": 0.0
+      },
       "crew": {
         "min": 2,
         "max": 4
@@ -131,6 +192,14 @@
         "length_m": 9,
         "breadth_m": 2.2,
         "strakes_per_side": 5
+      },
+      "hull": {
+        "hull_fullness": 0.87,
+        "stem_height_ratio": 0.5,
+        "stem_curve": 0.45,
+        "keel_depth_ratio": 0.22,
+        "strake_count": 5,
+        "beam_position": 0.02
       },
       "crew": {
         "min": 3,
@@ -167,6 +236,14 @@
         "draught_m": 0.9,
         "displacement_tons": 9.6,
         "sail_area_m2": 45
+      },
+      "hull": {
+        "hull_fullness": 0.85,
+        "stem_height_ratio": 0.6,
+        "stem_curve": 0.5,
+        "keel_depth_ratio": 0.27,
+        "strake_count": 8,
+        "beam_position": 0.05
       },
       "crew": {
         "min": 5,
@@ -209,6 +286,14 @@
         "strakes_per_side": 7,
         "sail_area_m2": 35
       },
+      "hull": {
+        "hull_fullness": 0.88,
+        "stem_height_ratio": 0.55,
+        "stem_curve": 0.5,
+        "keel_depth_ratio": 0.25,
+        "strake_count": 7,
+        "beam_position": 0.03
+      },
       "crew": {
         "min": 6,
         "max": 12
@@ -245,6 +330,14 @@
         "breadth_m": 4.8,
         "strakes_per_side": 12,
         "sail_area_m2": 90
+      },
+      "hull": {
+        "hull_fullness": 0.92,
+        "stem_height_ratio": 0.7,
+        "stem_curve": 0.55,
+        "keel_depth_ratio": 0.3,
+        "strake_count": 12,
+        "beam_position": 0.08
       },
       "crew": {
         "min": 8,
@@ -283,6 +376,14 @@
         "breadth_m": 2.5,
         "strakes_per_side": 7,
         "sail_area_m2": 46
+      },
+      "hull": {
+        "hull_fullness": 0.82,
+        "stem_height_ratio": 0.8,
+        "stem_curve": 0.6,
+        "keel_depth_ratio": 0.2,
+        "strake_count": 7,
+        "beam_position": 0.0
       },
       "crew": {
         "min": 20,
@@ -327,6 +428,14 @@
         "draught_m": 0.85,
         "strakes_per_side": 16,
         "sail_area_m2": 110
+      },
+      "hull": {
+        "hull_fullness": 0.85,
+        "stem_height_ratio": 1.2,
+        "stem_curve": 0.7,
+        "keel_depth_ratio": 0.25,
+        "strake_count": 16,
+        "beam_position": 0.05
       },
       "crew": {
         "min": 40,
