@@ -437,23 +437,24 @@ static func _create_oars(length: float, beam: float, rib_count: int) -> Node3D:
 		var t = 0.25 + (float(i) / float(max(1, oar_pairs - 1))) * 0.5 if oar_pairs > 1 else 0.5
 		var x = half_l * (1.0 - 2.0 * t)
 		
-		# Hull width at this position
+		# Hull width at this position - place oars at hull edge + offset
 		var width_factor = pow(sin(t * PI), 0.85)
 		var local_half_beam = half_b * width_factor
+		var oar_offset = local_half_beam + 0.15  # Place oars slightly outside hull edge
 		
 		# Gunwale height
 		var gunwale_y = depth * 0.6
 		
 		# Starboard oar (negative Z, pointing outward)
 		var starboard_oar = _create_single_oar(oar_length, oar_thickness, oar_mat)
-		starboard_oar.position = Vector3(x, gunwale_y, -local_half_beam)
+		starboard_oar.position = Vector3(x, gunwale_y, -oar_offset)
 		starboard_oar.rotation.x = deg_to_rad(-15)  # Angled down into water
 		starboard_oar.rotation.y = deg_to_rad(-20)  # Angled backward
 		oars_root.add_child(starboard_oar)
 		
 		# Port oar (positive Z, pointing outward)
 		var port_oar = _create_single_oar(oar_length, oar_thickness, oar_mat)
-		port_oar.position = Vector3(x, gunwale_y, local_half_beam)
+		port_oar.position = Vector3(x, gunwale_y, oar_offset)
 		port_oar.rotation.x = deg_to_rad(-15)
 		port_oar.rotation.y = deg_to_rad(180 + 20)  # Mirrored angle
 		oars_root.add_child(port_oar)
@@ -589,12 +590,13 @@ static func _create_steering_oar(length: float, beam: float) -> MeshInstance3D:
 	return steering_oar
 
 
-## Create mast step (mastefot) at 25% from bow
+## Create mast step (mastefot) at center of ship
 static func _create_mast_step(length: float, beam: float) -> MeshInstance3D:
 	var mast_step = MeshInstance3D.new()
 	mast_step.name = "MastStep"
 	
 	var depth = beam * 0.35
+	@warning_ignore("unused_variable")
 	var half_l = length * 0.5
 	
 	# Mast step dimensions - rectangular block
@@ -602,8 +604,8 @@ static func _create_mast_step(length: float, beam: float) -> MeshInstance3D:
 	var step_width = beam * 0.15
 	var step_height = depth * 0.3
 	
-	# Position: 25% from bow (t=0.25, x = half_l * (1 - 2*0.25) = half_l * 0.5)
-	var x_pos = half_l * 0.5
+	# Position: center of ship (x = 0)
+	var x_pos = 0.0
 	var y_pos = depth * 0.5  # On deck
 	
 	# Create box mesh
@@ -628,14 +630,15 @@ static func _create_mast(length: float, beam: float, rib_count: int) -> Node3D:
 	mast_root.name = "Mast"
 	
 	var depth = beam * 0.35
+	@warning_ignore("unused_variable")
 	var half_l = length * 0.5
 	
 	# Mast height scales with ship size
 	var mast_height = length * 0.4 + rib_count * 0.1
 	var mast_radius = 0.03 + rib_count * 0.003
 	
-	# Position: at mast step (25% from bow)
-	var x_pos = half_l * 0.5
+	# Position: center of ship (x = 0)
+	var x_pos = 0.0
 	var y_pos = depth * 0.5
 	
 	# Create mast pole (cylinder)
