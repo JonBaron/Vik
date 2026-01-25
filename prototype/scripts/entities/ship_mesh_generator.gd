@@ -192,9 +192,31 @@ func _hull_width_factor(t: float) -> float:
 	return pow(width_factor, exponent)
 
 
+## Create a detailed ship with hull and oars
+## rib_count determines the number of oar pairs (1 pair per rib)
+static func create_ship_with_oars(length: float, beam: float, rib_count: int) -> Node3D:
+	var ship_root = Node3D.new()
+	ship_root.name = "Ship"
+	
+	# Create hull
+	var hull = _create_hull_mesh(length, beam)
+	ship_root.add_child(hull)
+	
+	# Create oars (1 pair per rib)
+	var oars = _create_oars(length, beam, rib_count)
+	ship_root.add_child(oars)
+	
+	return ship_root
+
+
 ## Create a detailed ship mesh using Bezier curves
 static func create_simple_ship(length: float, beam: float) -> MeshInstance3D:
+	return _create_hull_mesh(length, beam)
+
+
+static func _create_hull_mesh(length: float, beam: float) -> MeshInstance3D:
 	var mesh_instance = MeshInstance3D.new()
+	mesh_instance.name = "Hull"
 	
 	var half_l = length * 0.5
 	var half_b = beam * 0.5
@@ -328,12 +350,12 @@ static func create_simple_ship(length: float, beam: float) -> MeshInstance3D:
 		var i1 = indices[idx + 1]
 		var i2 = indices[idx + 2]
 		
-		var v0 = vertices[i0]
-		var v1 = vertices[i1]
-		var v2 = vertices[i2]
+		var v0_pos = vertices[i0]
+		var v1_pos = vertices[i1]
+		var v2_pos = vertices[i2]
 		
-		var edge1 = v1 - v0
-		var edge2 = v2 - v0
+		var edge1 = v1_pos - v0_pos
+		var edge2 = v2_pos - v0_pos
 		var face_normal = edge1.cross(edge2).normalized()
 		
 		normals[i0] += face_normal
@@ -356,11 +378,118 @@ static func create_simple_ship(length: float, beam: float) -> MeshInstance3D:
 	
 	mesh_instance.mesh = mesh
 	
-	# Create wood material
+	# Create wood material - warm golden brown like Gokstad
 	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.5, 0.35, 0.2)  # Warm wood color
-	mat.roughness = 0.75
+	mat.albedo_color = Color(0.55, 0.40, 0.25)  # Golden oak color
+	mat.roughness = 0.7
 	mat.metallic = 0.0
 	mesh_instance.material_override = mat
 	
 	return mesh_instance
+
+
+## Create oars for the ship (1 pair per rib)
+static func _create_oars(length: float, beam: float, rib_count: int) -> Node3D:
+	var oars_root = Node3D.new()
+	oars_root.name = "Oars"
+	
+	var half_l = length * 0.5
+	var half_b = beam * 0.5
+	var depth = beam * 0.35
+	
+	# Oar dimensions scale with ship size
+	var oar_length = beam * 1.8  # Oars extend past the beam
+	var oar_thickness = 0.04 + (rib_count * 0.002)  # Thicker oars for larger ships
+	
+	# Oar material - slightly lighter wood
+	var oar_mat = StandardMaterial3D.new()
+	oar_mat.albedo_color = Color(0.6, 0.48, 0.32)  # Lighter ash/pine color
+	oar_mat.roughness = 0.65
+	
+	# Place oars along the ship (skip bow and stern)
+	for i in range(rib_count):
+		# Position along ship (10% to 90% of length)
+		var t = 0.1 + (float(i) / float(rib_count - 1)) * 0.8 if rib_count > 1 else 0.5
+		var x = half_l * (1.0 - 2.0 * t)
+		
+		# Hull width at this position
+		var width_factor = pow(sin(t * PI), 0.85)
+		var local_half_beam = half_b * width_factor
+		
+		# Gunwale height
+		var gunwale_y = depth * 0.6
+		
+		# Starboard oar (negative Z, pointing outward)
+		var starboard_oar = _create_single_oar(oar_length, oar_thickness, oar_mat)
+		starboard_oar.position = Vector3(x, gunwale_y, -local_half_beam)
+		starboard_oar.rotation.x = deg_to_rad(-15)  # Angled down into water
+		starboard_oar.rotation.y = deg_to_rad(-20)  # Angled backward
+		oars_root.add_child(starboard_oar)
+		
+		# Port oar (positive Z, pointing outward)
+		var port_oar = _create_single_oar(oar_length, oar_thickness, oar_mat)
+		port_oar.position = Vector3(x, gunwale_y, local_half_beam)
+		port_oar.rotation.x = deg_to_rad(-15)
+		port_oar.rotation.y = deg_to_rad(180 + 20)  # Mirrored angle
+		oars_root.add_child(port_oar)
+	
+	return oars_root
+
+
+## Create a single oar mesh
+static func _create_single_oar(oar_length: float, thickness: float, oar_mat: StandardMaterial3D) -> MeshInstance3D:
+	var oar = MeshInstance3D.new()
+	oar.name = "Oar"
+	
+	# Create oar as a tapered cylinder
+	var vertices = PackedVector3Array()
+	var indices = PackedInt32Array()
+	var segments = 6  # Hexagonal cross-section
+	var length_segments = 4
+	
+	# Oar tapers from handle to blade
+	for li in range(length_segments + 1):
+		var lt = float(li) / float(length_segments)
+		var z = lt * oar_length
+		
+		# Taper: thick at handle (0), thin at middle, wider at blade (1)
+		var radius: float
+		if lt < 0.7:
+			radius = thickness * (1.0 - lt * 0.5)  # Taper to middle
+		else:
+			radius = thickness * (0.65 + (lt - 0.7) * 1.5)  # Widen for blade
+		
+		for si in range(segments):
+			var angle = float(si) / float(segments) * TAU
+			var x = cos(angle) * radius
+			var y = sin(angle) * radius
+			vertices.append(Vector3(x, y, z))
+	
+	# Generate indices
+	for li in range(length_segments):
+		for si in range(segments):
+			var v0 = li * segments + si
+			var v1 = li * segments + ((si + 1) % segments)
+			var v2 = (li + 1) * segments + si
+			var v3 = (li + 1) * segments + ((si + 1) % segments)
+			
+			indices.append(v0)
+			indices.append(v1)
+			indices.append(v2)
+			
+			indices.append(v1)
+			indices.append(v3)
+			indices.append(v2)
+	
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_INDEX] = indices
+	
+	var mesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	
+	oar.mesh = mesh
+	oar.material_override = oar_mat
+	
+	return oar

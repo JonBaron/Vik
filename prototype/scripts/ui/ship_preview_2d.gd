@@ -11,11 +11,11 @@ var stem_curve: float = 0.5          # Stavnkurve (0=rett, 1=mye bøy)
 var beam_position: float = 0.0       # Hvor bredest punkt er (-0.1 til 0.15)
 var strake_count: int = 8            # Antall bordganger
 
-# Colors
-var ship_color: Color = Color(0.55, 0.40, 0.25)  # Wood brown
-var ship_color_dark: Color = Color(0.45, 0.30, 0.18)  # Darker planks
-var keel_color: Color = Color(0.25, 0.15, 0.08)  # Dark wood
-var rib_color: Color = Color(0.35, 0.22, 0.12)   # Rib wood
+# Colors - Gokstad style warm golden oak
+var ship_color: Color = Color(0.58, 0.45, 0.28)  # Golden oak hull
+var ship_color_dark: Color = Color(0.48, 0.35, 0.20)  # Darker plank lines
+var keel_color: Color = Color(0.30, 0.20, 0.10)  # Dark oak keel
+var rib_color: Color = Color(0.42, 0.30, 0.18)   # Rib/thwart wood
 
 # Calculated dimensions (in meters, scaled to pixels)
 var ship_length: float = 8.0
@@ -100,6 +100,9 @@ func _draw() -> void:
 	var keel_start = center + Vector2(-length_px * 0.48, 0)
 	var keel_end = center + Vector2(length_px * 0.48, 0)
 	draw_line(keel_start, keel_end, keel_color, 3.0, true)
+	
+	# Draw oars (1 pair per rib)
+	_draw_oars(center, length_px, beam_px)
 	
 	# Draw ribs (thwarts/crossbeams)
 	_draw_ribs(center, length_px, beam_px)
@@ -200,6 +203,47 @@ func _draw_planking(center: Vector2, length: float, beam: float) -> void:
 		draw_polyline(port_points, ship_color_dark, line_width, true)
 
 
+func _draw_oars(center: Vector2, length: float, beam: float) -> void:
+	# Draw oars - 1 pair per rib
+	var half_length = length * 0.5
+	var half_beam = beam * 0.5
+	
+	# Oar color - lighter wood
+	var oar_color = Color(0.6, 0.48, 0.32)
+	
+	# Oar length extends past hull
+	var oar_length = beam * 0.8
+	var oar_thickness = 1.5 + rib_count * 0.1
+	
+	for i in range(rib_count):
+		# Position oars evenly (10% to 90% of length)
+		var t = 0.1 + (float(i) / float(rib_count - 1)) * 0.8 if rib_count > 1 else 0.5
+		
+		# Hull width at this position
+		var width_factor = pow(sin(t * PI), 0.85)
+		var hull_edge = half_beam * width_factor
+		
+		var x = center.x + half_length * (1.0 - 2.0 * t)
+		
+		# Oars angle backward slightly
+		var angle_offset = oar_length * 0.15
+		
+		# Starboard oar (top)
+		var starboard_start = Vector2(x, center.y - hull_edge)
+		var starboard_end = Vector2(x - angle_offset, center.y - hull_edge - oar_length)
+		draw_line(starboard_start, starboard_end, oar_color, oar_thickness, true)
+		
+		# Oar blade (wider at end)
+		var blade_size = 3.0 + rib_count * 0.15
+		draw_circle(starboard_end, blade_size, oar_color)
+		
+		# Port oar (bottom)
+		var port_start = Vector2(x, center.y + hull_edge)
+		var port_end = Vector2(x - angle_offset, center.y + hull_edge + oar_length)
+		draw_line(port_start, port_end, oar_color, oar_thickness, true)
+		draw_circle(port_end, blade_size, oar_color)
+
+
 func _draw_ribs(center: Vector2, length: float, beam: float) -> void:
 	# Ribs (thwarts) are evenly spaced
 	var half_length = length * 0.5
@@ -221,11 +265,10 @@ func _draw_ribs(center: Vector2, length: float, beam: float) -> void:
 		var rib_thickness = 2.0 + rib_count * 0.15
 		draw_line(top, bottom, rib_color, rib_thickness, true)
 		
-		# Draw small oar pins/holes at the ends of ribs (for larger ships)
-		if rib_count >= 4:
-			var pin_radius = 2.0 + rib_count * 0.1
-			draw_circle(top, pin_radius, keel_color)
-			draw_circle(bottom, pin_radius, keel_color)
+		# Draw small oar pins/thole pins at the ends
+		var pin_radius = 2.0 + rib_count * 0.08
+		draw_circle(top, pin_radius, keel_color)
+		draw_circle(bottom, pin_radius, keel_color)
 
 
 func _draw_stems(center: Vector2, length: float, beam: float) -> void:

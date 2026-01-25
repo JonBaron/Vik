@@ -388,9 +388,14 @@ func _place_ship_on_water(ship_data: Dictionary) -> void:
 		push_warning("No water tile found to place ship!")
 		return
 	
-	# Create 3D ship mesh
-	var ship_mesh = ShipMeshGenerator.create_simple_ship(ship_data.length, ship_data.beam)
-	ship_mesh.name = "Ship_%d" % ships.size()
+	# Create 3D ship with hull and oars (1 oar pair per rib)
+	var rib_count = ship_data.get("ribs", 5)
+	var ship_node = ShipMeshGenerator.create_ship_with_oars(
+		ship_data.length, 
+		ship_data.beam, 
+		rib_count
+	)
+	ship_node.name = "Ship_%d" % ships.size()
 	
 	# Calculate world position (center of tile, at water level)
 	var tile_size = world_grid.TILE_SIZE
@@ -398,15 +403,16 @@ func _place_ship_on_water(ship_data: Dictionary) -> void:
 	var world_z = (water_tile.y + 0.5) * tile_size
 	var water_level = 0.1  # Slightly above water surface
 	
-	ship_mesh.position = Vector3(world_x, water_level, world_z)
+	ship_node.position = Vector3(world_x, water_level, world_z)
 	
 	# Random rotation for variety
-	ship_mesh.rotation.y = randf() * TAU
+	ship_node.rotation.y = randf() * TAU
 	
 	# Add to scene
-	add_child(ship_mesh)
+	add_child(ship_node)
 	
-	print("Placed ship '%s' at tile (%d, %d)" % [ship_data.name, water_tile.x, water_tile.y])
+	var oar_count = rib_count * 2
+	print("Placed ship '%s' with %d oars at tile (%d, %d)" % [ship_data.name, oar_count, water_tile.x, water_tile.y])
 
 
 func _find_water_tile() -> Vector2i:
