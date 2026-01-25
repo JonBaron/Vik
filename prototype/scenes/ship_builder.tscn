@@ -26,7 +26,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 
 [node name="MainPanel" type="Control" parent="CenterContainer"]
-custom_minimum_size = Vector2(1024, 682)
+custom_minimum_size = Vector2(1280, 850)
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
@@ -41,21 +41,21 @@ stretch_mode = 6
 
 [node name="CloseButton" type="Button" parent="CenterContainer/MainPanel"]
 layout_mode = 0
-offset_left = 974.0
-offset_top = 8.0
-offset_right = 1014.0
-offset_bottom = 48.0
-theme_override_font_sizes/font_size = 20
+offset_left = 1220.0
+offset_top = 10.0
+offset_right = 1265.0
+offset_bottom = 55.0
+theme_override_font_sizes/font_size = 22
 text = "X"
 
 [node name="RibSelector" type="HBoxContainer" parent="CenterContainer/MainPanel"]
 layout_mode = 0
-offset_left = 400.0
-offset_top = 15.0
-offset_right = 620.0
-offset_bottom = 55.0
+offset_left = 520.0
+offset_top = 18.0
+offset_right = 760.0
+offset_bottom = 65.0
 alignment = 1
-theme_override_constants/separation = 15
+theme_override_constants/separation = 20
 
 [node name="RibLabel" type="Label" parent="CenterContainer/MainPanel/RibSelector"]
 layout_mode = 2
@@ -83,35 +83,35 @@ text = "+"
 
 [node name="ShipPreview2D" type="Control" parent="CenterContainer/MainPanel"]
 layout_mode = 0
-offset_left = 50.0
-offset_top = 70.0
-offset_right = 974.0
-offset_bottom = 400.0
+offset_left = 40.0
+offset_top = 130.0
+offset_right = 1240.0
+offset_bottom = 520.0
 script = ExtResource("2_preview")
 
 [node name="ShipInfo" type="VBoxContainer" parent="CenterContainer/MainPanel"]
 layout_mode = 0
 offset_left = 50.0
-offset_top = 430.0
-offset_right = 500.0
-offset_bottom = 520.0
-theme_override_constants/separation = 5
+offset_top = 550.0
+offset_right = 600.0
+offset_bottom = 660.0
+theme_override_constants/separation = 8
 
 [node name="ShipName" type="Label" parent="CenterContainer/MainPanel/ShipInfo"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 26
 text = "Pram"
 
 [node name="ShipStats" type="Label" parent="CenterContainer/MainPanel/ShipInfo"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 16
 text = "Lengde: 8.0m | Bredde: 1.6m | Mannskap: 2"
 
 [node name="BuildButton" type="Button" parent="CenterContainer/MainPanel"]
 layout_mode = 0
 offset_left = 50.0
-offset_top = 590.0
-offset_right = 500.0
-offset_bottom = 650.0
-theme_override_font_sizes/font_size = 18
+offset_top = 750.0
+offset_right = 600.0
+offset_bottom = 820.0
+theme_override_font_sizes/font_size = 20
 text = "BYGG SKIP"

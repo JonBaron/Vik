@@ -57,22 +57,27 @@ func update_ship_full(params: Dictionary) -> void:
 
 
 func _calculate_dimensions() -> void:
-	# Base dimensions + scaling per rib (if not set directly)
-	if ship_length < 1.0:
-		ship_length = 3.0 + (rib_count * 1.1)
-	if ship_beam < 0.5:
-		ship_beam = 1.0 + (rib_count * 0.13)
+	# Calculate dimensions based on rib count
+	# Min: 2 spant = ~5m, Max: 30 spant = ~36m
+	ship_length = 3.0 + (rib_count * 1.1)
+	ship_beam = 1.0 + (rib_count * 0.13)
 	
-	# Calculate scale based on MAX ship size (Gokstad: 23.8m)
-	var max_length = 24.0
+	# Dynamic scaling: ship size fills proportional amount of UI
+	# Max ship (30 ribs, ~36m) fills 95% of UI width
+	# Min ship (2 ribs, ~5m) fills ~10% of UI width
 	
-	var available_width = size.x - 60  # margins
-	var available_height = size.y - 40
+	var available_width = size.x - 40  # small margins
+	var available_height = size.y - 20
 	
-	# Scale factor is fixed based on max ship
-	var scale_x = available_width / max_length
-	var scale_y = available_height / 6.0  # max beam ~5-6m
-	scale_factor = min(scale_x, scale_y)
+	var max_ship_length = 36.0  # 30 ribs
+	var min_ship_length = 5.2   # 2 ribs
+	
+	# Scale factor for max ship to fill 95% of width
+	var max_scale = (available_width * 0.95) / max_ship_length
+	
+	# Scale each ship proportionally to its actual size
+	# This means small ships appear small, large ships appear large
+	scale_factor = max_scale
 
 
 func _draw() -> void:
