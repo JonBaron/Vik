@@ -34,6 +34,23 @@ func _setup_containers() -> void:
 	add_child(foliage_container)
 
 
+## Clear all terrain meshes and foliage
+func clear_terrain() -> void:
+	print("TerrainRenderer: Clearing terrain...")
+	
+	if terrain_mesh_instance:
+		terrain_mesh_instance.queue_free()
+		terrain_mesh_instance = null
+	
+	if water_mesh_instance:
+		water_mesh_instance.queue_free()
+		water_mesh_instance = null
+	
+	# Clear foliage
+	for child in foliage_container.get_children():
+		child.queue_free()
+
+
 func generate_terrain() -> void:
 	if not world_grid:
 		# Try to get it again

@@ -60,6 +60,11 @@ func _ready() -> void:
 	if ship_btn:
 		ship_btn.pressed.connect(open_ship_builder)
 	
+	# Connect regenerate button
+	var regen_btn = $UI/RegenerateBtn as Button
+	if regen_btn:
+		regen_btn.pressed.connect(regenerate_world)
+	
 	_update_loading(20, "Genererer verden...")
 	print("Main: Starting world generation...")
 	
@@ -278,6 +283,11 @@ func _input(event: InputEvent) -> void:
 		else:
 			open_ship_builder()
 	
+	# Regenerate world with R key
+	if event is InputEventKey and event.pressed and event.keycode == KEY_R:
+		if not ship_builder_instance:  # Don't regenerate while in ship builder
+			regenerate_world()
+	
 	# Close ship builder with Escape
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		if ship_builder_instance:
@@ -365,3 +375,25 @@ func _on_ship_built(ship_data: Dictionary) -> void:
 	ships.append(ship_data)
 	print("New ship added: %s" % ship_data.name)
 	close_ship_builder()
+
+
+# World regeneration
+
+func regenerate_world() -> void:
+	print("Main: Regenerating world...")
+	
+	# Show loading screen
+	_show_loading_screen()
+	await get_tree().process_frame
+	_update_loading(10, "Regenererer...")
+	
+	# Clear existing terrain mesh
+	terrain_renderer.clear_terrain()
+	
+	_update_loading(30, "Genererer nytt landskap...")
+	await get_tree().process_frame
+	
+	# Generate new world with new random seed
+	world_grid.generate_world()
+	
+	# The rest happens in _on_terrain_generated callback
