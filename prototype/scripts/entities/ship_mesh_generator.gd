@@ -198,8 +198,8 @@ static func create_ship_with_oars(length: float, beam: float, rib_count: int) ->
 	var ship_root = Node3D.new()
 	ship_root.name = "Ship"
 	
-	# Create hull
-	var hull = _create_hull_mesh(length, beam)
+	# Create hull (pass rib_count for shape calculation)
+	var hull = _create_hull_mesh(length, beam, rib_count)
 	ship_root.add_child(hull)
 	
 	# Create oars (1 pair per rib - 1)
@@ -222,11 +222,11 @@ static func create_ship_with_oars(length: float, beam: float, rib_count: int) ->
 
 
 ## Create a detailed ship mesh using Bezier curves
-static func create_simple_ship(length: float, beam: float) -> MeshInstance3D:
-	return _create_hull_mesh(length, beam)
+static func create_simple_ship(length: float, beam: float, rib_count: int = 5) -> MeshInstance3D:
+	return _create_hull_mesh(length, beam, rib_count)
 
 
-static func _create_hull_mesh(length: float, beam: float) -> MeshInstance3D:
+static func _create_hull_mesh(length: float, beam: float, rib_count: int = 5) -> MeshInstance3D:
 	var mesh_instance = MeshInstance3D.new()
 	mesh_instance.name = "Hull"
 	
@@ -242,15 +242,20 @@ static func _create_hull_mesh(length: float, beam: float) -> MeshInstance3D:
 	var normals = PackedVector3Array()
 	var indices = PackedInt32Array()
 	
+	# Calculate hull shape exponent based on ship size
+	# Larger ships are more elongated/slim
+	var size_factor = clamp(float(rib_count - 2) / 28.0, 0.0, 1.0)  # 0 for 2 ribs, 1 for 30 ribs
+	var hull_exponent = 1.0 + size_factor * 0.5  # 1.0 to 1.5
+	
 	# Generate hull vertices using Bezier curves
 	# Starboard side (negative Z)
 	for i in range(segments_length + 1):
 		var t = float(i) / float(segments_length)  # 0 = bow, 1 = stern
 		var x = half_l * (1.0 - 2.0 * t)
 		
-		# Hull width using sin curve (same as 2D)
-		var width_factor = sin(t * PI)
-		width_factor = pow(width_factor, 0.85)  # Fuller curve
+		# Hull width using sin curve - more elongated for larger ships
+		var base_width = sin(t * PI)
+		var width_factor = pow(base_width, hull_exponent)
 		var local_half_beam = half_b * width_factor
 		
 		# Generate cross-section points
@@ -272,8 +277,8 @@ static func _create_hull_mesh(length: float, beam: float) -> MeshInstance3D:
 		var t = float(i) / float(segments_length)
 		var x = half_l * (1.0 - 2.0 * t)
 		
-		var width_factor = sin(t * PI)
-		width_factor = pow(width_factor, 0.85)
+		var base_width = sin(t * PI)
+		var width_factor = pow(base_width, hull_exponent)
 		var local_half_beam = half_b * width_factor
 		
 		for j in range(segments_cross + 1):

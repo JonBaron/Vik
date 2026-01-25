@@ -168,14 +168,17 @@ func _bezier_hull_point(t: float, center: Vector2, half_length: float, half_beam
 	var x = center.x + half_length * (1.0 - 2.0 * t)
 	
 	# Y position: Bezier curve for hull shape
-	# Use sin-based curve with hull_fullness exponent
-	# hull_fullness: 0.7=slank, 0.85=normal, 1.0=fyldig
-	var width_factor = sin(clamp(t_shifted, 0.0, 1.0) * PI)
+	# Viking ships are more elongated - use higher exponent for slimmer profile
+	# Longer ships (more ribs) get even slimmer relative to length
+	var base_width = sin(clamp(t_shifted, 0.0, 1.0) * PI)
 	
-	# Apply hull fullness (inverse - lower value = fuller curve)
-	# Convert range: 0.7-1.0 -> exponent that shapes curve
-	var exponent = 1.0 / hull_fullness  # fuller hull = lower exponent
-	width_factor = pow(width_factor, exponent * 0.85)
+	# Exponent increases with ship size for more elongated shape
+	# Small ships: exponent ~1.0 (rounder)
+	# Large ships: exponent ~1.4 (more elongated/slim)
+	var size_factor = clamp(float(rib_count - 2) / 28.0, 0.0, 1.0)  # 0 for 2 ribs, 1 for 30 ribs
+	var exponent = 1.0 + size_factor * 0.5  # 1.0 to 1.5
+	
+	var width_factor = pow(base_width, exponent)
 	
 	var y = center.y + side * half_beam * width_factor
 	
