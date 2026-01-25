@@ -24,8 +24,10 @@ var phase_offset: float = 0.0
 
 
 func _ready() -> void:
-	# Store initial transform
+	# Store initial transform - sink ship a bit lower into water
 	base_position = position
+	base_position.y -= 0.15  # Sink slightly into the water
+	position.y = base_position.y
 	base_rotation = rotation
 	
 	# Random phase so ships don't all sync

@@ -494,9 +494,9 @@ func _spawn_all_ships_for_testing() -> void:
 	# Generate ships from 2 to 30 ribs - one per tile
 	var ship_count = 0
 	for rib_count in range(2, 31):
-		# Calculate dimensions based on rib count
-		var length = 3.0 + (rib_count - 2) * 1.0  # 3m for 2 ribs, ~31m for 30 ribs
-		var beam = 1.0 + rib_count * 0.15  # Beam scales with size
+		# Calculate dimensions based on rib count (stretched longer)
+		var length = 4.0 + (rib_count - 2) * 1.3  # 4m for 2 ribs, ~40m for 30 ribs
+		var beam = 1.0 + rib_count * 0.12  # Beam scales with size (slightly narrower ratio)
 		
 		# One ship per tile - tile X = ship_count, centered in tile
 		var x_tile = ship_count

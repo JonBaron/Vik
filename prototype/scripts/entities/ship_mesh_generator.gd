@@ -449,12 +449,13 @@ static func _create_oars(length: float, beam: float, rib_count: int) -> Node3D:
 		var starboard_oar = _create_single_oar(oar_length, oar_thickness, oar_mat)
 		starboard_oar.position = Vector3(x, gunwale_y, -local_half_beam)
 		starboard_oar.rotation.y = deg_to_rad(180)  # Rotate to point outward (-Z)
+		starboard_oar.rotation.x = deg_to_rad(-20)  # Angle down into water
 		oars_root.add_child(starboard_oar)
 		
 		# Port oar (positive Z side, pointing outward in +Z direction)
 		var port_oar = _create_single_oar(oar_length, oar_thickness, oar_mat)
 		port_oar.position = Vector3(x, gunwale_y, local_half_beam)
-		# No rotation needed - mesh already points in +Z direction
+		port_oar.rotation.x = deg_to_rad(-20)  # Angle down into water
 		oars_root.add_child(port_oar)
 	
 	return oars_root
