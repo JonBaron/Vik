@@ -472,9 +472,12 @@ static func _create_single_oar(oar_length: float, thickness: float, oar_mat: Sta
 	var length_segments = 4
 	
 	# Oar tapers from handle to blade
+	# Offset so 90% extends outward, 10% inward (towards ship center)
+	var inward_offset = oar_length * 0.1
+	
 	for li in range(length_segments + 1):
 		var lt = float(li) / float(length_segments)
-		var z = lt * oar_length
+		var z = lt * oar_length - inward_offset  # Shift so handle is slightly inside
 		
 		# Taper: thick at handle (0), thin at middle, wider at blade (1)
 		var radius: float
