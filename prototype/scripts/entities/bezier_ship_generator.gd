@@ -317,6 +317,11 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 		var strake_points_s: Array[Vector3] = []  # Starboard
 		var strake_points_p: Array[Vector3] = []  # Port
 		
+		# Start point on STERN stem (red curve)
+		var stern_strake_point = bezier_point(stern_s_p0, stern_s_p1, stern_s_p2, stern_s_p3, strake_t)
+		strake_points_s.append(stern_strake_point)
+		strake_points_p.append(stern_strake_point)
+		
 		for i in range(rib_count):
 			var t = float(i) / float(max(1, rib_count - 1))
 			var x = lerp(stern_keel.x, bow_keel.x, t)
@@ -364,6 +369,11 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 			var rib_p2_p = rib_top_p + Vector3(0, -(rib_top_y - keel_y) * 0.3, 0)
 			var strake_point_p = bezier_point(rib_bottom, rib_p1_p, rib_p2_p, rib_top_p, strake_t)
 			strake_points_p.append(strake_point_p)
+		
+		# End point on BOW stem (red curve)
+		var bow_strake_point = bezier_point(bow_s_p0, bow_s_p1, bow_s_p2, bow_s_p3, strake_t)
+		strake_points_s.append(bow_strake_point)
+		strake_points_p.append(bow_strake_point)
 		
 		# Draw strake as connected bezier segments
 		for i in range(strake_points_s.size() - 1):
