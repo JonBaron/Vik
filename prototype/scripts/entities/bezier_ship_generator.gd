@@ -109,7 +109,7 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	# ============================================
 	
 	# Basic dimensions
-	var keel_length = length * 0.6  # Straight part
+	var keel_length = length * 0.48  # Straight part (20% shorter/inward)
 	var keel_y = -beam * 0.3         # Keel depth
 	
 	# Stem height scales with ship size (rib_count)
@@ -175,6 +175,33 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	curves.add_child(_create_labeled_point(stern_s_p2, "S2", Color.ORANGE, 0.06))
 	curves.add_child(_create_labeled_point(bow_s_p1, "B1", Color.CYAN, 0.06))
 	curves.add_child(_create_labeled_point(bow_s_p2, "B2", Color.CYAN, 0.06))
+	
+	# ============================================
+	# RIBS (SPANT) - Cross-sections
+	# ============================================
+	var gunwale_y = keel_y + beam * 0.6
+	for i in range(rib_count):
+		var t = float(i + 1) / float(rib_count + 1)
+		var x = lerp(stern_keel.x, bow_keel.x, t)
+		var width_factor = sin(t * PI)  # Widest in middle
+		var half_beam = beam * width_factor
+		
+		# Rib from keel to gunwale
+		var rib_bottom = Vector3(x, keel_y, 0)
+		var rib_top_y = gunwale_y * (0.3 + width_factor * 0.7)
+		var rib_top_s = Vector3(x, rib_top_y, -half_beam)
+		var rib_top_p = Vector3(x, rib_top_y, half_beam)
+		
+		# Starboard rib
+		curves.add_child(_draw_curve(rib_bottom, 
+			rib_bottom + Vector3(0, (rib_top_y - keel_y) * 0.5, -half_beam * 0.5),
+			rib_top_s + Vector3(0, -(rib_top_y - keel_y) * 0.3, 0),
+			rib_top_s, Color.CYAN, 0.02))
+		# Port rib
+		curves.add_child(_draw_curve(rib_bottom,
+			rib_bottom + Vector3(0, (rib_top_y - keel_y) * 0.5, half_beam * 0.5),
+			rib_top_p + Vector3(0, -(rib_top_y - keel_y) * 0.3, 0),
+			rib_top_p, Color.CYAN, 0.02))
 	
 	return curves
 
