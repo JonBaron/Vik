@@ -106,18 +106,18 @@ static func create_ship(length: float, beam: float, rib_count: int, show_debug_c
 		var curves = _create_design_curves(params, false)
 		ship.add_child(curves)
 	
-	# Add accessories for larger ships (temporarily disabled for hull development)
-	#if rib_count >= 4:
-	#	var oars = _create_oars(params)
-	#	ship.add_child(oars)
-	#	
-	#	var shields = _create_shields(params)
-	#	ship.add_child(shields)
+	# Add accessories for larger ships
+	if rib_count >= 4:
+		var oars = _create_oars(params)
+		ship.add_child(oars)
+		
+		var shields = _create_shields(params)
+		ship.add_child(shields)
 	
-	# Mast disabled for now - focusing on hull
-	#if rib_count >= 6:
-	#	var mast = _create_mast(params)
-	#	ship.add_child(mast)
+	# Mast for larger ships
+	if rib_count >= 6:
+		var mast = _create_mast(params)
+		ship.add_child(mast)
 	
 	# Old debug curves disabled
 	#if show_debug_curves:
@@ -685,7 +685,7 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	# ============================================
 	# DECK MESH - Flat surface inside the ship
 	# ============================================
-	var deck_y = gunwale_y - beam * 0.20  # 15% further down in the ship
+	var deck_y = gunwale_y - beam * 0.05  # Slightly below gunwale
 	
 	# Collect deck edge points (from gunwale positions)
 	var deck_points_s: Array[Vector3] = []  # Starboard edge
