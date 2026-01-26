@@ -97,27 +97,30 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	var rib_count = params.rib_count
 	
 	# ============================================
-	# SIMPLE SHIP SPINE (seen from side - 2D profile)
+	# ASYMMETRIC SHIP SPINE (Viking style)
 	# 
-	#     STERN_TOP          BOW_TOP
-	#         *                  *
-	#          \                /
-	#           \              /     <- Quarter circles
-	#            \            /
-	#   STERN_KEEL *--------* BOW_KEEL  <- Straight keel
+	#   STERN_TOP                    BOW_TOP (higher)
+	#       *                            *
+	#        \                          /
+	#         \                        /   <- Bow more curved
+	#          \                      /
+	#   STERN_KEEL *--------------* BOW_KEEL
 	#
 	# ============================================
 	
 	# Basic dimensions
 	var keel_length = length * 0.6  # Straight part
-	var stem_height = beam * 1.2     # How high stems go
 	var keel_y = -beam * 0.3         # Keel depth
 	
-	# The 4 key points (corners of the shape)
+	# ASYMMETRIC: Stern lower, Bow higher
+	var stern_height = beam * 0.8    # Stern is lower
+	var bow_height = beam * 1.4      # Bow is higher (more dramatic)
+	
+	# The 4 key points (asymmetric)
 	var stern_keel = Vector3(-keel_length / 2, keel_y, 0)
 	var bow_keel = Vector3(keel_length / 2, keel_y, 0)
-	var stern_top = Vector3(-keel_length / 2 - stem_height * 0.3, keel_y + stem_height, 0)
-	var bow_top = Vector3(keel_length / 2 + stem_height * 0.3, keel_y + stem_height, 0)
+	var stern_top = Vector3(-keel_length / 2 - stern_height * 0.2, keel_y + stern_height, 0)
+	var bow_top = Vector3(keel_length / 2 + bow_height * 0.35, keel_y + bow_height, 0)
 	
 	# ============================================
 	# KEEL: Simple straight line
@@ -128,20 +131,19 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	var keel_p3 = bow_keel
 	
 	# ============================================
-	# STERN STEM: Quarter-circle arc
-	# Control points for smooth curve
+	# STERN STEM: Gentler curve (lower)
 	# ============================================
 	var stern_s_p0 = stern_keel
-	var stern_s_p1 = stern_keel + Vector3(0, stem_height * 0.55, 0)  # Up from keel
-	var stern_s_p2 = stern_top + Vector3(stem_height * 0.2, 0, 0)    # In from top
+	var stern_s_p1 = stern_keel + Vector3(0, stern_height * 0.55, 0)  # Up from keel
+	var stern_s_p2 = stern_top + Vector3(stern_height * 0.15, 0, 0)   # In from top
 	var stern_s_p3 = stern_top
 	
 	# ============================================
-	# BOW STEM: Quarter-circle arc (mirror)
+	# BOW STEM: Dramatic curve (higher)
 	# ============================================
 	var bow_s_p0 = bow_keel
-	var bow_s_p1 = bow_keel + Vector3(0, stem_height * 0.55, 0)
-	var bow_s_p2 = bow_top + Vector3(-stem_height * 0.2, 0, 0)
+	var bow_s_p1 = bow_keel + Vector3(0, bow_height * 0.55, 0)
+	var bow_s_p2 = bow_top + Vector3(-bow_height * 0.25, 0, 0)
 	var bow_s_p3 = bow_top
 	
 	# ============================================
