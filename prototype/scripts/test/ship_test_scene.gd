@@ -36,6 +36,7 @@ func _ready() -> void:
 	print("  RIGHT-CLICK + drag - Orbit")
 	print("  M - Toggle mesh/curves mode")
 	print("  B - Toggle debug curves (in mesh mode)")
+	print("  SPACE - Take screenshot")
 
 
 func _create_water() -> void:
@@ -127,6 +128,8 @@ func _input(event: InputEvent) -> void:
 				show_bezier_curves = not show_bezier_curves
 				print("Debug curves: %s" % ("ON" if show_bezier_curves else "OFF"))
 				_regenerate_ships()
+			KEY_SPACE:
+				_take_screenshot()
 			KEY_ESCAPE:
 				get_tree().quit()
 	
@@ -179,3 +182,29 @@ func _regenerate_ships() -> void:
 	# Wait a frame and recreate
 	await get_tree().process_frame
 	_create_test_ships()
+
+
+func _take_screenshot() -> void:
+	# Get the viewport image
+	var viewport = get_viewport()
+	var image = viewport.get_texture().get_image()
+	
+	# Create screenshots folder if needed
+	var dir = DirAccess.open("user://")
+	if not dir.dir_exists("screenshots"):
+		dir.make_dir("screenshots")
+	
+	# Generate filename with timestamp
+	var datetime = Time.get_datetime_dict_from_system()
+	var filename = "user://screenshots/ship_%04d%02d%02d_%02d%02d%02d.png" % [
+		datetime.year, datetime.month, datetime.day,
+		datetime.hour, datetime.minute, datetime.second
+	]
+	
+	# Save the image
+	var error = image.save_png(filename)
+	if error == OK:
+		var global_path = ProjectSettings.globalize_path(filename)
+		print("Screenshot saved: %s" % global_path)
+	else:
+		print("Failed to save screenshot: error %d" % error)
