@@ -97,12 +97,12 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	var rib_count = params.rib_count
 	
 	# ============================================
-	# ASYMMETRIC SHIP SPINE (Viking style)
+	# SYMMETRIC SHIP SPINE
 	# 
-	#   STERN_TOP                    BOW_TOP (higher)
+	#   STERN_TOP                    BOW_TOP (same height)
 	#       *                            *
 	#        \                          /
-	#         \                        /   <- Bow more curved
+	#         \                        /
 	#          \                      /
 	#   STERN_KEEL *--------------* BOW_KEEL
 	#
@@ -112,15 +112,24 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	var keel_length = length * 0.6  # Straight part
 	var keel_y = -beam * 0.3         # Keel depth
 	
-	# ASYMMETRIC: Stern lower, Bow higher
-	var stern_height = beam * 0.8    # Stern is lower
-	var bow_height = beam * 1.4      # Bow is higher (more dramatic)
+	# Stem height scales with ship size (rib_count)
+	# Smallest ship (5 ribs) = 0.5m, Largest (25 ribs) = 5.0m
+	var min_ribs = 5.0
+	var max_ribs = 25.0
+	var min_stem_height = 0.5
+	var max_stem_height = 5.0
+	var size_t = clamp((float(rib_count) - min_ribs) / (max_ribs - min_ribs), 0.0, 1.0)
+	var stem_height = lerp(min_stem_height, max_stem_height, size_t)
 	
-	# The 4 key points (asymmetric)
+	# Both stems same height
+	var stern_height = stem_height
+	var bow_height = stem_height
+	
+	# The 4 key points (symmetric height)
 	var stern_keel = Vector3(-keel_length / 2, keel_y, 0)
 	var bow_keel = Vector3(keel_length / 2, keel_y, 0)
 	var stern_top = Vector3(-keel_length / 2 - stern_height * 0.2, keel_y + stern_height, 0)
-	var bow_top = Vector3(keel_length / 2 + bow_height * 0.35, keel_y + bow_height, 0)
+	var bow_top = Vector3(keel_length / 2 + bow_height * 0.2, keel_y + bow_height, 0)
 	
 	# ============================================
 	# KEEL: Simple straight line
