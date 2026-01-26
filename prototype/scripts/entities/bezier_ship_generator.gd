@@ -171,80 +171,77 @@ static func _create_design_curves(params: Dictionary) -> Node3D:
 	
 	# ============================================
 	# GUNWALE (RELING) - Top edge of hull (WHITE)
-	# Has a FLAT horizontal section in the middle (2/3 of length)
-	# Curves up towards stems at both ends
-	# Split into 3 segments: stern-rise, flat-middle, bow-rise
+	# Starts at stem tops (magenta), curves down to flat middle section
+	# Uses the actual stem_top positions defined above
 	# ============================================
-	var gunwale_y = depth * 0.4  # Height at midship (flat section)
-	var gunwale_end_y = depth + stem_height * 0.5  # Meet stems higher up
+	var gunwale_y = depth * 0.3  # Height at midship (flat section)
 	
-	# Flat section spans 2/3 of the ship (from -1/3 to +1/3 of half_l)
-	var flat_start_x = -half_l * 0.33  # Where flat section starts (stern side)
-	var flat_end_x = half_l * 0.33     # Where flat section ends (bow side)
+	# Flat section spans 2/3 of the keel length
+	var flat_start_x = -keel_x * 0.5  # Where flat section starts (stern side)
+	var flat_end_x = keel_x * 0.5     # Where flat section ends (bow side)
 	
-	# Key points for starboard gunwale
-	var gun_stern_top = Vector3(-half_l - stem_height * 0.01, gunwale_end_y, -half_b * 0.02)
+	# Gunwale starts at the actual stem tops (use stern_top and bow_top from spine)
+	# Add slight Z offset for the gunwale width at stems
+	var gun_stern_top_s = stern_top + Vector3(0, 0, -half_b * 0.02)
+	var gun_bow_top_s = bow_top + Vector3(0, 0, -half_b * 0.02)
+	var gun_stern_top_p = stern_top + Vector3(0, 0, half_b * 0.02)
+	var gun_bow_top_p = bow_top + Vector3(0, 0, half_b * 0.02)
+	
+	# Flat section points
 	var gun_flat_start_s = Vector3(flat_start_x, gunwale_y, -half_b)
 	var gun_flat_end_s = Vector3(flat_end_x, gunwale_y, -half_b)
-	var gun_bow_top = Vector3(half_l + stem_height * 0.01, gunwale_end_y, -half_b * 0.02)
+	var gun_flat_start_p = Vector3(flat_start_x, gunwale_y, half_b)
+	var gun_flat_end_p = Vector3(flat_end_x, gunwale_y, half_b)
 	
-	# Segment 1: Stern rise (from stem down to flat section)
-	var gun_s1_p0 = gun_stern_top
-	var gun_s1_p1 = Vector3(-half_l * 0.6, gunwale_y + (gunwale_end_y - gunwale_y) * 0.3, -half_b * 0.5)
-	var gun_s1_p2 = Vector3(flat_start_x - half_l * 0.15, gunwale_y, -half_b * 0.95)
+	# Starboard: Segment 1 - Stern stem to flat section
+	var gun_s1_p0 = gun_stern_top_s
+	var gun_s1_p1 = Vector3(stern_top.x + keel_x * 0.2, stern_top.y * 0.6, -half_b * 0.4)
+	var gun_s1_p2 = Vector3(flat_start_x - keel_x * 0.2, gunwale_y + depth * 0.1, -half_b * 0.9)
 	var gun_s1_p3 = gun_flat_start_s
 	curves.add_child(_draw_curve(gun_s1_p0, gun_s1_p1, gun_s1_p2, gun_s1_p3, Color.WHITE, 0.025))
 	
-	# Segment 2: Flat middle section (horizontal)
-	var gun_s2_p0 = gun_flat_start_s
-	var gun_s2_p1 = Vector3(flat_start_x + (flat_end_x - flat_start_x) * 0.33, gunwale_y, -half_b)
-	var gun_s2_p2 = Vector3(flat_start_x + (flat_end_x - flat_start_x) * 0.66, gunwale_y, -half_b)
-	var gun_s2_p3 = gun_flat_end_s
-	curves.add_child(_draw_curve(gun_s2_p0, gun_s2_p1, gun_s2_p2, gun_s2_p3, Color.WHITE, 0.025))
+	# Starboard: Segment 2 - Flat middle section
+	curves.add_child(_draw_curve(
+		gun_flat_start_s,
+		Vector3(flat_start_x * 0.5, gunwale_y, -half_b),
+		Vector3(flat_end_x * 0.5, gunwale_y, -half_b),
+		gun_flat_end_s,
+		Color.WHITE, 0.025))
 	
-	# Segment 3: Bow rise (from flat section up to stem)
+	# Starboard: Segment 3 - Flat section to bow stem
 	var gun_s3_p0 = gun_flat_end_s
-	var gun_s3_p1 = Vector3(flat_end_x + half_l * 0.15, gunwale_y, -half_b * 0.95)
-	var gun_s3_p2 = Vector3(half_l * 0.6, gunwale_y + (gunwale_end_y - gunwale_y) * 0.3, -half_b * 0.5)
-	var gun_s3_p3 = gun_bow_top
+	var gun_s3_p1 = Vector3(flat_end_x + keel_x * 0.2, gunwale_y + depth * 0.1, -half_b * 0.9)
+	var gun_s3_p2 = Vector3(bow_top.x - keel_x * 0.2, bow_top.y * 0.6, -half_b * 0.4)
+	var gun_s3_p3 = gun_bow_top_s
 	curves.add_child(_draw_curve(gun_s3_p0, gun_s3_p1, gun_s3_p2, gun_s3_p3, Color.WHITE, 0.025))
 	
-	# Port side (mirror of starboard)
-	var gun_flat_start_p = Vector3(flat_start_x, gunwale_y, half_b)
-	var gun_flat_end_p = Vector3(flat_end_x, gunwale_y, half_b)
-	var gun_stern_top_p = Vector3(-half_l - stem_height * 0.01, gunwale_end_y, half_b * 0.02)
-	var gun_bow_top_p = Vector3(half_l + stem_height * 0.01, gunwale_end_y, half_b * 0.02)
-	
-	# Port segment 1
+	# Port: Segment 1 - Stern stem to flat section
 	curves.add_child(_draw_curve(
 		gun_stern_top_p,
-		Vector3(-half_l * 0.6, gunwale_y + (gunwale_end_y - gunwale_y) * 0.3, half_b * 0.5),
-		Vector3(flat_start_x - half_l * 0.15, gunwale_y, half_b * 0.95),
+		Vector3(stern_top.x + keel_x * 0.2, stern_top.y * 0.6, half_b * 0.4),
+		Vector3(flat_start_x - keel_x * 0.2, gunwale_y + depth * 0.1, half_b * 0.9),
 		gun_flat_start_p,
 		Color.WHITE, 0.025))
 	
-	# Port segment 2
+	# Port: Segment 2 - Flat middle section
 	curves.add_child(_draw_curve(
 		gun_flat_start_p,
-		Vector3(flat_start_x + (flat_end_x - flat_start_x) * 0.33, gunwale_y, half_b),
-		Vector3(flat_start_x + (flat_end_x - flat_start_x) * 0.66, gunwale_y, half_b),
+		Vector3(flat_start_x * 0.5, gunwale_y, half_b),
+		Vector3(flat_end_x * 0.5, gunwale_y, half_b),
 		gun_flat_end_p,
 		Color.WHITE, 0.025))
 	
-	# Port segment 3
+	# Port: Segment 3 - Flat section to bow stem
 	curves.add_child(_draw_curve(
 		gun_flat_end_p,
-		Vector3(flat_end_x + half_l * 0.15, gunwale_y, half_b * 0.95),
-		Vector3(half_l * 0.6, gunwale_y + (gunwale_end_y - gunwale_y) * 0.3, half_b * 0.5),
+		Vector3(flat_end_x + keel_x * 0.2, gunwale_y + depth * 0.1, half_b * 0.9),
+		Vector3(bow_top.x - keel_x * 0.2, bow_top.y * 0.6, half_b * 0.4),
 		gun_bow_top_p,
 		Color.WHITE, 0.025))
 	
 	# Mark key gunwale points
-	curves.add_child(_create_point(gun_stern_top, Color.WHITE, 0.07))
-	curves.add_child(_create_point(gun_flat_start_s, Color.LIGHT_BLUE, 0.06))  # Flat section start
-	curves.add_child(_create_point(gun_flat_end_s, Color.LIGHT_BLUE, 0.06))    # Flat section end
-	curves.add_child(_create_point(gun_bow_top, Color.WHITE, 0.07))
-	curves.add_child(_create_point(gun_stern_top_p, Color.WHITE, 0.07))
+	curves.add_child(_create_point(gun_flat_start_s, Color.LIGHT_BLUE, 0.06))
+	curves.add_child(_create_point(gun_flat_end_s, Color.LIGHT_BLUE, 0.06))
 	curves.add_child(_create_point(gun_flat_start_p, Color.LIGHT_BLUE, 0.06))
 	curves.add_child(_create_point(gun_flat_end_p, Color.LIGHT_BLUE, 0.06))
 	curves.add_child(_create_point(gun_bow_top_p, Color.WHITE, 0.07))
