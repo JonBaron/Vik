@@ -67,13 +67,14 @@ static func create_ship(length: float, beam: float, rib_count: int, show_debug_c
 	#	var shields = _create_shields(params)
 	#	ship.add_child(shields)
 	
-	if rib_count >= 6:
-		var mast = _create_mast(params)
-		ship.add_child(mast)
+	# Mast disabled for now - focusing on hull
+	#if rib_count >= 6:
+	#	var mast = _create_mast(params)
+	#	ship.add_child(mast)
 	
-	# Debug: Draw Bezier curves as visible lines
-	if show_debug_curves:
-		var debug_curves = _create_debug_curves(params)
+	# Old debug curves disabled
+	#if show_debug_curves:
+	#	var debug_curves = _create_debug_curves(params)
 		ship.add_child(debug_curves)
 	
 	return ship
@@ -601,10 +602,11 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	mesh_instance.mesh = mesh
 	mesh_instance.name = "HullMesh"
 	
-	# Wood material
+	# Wood material - double-sided for proper rendering
 	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.55, 0.35, 0.2)  # Wood brown
-	mat.roughness = 0.8
+	mat.albedo_color = Color(0.6, 0.4, 0.25)  # Wood brown
+	mat.roughness = 0.7
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED  # Render both sides
 	mesh_instance.material_override = mat
 	
 	hull.add_child(mesh_instance)
