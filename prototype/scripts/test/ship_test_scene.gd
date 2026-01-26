@@ -65,7 +65,7 @@ func _create_test_ships() -> void:
 		{"ribs": 25, "name": "Drakeskip"},
 	]
 	
-	var spacing = 12.0
+	var spacing = 25.0  # More space between ships for inspection
 	var x_offset = -spacing * (test_configs.size() - 1) * 0.5
 	
 	for i in range(test_configs.size()):

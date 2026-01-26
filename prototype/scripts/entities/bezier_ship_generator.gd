@@ -44,13 +44,13 @@ static func create_ship(length: float, beam: float, rib_count: int) -> Node3D:
 	var ribs = _create_ribs(params)
 	ship.add_child(ribs)
 	
-	# Add accessories for larger ships
-	if rib_count >= 4:
-		var oars = _create_oars(params)
-		ship.add_child(oars)
-		
-		var shields = _create_shields(params)
-		ship.add_child(shields)
+	# Add accessories for larger ships (temporarily disabled for hull development)
+	#if rib_count >= 4:
+	#	var oars = _create_oars(params)
+	#	ship.add_child(oars)
+	#	
+	#	var shields = _create_shields(params)
+	#	ship.add_child(shields)
 	
 	if rib_count >= 6:
 		var mast = _create_mast(params)
