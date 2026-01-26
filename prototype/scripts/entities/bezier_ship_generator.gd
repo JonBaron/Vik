@@ -105,45 +105,50 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	
 	# ============================================
 	# SPINE - The complete backbone of the ship (RED)
-	# Stems are nearly CIRCULAR (half-circle), keel is flat
-	# Like Gokstad ship - smooth round stems
+	# Simple design:
+	# - STRAIGHT keel in the middle
+	# - QUARTER-CIRCLE stems at each end
 	# ============================================
-	var keel_depth = depth * 0.6  # Depth of the keel
+	var keel_depth = depth * 0.5  # Depth of the keel
 	
-	# Stems form almost a half-circle
-	# The "radius" of the stem curve
-	var stem_radius = stem_height * 0.7
+	# Stem height (quarter-circle radius)
+	var stem_radius = stem_height * 0.8
 	
-	# Shorter keel = longer stems = more curve in transition
-	var keel_x = half_l * 0.55  # Shorter keel, more curved stems
+	# Keel length - where the straight section is
+	var keel_x = half_l * 0.6  # 60% of half-length is straight keel
 	
-	# Stem tops are nearly directly above where stems meet keel
-	# 20% taller stems for more dramatic curve
-	var stern_top = Vector3(-keel_x - stem_radius * 0.1, depth + stem_height * 0.7, 0)
-	var stern_keel = Vector3(-keel_x, -keel_depth, 0)
-	var bow_keel = Vector3(keel_x, -keel_depth, 0)
-	var bow_top = Vector3(keel_x + stem_radius * 0.1, depth + stem_height * 0.7, 0)
+	# Key points
+	var stern_keel = Vector3(-keel_x, -keel_depth, 0)  # Where keel meets stern
+	var bow_keel = Vector3(keel_x, -keel_depth, 0)     # Where keel meets bow
 	
-	# For circular Bezier: control points at ~0.55 * radius from endpoints
-	# Stern stem: nearly circular curve
-	var stern_p0 = stern_top
-	# Control point 1: horizontal from top (creates round top)
-	var stern_p1 = Vector3(-keel_x - stem_radius * 0.55, stern_top.y, 0)
-	# Control point 2: vertical from keel (creates round bottom)
-	var stern_p2 = Vector3(stern_keel.x, -keel_depth + stem_radius * 0.55, 0)
-	var stern_p3 = stern_keel
+	# Stem tops are directly above keel ends (quarter-circle)
+	var stern_top = Vector3(-keel_x, -keel_depth + stem_radius, 0)
+	var bow_top = Vector3(keel_x, -keel_depth + stem_radius, 0)
 	
-	# Keel control points (needed for calculations even if not drawn)
+	# STERN STEM: Quarter-circle from keel up
+	# For quarter-circle Bezier: control points at ~0.55 * radius
+	var stern_p0 = stern_top  # Top of stern
+	var stern_p1 = Vector3(-keel_x - stem_radius * 0.55, stern_top.y, 0)  # Horizontal from top
+	var stern_p2 = Vector3(-keel_x - stem_radius, -keel_depth + stem_radius * 0.55, 0)  # Goes out then down
+	var stern_p3 = Vector3(-keel_x - stem_radius, -keel_depth, 0)  # End of stem (furthest out)
+	
+	# Actually, simpler: quarter-circle from keel point going UP
+	stern_p0 = stern_keel  # Start at keel
+	stern_p1 = Vector3(-keel_x, -keel_depth + stem_radius * 0.55, 0)  # Vertical control
+	stern_p2 = Vector3(-keel_x - stem_radius * 0.55, stern_top.y, 0)  # Horizontal control  
+	stern_p3 = Vector3(-keel_x - stem_radius, stern_top.y, 0)  # Top of stem (out to the side)
+	
+	# KEEL: Straight line (control points on the line)
 	var keel_p0 = stern_keel
-	var keel_p1 = Vector3(-keel_x * 0.4, -keel_depth * 1.01, 0)  # Very slight rocker
-	var keel_p2 = Vector3(keel_x * 0.4, -keel_depth * 1.01, 0)
+	var keel_p1 = Vector3(-keel_x * 0.33, -keel_depth, 0)  # On the line
+	var keel_p2 = Vector3(keel_x * 0.33, -keel_depth, 0)   # On the line
 	var keel_p3 = bow_keel
 	
-	# Bow stem control points (needed for calculations even if not drawn)
-	var bow_p0 = bow_keel
-	var bow_p1 = Vector3(bow_keel.x, -keel_depth + stem_radius * 0.55, 0)
-	var bow_p2 = Vector3(keel_x + stem_radius * 0.55, bow_top.y, 0)
-	var bow_p3 = bow_top
+	# BOW STEM: Quarter-circle from keel up (mirror of stern)
+	var bow_p0 = bow_keel  # Start at keel
+	var bow_p1 = Vector3(keel_x, -keel_depth + stem_radius * 0.55, 0)  # Vertical control
+	var bow_p2 = Vector3(keel_x + stem_radius * 0.55, stern_top.y, 0)  # Horizontal control
+	var bow_p3 = Vector3(keel_x + stem_radius, stern_top.y, 0)  # Top of stem
 	
 	# Draw spine, points, anchors only if NOT strakes_only mode
 	if not strakes_only:
@@ -152,10 +157,10 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 		curves.add_child(_draw_curve(bow_p0, bow_p1, bow_p2, bow_p3, Color.RED, 0.04))
 		
 		# Mark the key points
-		curves.add_child(_create_point(stern_top, Color.MAGENTA, 0.1))
-		curves.add_child(_create_point(stern_keel, Color.YELLOW, 0.06))
-		curves.add_child(_create_point(bow_keel, Color.YELLOW, 0.06))
-		curves.add_child(_create_point(bow_top, Color.MAGENTA, 0.1))
+		curves.add_child(_create_point(stern_p3, Color.MAGENTA, 0.1))  # Stern top
+		curves.add_child(_create_point(stern_keel, Color.YELLOW, 0.08))  # Keel-stern junction
+		curves.add_child(_create_point(bow_keel, Color.YELLOW, 0.08))    # Keel-bow junction
+		curves.add_child(_create_point(bow_p3, Color.MAGENTA, 0.1))      # Bow top
 		
 		# STEM ANCHOR POINTS (GREEN)
 		var anchor_color = Color.GREEN
