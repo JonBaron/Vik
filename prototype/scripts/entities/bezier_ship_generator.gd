@@ -150,7 +150,7 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	# ============================================
 	
 	# Basic dimensions
-	var keel_length = length * 0.48  # Straight part (20% shorter/inward)
+	var keel_length = length * 0.7  # Longer keel to match oars/shields placement
 	var keel_y = -beam * 0.3         # Keel depth
 	
 	# Stem height scales with ship size (rib_count)
@@ -459,7 +459,7 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	var rib_count = params.rib_count
 	
 	# Same calculations as in _create_design_curves
-	var keel_length = length * 0.48
+	var keel_length = length * 0.7
 	var keel_y = -beam * 0.3
 	
 	var min_ribs = 5.0
@@ -1549,7 +1549,8 @@ static func _create_oars(params: Dictionary) -> Node3D:
 	var oar_mat = _wood_material(Color(0.55, 0.45, 0.30))
 	
 	for i in range(oar_pairs):
-		var t = 0.2 + (float(i) / float(max(1, oar_pairs - 1))) * 0.6 if oar_pairs > 1 else 0.5
+		# Match old generator: 25% to 75% of length (compressed towards center)
+		var t = 0.25 + (float(i) / float(max(1, oar_pairs - 1))) * 0.5 if oar_pairs > 1 else 0.5
 		var x = half_l * (1.0 - 2.0 * t)
 		var width_factor = pow(sin(t * PI), 0.85)
 		var local_half_beam = half_b * width_factor
@@ -1604,7 +1605,8 @@ static func _create_shields(params: Dictionary) -> Node3D:
 	var color2 = colors[(params.rib_count + 1) % 2]
 	
 	for i in range(count):
-		var t = 0.2 + (float(i) / float(max(1, count - 1))) * 0.6 if count > 1 else 0.5
+		# Match old generator: 25% to 75% of length
+		var t = 0.25 + (float(i) / float(max(1, count - 1))) * 0.5 if count > 1 else 0.5
 		var x = half_l * (1.0 - 2.0 * t)
 		var width_factor = pow(sin(t * PI), 0.85)
 		var local_half_beam = half_b * width_factor
