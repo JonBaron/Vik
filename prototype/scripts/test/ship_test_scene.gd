@@ -6,15 +6,21 @@ extends Node3D
 @onready var ships_container: Node3D = $Ships
 @onready var water_mesh: MeshInstance3D = $Water
 
-# Camera control
+# Camera control - free fly mode
+var camera_target: Vector3 = Vector3.ZERO
 var camera_distance: float = 20.0
 var camera_angle: float = 0.0
-var camera_pitch: float = 0.4
+var camera_pitch: float = 0.5
+var camera_speed: float = 15.0
+
 var target_ship_index: int = 0
 var ships: Array[Node3D] = []
 
 # Ship generator
 const BezierShipGenerator = preload("res://scripts/entities/bezier_ship_generator.gd")
+
+# Debug visualization
+var show_bezier_curves: bool = true
 
 
 func _ready() -> void:
@@ -22,34 +28,28 @@ func _ready() -> void:
 	_create_water()
 	_create_test_ships()
 	_update_camera()
-	print("Ship Test: Ready - Use LEFT/RIGHT to cycle ships, SCROLL to zoom")
+	print("Ship Test: Ready")
+	print("  WASD - Move camera")
+	print("  LEFT/RIGHT - Cycle ships")
+	print("  SCROLL - Zoom")
+	print("  RIGHT-CLICK + drag - Orbit")
+	print("  B - Toggle Bezier curve visualization")
 
 
 func _create_water() -> void:
 	# Simple water plane
 	var plane = PlaneMesh.new()
-	plane.size = Vector2(200, 200)
-	plane.subdivide_width = 64
-	plane.subdivide_depth = 64
+	plane.size = Vector2(300, 300)
+	plane.subdivide_width = 32
+	plane.subdivide_depth = 32
 	water_mesh.mesh = plane
 	
-	# Try to load water shader
-	var shader = load("res://shaders/water.gdshader")
-	if shader:
-		var mat = ShaderMaterial.new()
-		mat.shader = shader
-		mat.set_shader_parameter("deep_color", Color(0.05, 0.15, 0.25, 0.9))
-		mat.set_shader_parameter("shallow_color", Color(0.12, 0.32, 0.42, 0.9))
-		mat.set_shader_parameter("metallic", 0.5)
-		mat.set_shader_parameter("roughness", 0.15)
-		mat.set_shader_parameter("wave_speed", 0.3)
-		mat.set_shader_parameter("wave_height", 0.1)
-		mat.set_shader_parameter("wave_scale", 0.02)
-		water_mesh.material_override = mat
-	else:
-		var mat = StandardMaterial3D.new()
-		mat.albedo_color = Color(0.1, 0.2, 0.35)
-		water_mesh.material_override = mat
+	# Simple blue material for speed
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.1, 0.25, 0.4)
+	mat.metallic = 0.3
+	mat.roughness = 0.3
+	water_mesh.material_override = mat
 
 
 func _create_test_ships() -> void:
@@ -65,7 +65,7 @@ func _create_test_ships() -> void:
 		{"ribs": 25, "name": "Drakeskip"},
 	]
 	
-	var spacing = 25.0  # More space between ships for inspection
+	var spacing = 30.0  # More space between ships for inspection
 	var x_offset = -spacing * (test_configs.size() - 1) * 0.5
 	
 	for i in range(test_configs.size()):
@@ -78,30 +78,23 @@ func _create_test_ships() -> void:
 		
 		print("  Creating %s: %d ribs, %.1fm x %.1fm" % [config.name, rib_count, length, beam])
 		
-		# Create ship using new Bezier generator
-		var ship = BezierShipGenerator.create_ship(length, beam, rib_count)
+		# Create ship using new Bezier generator (with debug curves)
+		var ship = BezierShipGenerator.create_ship(length, beam, rib_count, show_bezier_curves)
 		ship.name = config.name
-		ship.position = Vector3(x_offset + i * spacing, 0.2, 0)
+		ship.position = Vector3(x_offset + i * spacing, 0.3, 0)
 		
-		# Add bobbing motion
-		var motion = ShipMotion.new()
-		motion.name = "Motion_" + config.name
-		motion.set_ship_size(rib_count)
-		motion.add_child(ship)
-		
-		ships_container.add_child(motion)
-		ships.append(motion)
+		# No motion - static for inspection
+		ships_container.add_child(ship)
+		ships.append(ship)
 	
 	print("Created %d test ships" % ships.size())
+	
+	# Focus on first ship
+	if not ships.is_empty():
+		camera_target = ships[0].global_position
 
 
 func _update_camera() -> void:
-	if ships.is_empty():
-		return
-	
-	var target = ships[target_ship_index]
-	var target_pos = target.global_position
-	
 	# Orbit camera around target
 	var offset = Vector3(
 		sin(camera_angle) * camera_distance,
@@ -109,8 +102,8 @@ func _update_camera() -> void:
 		cos(camera_angle) * camera_distance
 	)
 	
-	camera.global_position = target_pos + offset
-	camera.look_at(target_pos + Vector3(0, 0.5, 0))
+	camera.global_position = camera_target + offset
+	camera.look_at(camera_target + Vector3(0, 0.5, 0))
 
 
 func _input(event: InputEvent) -> void:
@@ -118,23 +111,65 @@ func _input(event: InputEvent) -> void:
 		match event.keycode:
 			KEY_LEFT:
 				target_ship_index = (target_ship_index - 1 + ships.size()) % ships.size()
+				camera_target = ships[target_ship_index].global_position
 				print("Viewing: %s" % ships[target_ship_index].name)
 			KEY_RIGHT:
 				target_ship_index = (target_ship_index + 1) % ships.size()
+				camera_target = ships[target_ship_index].global_position
 				print("Viewing: %s" % ships[target_ship_index].name)
+			KEY_B:
+				show_bezier_curves = not show_bezier_curves
+				print("Bezier curves: %s" % ("ON" if show_bezier_curves else "OFF"))
+				_regenerate_ships()
 			KEY_ESCAPE:
 				get_tree().quit()
 	
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			camera_distance = max(5.0, camera_distance - 2.0)
+			camera_distance = max(3.0, camera_distance - 2.0)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			camera_distance = min(50.0, camera_distance + 2.0)
+			camera_distance = min(80.0, camera_distance + 2.0)
 	
 	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		camera_angle += event.relative.x * 0.01
-		camera_pitch = clamp(camera_pitch + event.relative.y * 0.005, 0.1, 1.5)
+		camera_pitch = clamp(camera_pitch + event.relative.y * 0.005, 0.1, 2.0)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	# WASD camera movement
+	var move_dir = Vector3.ZERO
+	
+	if Input.is_key_pressed(KEY_W):
+		move_dir.z -= 1
+	if Input.is_key_pressed(KEY_S):
+		move_dir.z += 1
+	if Input.is_key_pressed(KEY_A):
+		move_dir.x -= 1
+	if Input.is_key_pressed(KEY_D):
+		move_dir.x += 1
+	if Input.is_key_pressed(KEY_Q):
+		move_dir.y -= 1
+	if Input.is_key_pressed(KEY_E):
+		move_dir.y += 1
+	
+	if move_dir != Vector3.ZERO:
+		# Transform movement relative to camera angle
+		var forward = Vector3(sin(camera_angle), 0, cos(camera_angle))
+		var right = Vector3(cos(camera_angle), 0, -sin(camera_angle))
+		
+		camera_target += forward * move_dir.z * camera_speed * delta
+		camera_target += right * move_dir.x * camera_speed * delta
+		camera_target.y += move_dir.y * camera_speed * delta
+	
 	_update_camera()
+
+
+func _regenerate_ships() -> void:
+	# Clear existing ships
+	for ship in ships:
+		ship.queue_free()
+	ships.clear()
+	
+	# Wait a frame and recreate
+	await get_tree().process_frame
+	_create_test_ships()

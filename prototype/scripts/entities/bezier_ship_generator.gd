@@ -11,7 +11,8 @@ class_name BezierShipGenerator
 
 
 ## Create a complete ship with Bezier-based hull
-static func create_ship(length: float, beam: float, rib_count: int) -> Node3D:
+## show_debug_curves: If true, draws the Bezier curves as visible lines
+static func create_ship(length: float, beam: float, rib_count: int, show_debug_curves: bool = false) -> Node3D:
 	var ship = Node3D.new()
 	ship.name = "BezierShip"
 	
@@ -56,7 +57,183 @@ static func create_ship(length: float, beam: float, rib_count: int) -> Node3D:
 		var mast = _create_mast(params)
 		ship.add_child(mast)
 	
+	# Debug: Draw Bezier curves as visible lines
+	if show_debug_curves:
+		var debug_curves = _create_debug_curves(params)
+		ship.add_child(debug_curves)
+	
 	return ship
+
+
+## Create debug visualization of all Bezier curves
+static func _create_debug_curves(params: Dictionary) -> Node3D:
+	var debug_root = Node3D.new()
+	debug_root.name = "DebugCurves"
+	
+	var half_l = params.length * 0.5
+	var half_b = params.beam * 0.5
+	var depth = params.depth
+	var stem_height = params.stem_height
+	var strake_count = params.strake_count
+	
+	# Keel curve (RED)
+	var keel_p0 = Vector3(-half_l, -depth * 0.3, 0)
+	var keel_p1 = Vector3(-half_l * 0.3, -depth * 0.35, 0)
+	var keel_p2 = Vector3(half_l * 0.3, -depth * 0.35, 0)
+	var keel_p3 = Vector3(half_l, -depth * 0.3, 0)
+	var keel_curve = _draw_bezier_curve(keel_p0, keel_p1, keel_p2, keel_p3, Color.RED, 0.03)
+	keel_curve.name = "Keel_Curve"
+	debug_root.add_child(keel_curve)
+	
+	# Control points for keel (small spheres)
+	debug_root.add_child(_create_control_point(keel_p0, Color.RED))
+	debug_root.add_child(_create_control_point(keel_p1, Color.ORANGE))
+	debug_root.add_child(_create_control_point(keel_p2, Color.ORANGE))
+	debug_root.add_child(_create_control_point(keel_p3, Color.RED))
+	
+	# Bow stem curve (GREEN)
+	var bow_x = half_l * 0.95
+	var bow_p0 = Vector3(bow_x, -depth * 0.3, 0)
+	var bow_p1 = Vector3(bow_x + stem_height * 0.3, depth * 0.2, 0)
+	var bow_p2 = Vector3(bow_x + stem_height * 0.4, depth * 0.6, 0)
+	var bow_p3 = Vector3(bow_x + stem_height * 0.2, depth + stem_height, 0)
+	var bow_curve = _draw_bezier_curve(bow_p0, bow_p1, bow_p2, bow_p3, Color.GREEN, 0.025)
+	bow_curve.name = "BowStem_Curve"
+	debug_root.add_child(bow_curve)
+	
+	# Stern stem curve (BLUE)
+	var stern_x = -half_l * 0.95
+	var stern_p0 = Vector3(stern_x, -depth * 0.3, 0)
+	var stern_p1 = Vector3(stern_x - stem_height * 0.3, depth * 0.2, 0)
+	var stern_p2 = Vector3(stern_x - stem_height * 0.4, depth * 0.6, 0)
+	var stern_p3 = Vector3(stern_x - stem_height * 0.2, depth + stem_height, 0)
+	var stern_curve = _draw_bezier_curve(stern_p0, stern_p1, stern_p2, stern_p3, Color.BLUE, 0.025)
+	stern_curve.name = "SternPost_Curve"
+	debug_root.add_child(stern_curve)
+	
+	# Strake curves (YELLOW shades)
+	for strake_idx in range(strake_count):
+		var strake_t = float(strake_idx) / float(strake_count - 1)
+		var strake_y = -depth * 0.3 + strake_t * depth * 0.9
+		var width_factor = pow(strake_t, 0.6)
+		var strake_half_width = half_b * width_factor
+		var end_taper = 0.1 + (float(strake_idx) / float(strake_count)) * 0.4
+		
+		# Starboard strake
+		var s_p0 = Vector3(-half_l * 0.95, strake_y, -strake_half_width * end_taper)
+		var s_p1 = Vector3(-half_l * 0.4, strake_y, -strake_half_width)
+		var s_p2 = Vector3(half_l * 0.4, strake_y, -strake_half_width)
+		var s_p3 = Vector3(half_l * 0.95, strake_y, -strake_half_width * end_taper)
+		
+		var strake_color = Color(1.0, 0.8 - strake_t * 0.3, 0.2)
+		var strake_curve = _draw_bezier_curve(s_p0, s_p1, s_p2, s_p3, strake_color, 0.015)
+		strake_curve.name = "Strake_%d_S" % strake_idx
+		debug_root.add_child(strake_curve)
+		
+		# Port strake
+		var p_p0 = Vector3(-half_l * 0.95, strake_y, strake_half_width * end_taper)
+		var p_p1 = Vector3(-half_l * 0.4, strake_y, strake_half_width)
+		var p_p2 = Vector3(half_l * 0.4, strake_y, strake_half_width)
+		var p_p3 = Vector3(half_l * 0.95, strake_y, strake_half_width * end_taper)
+		
+		var port_curve = _draw_bezier_curve(p_p0, p_p1, p_p2, p_p3, strake_color, 0.015)
+		port_curve.name = "Strake_%d_P" % strake_idx
+		debug_root.add_child(port_curve)
+	
+	# Rib curves (CYAN)
+	var rib_count = params.rib_count
+	for i in range(rib_count):
+		var t = 0.15 + (float(i) / float(max(1, rib_count - 1))) * 0.7
+		var x = half_l * (1.0 - 2.0 * t)
+		var width_factor = pow(sin(t * PI), 0.7)
+		var local_half_beam = half_b * width_factor
+		
+		var r_p0 = Vector3(x, depth * 0.5, -local_half_beam)
+		var r_p1 = Vector3(x, -depth * 0.2, -local_half_beam * 0.3)
+		var r_p2 = Vector3(x, -depth * 0.2, local_half_beam * 0.3)
+		var r_p3 = Vector3(x, depth * 0.5, local_half_beam)
+		
+		var rib_curve = _draw_bezier_curve(r_p0, r_p1, r_p2, r_p3, Color.CYAN, 0.012)
+		rib_curve.name = "Rib_%d_Curve" % i
+		debug_root.add_child(rib_curve)
+	
+	return debug_root
+
+
+## Draw a Bezier curve as a visible line (tube mesh)
+static func _draw_bezier_curve(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, color: Color, thickness: float) -> MeshInstance3D:
+	var curve_mesh = MeshInstance3D.new()
+	
+	var vertices = PackedVector3Array()
+	var indices = PackedInt32Array()
+	
+	var segments = 20
+	var radial = 4
+	
+	# Generate tube along curve
+	for i in range(segments + 1):
+		var t = float(i) / float(segments)
+		var pos = bezier_point(p0, p1, p2, p3, t)
+		var tangent = bezier_tangent(p0, p1, p2, p3, t)
+		if tangent.length() < 0.001:
+			tangent = Vector3(0, 1, 0)
+		tangent = tangent.normalized()
+		
+		var up = Vector3(0, 1, 0)
+		var right = tangent.cross(up)
+		if right.length() < 0.01:
+			right = Vector3(1, 0, 0)
+		right = right.normalized()
+		var actual_up = right.cross(tangent).normalized()
+		
+		for j in range(radial):
+			var angle = float(j) / float(radial) * TAU
+			var offset = right * cos(angle) * thickness + actual_up * sin(angle) * thickness
+			vertices.append(pos + offset)
+	
+	# Generate indices
+	for i in range(segments):
+		for j in range(radial):
+			var v0 = i * radial + j
+			var v1 = i * radial + ((j + 1) % radial)
+			var v2 = (i + 1) * radial + j
+			var v3 = (i + 1) * radial + ((j + 1) % radial)
+			
+			indices.append(v0)
+			indices.append(v1)
+			indices.append(v2)
+			indices.append(v1)
+			indices.append(v3)
+			indices.append(v2)
+	
+	var mesh = _create_mesh_from_arrays(vertices, indices)
+	curve_mesh.mesh = mesh
+	
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	curve_mesh.material_override = mat
+	
+	return curve_mesh
+
+
+## Create a small sphere to mark control points
+static func _create_control_point(pos: Vector3, color: Color) -> MeshInstance3D:
+	var sphere = MeshInstance3D.new()
+	var mesh = SphereMesh.new()
+	mesh.radius = 0.08
+	mesh.height = 0.16
+	mesh.radial_segments = 8
+	mesh.rings = 4
+	sphere.mesh = mesh
+	sphere.position = pos
+	
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sphere.material_override = mat
+	
+	return sphere
 
 
 ## Evaluate cubic Bezier curve at parameter t
