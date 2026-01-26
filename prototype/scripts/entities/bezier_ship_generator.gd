@@ -611,7 +611,175 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	
 	hull.add_child(mesh_instance)
 	
+	# ============================================
+	# KEEL AND STEMS MESH (the red spine)
+	# ============================================
+	var keel_thickness = beam * 0.04
+	var keel_height = beam * 0.08
+	
+	# Keel material - darker wood
+	var keel_mat = StandardMaterial3D.new()
+	keel_mat.albedo_color = Color(0.35, 0.22, 0.12)  # Dark wood
+	keel_mat.roughness = 0.8
+	
+	# Create keel plank (straight section)
+	var keel_mesh = _create_spine_plank(stern_keel, bow_keel, keel_thickness, keel_height)
+	keel_mesh.material_override = keel_mat
+	keel_mesh.name = "KeelMesh"
+	hull.add_child(keel_mesh)
+	
+	# Create stern stem plank (curved)
+	var stern_stem_mesh = _create_curved_spine_plank(stern_s_p0, stern_s_p1, stern_s_p2, stern_s_p3, keel_thickness, keel_height)
+	stern_stem_mesh.material_override = keel_mat
+	stern_stem_mesh.name = "SternStemMesh"
+	hull.add_child(stern_stem_mesh)
+	
+	# Create bow stem plank (curved)
+	var bow_stem_mesh = _create_curved_spine_plank(bow_s_p0, bow_s_p1, bow_s_p2, bow_s_p3, keel_thickness, keel_height)
+	bow_stem_mesh.material_override = keel_mat
+	bow_stem_mesh.name = "BowStemMesh"
+	hull.add_child(bow_stem_mesh)
+	
 	return hull
+
+
+## Create a straight plank mesh between two points
+static func _create_spine_plank(p0: Vector3, p1: Vector3, thickness: float, height: float) -> MeshInstance3D:
+	var mesh_instance = MeshInstance3D.new()
+	var vertices = PackedVector3Array()
+	var normals = PackedVector3Array()
+	var indices = PackedInt32Array()
+	
+	var direction = (p1 - p0).normalized()
+	var up = Vector3(0, 1, 0)
+	var right = direction.cross(up).normalized()
+	if right.length() < 0.01:
+		right = Vector3(0, 0, 1)
+	
+	var half_t = thickness * 0.5
+	var half_h = height * 0.5
+	
+	# 8 vertices for a box
+	# Bottom face at p0
+	vertices.append(p0 + right * half_t - up * half_h)  # 0
+	vertices.append(p0 - right * half_t - up * half_h)  # 1
+	vertices.append(p0 - right * half_t + up * half_h)  # 2
+	vertices.append(p0 + right * half_t + up * half_h)  # 3
+	# Top face at p1
+	vertices.append(p1 + right * half_t - up * half_h)  # 4
+	vertices.append(p1 - right * half_t - up * half_h)  # 5
+	vertices.append(p1 - right * half_t + up * half_h)  # 6
+	vertices.append(p1 + right * half_t + up * half_h)  # 7
+	
+	# 6 faces, 2 triangles each = 36 indices
+	# Front (0,1,2,3)
+	indices.append_array([0, 2, 1, 0, 3, 2])
+	# Back (4,5,6,7)
+	indices.append_array([4, 5, 6, 4, 6, 7])
+	# Top (3,2,6,7)
+	indices.append_array([3, 6, 2, 3, 7, 6])
+	# Bottom (0,1,5,4)
+	indices.append_array([0, 1, 5, 0, 5, 4])
+	# Left (1,2,6,5)
+	indices.append_array([1, 2, 6, 1, 6, 5])
+	# Right (0,4,7,3)
+	indices.append_array([0, 4, 7, 0, 7, 3])
+	
+	# Simple normals
+	for i in range(8):
+		normals.append(Vector3(0, 1, 0))
+	
+	var mesh = ArrayMesh.new()
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	
+	mesh_instance.mesh = mesh
+	return mesh_instance
+
+
+## Create a curved plank mesh along a Bezier curve
+static func _create_curved_spine_plank(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, thickness: float, height: float) -> MeshInstance3D:
+	var mesh_instance = MeshInstance3D.new()
+	var vertices = PackedVector3Array()
+	var normals = PackedVector3Array()
+	var indices = PackedInt32Array()
+	
+	var segments = 16
+	var half_t = thickness * 0.5
+	var half_h = height * 0.5
+	
+	# Generate vertices along the curve
+	for i in range(segments + 1):
+		var t = float(i) / float(segments)
+		var pos = bezier_point(p0, p1, p2, p3, t)
+		var tangent = bezier_tangent(p0, p1, p2, p3, t).normalized()
+		if tangent.length() < 0.01:
+			tangent = Vector3(1, 0, 0)
+		
+		var up = Vector3(0, 1, 0)
+		var right = tangent.cross(up).normalized()
+		if right.length() < 0.01:
+			right = Vector3(0, 0, 1)
+		up = right.cross(tangent).normalized()
+		
+		# 4 vertices per segment (rectangle cross-section)
+		vertices.append(pos + right * half_t - up * half_h)
+		vertices.append(pos - right * half_t - up * half_h)
+		vertices.append(pos - right * half_t + up * half_h)
+		vertices.append(pos + right * half_t + up * half_h)
+	
+	# Generate indices for tube
+	for i in range(segments):
+		var base = i * 4
+		var next = (i + 1) * 4
+		
+		# 4 faces per segment
+		# Right face (0, 3, 7, 4)
+		indices.append_array([base + 0, base + 3, next + 3, base + 0, next + 3, next + 0])
+		# Left face (1, 5, 6, 2)
+		indices.append_array([base + 1, next + 1, next + 2, base + 1, next + 2, base + 2])
+		# Top face (2, 3, 7, 6)
+		indices.append_array([base + 2, next + 2, next + 3, base + 2, next + 3, base + 3])
+		# Bottom face (0, 4, 5, 1)
+		indices.append_array([base + 0, next + 0, next + 1, base + 0, next + 1, base + 1])
+	
+	# Calculate normals
+	normals.resize(vertices.size())
+	for i in range(normals.size()):
+		normals[i] = Vector3(0, 0, 0)
+	
+	for i in range(0, indices.size(), 3):
+		var i0 = indices[i]
+		var i1 = indices[i + 1]
+		var i2 = indices[i + 2]
+		var v0 = vertices[i0]
+		var v1 = vertices[i1]
+		var v2 = vertices[i2]
+		var normal = (v1 - v0).cross(v2 - v0).normalized()
+		normals[i0] += normal
+		normals[i1] += normal
+		normals[i2] += normal
+	
+	for i in range(normals.size()):
+		if normals[i].length() > 0:
+			normals[i] = normals[i].normalized()
+		else:
+			normals[i] = Vector3(0, 1, 0)
+	
+	var mesh = ArrayMesh.new()
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	
+	mesh_instance.mesh = mesh
+	return mesh_instance
 
 
 ## Simple curve drawing helper
