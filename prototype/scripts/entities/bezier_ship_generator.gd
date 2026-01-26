@@ -112,8 +112,8 @@ static func _create_design_curves(params: Dictionary) -> Node3D:
 	# The "radius" of the stem curve
 	var stem_radius = stem_height * 0.7
 	
-	# Keel is longer/flatter - stems start further out
-	var keel_x = half_l * 0.75  # Longer flat keel section
+	# Shorter keel = longer stems = more curve in transition
+	var keel_x = half_l * 0.55  # Shorter keel, more curved stems
 	
 	# Stem tops are nearly directly above where stems meet keel
 	var stern_top = Vector3(-keel_x - stem_radius * 0.1, depth + stem_height * 0.5, 0)
