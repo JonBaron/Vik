@@ -685,7 +685,7 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	# ============================================
 	# DECK MESH - Flat surface inside the ship
 	# ============================================
-	var deck_y = gunwale_y - beam * 0.05  # Slightly below gunwale
+	var deck_y = gunwale_y - beam * 0.20  # 15% further down in the ship
 	
 	# Collect deck edge points (from gunwale positions)
 	var deck_points_s: Array[Vector3] = []  # Starboard edge
