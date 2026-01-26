@@ -194,10 +194,11 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	var gun_flat_end = Vector3(flat_end_x, gunwale_y, -half_beam_max)
 	var gun_bow = bow_s_p2 + Vector3(0, 0, -half_beam_max * 0.1)  # Near B2
 	
-	# Starboard gunwale: S2 → flat start (curve down)
+	# Starboard gunwale: S2 → flat start (curve DOWN - control points pull downward)
+	var height_diff = gun_stern.y - gunwale_y
 	curves.add_child(_draw_curve(gun_stern,
-		gun_stern + Vector3((flat_start_x - gun_stern.x) * 0.3, 0, -half_beam_max * 0.3),
-		gun_flat_start + Vector3((gun_stern.x - flat_start_x) * 0.3, (gun_stern.y - gunwale_y) * 0.3, 0),
+		gun_stern + Vector3((flat_start_x - gun_stern.x) * 0.5, -height_diff * 0.5, -half_beam_max * 0.3),
+		gun_flat_start + Vector3((gun_stern.x - flat_start_x) * 0.5, 0, half_beam_max * 0.2),
 		gun_flat_start, Color.WHITE, 0.03))
 	
 	# Starboard gunwale: flat section
@@ -206,10 +207,11 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 		gun_flat_end + Vector3((flat_start_x - flat_end_x) * 0.33, 0, 0),
 		gun_flat_end, Color.WHITE, 0.03))
 	
-	# Starboard gunwale: flat end → B2 (curve up)
+	# Starboard gunwale: flat end → B2 (curve UP - control points pull upward)
+	var height_diff_bow = gun_bow.y - gunwale_y
 	curves.add_child(_draw_curve(gun_flat_end,
-		gun_flat_end + Vector3((gun_bow.x - flat_end_x) * 0.3, (gun_bow.y - gunwale_y) * 0.3, 0),
-		gun_bow + Vector3((flat_end_x - gun_bow.x) * 0.3, 0, -half_beam_max * 0.3),
+		gun_flat_end + Vector3((gun_bow.x - flat_end_x) * 0.5, 0, half_beam_max * 0.2),
+		gun_bow + Vector3((flat_end_x - gun_bow.x) * 0.5, -height_diff_bow * 0.5, -half_beam_max * 0.3),
 		gun_bow, Color.WHITE, 0.03))
 	
 	# Port gunwale (mirror, Z = positive)
@@ -218,19 +220,22 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	var gun_flat_end_p = Vector3(flat_end_x, gunwale_y, half_beam_max)
 	var gun_bow_p = bow_s_p2 + Vector3(0, 0, half_beam_max * 0.1)
 	
+	# Port: S2 → flat start (curve DOWN)
 	curves.add_child(_draw_curve(gun_stern_p,
-		gun_stern_p + Vector3((flat_start_x - gun_stern_p.x) * 0.3, 0, half_beam_max * 0.3),
-		gun_flat_start_p + Vector3((gun_stern_p.x - flat_start_x) * 0.3, (gun_stern_p.y - gunwale_y) * 0.3, 0),
+		gun_stern_p + Vector3((flat_start_x - gun_stern_p.x) * 0.5, -height_diff * 0.5, half_beam_max * 0.3),
+		gun_flat_start_p + Vector3((gun_stern_p.x - flat_start_x) * 0.5, 0, -half_beam_max * 0.2),
 		gun_flat_start_p, Color.WHITE, 0.03))
 	
+	# Port: flat section
 	curves.add_child(_draw_curve(gun_flat_start_p,
 		gun_flat_start_p + Vector3((flat_end_x - flat_start_x) * 0.33, 0, 0),
 		gun_flat_end_p + Vector3((flat_start_x - flat_end_x) * 0.33, 0, 0),
 		gun_flat_end_p, Color.WHITE, 0.03))
 	
+	# Port: flat end → B2 (curve UP)
 	curves.add_child(_draw_curve(gun_flat_end_p,
-		gun_flat_end_p + Vector3((gun_bow_p.x - flat_end_x) * 0.3, (gun_bow_p.y - gunwale_y) * 0.3, 0),
-		gun_bow_p + Vector3((flat_end_x - gun_bow_p.x) * 0.3, 0, half_beam_max * 0.3),
+		gun_flat_end_p + Vector3((gun_bow_p.x - flat_end_x) * 0.5, 0, -half_beam_max * 0.2),
+		gun_bow_p + Vector3((flat_end_x - gun_bow_p.x) * 0.5, -height_diff_bow * 0.5, half_beam_max * 0.3),
 		gun_bow_p, Color.WHITE, 0.03))
 	
 	# Mark gunwale key points
