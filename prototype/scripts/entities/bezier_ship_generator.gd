@@ -10,6 +10,53 @@ class_name BezierShipGenerator
 ## - Ribs (spant): Internal frame structure
 
 
+## Create a wood plank material with procedural texture
+static func _create_wood_material(base_color: Color, darker: bool = false) -> StandardMaterial3D:
+	var mat = StandardMaterial3D.new()
+	
+	# Create noise texture for wood grain
+	var noise = FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_PERLIN
+	noise.frequency = 0.1 if darker else 0.05
+	noise.fractal_octaves = 3
+	
+	var noise_tex = NoiseTexture2D.new()
+	noise_tex.noise = noise
+	noise_tex.width = 256
+	noise_tex.height = 64  # Elongated for plank look
+	noise_tex.seamless = true
+	
+	# Base wood color with slight variation
+	mat.albedo_color = base_color
+	mat.albedo_texture = noise_tex
+	
+	# Wood properties
+	mat.roughness = 0.75
+	mat.metallic = 0.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	
+	# Add normal map for depth
+	var normal_noise = FastNoiseLite.new()
+	normal_noise.noise_type = FastNoiseLite.TYPE_PERLIN
+	normal_noise.frequency = 0.2
+	
+	var normal_tex = NoiseTexture2D.new()
+	normal_tex.noise = normal_noise
+	normal_tex.width = 256
+	normal_tex.height = 64
+	normal_tex.seamless = true
+	normal_tex.as_normal_map = true
+	normal_tex.bump_strength = 2.0
+	
+	mat.normal_texture = normal_tex
+	mat.normal_scale = 0.3
+	
+	# UV scaling for planks
+	mat.uv1_scale = Vector3(4.0, 1.0, 1.0)
+	
+	return mat
+
+
 ## Create a complete ship with Bezier-based hull
 ## show_debug_curves: If true, draws the Bezier curves as visible lines
 ## curves_only: If true, ONLY shows curves (no 3D meshes) for curve design
@@ -602,11 +649,8 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	mesh_instance.mesh = mesh
 	mesh_instance.name = "HullMesh"
 	
-	# Wood material - double-sided for proper rendering
-	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.6, 0.4, 0.25)  # Wood brown
-	mat.roughness = 0.7
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED  # Render both sides
+	# Wood material with plank texture
+	var mat = _create_wood_material(Color(0.55, 0.38, 0.22))  # Hull wood brown
 	mesh_instance.material_override = mat
 	
 	hull.add_child(mesh_instance)
@@ -617,10 +661,8 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	var keel_thickness = beam * 0.04
 	var keel_height = beam * 0.08
 	
-	# Keel material - darker wood
-	var keel_mat = StandardMaterial3D.new()
-	keel_mat.albedo_color = Color(0.35, 0.22, 0.12)  # Dark wood
-	keel_mat.roughness = 0.8
+	# Keel material - darker wood with texture
+	var keel_mat = _create_wood_material(Color(0.32, 0.2, 0.1), true)  # Dark oak
 	
 	# Create keel plank (straight section)
 	var keel_mesh = _create_spine_plank(stern_keel, bow_keel, keel_thickness, keel_height)
@@ -733,11 +775,8 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	deck_instance.mesh = deck_mesh
 	deck_instance.name = "DeckMesh"
 	
-	# Deck material - lighter wood planks
-	var deck_mat = StandardMaterial3D.new()
-	deck_mat.albedo_color = Color(0.7, 0.55, 0.35)  # Light wood
-	deck_mat.roughness = 0.6
-	deck_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# Deck material - lighter wood planks with texture
+	var deck_mat = _create_wood_material(Color(0.65, 0.5, 0.32))  # Light pine
 	deck_instance.material_override = deck_mat
 	
 	hull.add_child(deck_instance)
