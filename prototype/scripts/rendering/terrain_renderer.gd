@@ -346,8 +346,8 @@ func _create_water_mesh() -> MeshInstance3D:
 	# Create a higher-detail plane for water (more subdivisions = smoother waves)
 	var plane_mesh = PlaneMesh.new()
 	plane_mesh.size = Vector2(world_size, world_size)
-	plane_mesh.subdivide_width = 128
-	plane_mesh.subdivide_depth = 128
+	plane_mesh.subdivide_width = 200
+	plane_mesh.subdivide_depth = 200
 	
 	mesh_instance.mesh = plane_mesh
 	mesh_instance.position = Vector3(world_size / 2, WATER_LEVEL - 0.3, world_size / 2)
@@ -358,17 +358,36 @@ func _create_water_mesh() -> MeshInstance3D:
 		var shader_mat = ShaderMaterial.new()
 		shader_mat.shader = shader
 		
-		# Set shader parameters for Nordic sea - calm, non-blinding water
-		shader_mat.set_shader_parameter("deep_color", Color(0.06, 0.14, 0.24, 1.0))
-		shader_mat.set_shader_parameter("shallow_color", Color(0.12, 0.28, 0.38, 1.0))
-		shader_mat.set_shader_parameter("wave_speed", 0.2)
-		shader_mat.set_shader_parameter("wave_height", 0.08)
-		shader_mat.set_shader_parameter("wave_scale", 0.012)
-		shader_mat.set_shader_parameter("metallic", 0.1)   # Low metallic - less mirror-like
-		shader_mat.set_shader_parameter("roughness", 0.5)  # Higher roughness - softer reflections
+		# Nordic fjord water - deep, cold, realistic
+		shader_mat.set_shader_parameter("deep_color", Color(0.02, 0.08, 0.15, 1.0))
+		shader_mat.set_shader_parameter("mid_color", Color(0.05, 0.18, 0.28, 1.0))
+		shader_mat.set_shader_parameter("shallow_color", Color(0.08, 0.28, 0.38, 1.0))
+		shader_mat.set_shader_parameter("foam_color", Color(0.85, 0.92, 0.98, 1.0))
+		
+		# Wave parameters - calm Nordic sea
+		shader_mat.set_shader_parameter("wave_speed", 0.3)
+		shader_mat.set_shader_parameter("wave_height", 0.2)
+		shader_mat.set_shader_parameter("wave_frequency", 0.012)
+		
+		# Small ripples
+		shader_mat.set_shader_parameter("ripple_speed", 1.0)
+		shader_mat.set_shader_parameter("ripple_scale", 0.06)
+		shader_mat.set_shader_parameter("ripple_frequency", 0.08)
+		
+		# Foam
+		shader_mat.set_shader_parameter("foam_amount", 0.1)
+		shader_mat.set_shader_parameter("foam_sharpness", 6.0)
+		
+		# Material
+		shader_mat.set_shader_parameter("metallic", 0.2)
+		shader_mat.set_shader_parameter("roughness", 0.15)
+		
+		# Sun direction (matching DirectionalLight3D)
+		shader_mat.set_shader_parameter("sun_direction", Vector3(0.5, 0.707, 0.5))
+		shader_mat.set_shader_parameter("sun_intensity", 0.6)
 		
 		mesh_instance.material_override = shader_mat
-		print("TerrainRenderer: Using animated water shader")
+		print("TerrainRenderer: Using advanced water shader with foam")
 	else:
 		# Fallback to standard material
 		var mat = StandardMaterial3D.new()
