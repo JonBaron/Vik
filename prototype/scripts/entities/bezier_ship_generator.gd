@@ -17,13 +17,29 @@ static func create_ship(length: float, beam: float, rib_count: int, show_debug_c
 	var ship = Node3D.new()
 	ship.name = "BezierShip"
 	
+	# Calculate strake count based on ship size (rib count)
+	# Small boats (2-3 ribs): 2-3 strakes
+	# Medium boats (4-8 ribs): 4-6 strakes
+	# Large ships (9-15 ribs): 7-10 strakes
+	# Very large ships (16+ ribs): 10-16 strakes
+	var strake_count: int
+	if rib_count <= 3:
+		strake_count = max(2, rib_count)  # 2-3 strakes
+	elif rib_count <= 8:
+		strake_count = 3 + int((rib_count - 3) * 0.6)  # 4-6 strakes
+	elif rib_count <= 15:
+		strake_count = 6 + int((rib_count - 8) * 0.5)  # 7-10 strakes
+	else:
+		strake_count = 10 + int((rib_count - 15) * 0.4)  # 10-16 strakes
+	strake_count = clamp(strake_count, 2, 16)
+	
 	# Hull parameters
 	var params = {
 		"length": length,
 		"beam": beam,
 		"rib_count": rib_count,
 		"depth": beam * 0.45,           # Hull depth (more V-shape)
-		"strake_count": 6,              # Number of plank rows
+		"strake_count": strake_count,   # Dynamic based on ship size
 		"keel_thickness": 0.08,
 		"plank_thickness": 0.025,
 		"stem_height": beam * 0.8,      # How high stems rise
