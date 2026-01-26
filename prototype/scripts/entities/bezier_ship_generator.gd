@@ -181,12 +181,12 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	# Goes from S2, curves down to flat section at S1/B1 height,
 	# flat from -50% to +50%, then curves up to B2
 	# ============================================
-	var gunwale_y = stern_s_p1.y  # Height at S1/B1 level
+	var gunwale_y = stern_s_p1.y * 0.85  # Height at S1/B1 level, reduced 15%
 	var half_beam_max = beam * 0.5  # Max width at midship
 	
 	# Key points for gunwale
-	var flat_start_x = stern_keel.x * 0.5  # -50% of keel (toward center)
-	var flat_end_x = bow_keel.x * 0.5      # +50% of keel (toward center)
+	var flat_start_x = stern_keel.x * 0.65  # 15% further out from center
+	var flat_end_x = bow_keel.x * 0.65      # 15% further out from center
 	
 	# Gunwale points (starboard side, Z = negative)
 	var gun_stern = stern_s_p2 + Vector3(0, 0, -half_beam_max * 0.1)  # Near S2
@@ -302,6 +302,80 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 			rib_bottom + Vector3(0, (rib_top_y - keel_y) * 0.5, rib_top_z * 0.5),
 			rib_top_p + Vector3(0, -(rib_top_y - keel_y) * 0.3, 0),
 			rib_top_p, Color.CYAN, 0.02))
+	
+	# ============================================
+	# STRAKES (BORDGANGER) - Follow the ribs from keel to gunwale
+	# ============================================
+	var strake_count = 5  # Number of strakes
+	var strake_color = Color.ORANGE
+	
+	# For each strake level (from keel to gunwale)
+	for s in range(1, strake_count + 1):
+		var strake_t = float(s) / float(strake_count + 1)  # 0 = keel, 1 = gunwale
+		
+		# Collect points along this strake for all ribs
+		var strake_points_s: Array[Vector3] = []  # Starboard
+		var strake_points_p: Array[Vector3] = []  # Port
+		
+		for i in range(rib_count):
+			var t = float(i) / float(max(1, rib_count - 1))
+			var x = lerp(stern_keel.x, bow_keel.x, t)
+			
+			# Find gunwale position at this X (same logic as ribs)
+			var rib_top_y: float
+			var rib_top_z: float
+			
+			if x < flat_start_x:
+				var seg_t = (x - gun_stern.x) / (flat_start_x - gun_stern.x)
+				seg_t = clamp(seg_t, 0.0, 1.0)
+				var p0 = gun_stern
+				var p1 = Vector3(gun_stern.x + (flat_start_x - gun_stern.x) * 0.3, gunwale_y + height_diff * 0.3, gun_stern.z - half_beam_max * 0.2)
+				var p2 = Vector3(flat_start_x + (gun_stern.x - flat_start_x) * 0.5, gunwale_y, gun_flat_start.z)
+				var p3 = gun_flat_start
+				var point = bezier_point(p0, p1, p2, p3, seg_t)
+				rib_top_y = point.y
+				rib_top_z = abs(point.z)
+			elif x > flat_end_x:
+				var seg_t = (x - flat_end_x) / (gun_bow.x - flat_end_x)
+				seg_t = clamp(seg_t, 0.0, 1.0)
+				var p0 = gun_flat_end
+				var p1 = Vector3(flat_end_x + (gun_bow.x - flat_end_x) * 0.5, gunwale_y, gun_flat_end.z)
+				var p2 = Vector3(gun_bow.x + (flat_end_x - gun_bow.x) * 0.3, gunwale_y + height_diff_bow * 0.3, gun_bow.z - half_beam_max * 0.2)
+				var p3 = gun_bow
+				var point = bezier_point(p0, p1, p2, p3, seg_t)
+				rib_top_y = point.y
+				rib_top_z = abs(point.z)
+			else:
+				rib_top_y = gunwale_y
+				rib_top_z = half_beam_max
+			
+			# Interpolate along the rib from keel to gunwale
+			var rib_bottom = Vector3(x, keel_y, 0)
+			var rib_top_s = Vector3(x, rib_top_y, -rib_top_z)
+			var rib_top_p = Vector3(x, rib_top_y, rib_top_z)
+			
+			# Point on rib at strake_t (using bezier for curved rib shape)
+			var rib_p1_s = rib_bottom + Vector3(0, (rib_top_y - keel_y) * 0.5, -rib_top_z * 0.5)
+			var rib_p2_s = rib_top_s + Vector3(0, -(rib_top_y - keel_y) * 0.3, 0)
+			var strake_point_s = bezier_point(rib_bottom, rib_p1_s, rib_p2_s, rib_top_s, strake_t)
+			strake_points_s.append(strake_point_s)
+			
+			var rib_p1_p = rib_bottom + Vector3(0, (rib_top_y - keel_y) * 0.5, rib_top_z * 0.5)
+			var rib_p2_p = rib_top_p + Vector3(0, -(rib_top_y - keel_y) * 0.3, 0)
+			var strake_point_p = bezier_point(rib_bottom, rib_p1_p, rib_p2_p, rib_top_p, strake_t)
+			strake_points_p.append(strake_point_p)
+		
+		# Draw strake as connected bezier segments
+		for i in range(strake_points_s.size() - 1):
+			var p0_s = strake_points_s[i]
+			var p3_s = strake_points_s[i + 1]
+			var mid_s = (p0_s + p3_s) * 0.5
+			curves.add_child(_draw_curve(p0_s, p0_s.lerp(mid_s, 0.5), mid_s.lerp(p3_s, 0.5), p3_s, strake_color, 0.015))
+			
+			var p0_p = strake_points_p[i]
+			var p3_p = strake_points_p[i + 1]
+			var mid_p = (p0_p + p3_p) * 0.5
+			curves.add_child(_draw_curve(p0_p, p0_p.lerp(mid_p, 0.5), mid_p.lerp(p3_p, 0.5), p3_p, strake_color, 0.015))
 	
 	# ============================================
 	# XYZ AXIS INDICATOR
