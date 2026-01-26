@@ -116,10 +116,11 @@ static func _create_design_curves(params: Dictionary) -> Node3D:
 	var keel_x = half_l * 0.55  # Shorter keel, more curved stems
 	
 	# Stem tops are nearly directly above where stems meet keel
-	var stern_top = Vector3(-keel_x - stem_radius * 0.1, depth + stem_height * 0.5, 0)
+	# 20% taller stems for more dramatic curve
+	var stern_top = Vector3(-keel_x - stem_radius * 0.1, depth + stem_height * 0.7, 0)
 	var stern_keel = Vector3(-keel_x, -keel_depth, 0)
 	var bow_keel = Vector3(keel_x, -keel_depth, 0)
-	var bow_top = Vector3(keel_x + stem_radius * 0.1, depth + stem_height * 0.5, 0)
+	var bow_top = Vector3(keel_x + stem_radius * 0.1, depth + stem_height * 0.7, 0)
 	
 	# For circular Bezier: control points at ~0.55 * radius from endpoints
 	# Stern stem: nearly circular curve
@@ -176,9 +177,9 @@ static func _create_design_curves(params: Dictionary) -> Node3D:
 	# ============================================
 	var gunwale_y = depth * 0.3  # Height at midship (flat section)
 	
-	# Flat section spans 2/3 of the keel length
-	var flat_start_x = -keel_x * 0.5  # Where flat section starts (stern side)
-	var flat_end_x = keel_x * 0.5     # Where flat section ends (bow side)
+	# Flat section spans more of the keel length - points moved outward
+	var flat_start_x = -keel_x * 0.8  # Where flat section starts (stern side)
+	var flat_end_x = keel_x * 0.8     # Where flat section ends (bow side)
 	
 	# Gunwale starts at the actual stem tops (use stern_top and bow_top from spine)
 	# Add slight Z offset for the gunwale width at stems
@@ -249,9 +250,13 @@ static func _create_design_curves(params: Dictionary) -> Node3D:
 	# ============================================
 	# RIBS/SPANT - Cross sections attached to keel (CYAN)
 	# Viking ships: ribs are placed along the keel section only
-	# Each rib starts AT the keel and curves up to the gunwale
+	# Each rib starts AT the keel and curves up to the TOP STRAKE (orange line)
 	# ============================================
 	var rib_color = Color(0.0, 0.8, 0.8, 1.0)  # Cyan
+	
+	# Pre-calculate top strake height (same formula as strakes use)
+	# Top strake is at strake_t = 1.0
+	var top_strake_y_mid = gunwale_y  # lerp(-keel_depth, gunwale_y, 1.0)
 	
 	for i in range(rib_count):
 		# Ribs are distributed along the KEEL section (between the yellow points)
@@ -266,27 +271,33 @@ static func _create_design_curves(params: Dictionary) -> Node3D:
 		var width_factor = sin(t * PI)
 		var local_half_beam = half_b * pow(width_factor, 0.7)
 		
-		# Height at gunwale for this position
-		var rib_top_y = gunwale_y * (0.7 + width_factor * 0.3)
+		# Top strake width at this position (same formula as strakes)
+		var top_strake_width = pow(1.0, 0.4)  # strake_t = 1.0 for top strake
+		var rib_top_width = half_b * top_strake_width * width_factor
 		
-		# Starboard rib: from keel up to gunwale
+		# Rib ends at the top strake height
+		var rib_top_y = top_strake_y_mid * width_factor + top_strake_y_mid * 0.3
+		
+		# Starboard rib: from keel up to top strake
 		var rib_s_p0 = keel_point  # Start AT the keel
 		var rib_s_p1 = Vector3(x, keel_y + (rib_top_y - keel_y) * 0.3, -local_half_beam * 0.5)
-		var rib_s_p2 = Vector3(x, keel_y + (rib_top_y - keel_y) * 0.7, -local_half_beam * 0.9)
-		var rib_s_p3 = Vector3(x, rib_top_y, -local_half_beam)  # End at gunwale
+		var rib_s_p2 = Vector3(x, keel_y + (rib_top_y - keel_y) * 0.7, -rib_top_width * 0.95)
+		var rib_s_p3 = Vector3(x, rib_top_y, -rib_top_width)  # End at top strake
 		
 		curves.add_child(_draw_curve(rib_s_p0, rib_s_p1, rib_s_p2, rib_s_p3, rib_color, 0.018))
 		
 		# Port rib: mirror of starboard
 		var rib_p_p0 = keel_point
 		var rib_p_p1 = Vector3(x, keel_y + (rib_top_y - keel_y) * 0.3, local_half_beam * 0.5)
-		var rib_p_p2 = Vector3(x, keel_y + (rib_top_y - keel_y) * 0.7, local_half_beam * 0.9)
-		var rib_p_p3 = Vector3(x, rib_top_y, local_half_beam)
+		var rib_p_p2 = Vector3(x, keel_y + (rib_top_y - keel_y) * 0.7, rib_top_width * 0.95)
+		var rib_p_p3 = Vector3(x, rib_top_y, rib_top_width)
 		
 		curves.add_child(_draw_curve(rib_p_p0, rib_p_p1, rib_p_p2, rib_p_p3, rib_color, 0.018))
 		
-		# Mark the keel attachment point
+		# Mark the keel attachment point and top strake attachment
 		curves.add_child(_create_point(keel_point, rib_color, 0.04))
+		curves.add_child(_create_point(rib_s_p3, rib_color, 0.03))  # Top starboard
+		curves.add_child(_create_point(rib_p_p3, rib_color, 0.03))  # Top port
 	
 	# ============================================
 	# STRAKES (BORDGANGER) - Longitudinal planks (YELLOW/ORANGE)
