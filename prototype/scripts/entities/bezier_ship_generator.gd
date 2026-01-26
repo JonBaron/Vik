@@ -131,19 +131,19 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	var keel_p3 = bow_keel
 	
 	# ============================================
-	# STERN STEM: Gentler curve (lower)
+	# STERN STEM: S1 further out than STERN_TOP
 	# ============================================
 	var stern_s_p0 = stern_keel
-	var stern_s_p1 = stern_keel + Vector3(0, stern_height * 0.55, 0)  # Up from keel
-	var stern_s_p2 = stern_top + Vector3(stern_height * 0.15, 0, 0)   # In from top
+	var stern_s_p1 = Vector3(stern_top.x - stern_height * 0.3, stern_keel.y + stern_height * 0.4, 0)  # Further out than stern_top
+	var stern_s_p2 = stern_top + Vector3(-stern_height * 0.1, -stern_height * 0.2, 0)  # Near top, slightly in
 	var stern_s_p3 = stern_top
 	
 	# ============================================
-	# BOW STEM: Dramatic curve (higher)
+	# BOW STEM: B1 further out than BOW_TOP
 	# ============================================
 	var bow_s_p0 = bow_keel
-	var bow_s_p1 = bow_keel + Vector3(0, bow_height * 0.55, 0)
-	var bow_s_p2 = bow_top + Vector3(-bow_height * 0.25, 0, 0)
+	var bow_s_p1 = Vector3(bow_top.x + bow_height * 0.3, bow_keel.y + bow_height * 0.4, 0)  # Further out than bow_top
+	var bow_s_p2 = bow_top + Vector3(bow_height * 0.1, -bow_height * 0.2, 0)  # Near top, slightly out
 	var bow_s_p3 = bow_top
 	
 	# ============================================
@@ -166,31 +166,6 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	curves.add_child(_create_labeled_point(stern_s_p2, "S2", Color.ORANGE, 0.06))
 	curves.add_child(_create_labeled_point(bow_s_p1, "B1", Color.CYAN, 0.06))
 	curves.add_child(_create_labeled_point(bow_s_p2, "B2", Color.CYAN, 0.06))
-	
-	# ============================================
-	# RIBS (cross-sections) - still useful
-	# ============================================
-	var gunwale_y = keel_y + beam * 0.8
-	for i in range(rib_count):
-		var t = float(i + 1) / float(rib_count + 1)
-		var x = lerp(stern_keel.x, bow_keel.x, t)
-		var width_factor = sin(t * PI)  # Widest in middle
-		var half_beam = beam * width_factor
-		
-		# Rib from keel to gunwale
-		var rib_bottom = Vector3(x, keel_y, 0)
-		var rib_top_s = Vector3(x, gunwale_y * width_factor, -half_beam)
-		var rib_top_p = Vector3(x, gunwale_y * width_factor, half_beam)
-		
-		# Simple straight ribs for now
-		curves.add_child(_draw_curve(rib_bottom, 
-			rib_bottom + Vector3(0, (rib_top_s.y - rib_bottom.y) * 0.5, -half_beam * 0.5),
-			rib_top_s + Vector3(0, -(rib_top_s.y - rib_bottom.y) * 0.3, 0),
-			rib_top_s, Color.CYAN, 0.02))
-		curves.add_child(_draw_curve(rib_bottom,
-			rib_bottom + Vector3(0, (rib_top_p.y - rib_bottom.y) * 0.5, half_beam * 0.5),
-			rib_top_p + Vector3(0, -(rib_top_p.y - rib_bottom.y) * 0.3, 0),
-			rib_top_p, Color.CYAN, 0.02))
 	
 	return curves
 
