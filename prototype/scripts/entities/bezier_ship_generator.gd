@@ -79,7 +79,7 @@ static func _create_design_curves(params: Dictionary) -> Node3D:
 	curves.name = "DesignCurves"
 	
 	var half_l = params.length * 0.5
-	var half_b = params.beam * 0.5 * 1.2  # 20% wider ship
+	var half_b = params.beam * 0.5 * 2.0  # Double width at midship
 	var depth = params.depth
 	var stem_height = params.stem_height
 	var strake_count = params.strake_count
@@ -94,31 +94,33 @@ static func _create_design_curves(params: Dictionary) -> Node3D:
 	var keel_depth = depth * 0.7  # Depth of the keel
 	
 	# Key points along the spine
+	# Keel points moved 20% inward for more curved stems
+	var keel_x = half_l * 0.8  # 20% inward from ends
 	var stern_top = Vector3(-half_l - stem_height * 0.02, depth + stem_height * 0.6, 0)
-	var stern_keel = Vector3(-half_l, -keel_depth, 0)
-	var bow_keel = Vector3(half_l, -keel_depth, 0)
+	var stern_keel = Vector3(-keel_x, -keel_depth, 0)  # Moved inward
+	var bow_keel = Vector3(keel_x, -keel_depth, 0)     # Moved inward
 	var bow_top = Vector3(half_l + stem_height * 0.02, depth + stem_height * 0.6, 0)
 	
-	# Segment 1: Stern stem (from top down to keel)
+	# Segment 1: Stern stem (from top down to keel) - more curved now
 	var stern_p0 = stern_top
-	var stern_p1 = Vector3(-half_l - stem_height * 0.06, depth * 0.4, 0)
-	var stern_p2 = Vector3(-half_l - stem_height * 0.04, -keel_depth * 0.3, 0)
+	var stern_p1 = Vector3(-half_l - stem_height * 0.04, depth * 0.3, 0)
+	var stern_p2 = Vector3(-keel_x - stem_height * 0.02, -keel_depth * 0.4, 0)
 	var stern_p3 = stern_keel
 	
 	curves.add_child(_draw_curve(stern_p0, stern_p1, stern_p2, stern_p3, Color.RED, 0.04))
 	
-	# Segment 2: Keel (flat bottom with slight rocker)
+	# Segment 2: Keel (shorter now due to inward keel points)
 	var keel_p0 = stern_keel
-	var keel_p1 = Vector3(-half_l * 0.3, -keel_depth * 1.05, 0)  # Slight rocker
-	var keel_p2 = Vector3(half_l * 0.3, -keel_depth * 1.05, 0)
+	var keel_p1 = Vector3(-keel_x * 0.3, -keel_depth * 1.05, 0)  # Slight rocker
+	var keel_p2 = Vector3(keel_x * 0.3, -keel_depth * 1.05, 0)
 	var keel_p3 = bow_keel
 	
 	curves.add_child(_draw_curve(keel_p0, keel_p1, keel_p2, keel_p3, Color.RED, 0.04))
 	
-	# Segment 3: Bow stem (from keel up to top)
+	# Segment 3: Bow stem (from keel up to top) - more curved now
 	var bow_p0 = bow_keel
-	var bow_p1 = Vector3(half_l + stem_height * 0.04, -keel_depth * 0.3, 0)
-	var bow_p2 = Vector3(half_l + stem_height * 0.06, depth * 0.4, 0)
+	var bow_p1 = Vector3(keel_x + stem_height * 0.02, -keel_depth * 0.4, 0)
+	var bow_p2 = Vector3(half_l + stem_height * 0.04, depth * 0.3, 0)
 	var bow_p3 = bow_top
 	
 	curves.add_child(_draw_curve(bow_p0, bow_p1, bow_p2, bow_p3, Color.RED, 0.04))
