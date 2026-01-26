@@ -75,7 +75,7 @@ static func create_ship(length: float, beam: float, rib_count: int, show_debug_c
 	# Old debug curves disabled
 	#if show_debug_curves:
 	#	var debug_curves = _create_debug_curves(params)
-		ship.add_child(debug_curves)
+	#	ship.add_child(debug_curves)
 	
 	return ship
 
