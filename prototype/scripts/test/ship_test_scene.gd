@@ -21,6 +21,7 @@ const BezierShipGenerator = preload("res://scripts/entities/bezier_ship_generato
 
 # Debug visualization
 var show_bezier_curves: bool = true
+var curves_only_mode: bool = true  # Only show curves, no 3D meshes
 
 
 func _ready() -> void:
@@ -28,12 +29,13 @@ func _ready() -> void:
 	_create_water()
 	_create_test_ships()
 	_update_camera()
-	print("Ship Test: Ready")
-	print("  WASD - Move camera")
+	print("Ship Test: Ready (Curves Only Mode)")
+	print("  WASD/QE - Move camera")
 	print("  LEFT/RIGHT - Cycle ships")
 	print("  SCROLL - Zoom")
 	print("  RIGHT-CLICK + drag - Orbit")
-	print("  B - Toggle Bezier curve visualization")
+	print("  M - Toggle mesh/curves mode")
+	print("  B - Toggle debug curves (in mesh mode)")
 
 
 func _create_water() -> void:
@@ -78,8 +80,8 @@ func _create_test_ships() -> void:
 		
 		print("  Creating %s: %d ribs, %.1fm x %.1fm" % [config.name, rib_count, length, beam])
 		
-		# Create ship using new Bezier generator (with debug curves)
-		var ship = BezierShipGenerator.create_ship(length, beam, rib_count, show_bezier_curves)
+		# Create ship using new Bezier generator
+		var ship = BezierShipGenerator.create_ship(length, beam, rib_count, show_bezier_curves, curves_only_mode)
 		ship.name = config.name
 		ship.position = Vector3(x_offset + i * spacing, 0.3, 0)
 		
@@ -117,9 +119,13 @@ func _input(event: InputEvent) -> void:
 				target_ship_index = (target_ship_index + 1) % ships.size()
 				camera_target = ships[target_ship_index].global_position
 				print("Viewing: %s" % ships[target_ship_index].name)
+			KEY_M:
+				curves_only_mode = not curves_only_mode
+				print("Mode: %s" % ("CURVES ONLY" if curves_only_mode else "3D MESHES"))
+				_regenerate_ships()
 			KEY_B:
 				show_bezier_curves = not show_bezier_curves
-				print("Bezier curves: %s" % ("ON" if show_bezier_curves else "OFF"))
+				print("Debug curves: %s" % ("ON" if show_bezier_curves else "OFF"))
 				_regenerate_ships()
 			KEY_ESCAPE:
 				get_tree().quit()
