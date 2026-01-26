@@ -103,46 +103,56 @@ static func _create_design_curves(params: Dictionary) -> Node3D:
 	
 	# ============================================
 	# SPINE - The complete backbone of the ship (RED)
-	# One SEAMLESS continuous curve: stern top -> keel -> bow top
-	# No sharp transitions - smooth like carved from one timber
+	# Stems are nearly CIRCULAR (half-circle), keel is flat
+	# Like Gokstad ship - smooth round stems
 	# ============================================
-	var keel_depth = depth * 0.7  # Depth of the keel
+	var keel_depth = depth * 0.6  # Depth of the keel
 	
-	# Key points - keel transition points moved inward for graceful curve
-	var keel_x = half_l * 0.65  # Where keel meets stems (35% inward)
-	var stern_top = Vector3(-half_l - stem_height * 0.02, depth + stem_height * 0.6, 0)
+	# Stems form almost a half-circle
+	# The "radius" of the stem curve
+	var stem_radius = stem_height * 0.7
+	
+	# Keel is longer/flatter - stems start further out
+	var keel_x = half_l * 0.75  # Longer flat keel section
+	
+	# Stem tops are nearly directly above where stems meet keel
+	var stern_top = Vector3(-keel_x - stem_radius * 0.1, depth + stem_height * 0.5, 0)
 	var stern_keel = Vector3(-keel_x, -keel_depth, 0)
 	var bow_keel = Vector3(keel_x, -keel_depth, 0)
-	var bow_top = Vector3(half_l + stem_height * 0.02, depth + stem_height * 0.6, 0)
+	var bow_top = Vector3(keel_x + stem_radius * 0.1, depth + stem_height * 0.5, 0)
 	
-	# For seamless transition, control points should create tangent continuity
-	# Stern stem: elegant S-curve from top to keel
+	# For circular Bezier: control points at ~0.55 * radius from endpoints
+	# Stern stem: nearly circular curve
 	var stern_p0 = stern_top
-	var stern_p1 = Vector3(-half_l * 0.85, depth * 0.5, 0)  # Curve inward first
-	var stern_p2 = Vector3(-keel_x - half_l * 0.1, -keel_depth * 0.3, 0)  # Then curve to keel
+	# Control point 1: horizontal from top (creates round top)
+	var stern_p1 = Vector3(-keel_x - stem_radius * 0.55, stern_top.y, 0)
+	# Control point 2: vertical from keel (creates round bottom)
+	var stern_p2 = Vector3(stern_keel.x, -keel_depth + stem_radius * 0.55, 0)
 	var stern_p3 = stern_keel
 	
 	curves.add_child(_draw_curve(stern_p0, stern_p1, stern_p2, stern_p3, Color.RED, 0.04))
 	
-	# Keel: nearly flat with slight rocker, tangent-continuous at ends
+	# Keel: flat with very slight rocker
 	var keel_p0 = stern_keel
-	var keel_p1 = Vector3(-keel_x * 0.5, -keel_depth * 1.02, 0)  # Slight rocker
-	var keel_p2 = Vector3(keel_x * 0.5, -keel_depth * 1.02, 0)
+	var keel_p1 = Vector3(-keel_x * 0.4, -keel_depth * 1.01, 0)  # Very slight rocker
+	var keel_p2 = Vector3(keel_x * 0.4, -keel_depth * 1.01, 0)
 	var keel_p3 = bow_keel
 	
 	curves.add_child(_draw_curve(keel_p0, keel_p1, keel_p2, keel_p3, Color.RED, 0.04))
 	
-	# Bow stem: mirror of stern - S-curve from keel to top
+	# Bow stem: mirror of stern - nearly circular
 	var bow_p0 = bow_keel
-	var bow_p1 = Vector3(keel_x + half_l * 0.1, -keel_depth * 0.3, 0)
-	var bow_p2 = Vector3(half_l * 0.85, depth * 0.5, 0)
+	# Control point 1: vertical from keel
+	var bow_p1 = Vector3(bow_keel.x, -keel_depth + stem_radius * 0.55, 0)
+	# Control point 2: horizontal from top
+	var bow_p2 = Vector3(keel_x + stem_radius * 0.55, bow_top.y, 0)
 	var bow_p3 = bow_top
 	
 	curves.add_child(_draw_curve(bow_p0, bow_p1, bow_p2, bow_p3, Color.RED, 0.04))
 	
-	# Mark the key points (fewer - mainly for reference)
+	# Mark the key points
 	curves.add_child(_create_point(stern_top, Color.MAGENTA, 0.1))
-	curves.add_child(_create_point(stern_keel, Color.YELLOW, 0.06))  # Smaller - seamless transition
+	curves.add_child(_create_point(stern_keel, Color.YELLOW, 0.06))
 	curves.add_child(_create_point(bow_keel, Color.YELLOW, 0.06))
 	curves.add_child(_create_point(bow_top, Color.MAGENTA, 0.1))
 	
