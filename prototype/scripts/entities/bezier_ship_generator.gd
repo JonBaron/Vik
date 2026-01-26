@@ -253,25 +253,28 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	# ============================================
 	# STRAKES (BORDGANGER) - Longitudinal planks (YELLOW/ORANGE)
 	# Follow the spine curve - ends attach to the green anchor points on stems
-	# Like Kvalsund ship where planks follow the continuous keel-stem form
+	# Upper strakes curve UP towards stems (following gunwale shape)
 	# ============================================
 	for strake_idx in range(strake_count):
 		var strake_t = float(strake_idx) / float(strake_count - 1)  # 0=bottom, 1=top
 		
 		# Get the actual anchor points on the stems using bezier_point
-		# Stern: goes from keel (stern_p3) to top (stern_p0)
 		var stern_anchor = bezier_point(stern_p3, stern_p2, stern_p1, stern_p0, strake_t)
-		# Bow: goes from keel (bow_p0) to top (bow_p3)
 		var bow_anchor = bezier_point(bow_p0, bow_p1, bow_p2, bow_p3, strake_t)
 		
-		# Height and width at midship
+		# Height at midship (flat section of gunwale)
 		var strake_y_mid = lerp(-keel_depth, gunwale_y, strake_t)
 		var strake_width = pow(strake_t, 0.4)  # Narrower at bottom (V-hull)
 		
-		# Starboard strake - starts at stern anchor, ends at bow anchor
-		var str_s_p0 = stern_anchor + Vector3(0, 0, -half_b * 0.02)  # Slight offset from center
-		var str_s_p1 = Vector3(-keel_x * 0.5, strake_y_mid, -half_b * strake_width)
-		var str_s_p2 = Vector3(keel_x * 0.5, strake_y_mid, -half_b * strake_width)
+		# Control points should interpolate between midship height and stem anchor height
+		# This makes upper strakes curve UP towards the stems (following the white gunwale)
+		var cp_stern_y = lerp(strake_y_mid, stern_anchor.y, 0.4)  # 40% towards stern anchor
+		var cp_bow_y = lerp(strake_y_mid, bow_anchor.y, 0.4)      # 40% towards bow anchor
+		
+		# Starboard strake
+		var str_s_p0 = stern_anchor + Vector3(0, 0, -half_b * 0.02)
+		var str_s_p1 = Vector3(-keel_x * 0.6, cp_stern_y, -half_b * strake_width)  # Curves up towards stern
+		var str_s_p2 = Vector3(keel_x * 0.6, cp_bow_y, -half_b * strake_width)     # Curves up towards bow
 		var str_s_p3 = bow_anchor + Vector3(0, 0, -half_b * 0.02)
 		
 		var strake_color = Color(1.0, 0.7 - strake_t * 0.3, 0.1)  # Orange to yellow
@@ -279,8 +282,8 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 		
 		# Port strake
 		var str_p_p0 = stern_anchor + Vector3(0, 0, half_b * 0.02)
-		var str_p_p1 = Vector3(-keel_x * 0.5, strake_y_mid, half_b * strake_width)
-		var str_p_p2 = Vector3(keel_x * 0.5, strake_y_mid, half_b * strake_width)
+		var str_p_p1 = Vector3(-keel_x * 0.6, cp_stern_y, half_b * strake_width)
+		var str_p_p2 = Vector3(keel_x * 0.6, cp_bow_y, half_b * strake_width)
 		var str_p_p3 = bow_anchor + Vector3(0, 0, half_b * 0.02)
 		
 		curves.add_child(_draw_curve(str_p_p0, str_p_p1, str_p_p2, str_p_p3, strake_color, 0.015))
