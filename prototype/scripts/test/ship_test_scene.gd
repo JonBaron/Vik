@@ -39,6 +39,7 @@ func _ready() -> void:
 	print("  B - Toggle debug curves (in mesh mode)")
 	print("  O - Toggle strakes only (orange lines)")
 	print("  SPACE - Take screenshot")
+	print("  ESC/F5 - Return to main game")
 
 
 func _create_water() -> void:
@@ -136,8 +137,9 @@ func _input(event: InputEvent) -> void:
 				_regenerate_ships()
 			KEY_SPACE:
 				_take_screenshot()
-			KEY_ESCAPE:
-				get_tree().quit()
+			KEY_ESCAPE, KEY_F5:
+				# Return to main game scene
+				get_tree().change_scene_to_file("res://scenes/main.tscn")
 	
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:

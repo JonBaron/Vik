@@ -320,6 +320,9 @@ func _input(event: InputEvent) -> void:
 			KEY_ESCAPE:
 				if ship_builder_instance:
 					close_ship_builder()
+			KEY_F5:
+				# Open ship test scene for Bezier curve editing
+				get_tree().change_scene_to_file("res://scenes/ship_test.tscn")
 
 
 func _handle_tile_click(tile_pos: Vector2i) -> void:
@@ -419,12 +422,14 @@ func _place_ship_on_water(ship_data: Dictionary) -> void:
 	# Get unique Norse name for this ship
 	var ship_name = ShipNameGeneratorScript.get_unique_name()
 	
-	# Create 3D ship with hull and oars (1 oar pair per rib)
+	# Create 3D ship using new Bezier generator
 	var rib_count = ship_data.get("ribs", 5)
-	var ship_node = ShipMeshGenerator.create_ship_with_oars(
+	var ship_node = BezierShipGenerator.create_ship(
 		ship_data.length, 
 		ship_data.beam, 
-		rib_count
+		rib_count,
+		false,  # show_debug_curves
+		false   # curves_only - show 3D mesh
 	)
 	ship_node.name = ship_name
 	
@@ -506,8 +511,8 @@ func _spawn_all_ships_for_testing() -> void:
 		# Get unique Norse name for this ship
 		var ship_name = ShipNameGeneratorScript.get_unique_name()
 		
-		# Create ship
-		var ship_node = ShipMeshGenerator.create_ship_with_oars(length, beam, rib_count)
+		# Create ship using new Bezier generator
+		var ship_node = BezierShipGenerator.create_ship(length, beam, rib_count, false, false)
 		ship_node.name = ship_name
 		
 		# Create motion node for bobbing
@@ -558,8 +563,8 @@ func _spawn_ship_at_tile(ship_def: Dictionary, tile_pos: Vector2i) -> void:
 	var strake_count = hull_params.get("strake_count", 5)
 	var rib_count = strake_count  # Use strake count as rib count
 	
-	# Create the 3D ship
-	var ship_node = ShipMeshGenerator.create_ship_with_oars(length, beam, rib_count)
+	# Create the 3D ship using new Bezier generator
+	var ship_node = BezierShipGenerator.create_ship(length, beam, rib_count, false, false)
 	ship_node.name = "TestShip_" + ship_def.get("id", "unknown")
 	
 	# Calculate world position
