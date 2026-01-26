@@ -358,11 +358,11 @@ func _create_water_mesh() -> MeshInstance3D:
 		var shader_mat = ShaderMaterial.new()
 		shader_mat.shader = shader
 		
-		# Nordic fjord water - deep, cold, realistic
-		shader_mat.set_shader_parameter("deep_color", Color(0.02, 0.08, 0.15, 1.0))
-		shader_mat.set_shader_parameter("mid_color", Color(0.05, 0.18, 0.28, 1.0))
-		shader_mat.set_shader_parameter("shallow_color", Color(0.08, 0.28, 0.38, 1.0))
-		shader_mat.set_shader_parameter("foam_color", Color(0.85, 0.92, 0.98, 1.0))
+		# Nordic fjord water - deep, cold, slightly transparent
+		shader_mat.set_shader_parameter("deep_color", Color(0.02, 0.08, 0.15, 0.88))
+		shader_mat.set_shader_parameter("mid_color", Color(0.05, 0.18, 0.28, 0.82))
+		shader_mat.set_shader_parameter("shallow_color", Color(0.08, 0.28, 0.38, 0.75))
+		shader_mat.set_shader_parameter("foam_color", Color(0.85, 0.92, 0.98, 0.95))
 		
 		# Wave parameters - calm Nordic sea
 		shader_mat.set_shader_parameter("wave_speed", 0.3)
@@ -382,9 +382,9 @@ func _create_water_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("metallic", 0.2)
 		shader_mat.set_shader_parameter("roughness", 0.15)
 		
-		# Sun direction (matching DirectionalLight3D)
+		# Sun direction (matching DirectionalLight3D) - subtle, no harsh flashes
 		shader_mat.set_shader_parameter("sun_direction", Vector3(0.5, 0.707, 0.5))
-		shader_mat.set_shader_parameter("sun_intensity", 0.6)
+		shader_mat.set_shader_parameter("sun_intensity", 0.2)
 		
 		mesh_instance.material_override = shader_mat
 		print("TerrainRenderer: Using advanced water shader with foam")

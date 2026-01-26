@@ -1,11 +1,11 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+render_mode blend_mix, depth_draw_always, cull_back, diffuse_burley, specular_schlick_ggx;
 
-// Water colors - Nordic fjord palette
-uniform vec4 deep_color : source_color = vec4(0.02, 0.08, 0.15, 1.0);
-uniform vec4 mid_color : source_color = vec4(0.05, 0.18, 0.28, 1.0);
-uniform vec4 shallow_color : source_color = vec4(0.08, 0.28, 0.38, 1.0);
-uniform vec4 foam_color : source_color = vec4(0.85, 0.92, 0.98, 1.0);
+// Water colors - Nordic fjord palette (with transparency)
+uniform vec4 deep_color : source_color = vec4(0.02, 0.08, 0.15, 0.85);
+uniform vec4 mid_color : source_color = vec4(0.05, 0.18, 0.28, 0.8);
+uniform vec4 shallow_color : source_color = vec4(0.08, 0.28, 0.38, 0.75);
+uniform vec4 foam_color : source_color = vec4(0.85, 0.92, 0.98, 0.95);
 
 // Material properties
 uniform float metallic : hint_range(0.0, 1.0) = 0.3;
@@ -25,9 +25,9 @@ uniform float ripple_frequency : hint_range(0.01, 1.0) = 0.1;
 uniform float foam_amount : hint_range(0.0, 1.0) = 0.15;
 uniform float foam_sharpness : hint_range(1.0, 20.0) = 8.0;
 
-// Sun/sky reflection
+// Sun/sky reflection (toned down to avoid harsh flashes)
 uniform vec3 sun_direction = vec3(0.3, 0.8, 0.3);
-uniform float sun_intensity : hint_range(0.0, 2.0) = 0.8;
+uniform float sun_intensity : hint_range(0.0, 1.0) = 0.25;
 
 varying vec3 world_pos;
 varying float wave_crest;
@@ -127,10 +127,10 @@ void fragment() {
     vec3 water_base = mix(deep_color.rgb, mid_color.rgb, depth_factor * 0.5);
     water_base = mix(water_base, shallow_color.rgb, fresnel * 0.3);
     
-    // Sun specular highlight
+    // Sun specular highlight (softer, less harsh)
     vec3 sun_dir = normalize(sun_direction);
     vec3 reflect_dir = reflect(-VIEW, NORMAL);
-    float sun_spec = pow(max(dot(reflect_dir, sun_dir), 0.0), 256.0) * sun_intensity;
+    float sun_spec = pow(max(dot(reflect_dir, sun_dir), 0.0), 64.0) * sun_intensity;
     
     // Subsurface scattering approximation (light through waves)
     float sss = pow(max(dot(VIEW, -sun_dir), 0.0), 2.0) * 0.15;
@@ -154,8 +154,12 @@ void fragment() {
     ALBEDO = final_color;
     METALLIC = metallic * (1.0 - foam_mask);
     ROUGHNESS = mix(roughness, 0.8, foam_mask);
-    SPECULAR = 0.5;
+    SPECULAR = 0.3;
     
-    // Slight emission for sun reflection
-    EMISSION = vec3(sun_spec * 0.3);
+    // Transparency - deeper = more opaque, foam = opaque
+    float base_alpha = mix(deep_color.a, shallow_color.a, fresnel * 0.5);
+    ALPHA = mix(base_alpha, 1.0, foam_mask);
+    
+    // Very subtle emission for sun reflection (no harsh flashes)
+    EMISSION = vec3(sun_spec * 0.1);
 }
