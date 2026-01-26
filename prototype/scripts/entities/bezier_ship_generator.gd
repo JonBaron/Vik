@@ -1,0 +1,559 @@
+extends RefCounted
+class_name BezierShipGenerator
+## Generates detailed viking ship meshes using Bezier curves
+## Based on historical ship designs (Gokstad, Oseberg, etc.)
+## 
+## Structure:
+## - Keel (kjøl): Main spine, defined by longitudinal Bezier
+## - Strakes (bordganger): Hull planks, each a Bezier curve following hull shape
+## - Stems (stavner): Bow and stern posts, curved Bezier splines
+## - Ribs (spant): Internal frame structure
+
+
+## Create a complete ship with Bezier-based hull
+static func create_ship(length: float, beam: float, rib_count: int) -> Node3D:
+	var ship = Node3D.new()
+	ship.name = "BezierShip"
+	
+	# Hull parameters
+	var params = {
+		"length": length,
+		"beam": beam,
+		"rib_count": rib_count,
+		"depth": beam * 0.4,           # Hull depth
+		"strake_count": 6,              # Number of plank rows
+		"keel_thickness": 0.08,
+		"plank_thickness": 0.025,
+		"stem_height": beam * 0.6,      # How high stems rise
+		"stem_curve": 0.7,              # Curvature of stems
+	}
+	
+	# Build hull components
+	var keel = _create_keel(params)
+	ship.add_child(keel)
+	
+	var hull = _create_straked_hull(params)
+	ship.add_child(hull)
+	
+	var bow_stem = _create_stem(params, true)
+	ship.add_child(bow_stem)
+	
+	var stern_stem = _create_stem(params, false)
+	ship.add_child(stern_stem)
+	
+	var ribs = _create_ribs(params)
+	ship.add_child(ribs)
+	
+	# Add accessories for larger ships
+	if rib_count >= 4:
+		var oars = _create_oars(params)
+		ship.add_child(oars)
+		
+		var shields = _create_shields(params)
+		ship.add_child(shields)
+	
+	if rib_count >= 6:
+		var mast = _create_mast(params)
+		ship.add_child(mast)
+	
+	return ship
+
+
+## Evaluate cubic Bezier curve at parameter t
+static func bezier_point(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) -> Vector3:
+	var u = 1.0 - t
+	var tt = t * t
+	var uu = u * u
+	var uuu = uu * u
+	var ttt = tt * t
+	
+	return uuu * p0 + 3.0 * uu * t * p1 + 3.0 * u * tt * p2 + ttt * p3
+
+
+## Evaluate Bezier tangent at parameter t
+static func bezier_tangent(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, t: float) -> Vector3:
+	var u = 1.0 - t
+	return 3.0 * u * u * (p1 - p0) + 6.0 * u * t * (p2 - p1) + 3.0 * t * t * (p3 - p2)
+
+
+## Create the keel (kjøl) - the main spine of the ship
+static func _create_keel(params: Dictionary) -> MeshInstance3D:
+	var keel = MeshInstance3D.new()
+	keel.name = "Keel"
+	
+	var half_l = params.length * 0.5
+	var thickness = params.keel_thickness
+	var depth = params.depth
+	
+	# Keel Bezier control points (slightly curved, deeper in middle)
+	var p0 = Vector3(-half_l, -depth * 0.3, 0)           # Stern
+	var p1 = Vector3(-half_l * 0.3, -depth * 0.35, 0)    # Control 1
+	var p2 = Vector3(half_l * 0.3, -depth * 0.35, 0)     # Control 2
+	var p3 = Vector3(half_l, -depth * 0.3, 0)            # Bow
+	
+	var vertices = PackedVector3Array()
+	var indices = PackedInt32Array()
+	
+	var segments = 16
+	var radial = 4  # Square-ish cross section
+	
+	# Generate tube along Bezier
+	for i in range(segments + 1):
+		var t = float(i) / float(segments)
+		var pos = bezier_point(p0, p1, p2, p3, t)
+		var tangent = bezier_tangent(p0, p1, p2, p3, t).normalized()
+		
+		# Create perpendicular vectors for cross-section
+		var up = Vector3(0, 1, 0)
+		var right = tangent.cross(up).normalized()
+		var actual_up = right.cross(tangent).normalized()
+		
+		# Square-ish cross section
+		for j in range(radial):
+			var angle = float(j) / float(radial) * TAU
+			var offset = right * cos(angle) * thickness + actual_up * sin(angle) * thickness
+			vertices.append(pos + offset)
+	
+	# Generate indices
+	for i in range(segments):
+		for j in range(radial):
+			var v0 = i * radial + j
+			var v1 = i * radial + ((j + 1) % radial)
+			var v2 = (i + 1) * radial + j
+			var v3 = (i + 1) * radial + ((j + 1) % radial)
+			
+			indices.append(v0)
+			indices.append(v1)
+			indices.append(v2)
+			indices.append(v1)
+			indices.append(v3)
+			indices.append(v2)
+	
+	var mesh = _create_mesh_from_arrays(vertices, indices)
+	keel.mesh = mesh
+	keel.material_override = _wood_material(Color(0.35, 0.25, 0.15))
+	
+	return keel
+
+
+## Create straked hull (bordganger) - overlapping planks
+static func _create_straked_hull(params: Dictionary) -> Node3D:
+	var hull = Node3D.new()
+	hull.name = "Hull"
+	
+	var half_l = params.length * 0.5
+	var half_b = params.beam * 0.5
+	var depth = params.depth
+	var strake_count = params.strake_count
+	var plank_thickness = params.plank_thickness
+	
+	# Create each strake (plank row)
+	for strake_idx in range(strake_count):
+		var strake_t = float(strake_idx) / float(strake_count - 1)  # 0 = bottom, 1 = top
+		
+		# Height of this strake
+		var strake_y = -depth * 0.3 + strake_t * depth * 0.9
+		
+		# Width varies with height (V-hull shape)
+		var width_factor = pow(strake_t, 0.6)  # Narrower at bottom
+		var strake_half_width = half_b * width_factor
+		
+		# Slight overlap (clinker style)
+		var overlap_offset = strake_idx * plank_thickness * 0.3
+		
+		# Create strake for both sides
+		var starboard = _create_single_strake(params, strake_idx, strake_y, strake_half_width, overlap_offset, false)
+		starboard.name = "Strake_S_%d" % strake_idx
+		hull.add_child(starboard)
+		
+		var port = _create_single_strake(params, strake_idx, strake_y, strake_half_width, overlap_offset, true)
+		port.name = "Strake_P_%d" % strake_idx
+		hull.add_child(port)
+	
+	return hull
+
+
+## Create a single strake (plank) using Bezier curve
+static func _create_single_strake(params: Dictionary, strake_idx: int, y: float, half_width: float, overlap: float, is_port: bool) -> MeshInstance3D:
+	var strake = MeshInstance3D.new()
+	
+	var half_l = params.length * 0.5
+	var plank_thickness = params.plank_thickness
+	var strake_count = params.strake_count
+	
+	# Strake Bezier - curves inward at bow and stern
+	var z_sign = 1.0 if is_port else -1.0
+	var z = z_sign * half_width
+	
+	# Taper at ends
+	var end_taper = 0.1 + (float(strake_idx) / float(strake_count)) * 0.4
+	
+	var p0 = Vector3(-half_l * 0.95, y, z * end_taper)      # Stern
+	var p1 = Vector3(-half_l * 0.4, y, z)                    # Control 1
+	var p2 = Vector3(half_l * 0.4, y, z)                     # Control 2
+	var p3 = Vector3(half_l * 0.95, y, z * end_taper)        # Bow
+	
+	var vertices = PackedVector3Array()
+	var indices = PackedInt32Array()
+	
+	var length_segments = 20
+	var height_segments = 2
+	
+	var plank_height = params.depth / float(params.strake_count) * 1.1
+	
+	# Generate plank surface
+	for i in range(length_segments + 1):
+		var t = float(i) / float(length_segments)
+		var base_pos = bezier_point(p0, p1, p2, p3, t)
+		
+		for j in range(height_segments + 1):
+			var h = float(j) / float(height_segments)
+			var y_offset = (h - 0.5) * plank_height
+			
+			# Slight outward bulge in middle (plank shape)
+			var bulge = sin(h * PI) * plank_thickness * 0.5
+			var z_offset = z_sign * (overlap + bulge)
+			
+			vertices.append(base_pos + Vector3(0, y_offset, z_offset))
+	
+	# Generate indices
+	for i in range(length_segments):
+		for j in range(height_segments):
+			var v0 = i * (height_segments + 1) + j
+			var v1 = v0 + 1
+			var v2 = v0 + (height_segments + 1)
+			var v3 = v2 + 1
+			
+			if is_port:
+				indices.append(v0)
+				indices.append(v2)
+				indices.append(v1)
+				indices.append(v1)
+				indices.append(v2)
+				indices.append(v3)
+			else:
+				indices.append(v0)
+				indices.append(v1)
+				indices.append(v2)
+				indices.append(v1)
+				indices.append(v3)
+				indices.append(v2)
+	
+	var mesh = _create_mesh_from_arrays(vertices, indices)
+	strake.mesh = mesh
+	
+	# Alternate wood colors for visual variety
+	var color_variation = 0.05 * sin(strake_idx * 1.5)
+	strake.material_override = _wood_material(Color(0.5 + color_variation, 0.38 + color_variation, 0.25))
+	
+	return strake
+
+
+## Create curved stem (stavn) at bow or stern
+static func _create_stem(params: Dictionary, is_bow: bool) -> MeshInstance3D:
+	var stem = MeshInstance3D.new()
+	stem.name = "BowStem" if is_bow else "SternPost"
+	
+	var half_l = params.length * 0.5
+	var depth = params.depth
+	var stem_height = params.stem_height
+	var thickness = params.keel_thickness * 0.8
+	
+	# Stem curves up from hull end
+	var x_start = half_l * 0.95 if is_bow else -half_l * 0.95
+	var x_dir = 1.0 if is_bow else -1.0
+	
+	# Bezier control points for elegant curve
+	var p0 = Vector3(x_start, -depth * 0.3, 0)
+	var p1 = Vector3(x_start + x_dir * stem_height * 0.3, depth * 0.2, 0)
+	var p2 = Vector3(x_start + x_dir * stem_height * 0.4, depth * 0.6, 0)
+	var p3 = Vector3(x_start + x_dir * stem_height * 0.2, depth + stem_height, 0)
+	
+	var vertices = PackedVector3Array()
+	var indices = PackedInt32Array()
+	
+	var segments = 12
+	var radial = 6
+	
+	for i in range(segments + 1):
+		var t = float(i) / float(segments)
+		var pos = bezier_point(p0, p1, p2, p3, t)
+		var tangent = bezier_tangent(p0, p1, p2, p3, t).normalized()
+		
+		# Taper towards top
+		var local_thickness = thickness * (1.0 - t * 0.5)
+		
+		var up = Vector3(0, 1, 0)
+		var right = tangent.cross(up)
+		if right.length() < 0.01:
+			right = Vector3(0, 0, 1)
+		right = right.normalized()
+		var actual_up = right.cross(tangent).normalized()
+		
+		for j in range(radial):
+			var angle = float(j) / float(radial) * TAU
+			var offset = right * cos(angle) * local_thickness + actual_up * sin(angle) * local_thickness
+			vertices.append(pos + offset)
+	
+	# Generate indices
+	for i in range(segments):
+		for j in range(radial):
+			var v0 = i * radial + j
+			var v1 = i * radial + ((j + 1) % radial)
+			var v2 = (i + 1) * radial + j
+			var v3 = (i + 1) * radial + ((j + 1) % radial)
+			
+			indices.append(v0)
+			indices.append(v1)
+			indices.append(v2)
+			indices.append(v1)
+			indices.append(v3)
+			indices.append(v2)
+	
+	var mesh = _create_mesh_from_arrays(vertices, indices)
+	stem.mesh = mesh
+	stem.material_override = _wood_material(Color(0.4, 0.28, 0.18))
+	
+	return stem
+
+
+## Create internal ribs (spant)
+static func _create_ribs(params: Dictionary) -> Node3D:
+	var ribs = Node3D.new()
+	ribs.name = "Ribs"
+	
+	var half_l = params.length * 0.5
+	var half_b = params.beam * 0.5
+	var depth = params.depth
+	var rib_count = params.rib_count
+	var thickness = 0.04
+	
+	for i in range(rib_count):
+		# Position along ship (avoid very ends)
+		var t = 0.15 + (float(i) / float(max(1, rib_count - 1))) * 0.7
+		var x = half_l * (1.0 - 2.0 * t)
+		
+		# Width at this position
+		var width_factor = pow(sin(t * PI), 0.7)
+		var local_half_beam = half_b * width_factor
+		
+		var rib = _create_single_rib(x, local_half_beam, depth, thickness)
+		rib.name = "Rib_%d" % i
+		ribs.add_child(rib)
+	
+	return ribs
+
+
+## Create a single U-shaped rib
+static func _create_single_rib(x: float, half_width: float, depth: float, thickness: float) -> MeshInstance3D:
+	var rib = MeshInstance3D.new()
+	
+	# Rib follows U-shape from one gunwale down to keel and up to other gunwale
+	var p0 = Vector3(x, depth * 0.5, -half_width)      # Starboard gunwale
+	var p1 = Vector3(x, -depth * 0.2, -half_width * 0.3)  # Control down
+	var p2 = Vector3(x, -depth * 0.2, half_width * 0.3)   # Control up
+	var p3 = Vector3(x, depth * 0.5, half_width)       # Port gunwale
+	
+	var vertices = PackedVector3Array()
+	var indices = PackedInt32Array()
+	
+	var segments = 10
+	var radial = 4
+	
+	for i in range(segments + 1):
+		var t = float(i) / float(segments)
+		var pos = bezier_point(p0, p1, p2, p3, t)
+		var tangent = bezier_tangent(p0, p1, p2, p3, t).normalized()
+		
+		var forward = Vector3(1, 0, 0)
+		var up = tangent.cross(forward).normalized()
+		
+		for j in range(radial):
+			var angle = float(j) / float(radial) * TAU
+			var offset = forward * cos(angle) * thickness + up * sin(angle) * thickness
+			vertices.append(pos + offset)
+	
+	for i in range(segments):
+		for j in range(radial):
+			var v0 = i * radial + j
+			var v1 = i * radial + ((j + 1) % radial)
+			var v2 = (i + 1) * radial + j
+			var v3 = (i + 1) * radial + ((j + 1) % radial)
+			
+			indices.append(v0)
+			indices.append(v1)
+			indices.append(v2)
+			indices.append(v1)
+			indices.append(v3)
+			indices.append(v2)
+	
+	var mesh = _create_mesh_from_arrays(vertices, indices)
+	rib.mesh = mesh
+	rib.material_override = _wood_material(Color(0.45, 0.35, 0.22))
+	
+	return rib
+
+
+## Create oars
+static func _create_oars(params: Dictionary) -> Node3D:
+	var oars = Node3D.new()
+	oars.name = "Oars"
+	
+	var half_l = params.length * 0.5
+	var half_b = params.beam * 0.5
+	var depth = params.depth
+	var oar_pairs = max(1, params.rib_count - 2)
+	var oar_length = params.beam * 1.5
+	
+	var oar_mat = _wood_material(Color(0.55, 0.45, 0.30))
+	
+	for i in range(oar_pairs):
+		var t = 0.2 + (float(i) / float(max(1, oar_pairs - 1))) * 0.6 if oar_pairs > 1 else 0.5
+		var x = half_l * (1.0 - 2.0 * t)
+		var width_factor = pow(sin(t * PI), 0.85)
+		var local_half_beam = half_b * width_factor
+		var gunwale_y = depth * 0.5
+		
+		# Starboard oar
+		var s_oar = _create_single_oar(oar_length, oar_mat)
+		s_oar.position = Vector3(x, gunwale_y, -local_half_beam)
+		s_oar.rotation.y = deg_to_rad(180)
+		s_oar.rotation.x = deg_to_rad(20)
+		oars.add_child(s_oar)
+		
+		# Port oar
+		var p_oar = _create_single_oar(oar_length, oar_mat)
+		p_oar.position = Vector3(x, gunwale_y, local_half_beam)
+		p_oar.rotation.x = deg_to_rad(20)
+		oars.add_child(p_oar)
+	
+	return oars
+
+
+static func _create_single_oar(length: float, mat: StandardMaterial3D) -> MeshInstance3D:
+	var oar = MeshInstance3D.new()
+	oar.name = "Oar"
+	
+	var cylinder = CylinderMesh.new()
+	cylinder.height = length
+	cylinder.top_radius = 0.02
+	cylinder.bottom_radius = 0.03
+	cylinder.radial_segments = 6
+	oar.mesh = cylinder
+	oar.rotation.x = deg_to_rad(90)
+	oar.position.z = length * 0.4
+	oar.material_override = mat
+	
+	return oar
+
+
+## Create shields
+static func _create_shields(params: Dictionary) -> Node3D:
+	var shields = Node3D.new()
+	shields.name = "Shields"
+	
+	var half_l = params.length * 0.5
+	var half_b = params.beam * 0.5
+	var depth = params.depth
+	var count = max(1, params.rib_count - 2)
+	var radius = 0.2 + params.rib_count * 0.008
+	
+	var colors = [Color(0.7, 0.15, 0.1), Color(0.8, 0.75, 0.2)]
+	var color1 = colors[params.rib_count % 2]
+	var color2 = colors[(params.rib_count + 1) % 2]
+	
+	for i in range(count):
+		var t = 0.2 + (float(i) / float(max(1, count - 1))) * 0.6 if count > 1 else 0.5
+		var x = half_l * (1.0 - 2.0 * t)
+		var width_factor = pow(sin(t * PI), 0.85)
+		var local_half_beam = half_b * width_factor
+		var y = depth * 0.55
+		
+		var color = color1 if (i % 2 == 0) else color2
+		
+		# Starboard
+		var s_shield = _create_shield_mesh(radius, color)
+		s_shield.position = Vector3(x, y, -local_half_beam - 0.05)
+		s_shield.rotation.y = deg_to_rad(90)
+		shields.add_child(s_shield)
+		
+		# Port
+		var p_shield = _create_shield_mesh(radius, color)
+		p_shield.position = Vector3(x, y, local_half_beam + 0.05)
+		p_shield.rotation.y = deg_to_rad(-90)
+		shields.add_child(p_shield)
+	
+	return shields
+
+
+static func _create_shield_mesh(radius: float, color: Color) -> MeshInstance3D:
+	var shield = MeshInstance3D.new()
+	var disc = CylinderMesh.new()
+	disc.height = 0.02
+	disc.top_radius = radius
+	disc.bottom_radius = radius
+	disc.radial_segments = 12
+	shield.mesh = disc
+	shield.rotation.x = deg_to_rad(90)
+	
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.6
+	shield.material_override = mat
+	
+	return shield
+
+
+## Create mast
+static func _create_mast(params: Dictionary) -> Node3D:
+	var mast_root = Node3D.new()
+	mast_root.name = "Mast"
+	
+	var depth = params.depth
+	var mast_height = params.length * 0.4
+	var mast_radius = 0.05 + params.rib_count * 0.002
+	
+	var pole = MeshInstance3D.new()
+	var cylinder = CylinderMesh.new()
+	cylinder.height = mast_height
+	cylinder.top_radius = mast_radius * 0.6
+	cylinder.bottom_radius = mast_radius
+	pole.mesh = cylinder
+	pole.position.y = depth * 0.3 + mast_height * 0.5
+	pole.material_override = _wood_material(Color(0.45, 0.32, 0.18))
+	mast_root.add_child(pole)
+	
+	# Yard (crossbeam)
+	var yard = MeshInstance3D.new()
+	var yard_mesh = CylinderMesh.new()
+	yard_mesh.height = params.beam * 1.2
+	yard_mesh.top_radius = mast_radius * 0.4
+	yard_mesh.bottom_radius = mast_radius * 0.4
+	yard.mesh = yard_mesh
+	yard.position.y = depth * 0.3 + mast_height * 0.8
+	yard.rotation.x = deg_to_rad(90)
+	yard.material_override = _wood_material(Color(0.45, 0.32, 0.18))
+	mast_root.add_child(yard)
+	
+	return mast_root
+
+
+## Helper: Create mesh from vertex and index arrays
+static func _create_mesh_from_arrays(vertices: PackedVector3Array, indices: PackedInt32Array) -> ArrayMesh:
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_INDEX] = indices
+	
+	var mesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+## Helper: Create wood material
+static func _wood_material(color: Color) -> StandardMaterial3D:
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.75
+	mat.metallic = 0.0
+	return mat
