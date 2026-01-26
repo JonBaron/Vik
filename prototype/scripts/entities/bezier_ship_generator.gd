@@ -250,43 +250,9 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 			
 			curves.add_child(_create_point(keel_point, rib_color, 0.04))
 	
-	# ============================================
-	# STRAKES (BORDGANGER) - Longitudinal planks (YELLOW/ORANGE)
-	# Follow the spine curve - ends attach to the green anchor points on stems
-	# Upper strakes curve UP towards stems (following gunwale shape)
-	# ============================================
-	for strake_idx in range(strake_count):
-		var strake_t = float(strake_idx) / float(strake_count - 1)  # 0=bottom, 1=top
-		
-		# Get the actual anchor points on the stems using bezier_point
-		var stern_anchor = bezier_point(stern_p3, stern_p2, stern_p1, stern_p0, strake_t)
-		var bow_anchor = bezier_point(bow_p0, bow_p1, bow_p2, bow_p3, strake_t)
-		
-		# Height at midship (flat section of gunwale)
-		var strake_y_mid = lerp(-keel_depth, gunwale_y, strake_t)
-		var strake_width = pow(strake_t, 0.4)  # Narrower at bottom (V-hull)
-		
-		# Control points should interpolate between midship height and stem anchor height
-		# This makes upper strakes curve UP towards the stems (following the white gunwale)
-		var cp_stern_y = lerp(strake_y_mid, stern_anchor.y, 0.4)  # 40% towards stern anchor
-		var cp_bow_y = lerp(strake_y_mid, bow_anchor.y, 0.4)      # 40% towards bow anchor
-		
-		# Starboard strake
-		var str_s_p0 = stern_anchor + Vector3(0, 0, -half_b * 0.02)
-		var str_s_p1 = Vector3(-keel_x * 0.6, cp_stern_y, -half_b * strake_width)  # Curves up towards stern
-		var str_s_p2 = Vector3(keel_x * 0.6, cp_bow_y, -half_b * strake_width)     # Curves up towards bow
-		var str_s_p3 = bow_anchor + Vector3(0, 0, -half_b * 0.02)
-		
-		var strake_color = Color(1.0, 0.7 - strake_t * 0.3, 0.1)  # Orange to yellow
-		curves.add_child(_draw_curve(str_s_p0, str_s_p1, str_s_p2, str_s_p3, strake_color, 0.015))
-		
-		# Port strake
-		var str_p_p0 = stern_anchor + Vector3(0, 0, half_b * 0.02)
-		var str_p_p1 = Vector3(-keel_x * 0.6, cp_stern_y, half_b * strake_width)
-		var str_p_p2 = Vector3(keel_x * 0.6, cp_bow_y, half_b * strake_width)
-		var str_p_p3 = bow_anchor + Vector3(0, 0, half_b * 0.02)
-		
-		curves.add_child(_draw_curve(str_p_p0, str_p_p1, str_p_p2, str_p_p3, strake_color, 0.015))
+	# STRAKES (BORDGANGER) - Disabled for now
+	# Ship shape is defined by spine (red) + ribs (cyan) + gunwale (white)
+	# Strakes can be added later when building 3D mesh from ribs
 	
 	return curves
 
