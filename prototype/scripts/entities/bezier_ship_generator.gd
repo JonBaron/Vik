@@ -87,177 +87,108 @@ static func create_ship(length: float, beam: float, rib_count: int, show_debug_c
 
 
 ## Create clean design curves for hull shape design
-## These are the "blueprint" curves that define the ship shape
-## strakes_only: If true, only show strakes (orange lines)
+## SIMPLIFIED: Just the essential curves with labeled control points
 static func _create_design_curves(params: Dictionary, strakes_only: bool = false) -> Node3D:
 	var curves = Node3D.new()
 	curves.name = "DesignCurves"
 	
-	var half_l = params.length * 0.5
-	var half_b = params.beam * 0.5 * 2.0  # Double width at midship
-	var depth = params.depth
-	var stem_height = params.stem_height
-	var strake_count = params.strake_count
+	var length = params.length
+	var beam = params.beam
 	var rib_count = params.rib_count
 	
-	# For strakes_only mode, we still need to calculate spine points
-	# but we won't draw them
+	# ============================================
+	# SIMPLE SHIP SPINE (seen from side - 2D profile)
+	# 
+	#     STERN_TOP          BOW_TOP
+	#         *                  *
+	#          \                /
+	#           \              /     <- Quarter circles
+	#            \            /
+	#   STERN_KEEL *--------* BOW_KEEL  <- Straight keel
+	#
+	# ============================================
+	
+	# Basic dimensions
+	var keel_length = length * 0.6  # Straight part
+	var stem_height = beam * 1.2     # How high stems go
+	var keel_y = -beam * 0.3         # Keel depth
+	
+	# The 4 key points (corners of the shape)
+	var stern_keel = Vector3(-keel_length / 2, keel_y, 0)
+	var bow_keel = Vector3(keel_length / 2, keel_y, 0)
+	var stern_top = Vector3(-keel_length / 2 - stem_height * 0.3, keel_y + stem_height, 0)
+	var bow_top = Vector3(keel_length / 2 + stem_height * 0.3, keel_y + stem_height, 0)
 	
 	# ============================================
-	# SPINE - The complete backbone of the ship (RED)
-	# Simple design:
-	# - STRAIGHT keel in the middle
-	# - QUARTER-CIRCLE stems at each end
+	# KEEL: Simple straight line
 	# ============================================
-	var keel_depth = depth * 0.5  # Depth of the keel
-	
-	# Stem height (quarter-circle radius)
-	var stem_radius = stem_height * 0.8
-	
-	# Keel length - where the straight section is
-	var keel_x = half_l * 0.6  # 60% of half-length is straight keel
-	
-	# Key points
-	var stern_keel = Vector3(-keel_x, -keel_depth, 0)  # Where keel meets stern
-	var bow_keel = Vector3(keel_x, -keel_depth, 0)     # Where keel meets bow
-	
-	# Stem tops are directly above keel ends (quarter-circle)
-	var stern_top = Vector3(-keel_x, -keel_depth + stem_radius, 0)
-	var bow_top = Vector3(keel_x, -keel_depth + stem_radius, 0)
-	
-	# STERN STEM: Quarter-circle from keel up
-	# For quarter-circle Bezier: control points at ~0.55 * radius
-	var stern_p0 = stern_top  # Top of stern
-	var stern_p1 = Vector3(-keel_x - stem_radius * 0.55, stern_top.y, 0)  # Horizontal from top
-	var stern_p2 = Vector3(-keel_x - stem_radius, -keel_depth + stem_radius * 0.55, 0)  # Goes out then down
-	var stern_p3 = Vector3(-keel_x - stem_radius, -keel_depth, 0)  # End of stem (furthest out)
-	
-	# Actually, simpler: quarter-circle from keel point going UP
-	stern_p0 = stern_keel  # Start at keel
-	stern_p1 = Vector3(-keel_x, -keel_depth + stem_radius * 0.55, 0)  # Vertical control
-	stern_p2 = Vector3(-keel_x - stem_radius * 0.55, stern_top.y, 0)  # Horizontal control  
-	stern_p3 = Vector3(-keel_x - stem_radius, stern_top.y, 0)  # Top of stem (out to the side)
-	
-	# KEEL: Straight line (control points on the line)
 	var keel_p0 = stern_keel
-	var keel_p1 = Vector3(-keel_x * 0.33, -keel_depth, 0)  # On the line
-	var keel_p2 = Vector3(keel_x * 0.33, -keel_depth, 0)   # On the line
+	var keel_p1 = stern_keel.lerp(bow_keel, 0.33)
+	var keel_p2 = stern_keel.lerp(bow_keel, 0.66)
 	var keel_p3 = bow_keel
 	
-	# BOW STEM: Quarter-circle from keel up (mirror of stern)
-	var bow_p0 = bow_keel  # Start at keel
-	var bow_p1 = Vector3(keel_x, -keel_depth + stem_radius * 0.55, 0)  # Vertical control
-	var bow_p2 = Vector3(keel_x + stem_radius * 0.55, stern_top.y, 0)  # Horizontal control
-	var bow_p3 = Vector3(keel_x + stem_radius, stern_top.y, 0)  # Top of stem
+	# ============================================
+	# STERN STEM: Quarter-circle arc
+	# Control points for smooth curve
+	# ============================================
+	var stern_s_p0 = stern_keel
+	var stern_s_p1 = stern_keel + Vector3(0, stem_height * 0.55, 0)  # Up from keel
+	var stern_s_p2 = stern_top + Vector3(stem_height * 0.2, 0, 0)    # In from top
+	var stern_s_p3 = stern_top
 	
-	# Draw spine, points, anchors only if NOT strakes_only mode
-	if not strakes_only:
-		curves.add_child(_draw_curve(stern_p0, stern_p1, stern_p2, stern_p3, Color.RED, 0.04))
-		curves.add_child(_draw_curve(keel_p0, keel_p1, keel_p2, keel_p3, Color.RED, 0.04))
-		curves.add_child(_draw_curve(bow_p0, bow_p1, bow_p2, bow_p3, Color.RED, 0.04))
-		
-		# Mark the key points
-		curves.add_child(_create_point(stern_p3, Color.MAGENTA, 0.1))  # Stern top
-		curves.add_child(_create_point(stern_keel, Color.YELLOW, 0.08))  # Keel-stern junction
-		curves.add_child(_create_point(bow_keel, Color.YELLOW, 0.08))    # Keel-bow junction
-		curves.add_child(_create_point(bow_p3, Color.MAGENTA, 0.1))      # Bow top
-		
-		# STEM ANCHOR POINTS (GREEN)
-		var anchor_color = Color.GREEN
-		for i in range(strake_count + 1):
-			var t = float(i) / float(strake_count)
-			var stern_anchor = bezier_point(stern_p3, stern_p2, stern_p1, stern_p0, t)
-			var bow_anchor = bezier_point(bow_p0, bow_p1, bow_p2, bow_p3, t)
-			curves.add_child(_create_point(stern_anchor, anchor_color, 0.06))
-			curves.add_child(_create_point(bow_anchor, anchor_color, 0.06))
+	# ============================================
+	# BOW STEM: Quarter-circle arc (mirror)
+	# ============================================
+	var bow_s_p0 = bow_keel
+	var bow_s_p1 = bow_keel + Vector3(0, stem_height * 0.55, 0)
+	var bow_s_p2 = bow_top + Vector3(-stem_height * 0.2, 0, 0)
+	var bow_s_p3 = bow_top
 	
-	# Variables needed for strakes calculation
-	var gunwale_y = depth * 0.3  # Height at midship (flat section)
+	# ============================================
+	# DRAW CURVES
+	# ============================================
+	curves.add_child(_draw_curve(keel_p0, keel_p1, keel_p2, keel_p3, Color.RED, 0.05))
+	curves.add_child(_draw_curve(stern_s_p0, stern_s_p1, stern_s_p2, stern_s_p3, Color.RED, 0.05))
+	curves.add_child(_draw_curve(bow_s_p0, bow_s_p1, bow_s_p2, bow_s_p3, Color.RED, 0.05))
 	
-	# Draw gunwale and ribs only if NOT strakes_only mode
-	if not strakes_only:
-		# ============================================
-		# GUNWALE (RELING) - Top edge of hull (WHITE)
-		# ============================================
-		var flat_start_x = -keel_x * 0.8
-		var flat_end_x = keel_x * 0.8
-		
-		var gun_stern_top_s = stern_top + Vector3(0, 0, -half_b * 0.02)
-		var gun_bow_top_s = bow_top + Vector3(0, 0, -half_b * 0.02)
-		var gun_stern_top_p = stern_top + Vector3(0, 0, half_b * 0.02)
-		var gun_bow_top_p = bow_top + Vector3(0, 0, half_b * 0.02)
-		
-		var gun_flat_start_s = Vector3(flat_start_x, gunwale_y, -half_b)
-		var gun_flat_end_s = Vector3(flat_end_x, gunwale_y, -half_b)
-		var gun_flat_start_p = Vector3(flat_start_x, gunwale_y, half_b)
-		var gun_flat_end_p = Vector3(flat_end_x, gunwale_y, half_b)
-		
-		# Starboard gunwale segments
-		curves.add_child(_draw_curve(gun_stern_top_s,
-			Vector3(stern_top.x + keel_x * 0.2, stern_top.y * 0.6, -half_b * 0.4),
-			Vector3(flat_start_x - keel_x * 0.2, gunwale_y + depth * 0.1, -half_b * 0.9),
-			gun_flat_start_s, Color.WHITE, 0.025))
-		curves.add_child(_draw_curve(gun_flat_start_s,
-			Vector3(flat_start_x * 0.5, gunwale_y, -half_b),
-			Vector3(flat_end_x * 0.5, gunwale_y, -half_b),
-			gun_flat_end_s, Color.WHITE, 0.025))
-		curves.add_child(_draw_curve(gun_flat_end_s,
-			Vector3(flat_end_x + keel_x * 0.2, gunwale_y + depth * 0.1, -half_b * 0.9),
-			Vector3(bow_top.x - keel_x * 0.2, bow_top.y * 0.6, -half_b * 0.4),
-			gun_bow_top_s, Color.WHITE, 0.025))
-		
-		# Port gunwale segments
-		curves.add_child(_draw_curve(gun_stern_top_p,
-			Vector3(stern_top.x + keel_x * 0.2, stern_top.y * 0.6, half_b * 0.4),
-			Vector3(flat_start_x - keel_x * 0.2, gunwale_y + depth * 0.1, half_b * 0.9),
-			gun_flat_start_p, Color.WHITE, 0.025))
-		curves.add_child(_draw_curve(gun_flat_start_p,
-			Vector3(flat_start_x * 0.5, gunwale_y, half_b),
-			Vector3(flat_end_x * 0.5, gunwale_y, half_b),
-			gun_flat_end_p, Color.WHITE, 0.025))
-		curves.add_child(_draw_curve(gun_flat_end_p,
-			Vector3(flat_end_x + keel_x * 0.2, gunwale_y + depth * 0.1, half_b * 0.9),
-			Vector3(bow_top.x - keel_x * 0.2, bow_top.y * 0.6, half_b * 0.4),
-			gun_bow_top_p, Color.WHITE, 0.025))
-		
-		# Gunwale points
-		curves.add_child(_create_point(gun_flat_start_s, Color.LIGHT_BLUE, 0.06))
-		curves.add_child(_create_point(gun_flat_end_s, Color.LIGHT_BLUE, 0.06))
-		curves.add_child(_create_point(gun_flat_start_p, Color.LIGHT_BLUE, 0.06))
-		curves.add_child(_create_point(gun_flat_end_p, Color.LIGHT_BLUE, 0.06))
-		
-		# ============================================
-		# RIBS/SPANT (CYAN)
-		# ============================================
-		var rib_color = Color(0.0, 0.8, 0.8, 1.0)
-		var top_strake_y_mid = gunwale_y
-		
-		for i in range(rib_count):
-			var t = float(i + 1) / float(rib_count + 1)
-			var keel_point = bezier_point(keel_p0, keel_p1, keel_p2, keel_p3, t)
-			var x = keel_point.x
-			var keel_y = keel_point.y
-			var width_factor = sin(t * PI)
-			var local_half_beam = half_b * pow(width_factor, 0.7)
-			var rib_top_width = half_b * width_factor
-			var rib_top_y = top_strake_y_mid * width_factor + top_strake_y_mid * 0.3
-			
-			# Starboard rib
-			curves.add_child(_draw_curve(keel_point,
-				Vector3(x, keel_y + (rib_top_y - keel_y) * 0.3, -local_half_beam * 0.5),
-				Vector3(x, keel_y + (rib_top_y - keel_y) * 0.7, -rib_top_width * 0.95),
-				Vector3(x, rib_top_y, -rib_top_width), rib_color, 0.018))
-			# Port rib
-			curves.add_child(_draw_curve(keel_point,
-				Vector3(x, keel_y + (rib_top_y - keel_y) * 0.3, local_half_beam * 0.5),
-				Vector3(x, keel_y + (rib_top_y - keel_y) * 0.7, rib_top_width * 0.95),
-				Vector3(x, rib_top_y, rib_top_width), rib_color, 0.018))
-			
-			curves.add_child(_create_point(keel_point, rib_color, 0.04))
+	# ============================================
+	# LABELED CONTROL POINTS
+	# ============================================
+	curves.add_child(_create_labeled_point(stern_keel, "STERN_KEEL", Color.YELLOW))
+	curves.add_child(_create_labeled_point(bow_keel, "BOW_KEEL", Color.YELLOW))
+	curves.add_child(_create_labeled_point(stern_top, "STERN_TOP", Color.MAGENTA))
+	curves.add_child(_create_labeled_point(bow_top, "BOW_TOP", Color.MAGENTA))
 	
-	# STRAKES (BORDGANGER) - Disabled for now
-	# Ship shape is defined by spine (red) + ribs (cyan) + gunwale (white)
-	# Strakes can be added later when building 3D mesh from ribs
+	# Control points (smaller, with labels)
+	curves.add_child(_create_labeled_point(stern_s_p1, "S1", Color.ORANGE, 0.06))
+	curves.add_child(_create_labeled_point(stern_s_p2, "S2", Color.ORANGE, 0.06))
+	curves.add_child(_create_labeled_point(bow_s_p1, "B1", Color.CYAN, 0.06))
+	curves.add_child(_create_labeled_point(bow_s_p2, "B2", Color.CYAN, 0.06))
+	
+	# ============================================
+	# RIBS (cross-sections) - still useful
+	# ============================================
+	var gunwale_y = keel_y + beam * 0.8
+	for i in range(rib_count):
+		var t = float(i + 1) / float(rib_count + 1)
+		var x = lerp(stern_keel.x, bow_keel.x, t)
+		var width_factor = sin(t * PI)  # Widest in middle
+		var half_beam = beam * width_factor
+		
+		# Rib from keel to gunwale
+		var rib_bottom = Vector3(x, keel_y, 0)
+		var rib_top_s = Vector3(x, gunwale_y * width_factor, -half_beam)
+		var rib_top_p = Vector3(x, gunwale_y * width_factor, half_beam)
+		
+		# Simple straight ribs for now
+		curves.add_child(_draw_curve(rib_bottom, 
+			rib_bottom + Vector3(0, (rib_top_s.y - rib_bottom.y) * 0.5, -half_beam * 0.5),
+			rib_top_s + Vector3(0, -(rib_top_s.y - rib_bottom.y) * 0.3, 0),
+			rib_top_s, Color.CYAN, 0.02))
+		curves.add_child(_draw_curve(rib_bottom,
+			rib_bottom + Vector3(0, (rib_top_p.y - rib_bottom.y) * 0.5, half_beam * 0.5),
+			rib_top_p + Vector3(0, -(rib_top_p.y - rib_bottom.y) * 0.3, 0),
+			rib_top_p, Color.CYAN, 0.02))
 	
 	return curves
 
@@ -331,6 +262,41 @@ static func _create_point(pos: Vector3, color: Color, size: float = 0.08) -> Mes
 	point.material_override = mat
 	
 	return point
+
+
+## Create a labeled point marker with 3D text
+static func _create_labeled_point(pos: Vector3, label: String, color: Color, size: float = 0.1) -> Node3D:
+	var container = Node3D.new()
+	container.name = label
+	
+	# Create the sphere
+	var point = MeshInstance3D.new()
+	var mesh = SphereMesh.new()
+	mesh.radius = size
+	mesh.height = size * 2
+	mesh.radial_segments = 8
+	mesh.rings = 4
+	point.mesh = mesh
+	point.position = pos
+	
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	point.material_override = mat
+	container.add_child(point)
+	
+	# Create the label
+	var label3d = Label3D.new()
+	label3d.text = label
+	label3d.position = pos + Vector3(0, size * 2.5, 0)  # Above the point
+	label3d.font_size = 32
+	label3d.outline_size = 4
+	label3d.modulate = color
+	label3d.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label3d.no_depth_test = true  # Always visible
+	container.add_child(label3d)
+	
+	return container
 
 
 ## Create debug visualization of all Bezier curves
