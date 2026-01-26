@@ -185,8 +185,8 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	var half_beam_max = beam * 0.5  # Max width at midship
 	
 	# Key points for gunwale
-	var flat_start_x = stern_keel.x * 0.5  # -50% of keel (toward center)
-	var flat_end_x = bow_keel.x * 0.5      # +50% of keel (toward center)
+	var flat_start_x = stern_keel.x * 0.35  # -35% of keel (15% closer to center)
+	var flat_end_x = bow_keel.x * 0.35      # +35% of keel (15% closer to center)
 	
 	# Gunwale points (starboard side, Z = negative)
 	var gun_stern = stern_s_p2 + Vector3(0, 0, -half_beam_max * 0.1)  # Near S2
