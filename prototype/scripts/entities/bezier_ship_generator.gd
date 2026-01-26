@@ -177,31 +177,65 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	curves.add_child(_create_labeled_point(bow_s_p2, "B2", Color.CYAN, 0.06))
 	
 	# ============================================
-	# RIBS (SPANT) - Cross-sections
+	# GUNWALE (REKKE) - Top edge of hull (WHITE)
+	# Goes from S2, curves down to flat section at S1/B1 height,
+	# flat from -50% to +50%, then curves up to B2
 	# ============================================
-	var gunwale_y = keel_y + beam * 0.6
-	for i in range(rib_count):
-		var t = float(i + 1) / float(rib_count + 1)
-		var x = lerp(stern_keel.x, bow_keel.x, t)
-		var width_factor = sin(t * PI)  # Widest in middle
-		var half_beam = beam * width_factor
-		
-		# Rib from keel to gunwale
-		var rib_bottom = Vector3(x, keel_y, 0)
-		var rib_top_y = gunwale_y * (0.3 + width_factor * 0.7)
-		var rib_top_s = Vector3(x, rib_top_y, -half_beam)
-		var rib_top_p = Vector3(x, rib_top_y, half_beam)
-		
-		# Starboard rib
-		curves.add_child(_draw_curve(rib_bottom, 
-			rib_bottom + Vector3(0, (rib_top_y - keel_y) * 0.5, -half_beam * 0.5),
-			rib_top_s + Vector3(0, -(rib_top_y - keel_y) * 0.3, 0),
-			rib_top_s, Color.CYAN, 0.02))
-		# Port rib
-		curves.add_child(_draw_curve(rib_bottom,
-			rib_bottom + Vector3(0, (rib_top_y - keel_y) * 0.5, half_beam * 0.5),
-			rib_top_p + Vector3(0, -(rib_top_y - keel_y) * 0.3, 0),
-			rib_top_p, Color.CYAN, 0.02))
+	var gunwale_y = stern_s_p1.y  # Height at S1/B1 level
+	var half_beam_max = beam * 0.5  # Max width at midship
+	
+	# Key points for gunwale
+	var flat_start_x = stern_keel.x * 0.5  # -50% of keel (toward center)
+	var flat_end_x = bow_keel.x * 0.5      # +50% of keel (toward center)
+	
+	# Gunwale points (starboard side, Z = negative)
+	var gun_stern = stern_s_p2 + Vector3(0, 0, -half_beam_max * 0.1)  # Near S2
+	var gun_flat_start = Vector3(flat_start_x, gunwale_y, -half_beam_max)
+	var gun_flat_end = Vector3(flat_end_x, gunwale_y, -half_beam_max)
+	var gun_bow = bow_s_p2 + Vector3(0, 0, -half_beam_max * 0.1)  # Near B2
+	
+	# Starboard gunwale: S2 → flat start (curve down)
+	curves.add_child(_draw_curve(gun_stern,
+		gun_stern + Vector3((flat_start_x - gun_stern.x) * 0.3, 0, -half_beam_max * 0.3),
+		gun_flat_start + Vector3((gun_stern.x - flat_start_x) * 0.3, (gun_stern.y - gunwale_y) * 0.3, 0),
+		gun_flat_start, Color.WHITE, 0.03))
+	
+	# Starboard gunwale: flat section
+	curves.add_child(_draw_curve(gun_flat_start,
+		gun_flat_start + Vector3((flat_end_x - flat_start_x) * 0.33, 0, 0),
+		gun_flat_end + Vector3((flat_start_x - flat_end_x) * 0.33, 0, 0),
+		gun_flat_end, Color.WHITE, 0.03))
+	
+	# Starboard gunwale: flat end → B2 (curve up)
+	curves.add_child(_draw_curve(gun_flat_end,
+		gun_flat_end + Vector3((gun_bow.x - flat_end_x) * 0.3, (gun_bow.y - gunwale_y) * 0.3, 0),
+		gun_bow + Vector3((flat_end_x - gun_bow.x) * 0.3, 0, -half_beam_max * 0.3),
+		gun_bow, Color.WHITE, 0.03))
+	
+	# Port gunwale (mirror, Z = positive)
+	var gun_stern_p = stern_s_p2 + Vector3(0, 0, half_beam_max * 0.1)
+	var gun_flat_start_p = Vector3(flat_start_x, gunwale_y, half_beam_max)
+	var gun_flat_end_p = Vector3(flat_end_x, gunwale_y, half_beam_max)
+	var gun_bow_p = bow_s_p2 + Vector3(0, 0, half_beam_max * 0.1)
+	
+	curves.add_child(_draw_curve(gun_stern_p,
+		gun_stern_p + Vector3((flat_start_x - gun_stern_p.x) * 0.3, 0, half_beam_max * 0.3),
+		gun_flat_start_p + Vector3((gun_stern_p.x - flat_start_x) * 0.3, (gun_stern_p.y - gunwale_y) * 0.3, 0),
+		gun_flat_start_p, Color.WHITE, 0.03))
+	
+	curves.add_child(_draw_curve(gun_flat_start_p,
+		gun_flat_start_p + Vector3((flat_end_x - flat_start_x) * 0.33, 0, 0),
+		gun_flat_end_p + Vector3((flat_start_x - flat_end_x) * 0.33, 0, 0),
+		gun_flat_end_p, Color.WHITE, 0.03))
+	
+	curves.add_child(_draw_curve(gun_flat_end_p,
+		gun_flat_end_p + Vector3((gun_bow_p.x - flat_end_x) * 0.3, (gun_bow_p.y - gunwale_y) * 0.3, 0),
+		gun_bow_p + Vector3((flat_end_x - gun_bow_p.x) * 0.3, 0, half_beam_max * 0.3),
+		gun_bow_p, Color.WHITE, 0.03))
+	
+	# Mark gunwale key points
+	curves.add_child(_create_labeled_point(gun_flat_start, "GS", Color.WHITE, 0.05))
+	curves.add_child(_create_labeled_point(gun_flat_end, "GE", Color.WHITE, 0.05))
 	
 	return curves
 
