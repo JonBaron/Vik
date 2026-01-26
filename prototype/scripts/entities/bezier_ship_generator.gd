@@ -243,32 +243,63 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	curves.add_child(_create_labeled_point(gun_flat_end, "GE", Color.WHITE, 0.05))
 	
 	# ============================================
-	# RIBS (SPANT) - Cross-sections from STERN_KEEL to BOW_KEEL
+	# RIBS (SPANT) - Cross-sections anchored to keel and gunwale
+	# Bottom: on keel at Y=keel_y, Z=0
+	# Top: on gunwale (white line) - height and width from gunwale curve
+	# No movement in X (ribs are perpendicular to ship length)
 	# ============================================
 	for i in range(rib_count):
 		# Distribute evenly from stern_keel to bow_keel (inclusive)
 		var t = float(i) / float(max(1, rib_count - 1))
 		var x = lerp(stern_keel.x, bow_keel.x, t)
-		# Width factor: 0 at ends, 1 in middle
-		var width_factor = sin(t * PI)
-		# Ensure minimum width at ends
-		width_factor = max(0.15, width_factor)
-		var half_beam = beam * width_factor
 		
-		# Rib from keel up to gunwale height
+		# Find gunwale position at this X
+		# The gunwale has 3 segments: stern curve, flat middle, bow curve
+		var rib_top_y: float
+		var rib_top_z: float
+		
+		if x < flat_start_x:
+			# In stern curve section (S2 → GS)
+			var seg_t = (x - gun_stern.x) / (flat_start_x - gun_stern.x)
+			seg_t = clamp(seg_t, 0.0, 1.0)
+			# Interpolate along the stern→GS bezier curve
+			var p0 = gun_stern
+			var p1 = Vector3(gun_stern.x + (flat_start_x - gun_stern.x) * 0.3, gunwale_y + height_diff * 0.3, gun_stern.z - half_beam_max * 0.2)
+			var p2 = Vector3(flat_start_x + (gun_stern.x - flat_start_x) * 0.5, gunwale_y, gun_flat_start.z)
+			var p3 = gun_flat_start
+			var point = bezier_point(p0, p1, p2, p3, seg_t)
+			rib_top_y = point.y
+			rib_top_z = abs(point.z)
+		elif x > flat_end_x:
+			# In bow curve section (GE → B2)
+			var seg_t = (x - flat_end_x) / (gun_bow.x - flat_end_x)
+			seg_t = clamp(seg_t, 0.0, 1.0)
+			var p0 = gun_flat_end
+			var p1 = Vector3(flat_end_x + (gun_bow.x - flat_end_x) * 0.5, gunwale_y, gun_flat_end.z)
+			var p2 = Vector3(gun_bow.x + (flat_end_x - gun_bow.x) * 0.3, gunwale_y + height_diff_bow * 0.3, gun_bow.z - half_beam_max * 0.2)
+			var p3 = gun_bow
+			var point = bezier_point(p0, p1, p2, p3, seg_t)
+			rib_top_y = point.y
+			rib_top_z = abs(point.z)
+		else:
+			# In flat section (GS → GE)
+			rib_top_y = gunwale_y
+			rib_top_z = half_beam_max
+		
+		# Rib bottom on keel
 		var rib_bottom = Vector3(x, keel_y, 0)
-		var rib_top_y = gunwale_y
-		var rib_top_s = Vector3(x, rib_top_y, -half_beam)
-		var rib_top_p = Vector3(x, rib_top_y, half_beam)
+		# Rib top on gunwale (starboard and port)
+		var rib_top_s = Vector3(x, rib_top_y, -rib_top_z)
+		var rib_top_p = Vector3(x, rib_top_y, rib_top_z)
 		
-		# Starboard rib
+		# Starboard rib - bezier curve with no X movement
 		curves.add_child(_draw_curve(rib_bottom, 
-			rib_bottom + Vector3(0, (rib_top_y - keel_y) * 0.5, -half_beam * 0.5),
+			rib_bottom + Vector3(0, (rib_top_y - keel_y) * 0.5, -rib_top_z * 0.5),
 			rib_top_s + Vector3(0, -(rib_top_y - keel_y) * 0.3, 0),
 			rib_top_s, Color.CYAN, 0.02))
 		# Port rib
 		curves.add_child(_draw_curve(rib_bottom,
-			rib_bottom + Vector3(0, (rib_top_y - keel_y) * 0.5, half_beam * 0.5),
+			rib_bottom + Vector3(0, (rib_top_y - keel_y) * 0.5, rib_top_z * 0.5),
 			rib_top_p + Vector3(0, -(rib_top_y - keel_y) * 0.3, 0),
 			rib_top_p, Color.CYAN, 0.02))
 	
