@@ -86,62 +86,69 @@ static func _create_design_curves(params: Dictionary) -> Node3D:
 	var rib_count = params.rib_count
 	
 	# ============================================
-	# KEEL - The spine of the ship (RED)
-	# Deeper V-shape, runs along the bottom
+	# SPINE - The complete backbone of the ship (RED)
+	# One continuous curve: stern stem -> keel -> bow stem
+	# This is historically accurate for Viking ships where
+	# keel and stems were carved from the same timber
 	# ============================================
-	var keel_depth = depth * 0.7  # Deeper keel for V-shape
-	var keel_p0 = Vector3(-half_l, -keel_depth, 0)           # Stern
-	var keel_p1 = Vector3(-half_l * 0.3, -keel_depth * 1.1, 0)    # Control - deeper in middle
-	var keel_p2 = Vector3(half_l * 0.3, -keel_depth * 1.1, 0)     # Control - deeper in middle
-	var keel_p3 = Vector3(half_l, -keel_depth, 0)            # Bow
+	var keel_depth = depth * 0.7  # Depth of the keel
+	
+	# Key points along the spine
+	var stern_top = Vector3(-half_l - stem_height * 0.02, depth + stem_height * 0.6, 0)
+	var stern_keel = Vector3(-half_l, -keel_depth, 0)
+	var bow_keel = Vector3(half_l, -keel_depth, 0)
+	var bow_top = Vector3(half_l + stem_height * 0.02, depth + stem_height * 0.6, 0)
+	
+	# Segment 1: Stern stem (from top down to keel)
+	var stern_p0 = stern_top
+	var stern_p1 = Vector3(-half_l - stem_height * 0.06, depth * 0.4, 0)
+	var stern_p2 = Vector3(-half_l - stem_height * 0.04, -keel_depth * 0.3, 0)
+	var stern_p3 = stern_keel
+	
+	curves.add_child(_draw_curve(stern_p0, stern_p1, stern_p2, stern_p3, Color.RED, 0.04))
+	
+	# Segment 2: Keel (flat bottom with slight rocker)
+	var keel_p0 = stern_keel
+	var keel_p1 = Vector3(-half_l * 0.3, -keel_depth * 1.05, 0)  # Slight rocker
+	var keel_p2 = Vector3(half_l * 0.3, -keel_depth * 1.05, 0)
+	var keel_p3 = bow_keel
 	
 	curves.add_child(_draw_curve(keel_p0, keel_p1, keel_p2, keel_p3, Color.RED, 0.04))
-	curves.add_child(_create_point(keel_p0, Color.RED, 0.1))
-	curves.add_child(_create_point(keel_p3, Color.RED, 0.1))
 	
-	# ============================================
-	# BOW STEM - More vertical curve up from keel (GREEN)
-	# Less horizontal spread, more vertical rise
-	# ============================================
-	var bow_p0 = keel_p3  # Start at keel end
-	var bow_p1 = Vector3(half_l + stem_height * 0.05, -keel_depth * 0.5, 0)  # More vertical
-	var bow_p2 = Vector3(half_l + stem_height * 0.08, depth * 0.6, 0)        # Slight outward curve
-	var bow_p3 = Vector3(half_l + stem_height * 0.02, depth + stem_height * 0.7, 0)  # Almost vertical top
+	# Segment 3: Bow stem (from keel up to top)
+	var bow_p0 = bow_keel
+	var bow_p1 = Vector3(half_l + stem_height * 0.04, -keel_depth * 0.3, 0)
+	var bow_p2 = Vector3(half_l + stem_height * 0.06, depth * 0.4, 0)
+	var bow_p3 = bow_top
 	
-	curves.add_child(_draw_curve(bow_p0, bow_p1, bow_p2, bow_p3, Color.GREEN, 0.035))
-	curves.add_child(_create_point(bow_p3, Color.GREEN, 0.08))
+	curves.add_child(_draw_curve(bow_p0, bow_p1, bow_p2, bow_p3, Color.RED, 0.04))
 	
-	# ============================================
-	# STERN STEM - More vertical curve up from keel (BLUE)
-	# Less horizontal spread, more vertical rise
-	# ============================================
-	var stern_p0 = keel_p0  # Start at keel end
-	var stern_p1 = Vector3(-half_l - stem_height * 0.05, -keel_depth * 0.5, 0)  # More vertical
-	var stern_p2 = Vector3(-half_l - stem_height * 0.08, depth * 0.6, 0)        # Slight outward curve
-	var stern_p3 = Vector3(-half_l - stem_height * 0.02, depth + stem_height * 0.7, 0)  # Almost vertical top
-	
-	curves.add_child(_draw_curve(stern_p0, stern_p1, stern_p2, stern_p3, Color.BLUE, 0.035))
-	curves.add_child(_create_point(stern_p3, Color.BLUE, 0.08))
+	# Mark the key transition points
+	curves.add_child(_create_point(stern_top, Color.MAGENTA, 0.1))
+	curves.add_child(_create_point(stern_keel, Color.YELLOW, 0.08))
+	curves.add_child(_create_point(bow_keel, Color.YELLOW, 0.08))
+	curves.add_child(_create_point(bow_top, Color.MAGENTA, 0.1))
 	
 	# ============================================
 	# GUNWALE (RELING) - Top edge of hull (WHITE)
-	# 20% higher, follows ship outline at top
+	# Follows spine curve - ends meet the stem tops
 	# ============================================
-	var gunwale_y = depth * 0.5  # 20% higher than before (was 0.4)
+	var gunwale_y = depth * 0.5  # Height at midship
+	var gunwale_end_y = depth + stem_height * 0.5  # Meet stems higher up
 	
-	# Starboard gunwale - narrower at ends
-	var gun_s_p0 = Vector3(-half_l * 0.95, gunwale_y * 0.6, -half_b * 0.08)  # Near stern, very narrow
+	# Starboard gunwale - curves up to meet stems
+	var gun_s_p0 = Vector3(-half_l - stem_height * 0.01, gunwale_end_y, -half_b * 0.02)  # At stern stem
 	var gun_s_p1 = Vector3(-half_l * 0.3, gunwale_y, -half_b)
 	var gun_s_p2 = Vector3(half_l * 0.3, gunwale_y, -half_b)
-	var gun_s_p3 = Vector3(half_l * 0.95, gunwale_y * 0.6, -half_b * 0.08)   # Near bow, very narrow
+	var gun_s_p3 = Vector3(half_l + stem_height * 0.01, gunwale_end_y, -half_b * 0.02)   # At bow stem
 	
 	curves.add_child(_draw_curve(gun_s_p0, gun_s_p1, gun_s_p2, gun_s_p3, Color.WHITE, 0.025))
 	
 	# Port gunwale
-	var gun_p_p0 = Vector3(-half_l * 0.95, gunwale_y * 0.6, half_b * 0.08)
+	var gun_p_p0 = Vector3(-half_l - stem_height * 0.01, gunwale_end_y, half_b * 0.02)
 	var gun_p_p1 = Vector3(-half_l * 0.3, gunwale_y, half_b)
 	var gun_p_p2 = Vector3(half_l * 0.3, gunwale_y, half_b)
-	var gun_p_p3 = Vector3(half_l * 0.95, gunwale_y * 0.6, half_b * 0.08)
+	var gun_p_p3 = Vector3(half_l + stem_height * 0.01, gunwale_end_y, half_b * 0.02)
 	
 	curves.add_child(_draw_curve(gun_p_p0, gun_p_p1, gun_p_p2, gun_p_p3, Color.WHITE, 0.025))
 	
@@ -169,32 +176,37 @@ static func _create_design_curves(params: Dictionary) -> Node3D:
 	
 	# ============================================
 	# STRAKES (BORDGANGER) - Longitudinal planks (YELLOW/ORANGE)
-	# Run from stern to bow, all the way to stems
+	# Follow the spine curve - lower strakes meet keel, upper meet stems higher
+	# Like Kvalsund ship where planks follow the continuous keel-stem form
 	# ============================================
 	for strake_idx in range(strake_count):
 		var strake_t = float(strake_idx) / float(strake_count - 1)  # 0=bottom, 1=top
 		
-		# Interpolate between keel and gunwale (20% higher)
-		var strake_y = lerp(-keel_depth, gunwale_y, strake_t)
-		var strake_width = pow(strake_t, 0.4)  # Narrower at bottom (stronger V-hull)
+		# Height at midship
+		var strake_y_mid = lerp(-keel_depth, gunwale_y, strake_t)
+		var strake_width = pow(strake_t, 0.4)  # Narrower at bottom (V-hull)
 		
-		# End taper - strakes narrow towards stems
-		var end_width = 0.05 + strake_t * 0.1  # Very narrow at ends
+		# Height at ends - curves UP along the stem
+		# Lower strakes meet near keel, upper strakes meet higher on stem
+		var end_height_on_stem = lerp(-keel_depth * 0.8, depth + stem_height * 0.4, strake_t)
 		
-		# Starboard strake - extends to 98% of length (almost to stems)
-		var str_s_p0 = Vector3(-half_l * 0.98, strake_y * 0.5, -half_b * strake_width * end_width)
-		var str_s_p1 = Vector3(-half_l * 0.3, strake_y, -half_b * strake_width)
-		var str_s_p2 = Vector3(half_l * 0.3, strake_y, -half_b * strake_width)
-		var str_s_p3 = Vector3(half_l * 0.98, strake_y * 0.5, -half_b * strake_width * end_width)
+		# Width at ends - all strakes converge to center at stems
+		var end_width_factor = 0.02 + strake_t * 0.03  # Very narrow at ends
+		
+		# Starboard strake
+		var str_s_p0 = Vector3(-half_l - stem_height * 0.01, end_height_on_stem, -half_b * end_width_factor)
+		var str_s_p1 = Vector3(-half_l * 0.35, strake_y_mid, -half_b * strake_width)
+		var str_s_p2 = Vector3(half_l * 0.35, strake_y_mid, -half_b * strake_width)
+		var str_s_p3 = Vector3(half_l + stem_height * 0.01, end_height_on_stem, -half_b * end_width_factor)
 		
 		var strake_color = Color(1.0, 0.7 - strake_t * 0.3, 0.1)  # Orange to yellow
 		curves.add_child(_draw_curve(str_s_p0, str_s_p1, str_s_p2, str_s_p3, strake_color, 0.015))
 		
 		# Port strake
-		var str_p_p0 = Vector3(-half_l * 0.98, strake_y * 0.5, half_b * strake_width * end_width)
-		var str_p_p1 = Vector3(-half_l * 0.3, strake_y, half_b * strake_width)
-		var str_p_p2 = Vector3(half_l * 0.3, strake_y, half_b * strake_width)
-		var str_p_p3 = Vector3(half_l * 0.98, strake_y * 0.5, half_b * strake_width * end_width)
+		var str_p_p0 = Vector3(-half_l - stem_height * 0.01, end_height_on_stem, half_b * end_width_factor)
+		var str_p_p1 = Vector3(-half_l * 0.35, strake_y_mid, half_b * strake_width)
+		var str_p_p2 = Vector3(half_l * 0.35, strake_y_mid, half_b * strake_width)
+		var str_p_p3 = Vector3(half_l + stem_height * 0.01, end_height_on_stem, half_b * end_width_factor)
 		
 		curves.add_child(_draw_curve(str_p_p0, str_p_p1, str_p_p2, str_p_p3, strake_color, 0.015))
 	
