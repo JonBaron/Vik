@@ -26,7 +26,7 @@ var curves_only_mode: bool = true  # Only show curves, no 3D meshes
 
 func _ready() -> void:
 	print("=== Ship Test Scene ===")
-	_create_water()
+	# _create_water()  # Disabled for cleaner curve visualization
 	_create_test_ships()
 	_update_camera()
 	print("Ship Test: Ready (Curves Only Mode)")
