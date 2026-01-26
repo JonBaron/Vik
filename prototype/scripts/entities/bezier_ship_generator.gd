@@ -179,26 +179,46 @@ static func _create_design_curves(params: Dictionary) -> Node3D:
 	curves.add_child(_create_point(gun_mid_p, Color.WHITE, 0.05))
 	
 	# ============================================
-	# CROSS SECTIONS (RIBS) - U-shaped curves (CYAN)
-	# Define hull shape at different positions
+	# RIBS/SPANT - Cross sections attached to keel (CYAN)
+	# Viking ships: ribs are placed along the keel section only
+	# Each rib starts AT the keel and curves up to the gunwale
 	# ============================================
+	var rib_color = Color(0.0, 0.8, 0.8, 1.0)  # Cyan
+	
 	for i in range(rib_count):
-		var t = 0.1 + (float(i) / float(max(1, rib_count - 1))) * 0.8
-		var x = half_l * (1.0 - 2.0 * t)
+		# Ribs are distributed along the KEEL section (between the yellow points)
+		var t = float(i + 1) / float(rib_count + 1)  # Evenly spaced, not at ends
 		
-		# Width varies along length (widest at middle)
+		# Get the keel point at this position
+		var keel_point = bezier_point(keel_p0, keel_p1, keel_p2, keel_p3, t)
+		var x = keel_point.x
+		var keel_y = keel_point.y
+		
+		# Width varies along keel (widest at middle)
 		var width_factor = sin(t * PI)
-		var local_half_beam = half_b * pow(width_factor, 0.6)  # Fuller curve
+		var local_half_beam = half_b * pow(width_factor, 0.7)
 		
-		# Rib goes from starboard gunwale, down to keel, up to port gunwale
-		var rib_top_y = gunwale_y * width_factor
-		var rib_p0 = Vector3(x, rib_top_y, -local_half_beam)
-		var rib_p1 = Vector3(x, -keel_depth * 0.8, -local_half_beam * 0.25)  # Sharper V
-		var rib_p2 = Vector3(x, -keel_depth * 0.8, local_half_beam * 0.25)   # Sharper V
-		var rib_p3 = Vector3(x, rib_top_y, local_half_beam)
+		# Height at gunwale for this position
+		var rib_top_y = gunwale_y * (0.7 + width_factor * 0.3)
 		
-		var rib_color = Color(0.0, 0.8, 0.8, 1.0)  # Cyan
-		curves.add_child(_draw_curve(rib_p0, rib_p1, rib_p2, rib_p3, rib_color, 0.018))
+		# Starboard rib: from keel up to gunwale
+		var rib_s_p0 = keel_point  # Start AT the keel
+		var rib_s_p1 = Vector3(x, keel_y + (rib_top_y - keel_y) * 0.3, -local_half_beam * 0.5)
+		var rib_s_p2 = Vector3(x, keel_y + (rib_top_y - keel_y) * 0.7, -local_half_beam * 0.9)
+		var rib_s_p3 = Vector3(x, rib_top_y, -local_half_beam)  # End at gunwale
+		
+		curves.add_child(_draw_curve(rib_s_p0, rib_s_p1, rib_s_p2, rib_s_p3, rib_color, 0.018))
+		
+		# Port rib: mirror of starboard
+		var rib_p_p0 = keel_point
+		var rib_p_p1 = Vector3(x, keel_y + (rib_top_y - keel_y) * 0.3, local_half_beam * 0.5)
+		var rib_p_p2 = Vector3(x, keel_y + (rib_top_y - keel_y) * 0.7, local_half_beam * 0.9)
+		var rib_p_p3 = Vector3(x, rib_top_y, local_half_beam)
+		
+		curves.add_child(_draw_curve(rib_p_p0, rib_p_p1, rib_p_p2, rib_p_p3, rib_color, 0.018))
+		
+		# Mark the keel attachment point
+		curves.add_child(_create_point(keel_point, rib_color, 0.04))
 	
 	# ============================================
 	# STRAKES (BORDGANGER) - Longitudinal planks (YELLOW/ORANGE)
