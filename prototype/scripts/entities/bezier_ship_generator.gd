@@ -94,8 +94,8 @@ static func _create_design_curves(params: Dictionary) -> Node3D:
 	var keel_depth = depth * 0.7  # Depth of the keel
 	
 	# Key points along the spine
-	# Keel points moved 20% inward for more curved stems
-	var keel_x = half_l * 0.8  # 20% inward from ends
+	# Keel points moved 30% inward for more curved stems
+	var keel_x = half_l * 0.7  # 30% inward from ends (was 0.8)
 	var stern_top = Vector3(-half_l - stem_height * 0.02, depth + stem_height * 0.6, 0)
 	var stern_keel = Vector3(-keel_x, -keel_depth, 0)  # Moved inward
 	var bow_keel = Vector3(keel_x, -keel_depth, 0)     # Moved inward
@@ -132,6 +132,19 @@ static func _create_design_curves(params: Dictionary) -> Node3D:
 	curves.add_child(_create_point(bow_top, Color.MAGENTA, 0.1))
 	
 	# ============================================
+	# STEM ANCHOR POINTS (GREEN) - Where strakes attach to stems
+	# These show the anchor points along the stem curves
+	# ============================================
+	var anchor_color = Color.GREEN
+	for i in range(strake_count + 1):
+		var t = float(i) / float(strake_count)  # 0=keel, 1=top
+		# Get points along the stem curves
+		var stern_anchor = bezier_point(stern_p3, stern_p2, stern_p1, stern_p0, t)  # Reversed: keel to top
+		var bow_anchor = bezier_point(bow_p0, bow_p1, bow_p2, bow_p3, t)  # keel to top
+		curves.add_child(_create_point(stern_anchor, anchor_color, 0.06))
+		curves.add_child(_create_point(bow_anchor, anchor_color, 0.06))
+	
+	# ============================================
 	# GUNWALE (RELING) - Top edge of hull (WHITE)
 	# Follows spine curve - ends meet the stem tops
 	# ============================================
@@ -153,6 +166,17 @@ static func _create_design_curves(params: Dictionary) -> Node3D:
 	var gun_p_p3 = Vector3(half_l + stem_height * 0.01, gunwale_end_y, half_b * 0.02)
 	
 	curves.add_child(_draw_curve(gun_p_p0, gun_p_p1, gun_p_p2, gun_p_p3, Color.WHITE, 0.025))
+	
+	# Add points along gunwale (both ends and midpoints)
+	curves.add_child(_create_point(gun_s_p0, Color.WHITE, 0.07))  # Stern end starboard
+	curves.add_child(_create_point(gun_s_p3, Color.WHITE, 0.07))  # Bow end starboard
+	curves.add_child(_create_point(gun_p_p0, Color.WHITE, 0.07))  # Stern end port
+	curves.add_child(_create_point(gun_p_p3, Color.WHITE, 0.07))  # Bow end port
+	# Midpoint markers
+	var gun_mid_s = bezier_point(gun_s_p0, gun_s_p1, gun_s_p2, gun_s_p3, 0.5)
+	var gun_mid_p = bezier_point(gun_p_p0, gun_p_p1, gun_p_p2, gun_p_p3, 0.5)
+	curves.add_child(_create_point(gun_mid_s, Color.WHITE, 0.05))
+	curves.add_child(_create_point(gun_mid_p, Color.WHITE, 0.05))
 	
 	# ============================================
 	# CROSS SECTIONS (RIBS) - U-shaped curves (CYAN)
@@ -178,37 +202,36 @@ static func _create_design_curves(params: Dictionary) -> Node3D:
 	
 	# ============================================
 	# STRAKES (BORDGANGER) - Longitudinal planks (YELLOW/ORANGE)
-	# Follow the spine curve - lower strakes meet keel, upper meet stems higher
+	# Follow the spine curve - ends attach to the green anchor points on stems
 	# Like Kvalsund ship where planks follow the continuous keel-stem form
 	# ============================================
 	for strake_idx in range(strake_count):
 		var strake_t = float(strake_idx) / float(strake_count - 1)  # 0=bottom, 1=top
 		
-		# Height at midship
+		# Get the actual anchor points on the stems using bezier_point
+		# Stern: goes from keel (stern_p3) to top (stern_p0)
+		var stern_anchor = bezier_point(stern_p3, stern_p2, stern_p1, stern_p0, strake_t)
+		# Bow: goes from keel (bow_p0) to top (bow_p3)
+		var bow_anchor = bezier_point(bow_p0, bow_p1, bow_p2, bow_p3, strake_t)
+		
+		# Height and width at midship
 		var strake_y_mid = lerp(-keel_depth, gunwale_y, strake_t)
 		var strake_width = pow(strake_t, 0.4)  # Narrower at bottom (V-hull)
 		
-		# Height at ends - curves UP along the stem
-		# Lower strakes meet near keel, upper strakes meet higher on stem
-		var end_height_on_stem = lerp(-keel_depth * 0.8, depth + stem_height * 0.4, strake_t)
-		
-		# Width at ends - all strakes converge to center at stems
-		var end_width_factor = 0.02 + strake_t * 0.03  # Very narrow at ends
-		
-		# Starboard strake
-		var str_s_p0 = Vector3(-half_l - stem_height * 0.01, end_height_on_stem, -half_b * end_width_factor)
-		var str_s_p1 = Vector3(-half_l * 0.35, strake_y_mid, -half_b * strake_width)
-		var str_s_p2 = Vector3(half_l * 0.35, strake_y_mid, -half_b * strake_width)
-		var str_s_p3 = Vector3(half_l + stem_height * 0.01, end_height_on_stem, -half_b * end_width_factor)
+		# Starboard strake - starts at stern anchor, ends at bow anchor
+		var str_s_p0 = stern_anchor + Vector3(0, 0, -half_b * 0.02)  # Slight offset from center
+		var str_s_p1 = Vector3(-keel_x * 0.5, strake_y_mid, -half_b * strake_width)
+		var str_s_p2 = Vector3(keel_x * 0.5, strake_y_mid, -half_b * strake_width)
+		var str_s_p3 = bow_anchor + Vector3(0, 0, -half_b * 0.02)
 		
 		var strake_color = Color(1.0, 0.7 - strake_t * 0.3, 0.1)  # Orange to yellow
 		curves.add_child(_draw_curve(str_s_p0, str_s_p1, str_s_p2, str_s_p3, strake_color, 0.015))
 		
 		# Port strake
-		var str_p_p0 = Vector3(-half_l - stem_height * 0.01, end_height_on_stem, half_b * end_width_factor)
-		var str_p_p1 = Vector3(-half_l * 0.35, strake_y_mid, half_b * strake_width)
-		var str_p_p2 = Vector3(half_l * 0.35, strake_y_mid, half_b * strake_width)
-		var str_p_p3 = Vector3(half_l + stem_height * 0.01, end_height_on_stem, half_b * end_width_factor)
+		var str_p_p0 = stern_anchor + Vector3(0, 0, half_b * 0.02)
+		var str_p_p1 = Vector3(-keel_x * 0.5, strake_y_mid, half_b * strake_width)
+		var str_p_p2 = Vector3(keel_x * 0.5, strake_y_mid, half_b * strake_width)
+		var str_p_p3 = bow_anchor + Vector3(0, 0, half_b * 0.02)
 		
 		curves.add_child(_draw_curve(str_p_p0, str_p_p1, str_p_p2, str_p_p3, strake_color, 0.015))
 	
