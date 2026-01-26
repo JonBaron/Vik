@@ -194,11 +194,12 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	var gun_flat_end = Vector3(flat_end_x, gunwale_y, -half_beam_max)
 	var gun_bow = bow_s_p2 + Vector3(0, 0, -half_beam_max * 0.1)  # Near B2
 	
-	# Starboard gunwale: S2 → flat start (curve DOWN - control points pull downward)
+	# Starboard gunwale: S2 → flat start (curve should go DOWN immediately)
+	# Control points: P1 stays at start height but moves toward end, P2 at end height
 	var height_diff = gun_stern.y - gunwale_y
 	curves.add_child(_draw_curve(gun_stern,
-		gun_stern + Vector3((flat_start_x - gun_stern.x) * 0.5, -height_diff * 0.5, -half_beam_max * 0.3),
-		gun_flat_start + Vector3((gun_stern.x - flat_start_x) * 0.5, 0, half_beam_max * 0.2),
+		Vector3(gun_stern.x + (flat_start_x - gun_stern.x) * 0.4, gun_stern.y, gun_stern.z - half_beam_max * 0.3),
+		Vector3(flat_start_x + (gun_stern.x - flat_start_x) * 0.3, gunwale_y, gun_flat_start.z),
 		gun_flat_start, Color.WHITE, 0.03))
 	
 	# Starboard gunwale: flat section
@@ -207,11 +208,11 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 		gun_flat_end + Vector3((flat_start_x - flat_end_x) * 0.33, 0, 0),
 		gun_flat_end, Color.WHITE, 0.03))
 	
-	# Starboard gunwale: flat end → B2 (curve UP - control points pull upward)
+	# Starboard gunwale: flat end → B2 (curve UP)
 	var height_diff_bow = gun_bow.y - gunwale_y
 	curves.add_child(_draw_curve(gun_flat_end,
-		gun_flat_end + Vector3((gun_bow.x - flat_end_x) * 0.5, 0, half_beam_max * 0.2),
-		gun_bow + Vector3((flat_end_x - gun_bow.x) * 0.5, -height_diff_bow * 0.5, -half_beam_max * 0.3),
+		Vector3(flat_end_x + (gun_bow.x - flat_end_x) * 0.3, gunwale_y, gun_flat_end.z),
+		Vector3(gun_bow.x + (flat_end_x - gun_bow.x) * 0.4, gun_bow.y, gun_bow.z - half_beam_max * 0.3),
 		gun_bow, Color.WHITE, 0.03))
 	
 	# Port gunwale (mirror, Z = positive)
@@ -222,8 +223,8 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	
 	# Port: S2 → flat start (curve DOWN)
 	curves.add_child(_draw_curve(gun_stern_p,
-		gun_stern_p + Vector3((flat_start_x - gun_stern_p.x) * 0.5, -height_diff * 0.5, half_beam_max * 0.3),
-		gun_flat_start_p + Vector3((gun_stern_p.x - flat_start_x) * 0.5, 0, -half_beam_max * 0.2),
+		Vector3(gun_stern_p.x + (flat_start_x - gun_stern_p.x) * 0.4, gun_stern_p.y, gun_stern_p.z + half_beam_max * 0.3),
+		Vector3(flat_start_x + (gun_stern_p.x - flat_start_x) * 0.3, gunwale_y, gun_flat_start_p.z),
 		gun_flat_start_p, Color.WHITE, 0.03))
 	
 	# Port: flat section
@@ -234,8 +235,8 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	
 	# Port: flat end → B2 (curve UP)
 	curves.add_child(_draw_curve(gun_flat_end_p,
-		gun_flat_end_p + Vector3((gun_bow_p.x - flat_end_x) * 0.5, 0, -half_beam_max * 0.2),
-		gun_bow_p + Vector3((flat_end_x - gun_bow_p.x) * 0.5, -height_diff_bow * 0.5, half_beam_max * 0.3),
+		Vector3(flat_end_x + (gun_bow_p.x - flat_end_x) * 0.3, gunwale_y, gun_flat_end_p.z),
+		Vector3(gun_bow_p.x + (flat_end_x - gun_bow_p.x) * 0.4, gun_bow_p.y, gun_bow_p.z + half_beam_max * 0.3),
 		gun_bow_p, Color.WHITE, 0.03))
 	
 	# Mark gunwale key points
@@ -243,12 +244,16 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	curves.add_child(_create_labeled_point(gun_flat_end, "GE", Color.WHITE, 0.05))
 	
 	# ============================================
-	# RIBS (SPANT) - Cross-sections along keel
+	# RIBS (SPANT) - Cross-sections from STERN_KEEL to BOW_KEEL
 	# ============================================
 	for i in range(rib_count):
-		var t = float(i + 1) / float(rib_count + 1)
+		# Distribute evenly from stern_keel to bow_keel (inclusive)
+		var t = float(i) / float(max(1, rib_count - 1))
 		var x = lerp(stern_keel.x, bow_keel.x, t)
-		var width_factor = sin(t * PI)  # Widest in middle
+		# Width factor: 0 at ends, 1 in middle
+		var width_factor = sin(t * PI)
+		# Ensure minimum width at ends
+		width_factor = max(0.15, width_factor)
 		var half_beam = beam * width_factor
 		
 		# Rib from keel up to gunwale height
@@ -267,6 +272,24 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 			rib_bottom + Vector3(0, (rib_top_y - keel_y) * 0.5, half_beam * 0.5),
 			rib_top_p + Vector3(0, -(rib_top_y - keel_y) * 0.3, 0),
 			rib_top_p, Color.CYAN, 0.02))
+	
+	# ============================================
+	# XYZ AXIS INDICATOR
+	# ============================================
+	var axis_length = beam * 0.5
+	var axis_origin = Vector3(0, keel_y - beam * 0.3, 0)
+	# X axis (RED) - length direction
+	curves.add_child(_draw_curve(axis_origin, axis_origin + Vector3(axis_length * 0.33, 0, 0),
+		axis_origin + Vector3(axis_length * 0.66, 0, 0), axis_origin + Vector3(axis_length, 0, 0), Color.RED, 0.02))
+	curves.add_child(_create_labeled_point(axis_origin + Vector3(axis_length, 0, 0), "X", Color.RED, 0.04))
+	# Y axis (GREEN) - up direction
+	curves.add_child(_draw_curve(axis_origin, axis_origin + Vector3(0, axis_length * 0.33, 0),
+		axis_origin + Vector3(0, axis_length * 0.66, 0), axis_origin + Vector3(0, axis_length, 0), Color.GREEN, 0.02))
+	curves.add_child(_create_labeled_point(axis_origin + Vector3(0, axis_length, 0), "Y", Color.GREEN, 0.04))
+	# Z axis (BLUE) - beam direction
+	curves.add_child(_draw_curve(axis_origin, axis_origin + Vector3(0, 0, axis_length * 0.33),
+		axis_origin + Vector3(0, 0, axis_length * 0.66), axis_origin + Vector3(0, 0, axis_length), Color.BLUE, 0.02))
+	curves.add_child(_create_labeled_point(axis_origin + Vector3(0, 0, axis_length), "Z", Color.BLUE, 0.04))
 	
 	return curves
 
