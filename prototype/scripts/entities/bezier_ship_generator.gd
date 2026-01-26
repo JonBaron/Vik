@@ -19,20 +19,17 @@ static func create_ship(length: float, beam: float, rib_count: int, show_debug_c
 	ship.name = "BezierShip"
 	
 	# Calculate strake count based on ship size (rib count)
-	# Small boats (2-3 ribs): 2-3 strakes
-	# Medium boats (4-8 ribs): 4-6 strakes
-	# Large ships (9-15 ribs): 7-10 strakes
-	# Very large ships (16+ ribs): 10-16 strakes
+	# Halved for cleaner visualization
 	var strake_count: int
 	if rib_count <= 3:
 		strake_count = max(2, rib_count)  # 2-3 strakes
 	elif rib_count <= 8:
-		strake_count = 3 + int((rib_count - 3) * 0.6)  # 4-6 strakes
+		strake_count = 2 + int((rib_count - 3) * 0.3)  # 2-4 strakes
 	elif rib_count <= 15:
-		strake_count = 6 + int((rib_count - 8) * 0.5)  # 7-10 strakes
+		strake_count = 3 + int((rib_count - 8) * 0.25)  # 3-5 strakes
 	else:
-		strake_count = 10 + int((rib_count - 15) * 0.4)  # 10-16 strakes
-	strake_count = clamp(strake_count, 2, 16)
+		strake_count = 5 + int((rib_count - 15) * 0.2)  # 5-8 strakes
+	strake_count = clamp(strake_count, 2, 8)
 	
 	# Hull parameters
 	var params = {
