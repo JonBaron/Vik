@@ -50,21 +50,14 @@ static func create_ship(length: float, beam: float, rib_count: int, show_debug_c
 		ship.add_child(curves)
 		return ship
 	
-	# Build hull components (3D meshes)
-	var keel = _create_keel(params)
-	ship.add_child(keel)
+	# Build NEW hull mesh from Bezier curves
+	var hull_mesh = _create_bezier_hull_mesh(params)
+	ship.add_child(hull_mesh)
 	
-	var hull = _create_straked_hull(params)
-	ship.add_child(hull)
-	
-	var bow_stem = _create_stem(params, true)
-	ship.add_child(bow_stem)
-	
-	var stern_stem = _create_stem(params, false)
-	ship.add_child(stern_stem)
-	
-	var ribs = _create_ribs(params)
-	ship.add_child(ribs)
+	# Add debug curves overlay if requested
+	if show_debug_curves:
+		var curves = _create_design_curves(params, false)
+		ship.add_child(curves)
 	
 	# Add accessories for larger ships (temporarily disabled for hull development)
 	#if rib_count >= 4:
@@ -406,6 +399,217 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	curves.add_child(_create_labeled_point(axis_origin + Vector3(0, 0, axis_length), "Z", Color.BLUE, 0.04))
 	
 	return curves
+
+
+## Create 3D hull mesh from Bezier curves
+static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
+	var hull = Node3D.new()
+	hull.name = "BezierHull"
+	
+	var length = params.length
+	var beam = params.beam
+	var rib_count = params.rib_count
+	
+	# Same calculations as in _create_design_curves
+	var keel_length = length * 0.48
+	var keel_y = -beam * 0.3
+	
+	var min_ribs = 5.0
+	var max_ribs = 25.0
+	var min_stem_height = 0.5
+	var max_stem_height = 5.0
+	var size_t = clamp((float(rib_count) - min_ribs) / (max_ribs - min_ribs), 0.0, 1.0)
+	var stem_height = lerp(min_stem_height, max_stem_height, size_t)
+	
+	var stern_height = stem_height
+	var bow_height = stem_height
+	
+	var stern_keel = Vector3(-keel_length / 2, keel_y, 0)
+	var bow_keel = Vector3(keel_length / 2, keel_y, 0)
+	var stern_top = Vector3(-keel_length / 2 - stern_height * 0.2, keel_y + stern_height, 0)
+	var bow_top = Vector3(keel_length / 2 + bow_height * 0.2, keel_y + bow_height, 0)
+	
+	# Stem curves
+	var stern_s_p0 = stern_keel
+	var stern_s_p1 = Vector3(stern_top.x - stern_height * 0.3, stern_keel.y + stern_height * 0.4, 0)
+	var stern_s_p2 = stern_top + Vector3(-stern_height * 0.1, -stern_height * 0.2, 0)
+	var stern_s_p3 = stern_top
+	
+	var bow_s_p0 = bow_keel
+	var bow_s_p1 = Vector3(bow_top.x + bow_height * 0.3, bow_keel.y + bow_height * 0.4, 0)
+	var bow_s_p2 = bow_top + Vector3(bow_height * 0.1, -bow_height * 0.2, 0)
+	var bow_s_p3 = bow_top
+	
+	# Gunwale parameters
+	var gunwale_y = stern_s_p1.y * 0.85
+	var half_beam_max = beam * 0.5
+	var flat_start_x = stern_keel.x * 0.65
+	var flat_end_x = bow_keel.x * 0.65
+	
+	var gun_stern = stern_s_p2 + Vector3(0, 0, -half_beam_max * 0.1)
+	var gun_flat_start = Vector3(flat_start_x, gunwale_y, -half_beam_max)
+	var gun_flat_end = Vector3(flat_end_x, gunwale_y, -half_beam_max)
+	var gun_bow = bow_s_p2 + Vector3(0, 0, -half_beam_max * 0.1)
+	var height_diff = gun_stern.y - gunwale_y
+	var height_diff_bow = gun_bow.y - gunwale_y
+	
+	# Number of strakes for mesh
+	var strake_count = 8
+	var segments_per_section = rib_count + 2  # ribs plus stem endpoints
+	
+	# Build grid of points: rows = strakes (0=keel, strake_count=gunwale), cols = position along ship
+	var grid_s: Array = []  # Starboard
+	var grid_p: Array = []  # Port
+	
+	for s in range(strake_count + 1):
+		var strake_t = float(s) / float(strake_count)
+		var row_s: Array[Vector3] = []
+		var row_p: Array[Vector3] = []
+		
+		# Stern stem point
+		var stern_point = bezier_point(stern_s_p0, stern_s_p1, stern_s_p2, stern_s_p3, strake_t)
+		row_s.append(stern_point)
+		row_p.append(stern_point)
+		
+		# Points along ribs
+		for i in range(rib_count):
+			var t = float(i) / float(max(1, rib_count - 1))
+			var x = lerp(stern_keel.x, bow_keel.x, t)
+			
+			var rib_top_y: float
+			var rib_top_z: float
+			
+			if x < flat_start_x:
+				var seg_t = clamp((x - gun_stern.x) / (flat_start_x - gun_stern.x), 0.0, 1.0)
+				var p0 = gun_stern
+				var p1 = Vector3(gun_stern.x + (flat_start_x - gun_stern.x) * 0.3, gunwale_y + height_diff * 0.3, gun_stern.z - half_beam_max * 0.2)
+				var p2 = Vector3(flat_start_x + (gun_stern.x - flat_start_x) * 0.5, gunwale_y, gun_flat_start.z)
+				var p3 = gun_flat_start
+				var point = bezier_point(p0, p1, p2, p3, seg_t)
+				rib_top_y = point.y
+				rib_top_z = abs(point.z)
+			elif x > flat_end_x:
+				var seg_t = clamp((x - flat_end_x) / (gun_bow.x - flat_end_x), 0.0, 1.0)
+				var p0 = gun_flat_end
+				var p1 = Vector3(flat_end_x + (gun_bow.x - flat_end_x) * 0.5, gunwale_y, gun_flat_end.z)
+				var p2 = Vector3(gun_bow.x + (flat_end_x - gun_bow.x) * 0.3, gunwale_y + height_diff_bow * 0.3, gun_bow.z - half_beam_max * 0.2)
+				var p3 = gun_bow
+				var point = bezier_point(p0, p1, p2, p3, seg_t)
+				rib_top_y = point.y
+				rib_top_z = abs(point.z)
+			else:
+				rib_top_y = gunwale_y
+				rib_top_z = half_beam_max
+			
+			var rib_bottom = Vector3(x, keel_y, 0)
+			var rib_top_s = Vector3(x, rib_top_y, -rib_top_z)
+			var rib_top_p = Vector3(x, rib_top_y, rib_top_z)
+			
+			var rib_p1_s = rib_bottom + Vector3(0, (rib_top_y - keel_y) * 0.5, -rib_top_z * 0.5)
+			var rib_p2_s = rib_top_s + Vector3(0, -(rib_top_y - keel_y) * 0.3, 0)
+			var strake_point_s = bezier_point(rib_bottom, rib_p1_s, rib_p2_s, rib_top_s, strake_t)
+			row_s.append(strake_point_s)
+			
+			var rib_p1_p = rib_bottom + Vector3(0, (rib_top_y - keel_y) * 0.5, rib_top_z * 0.5)
+			var rib_p2_p = rib_top_p + Vector3(0, -(rib_top_y - keel_y) * 0.3, 0)
+			var strake_point_p = bezier_point(rib_bottom, rib_p1_p, rib_p2_p, rib_top_p, strake_t)
+			row_p.append(strake_point_p)
+		
+		# Bow stem point
+		var bow_point = bezier_point(bow_s_p0, bow_s_p1, bow_s_p2, bow_s_p3, strake_t)
+		row_s.append(bow_point)
+		row_p.append(bow_point)
+		
+		grid_s.append(row_s)
+		grid_p.append(row_p)
+	
+	# Generate mesh from grid
+	var vertices = PackedVector3Array()
+	var normals = PackedVector3Array()
+	var indices = PackedInt32Array()
+	
+	var cols = grid_s[0].size()
+	var rows = grid_s.size()
+	
+	# Add vertices for starboard side
+	for row in range(rows):
+		for col in range(cols):
+			vertices.append(grid_s[row][col])
+	
+	# Add vertices for port side
+	var port_offset = rows * cols
+	for row in range(rows):
+		for col in range(cols):
+			vertices.append(grid_p[row][col])
+	
+	# Generate triangles for starboard (reverse winding for inside view)
+	for row in range(rows - 1):
+		for col in range(cols - 1):
+			var v0 = row * cols + col
+			var v1 = row * cols + col + 1
+			var v2 = (row + 1) * cols + col
+			var v3 = (row + 1) * cols + col + 1
+			# Two triangles per quad
+			indices.append(v0)
+			indices.append(v2)
+			indices.append(v1)
+			indices.append(v1)
+			indices.append(v2)
+			indices.append(v3)
+	
+	# Generate triangles for port
+	for row in range(rows - 1):
+		for col in range(cols - 1):
+			var v0 = port_offset + row * cols + col
+			var v1 = port_offset + row * cols + col + 1
+			var v2 = port_offset + (row + 1) * cols + col
+			var v3 = port_offset + (row + 1) * cols + col + 1
+			# Two triangles per quad (opposite winding)
+			indices.append(v0)
+			indices.append(v1)
+			indices.append(v2)
+			indices.append(v1)
+			indices.append(v3)
+			indices.append(v2)
+	
+	# Calculate normals
+	normals.resize(vertices.size())
+	for i in range(0, indices.size(), 3):
+		var i0 = indices[i]
+		var i1 = indices[i + 1]
+		var i2 = indices[i + 2]
+		var v0 = vertices[i0]
+		var v1 = vertices[i1]
+		var v2 = vertices[i2]
+		var normal = (v1 - v0).cross(v2 - v0).normalized()
+		normals[i0] += normal
+		normals[i1] += normal
+		normals[i2] += normal
+	for i in range(normals.size()):
+		normals[i] = normals[i].normalized()
+	
+	# Create mesh
+	var mesh = ArrayMesh.new()
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	
+	var mesh_instance = MeshInstance3D.new()
+	mesh_instance.mesh = mesh
+	mesh_instance.name = "HullMesh"
+	
+	# Wood material
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.55, 0.35, 0.2)  # Wood brown
+	mat.roughness = 0.8
+	mesh_instance.material_override = mat
+	
+	hull.add_child(mesh_instance)
+	
+	return hull
 
 
 ## Simple curve drawing helper
