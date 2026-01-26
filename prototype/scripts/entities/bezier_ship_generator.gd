@@ -640,6 +640,108 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	bow_stem_mesh.name = "BowStemMesh"
 	hull.add_child(bow_stem_mesh)
 	
+	# ============================================
+	# DECK MESH - Flat surface inside the ship
+	# ============================================
+	var deck_y = gunwale_y - beam * 0.05  # Slightly below gunwale
+	
+	# Collect deck edge points (from gunwale positions)
+	var deck_points_s: Array[Vector3] = []  # Starboard edge
+	var deck_points_p: Array[Vector3] = []  # Port edge
+	
+	# Stern point (where deck meets stern)
+	var stern_deck = Vector3(stern_keel.x, deck_y, 0)
+	deck_points_s.append(stern_deck)
+	deck_points_p.append(stern_deck)
+	
+	# Points along the ship at gunwale width
+	for i in range(rib_count):
+		var t = float(i) / float(max(1, rib_count - 1))
+		var x = lerp(stern_keel.x, bow_keel.x, t)
+		
+		# Get width at this position from gunwale
+		var deck_z: float
+		if x < flat_start_x:
+			var seg_t = clamp((x - gun_stern.x) / (flat_start_x - gun_stern.x), 0.0, 1.0)
+			var p0_g = gun_stern
+			var p1_g = Vector3(gun_stern.x + (flat_start_x - gun_stern.x) * 0.3, gunwale_y + height_diff * 0.3, gun_stern.z - half_beam_max * 0.2)
+			var p2_g = Vector3(flat_start_x + (gun_stern.x - flat_start_x) * 0.5, gunwale_y, gun_flat_start.z)
+			var p3_g = gun_flat_start
+			var point = bezier_point(p0_g, p1_g, p2_g, p3_g, seg_t)
+			deck_z = abs(point.z) * 0.95  # Slightly inward from gunwale
+		elif x > flat_end_x:
+			var seg_t = clamp((x - flat_end_x) / (gun_bow.x - flat_end_x), 0.0, 1.0)
+			var p0_g = gun_flat_end
+			var p1_g = Vector3(flat_end_x + (gun_bow.x - flat_end_x) * 0.5, gunwale_y, gun_flat_end.z)
+			var p2_g = Vector3(gun_bow.x + (flat_end_x - gun_bow.x) * 0.3, gunwale_y + height_diff_bow * 0.3, gun_bow.z - half_beam_max * 0.2)
+			var p3_g = gun_bow
+			var point = bezier_point(p0_g, p1_g, p2_g, p3_g, seg_t)
+			deck_z = abs(point.z) * 0.95
+		else:
+			deck_z = half_beam_max * 0.95
+		
+		deck_points_s.append(Vector3(x, deck_y, -deck_z))
+		deck_points_p.append(Vector3(x, deck_y, deck_z))
+	
+	# Bow point (where deck meets bow)
+	var bow_deck = Vector3(bow_keel.x, deck_y, 0)
+	deck_points_s.append(bow_deck)
+	deck_points_p.append(bow_deck)
+	
+	# Create deck mesh
+	var deck_vertices = PackedVector3Array()
+	var deck_normals = PackedVector3Array()
+	var deck_indices = PackedInt32Array()
+	
+	# Add all points - starboard then port
+	for p in deck_points_s:
+		deck_vertices.append(p)
+	for p in deck_points_p:
+		deck_vertices.append(p)
+	
+	var num_points = deck_points_s.size()
+	
+	# Create triangles between starboard and port edges
+	for i in range(num_points - 1):
+		var s0 = i
+		var s1 = i + 1
+		var p0 = num_points + i
+		var p1 = num_points + i + 1
+		
+		# Two triangles per quad
+		deck_indices.append(s0)
+		deck_indices.append(p0)
+		deck_indices.append(s1)
+		
+		deck_indices.append(s1)
+		deck_indices.append(p0)
+		deck_indices.append(p1)
+	
+	# All normals point up
+	for i in range(deck_vertices.size()):
+		deck_normals.append(Vector3(0, 1, 0))
+	
+	var deck_mesh = ArrayMesh.new()
+	var deck_arrays = []
+	deck_arrays.resize(Mesh.ARRAY_MAX)
+	deck_arrays[Mesh.ARRAY_VERTEX] = deck_vertices
+	deck_arrays[Mesh.ARRAY_NORMAL] = deck_normals
+	deck_arrays[Mesh.ARRAY_INDEX] = deck_indices
+	deck_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, deck_arrays)
+	
+	var deck_instance = MeshInstance3D.new()
+	deck_instance.mesh = deck_mesh
+	deck_instance.name = "DeckMesh"
+	
+	# Deck material - lighter wood planks
+	var deck_mat = StandardMaterial3D.new()
+	deck_mat.albedo_color = Color(0.7, 0.55, 0.35)  # Light wood
+	deck_mat.roughness = 0.6
+	deck_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	deck_instance.material_override = deck_mat
+	
+	hull.add_child(deck_instance)
+	
 	return hull
 
 
