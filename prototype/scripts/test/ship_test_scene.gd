@@ -22,6 +22,7 @@ const BezierShipGenerator = preload("res://scripts/entities/bezier_ship_generato
 # Debug visualization
 var show_bezier_curves: bool = true
 var curves_only_mode: bool = true  # Only show curves, no 3D meshes
+var strakes_only_mode: bool = false  # Only show strakes (orange lines)
 
 
 func _ready() -> void:
@@ -36,6 +37,7 @@ func _ready() -> void:
 	print("  RIGHT-CLICK + drag - Orbit")
 	print("  M - Toggle mesh/curves mode")
 	print("  B - Toggle debug curves (in mesh mode)")
+	print("  O - Toggle strakes only (orange lines)")
 	print("  SPACE - Take screenshot")
 
 
@@ -82,7 +84,7 @@ func _create_test_ships() -> void:
 		print("  Creating %s: %d ribs, %.1fm x %.1fm" % [config.name, rib_count, length, beam])
 		
 		# Create ship using new Bezier generator
-		var ship = BezierShipGenerator.create_ship(length, beam, rib_count, show_bezier_curves, curves_only_mode)
+		var ship = BezierShipGenerator.create_ship(length, beam, rib_count, show_bezier_curves, curves_only_mode, strakes_only_mode)
 		ship.name = config.name
 		ship.position = Vector3(x_offset + i * spacing, 0.3, 0)
 		
@@ -127,6 +129,10 @@ func _input(event: InputEvent) -> void:
 			KEY_B:
 				show_bezier_curves = not show_bezier_curves
 				print("Debug curves: %s" % ("ON" if show_bezier_curves else "OFF"))
+				_regenerate_ships()
+			KEY_O:
+				strakes_only_mode = not strakes_only_mode
+				print("Strakes only: %s" % ("ON (orange lines)" if strakes_only_mode else "OFF"))
 				_regenerate_ships()
 			KEY_SPACE:
 				_take_screenshot()
