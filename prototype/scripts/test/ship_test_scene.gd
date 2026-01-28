@@ -59,14 +59,16 @@ func _create_water() -> void:
 func _create_test_ships() -> void:
 	print("Creating test ships with Bezier hull generator...")
 	
-	# Create ships with varying rib counts
+	# Create ships with varying rib counts (from smallest to largest)
 	var test_configs = [
-		{"ribs": 5, "name": "Småbåt"},
-		{"ribs": 8, "name": "Færing"},
-		{"ribs": 12, "name": "Karv"},
-		{"ribs": 16, "name": "Langskip"},
-		{"ribs": 20, "name": "Snekkje"},
-		{"ribs": 25, "name": "Drakeskip"},
+		{"ribs": 2, "name": "Stokkebåt"},   # Smallest - log boat
+		{"ribs": 3, "name": "Pram"},         # Tiny rowboat
+		{"ribs": 5, "name": "Småbåt"},       # Small boat
+		{"ribs": 8, "name": "Færing"},       # 4-oar boat
+		{"ribs": 12, "name": "Karv"},        # Coastal vessel
+		{"ribs": 16, "name": "Langskip"},    # Longship
+		{"ribs": 20, "name": "Snekkje"},     # War/trade ship
+		{"ribs": 25, "name": "Drakeskip"},   # Dragon ship
 	]
 	
 	var spacing_x = 50.0  # Space between ship types
