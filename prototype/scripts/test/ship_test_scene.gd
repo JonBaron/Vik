@@ -87,10 +87,14 @@ func _create_test_ships() -> void:
 		
 		var base_x = x_offset + i * spacing_x
 		
+		# Ship info for label
+		var ship_info = "%s\n%d spant | %.1fm x %.1fm" % [config.name, rib_count, length, beam]
+		
 		# === VIEW 1: Bezier Curves (front row) ===
 		var ship_curves = BezierShipGenerator.create_ship(length, beam, rib_count, true, true, strakes_only_mode)
 		ship_curves.name = config.name + "_Curves"
 		ship_curves.position = Vector3(base_x, 0.3, -spacing_z)
+		ship_curves.add_child(_create_ship_label(ship_info + "\n[Bezier]", length))
 		ships_container.add_child(ship_curves)
 		ships.append(ship_curves)
 		
@@ -98,6 +102,7 @@ func _create_test_ships() -> void:
 		var ship_wireframe = BezierShipGenerator.create_ship(length, beam, rib_count, false, false, false)
 		ship_wireframe.name = config.name + "_Wireframe"
 		ship_wireframe.position = Vector3(base_x, 0.3, 0)
+		ship_wireframe.add_child(_create_ship_label(ship_info + "\n[Wireframe]", length))
 		_apply_wireframe_material(ship_wireframe)
 		ships_container.add_child(ship_wireframe)
 		ships.append(ship_wireframe)
@@ -106,6 +111,7 @@ func _create_test_ships() -> void:
 		var ship_final = BezierShipGenerator.create_ship(length, beam, rib_count, false, false, false)
 		ship_final.name = config.name + "_Final"
 		ship_final.position = Vector3(base_x, 0.3, spacing_z)
+		ship_final.add_child(_create_ship_label(ship_info + "\n[Final]", length))
 		ships_container.add_child(ship_final)
 		ships.append(ship_final)
 	
@@ -253,6 +259,20 @@ func _get_wireframe_color_for_node(node: Node) -> Color:
 	
 	# Default - light gray
 	return Color(0.7, 0.7, 0.7)
+
+
+func _create_ship_label(text: String, ship_length: float) -> Label3D:
+	var label = Label3D.new()
+	label.name = "ShipLabel"
+	label.text = text
+	label.position = Vector3(0, ship_length * 0.3 + 2.0, 0)  # Above ship, scales with size
+	label.font_size = 48
+	label.outline_size = 6
+	label.modulate = Color.WHITE
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true  # Always visible
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return label
 
 
 func _create_wireframe_material(color: Color) -> Material:
