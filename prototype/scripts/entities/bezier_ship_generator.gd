@@ -671,23 +671,16 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	# Keel material - darker wood with texture
 	var keel_mat = _create_wood_material(Color(0.32, 0.2, 0.1), true)  # Dark oak
 	
-	# Create keel plank (straight section)
-	var keel_mesh = _create_spine_plank(stern_keel, bow_keel, keel_thickness, keel_height)
-	keel_mesh.material_override = keel_mat
-	keel_mesh.name = "KeelMesh"
-	hull.add_child(keel_mesh)
-	
-	# Create stern stem plank (curved)
-	var stern_stem_mesh = _create_curved_spine_plank(stern_s_p0, stern_s_p1, stern_s_p2, stern_s_p3, keel_thickness, keel_height)
-	stern_stem_mesh.material_override = keel_mat
-	stern_stem_mesh.name = "SternStemMesh"
-	hull.add_child(stern_stem_mesh)
-	
-	# Create bow stem plank (curved)
-	var bow_stem_mesh = _create_curved_spine_plank(bow_s_p0, bow_s_p1, bow_s_p2, bow_s_p3, keel_thickness, keel_height)
-	bow_stem_mesh.material_override = keel_mat
-	bow_stem_mesh.name = "BowStemMesh"
-	hull.add_child(bow_stem_mesh)
+	# Create full spine mesh (stern stem → keel → bow stem) as one continuous curve
+	var spine_mesh = _create_full_spine_mesh(
+		stern_top, stern_keel,
+		bow_keel, bow_top,
+		stern_s_p1, stern_s_p2,
+		bow_s_p1, bow_s_p2,
+		keel_thickness, keel_height
+	)
+	spine_mesh.material_override = keel_mat
+	hull.add_child(spine_mesh)
 	
 	# ============================================
 	# DECK MESH - Flat surface inside the ship
@@ -947,6 +940,157 @@ static func _create_curved_spine_plank(p0: Vector3, p1: Vector3, p2: Vector3, p3
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	
 	mesh_instance.mesh = mesh
+	return mesh_instance
+
+
+## Create full spine mesh (stern stem → keel → bow stem) as one continuous curve
+## This creates a smooth transition from stern through keel to bow
+static func _create_full_spine_mesh(
+	stern_top: Vector3, stern_keel: Vector3,
+	bow_keel: Vector3, bow_top: Vector3,
+	stern_s_p1: Vector3, stern_s_p2: Vector3,
+	bow_s_p1: Vector3, bow_s_p2: Vector3,
+	thickness: float, height: float
+) -> MeshInstance3D:
+	var mesh_instance = MeshInstance3D.new()
+	var vertices = PackedVector3Array()
+	var normals = PackedVector3Array()
+	var indices = PackedInt32Array()
+	
+	var half_t = thickness * 0.5
+	var half_h = height * 0.5
+	
+	# Segments per curve section
+	var segments_per_section = 12
+	
+	# Collect all points along the spine in order:
+	# 1. Stern stem (from stern_top down to stern_keel)
+	# 2. Keel (from stern_keel to bow_keel)
+	# 3. Bow stem (from bow_keel up to bow_top)
+	var spine_points: Array[Vector3] = []
+	
+	# === STERN STEM (reverse order - top to bottom to match direction) ===
+	# The Bezier for stern goes: stern_keel → stern_s_p1 → stern_s_p2 → stern_top
+	# We need: stern_top → stern_keel (top to bottom)
+	for i in range(segments_per_section + 1):
+		var t = float(i) / float(segments_per_section)
+		# Reverse: use (1-t) to go from stern_top to stern_keel
+		var pos = bezier_point(stern_keel, stern_s_p1, stern_s_p2, stern_top, 1.0 - t)
+		spine_points.append(pos)
+	
+	# === KEEL (straight section) ===
+	# Skip first point (duplicate of last stern point)
+	for i in range(1, segments_per_section + 1):
+		var t = float(i) / float(segments_per_section)
+		var pos = stern_keel.lerp(bow_keel, t)
+		spine_points.append(pos)
+	
+	# === BOW STEM ===
+	# Bezier goes: bow_keel → bow_s_p1 → bow_s_p2 → bow_top
+	# Skip first point (duplicate of last keel point)
+	for i in range(1, segments_per_section + 1):
+		var t = float(i) / float(segments_per_section)
+		var pos = bezier_point(bow_keel, bow_s_p1, bow_s_p2, bow_top, t)
+		spine_points.append(pos)
+	
+	# Track previous right vector to ensure consistent orientation
+	var prev_right = Vector3.ZERO
+	
+	# Generate vertices along the spine
+	for i in range(spine_points.size()):
+		var pos = spine_points[i]
+		
+		# Calculate tangent
+		var tangent: Vector3
+		if i == 0:
+			tangent = (spine_points[1] - spine_points[0]).normalized()
+		elif i == spine_points.size() - 1:
+			tangent = (spine_points[i] - spine_points[i - 1]).normalized()
+		else:
+			tangent = (spine_points[i + 1] - spine_points[i - 1]).normalized()
+		
+		if tangent.length_squared() < 0.0001:
+			tangent = Vector3(1, 0, 0)
+		
+		# Use Z-axis as primary reference for "right" (ship spine is in XY plane)
+		var right = Vector3(0, 0, 1)
+		var up = right.cross(tangent).normalized()
+		if up.length_squared() < 0.0001:
+			up = Vector3(0, 1, 0)
+		right = tangent.cross(up).normalized()
+		if right.length_squared() < 0.0001:
+			right = Vector3(0, 0, 1)
+		
+		# Ensure consistent orientation - don't flip
+		if prev_right != Vector3.ZERO and right.dot(prev_right) < 0:
+			right = -right
+			up = -up
+		prev_right = right
+		
+		# 4 vertices per segment (rectangle cross-section)
+		vertices.append(pos + right * half_t - up * half_h)
+		vertices.append(pos - right * half_t - up * half_h)
+		vertices.append(pos - right * half_t + up * half_h)
+		vertices.append(pos + right * half_t + up * half_h)
+	
+	# Generate indices for tube
+	var num_segments = spine_points.size() - 1
+	for i in range(num_segments):
+		var base = i * 4
+		var next = (i + 1) * 4
+		
+		# 4 faces per segment
+		# Right face
+		indices.append_array([base + 0, base + 3, next + 3, base + 0, next + 3, next + 0])
+		# Left face
+		indices.append_array([base + 1, next + 1, next + 2, base + 1, next + 2, base + 2])
+		# Top face
+		indices.append_array([base + 2, next + 2, next + 3, base + 2, next + 3, base + 3])
+		# Bottom face
+		indices.append_array([base + 0, next + 0, next + 1, base + 0, next + 1, base + 1])
+	
+	# Add end caps
+	# Start cap (at stern_top)
+	var start_base = 0
+	indices.append_array([start_base + 0, start_base + 1, start_base + 2, start_base + 0, start_base + 2, start_base + 3])
+	
+	# End cap (at bow_top)
+	var end_base = (spine_points.size() - 1) * 4
+	indices.append_array([end_base + 0, end_base + 2, end_base + 1, end_base + 0, end_base + 3, end_base + 2])
+	
+	# Calculate normals
+	normals.resize(vertices.size())
+	for i in range(normals.size()):
+		normals[i] = Vector3(0, 0, 0)
+	
+	for i in range(0, indices.size(), 3):
+		var i0 = indices[i]
+		var i1 = indices[i + 1]
+		var i2 = indices[i + 2]
+		var v0 = vertices[i0]
+		var v1 = vertices[i1]
+		var v2 = vertices[i2]
+		var normal = (v1 - v0).cross(v2 - v0).normalized()
+		normals[i0] += normal
+		normals[i1] += normal
+		normals[i2] += normal
+	
+	for i in range(normals.size()):
+		if normals[i].length() > 0:
+			normals[i] = normals[i].normalized()
+		else:
+			normals[i] = Vector3(0, 1, 0)
+	
+	var mesh = ArrayMesh.new()
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	
+	mesh_instance.mesh = mesh
+	mesh_instance.name = "SpineMesh"
 	return mesh_instance
 
 
