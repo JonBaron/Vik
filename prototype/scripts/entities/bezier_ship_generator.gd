@@ -1822,10 +1822,11 @@ static func _create_oars(params: Dictionary) -> Node3D:
 	var oar_mat = _wood_material(Color(0.55, 0.45, 0.30))
 	
 	# Use stern_keel to bow_keel for oar placement
+	# Spread across 95% of ship length (matching rower positions)
 	var stern_x = cd.stern_keel.x  # Negative X
 	var bow_x = cd.bow_keel.x      # Positive X
-	var oar_start_x = stern_x * 0.85  # Slightly inside stern
-	var oar_end_x = bow_x * 0.85      # Slightly inside bow
+	var oar_start_x = stern_x * 0.95  # Almost at stern
+	var oar_end_x = bow_x * 0.95      # Almost at bow
 	
 	for i in range(oar_pairs):
 		# Distribute evenly along the ship
@@ -1920,25 +1921,29 @@ static func _create_shields(params: Dictionary) -> Node3D:
 	# Use stern_keel to bow_keel for shield placement (matching oars)
 	var stern_x = cd.stern_keel.x  # Negative X
 	var bow_x = cd.bow_keel.x      # Positive X
-	var shield_start_x = stern_x * 0.85  # Slightly inside stern
-	var shield_end_x = bow_x * 0.85      # Slightly inside bow
+	var shield_start_x = stern_x * 0.95  # Match oar positions
+	var shield_end_x = bow_x * 0.95      # Match oar positions
 	
+	# Shields go BETWEEN oars, so we need count+1 positions but place count shields
+	# Or use offset of 0 instead of 0.5 to place at gaps between oars
 	for i in range(count):
-		# Distribute evenly along the ship (same as oars)
-		var t = float(i + 0.5) / float(count)
+		# Offset by 1.0 (not 0.5) to place shields between oar positions
+		var t = float(i + 1.0) / float(count + 1)
 		var x = lerp(shield_start_x, shield_end_x, t)
 		var y = cd.gunwale_y * 1.05  # Slightly above gunwale
 		
 		var color = color1 if (i % 2 == 0) else color2
 		
-		# Starboard
+		# Starboard - shield faces outward (-Z direction)
 		var s_shield = _create_shield_mesh(radius, color)
 		s_shield.position = Vector3(x, y, -half_b - 0.05)
+		s_shield.rotation.x = deg_to_rad(90)  # Flat face pointing -Z (outward)
 		shields.add_child(s_shield)
 		
-		# Port
+		# Port - shield faces outward (+Z direction)
 		var p_shield = _create_shield_mesh(radius, color)
 		p_shield.position = Vector3(x, y, half_b + 0.05)
+		p_shield.rotation.x = deg_to_rad(-90)  # Flat face pointing +Z (outward)
 		shields.add_child(p_shield)
 	
 	return shields
@@ -1952,9 +1957,7 @@ static func _create_shield_mesh(radius: float, color: Color) -> MeshInstance3D:
 	disc.bottom_radius = radius
 	disc.radial_segments = 12
 	shield.mesh = disc
-	# Rotate to face outward (flat side facing out from ship)
-	# Cylinder is vertical by default, rotate 90° around Z to lay flat facing outward
-	shield.rotation.z = deg_to_rad(90)
+	# No rotation here - rotation is applied in _create_shields based on which side
 	
 	var mat = StandardMaterial3D.new()
 	mat.albedo_color = color
@@ -2032,17 +2035,17 @@ static func _create_crew_figures(params: Dictionary) -> Node3D:
 	var rowers_per_oar: int = dims["rowers_per_oar"]
 	var reserve_crew: int = dims["reserve_crew"]
 	
-	# Placement bounds - styrmann and jarl at 85% toward ends
+	# Placement bounds - styrmann at stern, jarl at bow
 	var stern_x = cd.stern_keel.x  # Negative X (stern)
 	var bow_x = cd.bow_keel.x      # Positive X (bow)
 	
-	# Officers positioned 15% inward from keel points
-	var styrmann_x = stern_x * 0.85  # 15% closer to center
-	var jarl_x = bow_x * 0.85        # 15% closer to center
+	# Officers positioned at stem points (full extent)
+	var styrmann_x = stern_x * 1.0  # At stern keel
+	var jarl_x = bow_x * 1.0        # At bow keel
 	
-	# Rowers/oars distributed between styrmann and jarl
-	var rower_start_x = styrmann_x * 0.95  # Just inside styrmann
-	var rower_end_x = jarl_x * 0.95        # Just inside jarl
+	# Rowers distributed across full ship length (matching oar extent)
+	var rower_start_x = stern_x * 0.95  # Almost at stern
+	var rower_end_x = bow_x * 0.95      # Almost at bow
 	
 	# ============================================
 	# ROWERS - at each oar position
