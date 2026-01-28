@@ -300,43 +300,39 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	curves.add_child(_create_labeled_point_with_meters(gun_flat_end, "GE", Color.WHITE, keel_bottom_y, 0.05))
 	
 	# ============================================
-	# RIBS (SPANT) - Distributed along the entire spine from S1 to B1
-	# (Not at S2 or B2 - those are at the stem tops)
-	# Bottom: on the spine curve (red line)
-	# Top: on gunwale (white line)
+	# RIBS (SPANT) - Distributed along the spine from stern_s_p1 to bow_s_p1
+	# Ribs go from the spine (red curve) up to the gunwale (white curve)
+	# We extend slightly onto the stems (where hull planking ends)
 	# ============================================
 	
-	# Ribs are distributed along the spine from stern_s_p1 area to bow_s_p1 area
-	# Using t from 0.15 to 0.85 (avoiding the very tips at S2 and B2)
+	# Calculate the X positions where stems meet keel
+	var stern_s1_x = stern_s_p1.x  # S1 control point X (on stern stem curve)
+	var bow_s1_x = bow_s_p1.x      # B1 control point X (on bow stem curve)
+	
 	for i in range(rib_count):
-		# Distribute evenly from S1 region to B1 region (avoiding stem tops)
-		# t=0 is stern_top (S2), t=0.5 is midship, t=1 is bow_top (B2)
-		# We place ribs from t=0.1 to t=0.9 to avoid the stem tips
-		var spine_t = 0.1 + (float(i) / float(max(1, rib_count - 1))) * 0.8
+		# Distribute ribs evenly from stern_s1 area to bow_s1 area
+		# This covers the area where hull planking exists
+		var t = float(i) / float(max(1, rib_count - 1))
+		# Place ribs from slightly past stern_keel to slightly before bow_keel
+		# extending ~15% onto each stem
+		var x = lerp(stern_keel.x * 0.85 + stern_s1_x * 0.15, 
+					 bow_keel.x * 0.85 + bow_s1_x * 0.15, t)
 		
-		# Calculate X position along spine
-		# Spine goes: stern_top → stern_keel → bow_keel → bow_top
-		# t=0 to 0.33: stern stem (stern_top to stern_keel)
-		# t=0.33 to 0.66: keel (stern_keel to bow_keel)
-		# t=0.66 to 1: bow stem (bow_keel to bow_top)
-		var x: float
+		# Find spine Y at this X position (on the red curve)
 		var spine_y: float
-		if spine_t < 0.33:
-			# On stern stem - use reverse bezier (from top to keel)
-			var seg_t = spine_t / 0.33
-			var pos = bezier_point(stern_s_p3, stern_s_p2, stern_s_p1, stern_s_p0, seg_t)
-			x = pos.x
-			spine_y = pos.y
-		elif spine_t > 0.66:
-			# On bow stem
-			var seg_t = (spine_t - 0.66) / 0.34
-			var pos = bezier_point(bow_s_p0, bow_s_p1, bow_s_p2, bow_s_p3, seg_t)
-			x = pos.x
-			spine_y = pos.y
+		if x < stern_keel.x:
+			# On stern stem
+			var seg_t = (x - stern_s_p1.x) / (stern_keel.x - stern_s_p1.x)
+			seg_t = clamp(seg_t, 0.0, 1.0)
+			# Approximate: lerp between stern_s_p1 and stern_keel heights
+			spine_y = lerp(stern_s_p1.y, stern_keel.y, seg_t)
+		elif x > bow_keel.x:
+			# On bow stem  
+			var seg_t = (x - bow_keel.x) / (bow_s_p1.x - bow_keel.x)
+			seg_t = clamp(seg_t, 0.0, 1.0)
+			spine_y = lerp(bow_keel.y, bow_s_p1.y, seg_t)
 		else:
 			# On keel (flat section)
-			var seg_t = (spine_t - 0.33) / 0.33
-			x = lerp(stern_keel.x, bow_keel.x, seg_t)
 			spine_y = keel_y
 		
 		# Find gunwale position at this X
