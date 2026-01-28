@@ -154,8 +154,8 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	# ============================================
 	
 	# Basic dimensions
-	# Gokstad-style: shorter flat keel section, longer curved stems for smooth hull
-	var keel_length = length * 0.45  # Shorter keel - stems handle more of the length
+	# Gokstad-style: balanced keel and stem proportions
+	var keel_length = length * 0.6  # Keel covers 60% of length, stems 20% each side
 	var keel_y = -beam * 0.3         # Keel depth
 	
 	# Stem height scales with ship size (rib_count)
@@ -309,18 +309,16 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	# We extend slightly onto the stems (where hull planking ends)
 	# ============================================
 	
-	# Calculate the X positions where stems meet keel
-	var stern_s1_x = stern_s_p1.x  # S1 control point X (on stern stem curve)
-	var bow_s1_x = bow_s_p1.x      # B1 control point X (on bow stem curve)
+	# Calculate rib distribution range
+	# Ribs should cover from ~halfway up stern stem to ~halfway up bow stem
+	# This means covering more of the red spine line
+	var rib_start_x = stern_keel.x + (stern_s_p1.x - stern_keel.x) * 0.5  # Halfway onto stern stem
+	var rib_end_x = bow_keel.x + (bow_s_p1.x - bow_keel.x) * 0.5  # Halfway onto bow stem
 	
 	for i in range(rib_count):
-		# Distribute ribs evenly from stern_s1 area to bow_s1 area
-		# This covers the area where hull planking exists
+		# Distribute ribs evenly across the hull area (from stern stem to bow stem)
 		var t = float(i) / float(max(1, rib_count - 1))
-		# Place ribs from slightly past stern_keel to slightly before bow_keel
-		# extending ~15% onto each stem
-		var x = lerp(stern_keel.x * 0.85 + stern_s1_x * 0.15, 
-					 bow_keel.x * 0.85 + bow_s1_x * 0.15, t)
+		var x = lerp(rib_start_x, rib_end_x, t)
 		
 		# Find spine Y at this X position (on the red curve)
 		var spine_y: float
