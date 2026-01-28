@@ -199,29 +199,74 @@ func _regenerate_ships() -> void:
 
 
 func _apply_wireframe_material(node: Node3D) -> void:
-	# Load wireframe shader
-	var shader = load("res://shaders/wireframe.gdshader")
-	if shader:
-		var wireframe_mat = ShaderMaterial.new()
-		wireframe_mat.shader = shader
-		wireframe_mat.set_shader_parameter("wire_color", Color(0.2, 0.9, 0.3, 1.0))
-		_apply_material_recursive(node, wireframe_mat)
-	else:
-		# Fallback to unshaded material
-		var wireframe_mat = StandardMaterial3D.new()
-		wireframe_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		wireframe_mat.albedo_color = Color(0.2, 0.8, 0.3)
-		wireframe_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_apply_material_recursive(node, wireframe_mat)
+	# Apply different colors per component type
+	_apply_colored_wireframe_recursive(node)
 
 
-func _apply_material_recursive(node: Node, mat: Material) -> void:
+func _apply_colored_wireframe_recursive(node: Node) -> void:
 	if node is MeshInstance3D:
 		var mesh_instance = node as MeshInstance3D
-		mesh_instance.material_override = mat
+		var color = _get_wireframe_color_for_node(node)
+		mesh_instance.material_override = _create_wireframe_material(color)
 	
 	for child in node.get_children():
-		_apply_material_recursive(child, mat)
+		_apply_colored_wireframe_recursive(child)
+
+
+func _get_wireframe_color_for_node(node: Node) -> Color:
+	var node_name = node.name.to_lower()
+	var parent_name = node.get_parent().name.to_lower() if node.get_parent() else ""
+	
+	# Hull components - blue tones
+	if "hull" in node_name or "hull" in parent_name:
+		return Color(0.2, 0.5, 1.0)  # Blue
+	
+	# Keel and spine - red
+	if "keel" in node_name or "spine" in node_name or "keel" in parent_name:
+		return Color(1.0, 0.2, 0.2)  # Red
+	
+	# Stems (bow/stern) - orange
+	if "stem" in node_name or "bow" in node_name or "stern" in node_name:
+		return Color(1.0, 0.6, 0.2)  # Orange
+	
+	# Deck - yellow
+	if "deck" in node_name or "deck" in parent_name:
+		return Color(1.0, 0.9, 0.2)  # Yellow
+	
+	# Oars - cyan
+	if "oar" in node_name or "oar" in parent_name:
+		return Color(0.2, 0.9, 0.9)  # Cyan
+	
+	# Shields - magenta
+	if "shield" in node_name or "shield" in parent_name:
+		return Color(0.9, 0.2, 0.9)  # Magenta
+	
+	# Mast and yard - brown/tan
+	if "mast" in node_name or "yard" in node_name or "pole" in node_name or "mast" in parent_name:
+		return Color(0.8, 0.6, 0.3)  # Tan/brown
+	
+	# Crew/Vikings - green
+	if "crew" in node_name or "viking" in node_name or "crew" in parent_name or "viking" in parent_name:
+		return Color(0.3, 0.9, 0.3)  # Green
+	
+	# Default - light gray
+	return Color(0.7, 0.7, 0.7)
+
+
+func _create_wireframe_material(color: Color) -> Material:
+	var shader = load("res://shaders/wireframe.gdshader")
+	if shader:
+		var mat = ShaderMaterial.new()
+		mat.shader = shader
+		mat.set_shader_parameter("wire_color", color)
+		return mat
+	else:
+		# Fallback
+		var mat = StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = color
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		return mat
 
 
 func _take_screenshot() -> void:

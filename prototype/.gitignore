@@ -1,6 +1,9 @@
 # Godot 4+ specific ignores
 .godot/
 
+# Screenshots (local testing only)
+screenshots/
+
 # Godot-specific ignores
 .import/
 export.cfg
