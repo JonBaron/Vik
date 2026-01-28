@@ -189,24 +189,28 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	
 	# ============================================
 	# STERN STEM: Gokstad-style smooth curve from keel to top
+	# Curve should bow OUTWARD (away from ship center)
 	# S1 controls lower curve, S2 controls upper curve
 	# ============================================
 	var stern_s_p0 = stern_keel
-	# S1: Low point, extends outward to create smooth transition from keel
-	var stern_s_p1 = Vector3(stern_keel.x - (stern_top.x - stern_keel.x) * 0.3, stern_keel.y + stern_height * 0.15, 0)
-	# S2: Near top, controls the elegant curve into the stem top
-	var stern_s_p2 = Vector3(stern_top.x + stern_height * 0.05, stern_top.y - stern_height * 0.3, 0)
+	# S1: Must be to the LEFT of the direct line (more negative X) to bow outward
+	# At low height, pull outward (more negative X)
+	var stern_s_p1 = Vector3(stern_top.x - stern_height * 0.15, stern_keel.y + stern_height * 0.25, 0)
+	# S2: Near top, slightly outward from top
+	var stern_s_p2 = Vector3(stern_top.x - stern_height * 0.08, stern_top.y - stern_height * 0.15, 0)
 	var stern_s_p3 = stern_top
 	
 	# ============================================
 	# BOW STEM: Gokstad-style smooth curve from keel to top
+	# Curve should bow OUTWARD (away from ship center)
 	# B1 controls lower curve, B2 controls upper curve
 	# ============================================
 	var bow_s_p0 = bow_keel
-	# B1: Low point, extends outward to create smooth transition from keel
-	var bow_s_p1 = Vector3(bow_keel.x + (bow_top.x - bow_keel.x) * 0.3, bow_keel.y + bow_height * 0.15, 0)
-	# B2: Near top, controls the elegant curve into the stem top
-	var bow_s_p2 = Vector3(bow_top.x - bow_height * 0.05, bow_top.y - bow_height * 0.3, 0)
+	# B1: Must be to the RIGHT of the direct line (more positive X) to bow outward
+	# At low height, pull outward (more positive X)
+	var bow_s_p1 = Vector3(bow_top.x + bow_height * 0.15, bow_keel.y + bow_height * 0.25, 0)
+	# B2: Near top, slightly outward from top
+	var bow_s_p2 = Vector3(bow_top.x + bow_height * 0.08, bow_top.y - bow_height * 0.15, 0)
 	var bow_s_p3 = bow_top
 	
 	# ============================================
