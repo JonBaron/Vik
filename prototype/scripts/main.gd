@@ -496,12 +496,14 @@ func _spawn_all_ships_for_testing() -> void:
 	var y_tile = 30  # Fixed Y position (tile coordinate)
 	var water_level = 0.1
 	
-	# Generate ships from 2 to 30 ribs - one per tile
+	# Generate ships from 2 to 30 spant (ribs) - one per tile
+	# Uses historically accurate dimensions based on Oseberg and Gokstad
 	var ship_count = 0
 	for rib_count in range(2, 31):
-		# Calculate dimensions based on rib count (stretched longer)
-		var length = 4.0 + (rib_count - 2) * 1.3  # 4m for 2 ribs, ~40m for 30 ribs
-		var beam = 1.0 + rib_count * 0.12  # Beam scales with size (slightly narrower ratio)
+		# Calculate historically accurate dimensions
+		var dims = BezierShipGenerator.calculate_ship_dimensions(rib_count)
+		var length = dims.length
+		var beam = dims.beam
 		
 		# One ship per tile - tile X = ship_count, centered in tile
 		var x_tile = ship_count
@@ -529,7 +531,7 @@ func _spawn_all_ships_for_testing() -> void:
 		ship_count += 1
 		
 		var has_mast = " [mast]" if rib_count >= 5 else ""
-		print("  %s: %d ribs, %.1fm x %.1fm at tile (%d, %d)%s" % [ship_name, rib_count, length, beam, x_tile, y_tile, has_mast])
+		print("  %s: %d spant, %.1fm x %.1fm at tile (%d, %d)%s" % [ship_name, rib_count, length, beam, x_tile, y_tile, has_mast])
 	
 	print("Main: Spawned %d test ships (2-30 ribs)" % ship_count)
 

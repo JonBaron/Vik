@@ -57,17 +57,33 @@ func update_ship_full(params: Dictionary) -> void:
 
 
 func _calculate_dimensions() -> void:
-	# Calculate dimensions based on rib count
-	# Min: 2 spant = ~5m, Max: 30 spant = ~36m
-	ship_length = 3.0 + (rib_count * 1.1)
-	ship_beam = 1.0 + (rib_count * 0.13)
+	# Calculate historically accurate dimensions based on rib count (spant)
+	# Uses same formula as BezierShipGenerator.calculate_ship_dimensions()
+	# Historical reference (average Viking ship):
+	# - Oseberg (karv): 21.5m x 5.0m (22%)
+	# - Gokstad (karv): 23.8m x 5.2m (22%)
+	# - Skuldelev 2 (langskip): 29.4m x 3.8m (13%)
+	# Generator uses ~18% (average)
+	
+	if rib_count <= 5:
+		# Småbåter (færing, pram)
+		ship_length = 2.5 + rib_count * 1.1
+		ship_beam = ship_length * 0.25
+	else:
+		# Medium to large ships
+		ship_length = 2.0 + rib_count * 1.4
+		ship_beam = ship_length * 0.18
+	
+	# Clamp values
+	ship_length = clampf(ship_length, 3.0, 50.0)
+	ship_beam = clampf(ship_beam, 1.0, 5.5)
 	
 	# Dynamic scaling: ship size fills proportional amount of UI
-	# Max ship (30 ribs, ~36m) fills 95% of UI width
-	# Min ship (2 ribs, ~5m) fills ~10% of UI width
+	# Max ship (30 spant, ~44m) fills 95% of UI width
+	# Min ship (2 spant, ~5m) fills ~10% of UI width
 	
 	var available_width = size.x - 40  # small margins
-	var max_ship_length = 36.0  # 30 ribs
+	var max_ship_length = 45.0  # Approximate max length for 30 spant
 	
 	# Scale factor for max ship to fill 95% of width
 	var max_scale = (available_width * 0.95) / max_ship_length

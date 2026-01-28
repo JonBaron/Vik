@@ -8,51 +8,302 @@ class_name BezierShipGenerator
 ## - Strakes (bordganger): Hull planks, each a Bezier curve following hull shape
 ## - Stems (stavner): Bow and stern posts, curved Bezier splines
 ## - Ribs (spant): Internal frame structure
+##
+## Architecture:
+## 1. ShipDesignParams - User-adjustable design parameters
+## 2. ShipCurveData - Calculated curve points from params (single source of truth)
+## 3. Design curves, mesh generation, and accessories all use ShipCurveData
 
 
-## Create a wood plank material with procedural texture
+## ============================================
+## SHIP DESIGN PARAMETERS - Adjustable values
+## ============================================
+## Historical reference data:
+## - Oseberg (karv): 21.5m x 5.0m, bredde/lengde = 0.233
+## - Gokstad (karv): 23.8m x 5.2m, bredde/lengde = 0.218
+## - Skuldelev 2 (langskip): 29.4m x 3.8m, bredde/lengde = 0.129
+##
+## Generator target: Gjennomsnittlig vikingskip
+## - Karver er brede (~22%), langskip er smale (~13%)
+## - Gjennomsnitt: ~18% bredde/lengde ratio
+## - Spant (ribs) ≠ årepar (oar pairs)
+class ShipDesignParams:
+	# Base dimensions
+	var length: float = 10.0
+	var beam: float = 2.5
+	var rib_count: int = 8
+	var strake_count: int = 8
+	var depth: float = 1.5
+	
+	# Keel and stem proportions (0.0 - 1.0)
+	var keel_ratio: float = 0.6          # How much of length is flat keel (vs curved stems)
+	var keel_depth_ratio: float = 0.20   # Keel depth as ratio of beam (reduced from 0.3 for higher freeboard)
+	
+	# Stem curve parameters
+	var stem_curve_outward: float = 0.15  # How much stems bow outward
+	var stem_height_min: float = 2.0      # Min stem height (small ships) - raised from 1.0
+	var stem_height_max: float = 6.0      # Max stem height (large ships) - raised from 5.0
+	# Reference: Skuldelev 2 has 5.2m stem height, crew ~1.7m = stem is ~3x crew height
+	
+	# Rib distribution
+	var rib_spread: float = 0.5           # How far onto stems ribs extend (0=keel only, 1=full stem)
+	
+	# Gunwale / Freeboard
+	var gunwale_height_ratio: float = 1.0  # Gunwale Y as ratio of stem S1 height (raised from 0.85)
+	# Reference: Oseberg fribord 0.78m, Skuldelev 2 midtskips 1.8m
+	
+	func _init(params: Dictionary = {}):
+		if params.has("length"): length = params.length
+		if params.has("beam"): beam = params.beam
+		if params.has("rib_count"): rib_count = params.rib_count
+		if params.has("strake_count"): strake_count = params.get("strake_count", 8)
+		if params.has("depth"): depth = params.depth
+		# Design params can be overridden
+		if params.has("keel_ratio"): keel_ratio = params.keel_ratio
+		if params.has("keel_depth_ratio"): keel_depth_ratio = params.keel_depth_ratio
+		if params.has("stem_curve_outward"): stem_curve_outward = params.stem_curve_outward
+		if params.has("rib_spread"): rib_spread = params.rib_spread
+
+
+## Calculate historically accurate length and beam from rib count (spant)
+## Based on average of Oseberg, Gokstad, and Skuldelev 2
+## Note: spant (ribs) ≠ årepar (oar pairs) - a ship has more ribs than oar positions
+static func calculate_ship_dimensions(rib_count: int) -> Dictionary:
+	# Historical data points:
+	# Oseberg (karv): 21.5m x 5.0m (beam/length = 0.233)
+	# Gokstad (karv): 23.8m x 5.2m (beam/length = 0.218)
+	# Skuldelev 2 (langskip): 29.4m x 3.8m (beam/length = 0.129)
+	#
+	# Generator target: Average Viking ship
+	# - Small boats: wider ratio (~25%) for stability
+	# - Medium/large ships: ~18% (between karv and langskip)
+	
+	var length: float
+	var beam: float
+	
+	if rib_count <= 5:
+		# Småbåter (færing, pram)
+		# 2 spant: ~4m, 5 spant: ~8m
+		length = 2.5 + rib_count * 1.1
+		# Wider ratio for small boats (stability)
+		beam = length * 0.25
+	else:
+		# Medium to large ships
+		# Linear scaling: roughly 1.4m per spant
+		# 6 spant: ~10m, 15 spant: ~23m, 30 spant: ~44m
+		length = 2.0 + rib_count * 1.4
+		# Average beam ratio ~18% (between karv 22% and langskip 13%)
+		beam = length * 0.18
+	
+	# Clamp to reasonable values
+	length = clamp(length, 3.0, 50.0)
+	beam = clamp(beam, 1.0, 5.5)  # Max ~5.5m (Gokstad was 5.2m)
+	
+	return {"length": length, "beam": beam, "rib_count": rib_count}
+
+
+## ============================================
+## SHIP CURVE DATA - Calculated from design params
+## This is the SINGLE SOURCE OF TRUTH for all geometry
+## ============================================
+class ShipCurveData:
+	# Key spine points
+	var stern_keel: Vector3
+	var bow_keel: Vector3
+	var stern_top: Vector3
+	var bow_top: Vector3
+	
+	# Stem Bezier control points
+	var stern_s_p0: Vector3  # = stern_keel
+	var stern_s_p1: Vector3  # Lower control
+	var stern_s_p2: Vector3  # Upper control
+	var stern_s_p3: Vector3  # = stern_top
+	
+	var bow_s_p0: Vector3    # = bow_keel
+	var bow_s_p1: Vector3    # Lower control
+	var bow_s_p2: Vector3    # Upper control
+	var bow_s_p3: Vector3    # = bow_top
+	
+	# Gunwale points
+	var gunwale_y: float
+	var half_beam_max: float
+	var flat_start_x: float
+	var flat_end_x: float
+	var gun_stern: Vector3
+	var gun_bow: Vector3
+	var gun_flat_start: Vector3
+	var gun_flat_end: Vector3
+	var gun_stern_p: Vector3  # Port side
+	var gun_bow_p: Vector3
+	var gun_flat_start_p: Vector3
+	var gun_flat_end_p: Vector3
+	var height_diff: float
+	var height_diff_bow: float
+	
+	# Rib distribution range
+	var rib_start_x: float
+	var rib_end_x: float
+	
+	# Derived values
+	var keel_y: float
+	var keel_length: float
+	var stem_height: float
+
+
+## Calculate all curve data from design parameters
+static func calculate_curve_data(design: ShipDesignParams) -> ShipCurveData:
+	var data = ShipCurveData.new()
+	
+	var length = design.length
+	var beam = design.beam
+	var rib_count = design.rib_count
+	
+	# Basic dimensions
+	data.keel_length = length * design.keel_ratio
+	data.keel_y = -beam * design.keel_depth_ratio
+	
+	# Stem height scales with ship size
+	var min_ribs = 5.0
+	var max_ribs = 25.0
+	var size_t = clamp((float(rib_count) - min_ribs) / (max_ribs - min_ribs), 0.0, 1.0)
+	data.stem_height = lerp(design.stem_height_min, design.stem_height_max, size_t)
+	
+	var stern_height = data.stem_height
+	var bow_height = data.stem_height
+	
+	# Key spine points
+	data.stern_keel = Vector3(-data.keel_length / 2, data.keel_y, 0)
+	data.bow_keel = Vector3(data.keel_length / 2, data.keel_y, 0)
+	data.stern_top = Vector3(-length / 2 * 0.85, data.keel_y + stern_height, 0)
+	data.bow_top = Vector3(length / 2 * 0.85, data.keel_y + bow_height, 0)
+	
+	# Stem Bezier control points - Gokstad-style bowing OUTWARD
+	var curve_out = design.stem_curve_outward
+	
+	data.stern_s_p0 = data.stern_keel
+	# S1/B1: Control points at ~35% of stem height (raised from 25% for higher freeboard)
+	data.stern_s_p1 = Vector3(data.stern_top.x - stern_height * curve_out, data.stern_keel.y + stern_height * 0.35, 0)
+	# S2/B2: Control points near top of stem
+	data.stern_s_p2 = Vector3(data.stern_top.x - stern_height * curve_out * 0.5, data.stern_top.y - stern_height * 0.15, 0)
+	data.stern_s_p3 = data.stern_top
+	
+	data.bow_s_p0 = data.bow_keel
+	data.bow_s_p1 = Vector3(data.bow_top.x + bow_height * curve_out, data.bow_keel.y + bow_height * 0.35, 0)
+	data.bow_s_p2 = Vector3(data.bow_top.x + bow_height * curve_out * 0.5, data.bow_top.y - bow_height * 0.15, 0)
+	data.bow_s_p3 = data.bow_top
+	
+	# Rib distribution range
+	data.rib_start_x = data.stern_keel.x + (data.stern_s_p1.x - data.stern_keel.x) * design.rib_spread
+	data.rib_end_x = data.bow_keel.x + (data.bow_s_p1.x - data.bow_keel.x) * design.rib_spread
+	
+	# Gunwale parameters
+	data.gunwale_y = data.stern_s_p1.y * design.gunwale_height_ratio
+	data.half_beam_max = beam * 0.5
+	data.flat_start_x = data.stern_keel.x * 0.65
+	data.flat_end_x = data.bow_keel.x * 0.65
+	
+	# Gunwale corner points (starboard - negative Z)
+	data.gun_stern = data.stern_s_p2 + Vector3(0, 0, -data.half_beam_max * 0.1)
+	data.gun_flat_start = Vector3(data.flat_start_x, data.gunwale_y, -data.half_beam_max)
+	data.gun_flat_end = Vector3(data.flat_end_x, data.gunwale_y, -data.half_beam_max)
+	data.gun_bow = data.bow_s_p2 + Vector3(0, 0, -data.half_beam_max * 0.1)
+	
+	# Gunwale corner points (port - positive Z)
+	data.gun_stern_p = data.stern_s_p2 + Vector3(0, 0, data.half_beam_max * 0.1)
+	data.gun_flat_start_p = Vector3(data.flat_start_x, data.gunwale_y, data.half_beam_max)
+	data.gun_flat_end_p = Vector3(data.flat_end_x, data.gunwale_y, data.half_beam_max)
+	data.gun_bow_p = data.bow_s_p2 + Vector3(0, 0, data.half_beam_max * 0.1)
+	
+	data.height_diff = data.gun_stern.y - data.gunwale_y
+	data.height_diff_bow = data.gun_bow.y - data.gunwale_y
+	
+	return data
+
+
+## Get spine Y position at a given X coordinate
+static func get_spine_y(x: float, curve_data: ShipCurveData) -> float:
+	if x < curve_data.stern_keel.x:
+		var seg_t = (x - curve_data.stern_s_p1.x) / (curve_data.stern_keel.x - curve_data.stern_s_p1.x)
+		seg_t = clamp(seg_t, 0.0, 1.0)
+		return lerp(curve_data.stern_s_p1.y, curve_data.stern_keel.y, seg_t)
+	elif x > curve_data.bow_keel.x:
+		var seg_t = (x - curve_data.bow_keel.x) / (curve_data.bow_s_p1.x - curve_data.bow_keel.x)
+		seg_t = clamp(seg_t, 0.0, 1.0)
+		return lerp(curve_data.bow_keel.y, curve_data.bow_s_p1.y, seg_t)
+	else:
+		return curve_data.keel_y
+
+
+## Get gunwale position (Y and Z) at a given X coordinate
+static func get_gunwale_at_x(x: float, curve_data: ShipCurveData) -> Dictionary:
+	var rib_top_y: float
+	var rib_top_z: float
+	
+	if x < curve_data.flat_start_x:
+		var seg_t = (x - curve_data.gun_stern.x) / (curve_data.flat_start_x - curve_data.gun_stern.x)
+		seg_t = clamp(seg_t, 0.0, 1.0)
+		var p0 = curve_data.gun_stern
+		var p1 = Vector3(curve_data.gun_stern.x + (curve_data.flat_start_x - curve_data.gun_stern.x) * 0.3, 
+						  curve_data.gunwale_y + curve_data.height_diff * 0.3, 
+						  curve_data.gun_stern.z - curve_data.half_beam_max * 0.2)
+		var p2 = Vector3(curve_data.flat_start_x + (curve_data.gun_stern.x - curve_data.flat_start_x) * 0.5, 
+						  curve_data.gunwale_y, curve_data.gun_flat_start.z)
+		var p3 = curve_data.gun_flat_start
+		var point = bezier_point(p0, p1, p2, p3, seg_t)
+		rib_top_y = point.y
+		rib_top_z = abs(point.z)
+	elif x > curve_data.flat_end_x:
+		var seg_t = (x - curve_data.flat_end_x) / (curve_data.gun_bow.x - curve_data.flat_end_x)
+		seg_t = clamp(seg_t, 0.0, 1.0)
+		var p0 = curve_data.gun_flat_end
+		var p1 = Vector3(curve_data.flat_end_x + (curve_data.gun_bow.x - curve_data.flat_end_x) * 0.5, 
+						  curve_data.gunwale_y, curve_data.gun_flat_end.z)
+		var p2 = Vector3(curve_data.gun_bow.x + (curve_data.flat_end_x - curve_data.gun_bow.x) * 0.3, 
+						  curve_data.gunwale_y + curve_data.height_diff_bow * 0.3, 
+						  curve_data.gun_bow.z - curve_data.half_beam_max * 0.2)
+		var p3 = curve_data.gun_bow
+		var point = bezier_point(p0, p1, p2, p3, seg_t)
+		rib_top_y = point.y
+		rib_top_z = abs(point.z)
+	else:
+		rib_top_y = curve_data.gunwale_y
+		rib_top_z = curve_data.half_beam_max
+	
+	return {"y": rib_top_y, "z": rib_top_z}
+
+
+## Create a wood plank material with real texture
+## Uses hull.jpg texture from assets/textures/ships/
 static func _create_wood_material(base_color: Color, darker: bool = false) -> StandardMaterial3D:
 	var mat = StandardMaterial3D.new()
 	
-	# Create noise texture for wood grain
-	var noise = FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_PERLIN
-	noise.frequency = 0.1 if darker else 0.05
-	noise.fractal_octaves = 3
+	# Load the real wood texture
+	var texture_path = "res://assets/textures/ships/hull.jpg"
+	var wood_texture = load(texture_path) as Texture2D
 	
-	var noise_tex = NoiseTexture2D.new()
-	noise_tex.noise = noise
-	noise_tex.width = 256
-	noise_tex.height = 64  # Elongated for plank look
-	noise_tex.seamless = true
-	
-	# Base wood color with slight variation
-	mat.albedo_color = base_color
-	mat.albedo_texture = noise_tex
+	if wood_texture:
+		mat.albedo_texture = wood_texture
+		# Tint the texture slightly with base_color for variation
+		# Use white to show texture as-is, or tint for darker/lighter variations
+		if darker:
+			mat.albedo_color = base_color.lerp(Color.WHITE, 0.3)  # Darker tint
+		else:
+			mat.albedo_color = Color.WHITE  # Show texture as-is
+	else:
+		# Fallback to solid color if texture not found
+		mat.albedo_color = base_color
+		push_warning("Wood texture not found at: " + texture_path)
 	
 	# Wood properties
 	mat.roughness = 0.75
 	mat.metallic = 0.0
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	
-	# Add normal map for depth
-	var normal_noise = FastNoiseLite.new()
-	normal_noise.noise_type = FastNoiseLite.TYPE_PERLIN
-	normal_noise.frequency = 0.2
-	
-	var normal_tex = NoiseTexture2D.new()
-	normal_tex.noise = normal_noise
-	normal_tex.width = 256
-	normal_tex.height = 64
-	normal_tex.seamless = true
-	normal_tex.as_normal_map = true
-	normal_tex.bump_strength = 2.0
-	
-	mat.normal_texture = normal_tex
-	mat.normal_scale = 0.3
-	
-	# UV scaling for planks
-	mat.uv1_scale = Vector3(4.0, 1.0, 1.0)
+	# UV scaling to tile texture appropriately
+	# The texture has vertical planks - we want them running along the ship length
+	# U is along ship length, V is along strakes (vertical on hull)
+	# Rotate UV 90 degrees so vertical planks become horizontal (along ship)
+	mat.uv1_scale = Vector3(3.0, 1.0, 1.0)  # Repeat 3x along length for plank look
 	
 	return mat
 
@@ -132,254 +383,106 @@ static func create_ship(length: float, beam: float, rib_count: int, show_debug_c
 
 
 ## Create clean design curves for hull shape design
-## SIMPLIFIED: Just the essential curves with labeled control points
+## Uses ShipCurveData for consistent geometry
 static func _create_design_curves(params: Dictionary, strakes_only: bool = false) -> Node3D:
 	var curves = Node3D.new()
 	curves.name = "DesignCurves"
 	
-	var length = params.length
-	var beam = params.beam
-	var rib_count = params.rib_count
+	# Create design params and calculate curve data
+	var design = ShipDesignParams.new(params)
+	var cd = calculate_curve_data(design)  # cd = curve_data
+	
+	var rib_count = design.rib_count
 	
 	# ============================================
-	# SYMMETRIC SHIP SPINE
-	# 
-	#   STERN_TOP                    BOW_TOP (same height)
-	#       *                            *
-	#        \                          /
-	#         \                        /
-	#          \                      /
-	#   STERN_KEEL *--------------* BOW_KEEL
-	#
+	# DRAW SPINE CURVES (RED)
 	# ============================================
+	var keel_p0 = cd.stern_keel
+	var keel_p1 = cd.stern_keel.lerp(cd.bow_keel, 0.33)
+	var keel_p2 = cd.stern_keel.lerp(cd.bow_keel, 0.66)
+	var keel_p3 = cd.bow_keel
 	
-	# Basic dimensions
-	# Gokstad-style: balanced keel and stem proportions
-	var keel_length = length * 0.6  # Keel covers 60% of length, stems 20% each side
-	var keel_y = -beam * 0.3         # Keel depth
-	
-	# Stem height scales with ship size (rib_count)
-	# Smallest ship (5 ribs) = 0.5m, Largest (25 ribs) = 5.0m
-	var min_ribs = 5.0
-	var max_ribs = 25.0
-	var min_stem_height = 1.0
-	var max_stem_height = 5.0
-	var size_t = clamp((float(rib_count) - min_ribs) / (max_ribs - min_ribs), 0.0, 1.0)
-	var stem_height = lerp(min_stem_height, max_stem_height, size_t)
-	
-	# Both stems same height
-	var stern_height = stem_height
-	var bow_height = stem_height
-	
-	# The 4 key points (symmetric height)
-	# Gokstad-style: stern/bow_keel closer to center, tops extend outward
-	var stern_keel = Vector3(-keel_length / 2, keel_y, 0)
-	var bow_keel = Vector3(keel_length / 2, keel_y, 0)
-	# Stem tops extend beyond keel ends (Gokstad has elegant outward curve)
-	var stern_top = Vector3(-length / 2 * 0.85, keel_y + stern_height, 0)
-	var bow_top = Vector3(length / 2 * 0.85, keel_y + bow_height, 0)
-	
-	# ============================================
-	# KEEL: Simple straight line
-	# ============================================
-	var keel_p0 = stern_keel
-	var keel_p1 = stern_keel.lerp(bow_keel, 0.33)
-	var keel_p2 = stern_keel.lerp(bow_keel, 0.66)
-	var keel_p3 = bow_keel
-	
-	# ============================================
-	# STERN STEM: Gokstad-style smooth curve from keel to top
-	# Curve should bow OUTWARD (away from ship center)
-	# S1 controls lower curve, S2 controls upper curve
-	# ============================================
-	var stern_s_p0 = stern_keel
-	# S1: Must be to the LEFT of the direct line (more negative X) to bow outward
-	# At low height, pull outward (more negative X)
-	var stern_s_p1 = Vector3(stern_top.x - stern_height * 0.15, stern_keel.y + stern_height * 0.25, 0)
-	# S2: Near top, slightly outward from top
-	var stern_s_p2 = Vector3(stern_top.x - stern_height * 0.08, stern_top.y - stern_height * 0.15, 0)
-	var stern_s_p3 = stern_top
-	
-	# ============================================
-	# BOW STEM: Gokstad-style smooth curve from keel to top
-	# Curve should bow OUTWARD (away from ship center)
-	# B1 controls lower curve, B2 controls upper curve
-	# ============================================
-	var bow_s_p0 = bow_keel
-	# B1: Must be to the RIGHT of the direct line (more positive X) to bow outward
-	# At low height, pull outward (more positive X)
-	var bow_s_p1 = Vector3(bow_top.x + bow_height * 0.15, bow_keel.y + bow_height * 0.25, 0)
-	# B2: Near top, slightly outward from top
-	var bow_s_p2 = Vector3(bow_top.x + bow_height * 0.08, bow_top.y - bow_height * 0.15, 0)
-	var bow_s_p3 = bow_top
-	
-	# ============================================
-	# DRAW CURVES
-	# ============================================
 	curves.add_child(_draw_curve(keel_p0, keel_p1, keel_p2, keel_p3, Color.RED, 0.05))
-	curves.add_child(_draw_curve(stern_s_p0, stern_s_p1, stern_s_p2, stern_s_p3, Color.RED, 0.05))
-	curves.add_child(_draw_curve(bow_s_p0, bow_s_p1, bow_s_p2, bow_s_p3, Color.RED, 0.05))
+	curves.add_child(_draw_curve(cd.stern_s_p0, cd.stern_s_p1, cd.stern_s_p2, cd.stern_s_p3, Color.RED, 0.05))
+	curves.add_child(_draw_curve(cd.bow_s_p0, cd.bow_s_p1, cd.bow_s_p2, cd.bow_s_p3, Color.RED, 0.05))
 	
 	# ============================================
 	# LABELED CONTROL POINTS with meter measurements
-	# X=0 is ship center (mast), Y is relative to keel bottom
 	# ============================================
-	var keel_bottom_y = keel_y  # Reference point for Y measurements
+	var keel_bottom_y = cd.keel_y
 	
-	curves.add_child(_create_labeled_point_with_meters(stern_keel, "STERN_KEEL", Color.YELLOW, keel_bottom_y))
-	curves.add_child(_create_labeled_point_with_meters(bow_keel, "BOW_KEEL", Color.YELLOW, keel_bottom_y))
-	curves.add_child(_create_labeled_point_with_meters(stern_top, "STERN_TOP", Color.MAGENTA, keel_bottom_y))
-	curves.add_child(_create_labeled_point_with_meters(bow_top, "BOW_TOP", Color.MAGENTA, keel_bottom_y))
+	curves.add_child(_create_labeled_point_with_meters(cd.stern_keel, "STERN_KEEL", Color.YELLOW, keel_bottom_y))
+	curves.add_child(_create_labeled_point_with_meters(cd.bow_keel, "BOW_KEEL", Color.YELLOW, keel_bottom_y))
+	curves.add_child(_create_labeled_point_with_meters(cd.stern_top, "STERN_TOP", Color.MAGENTA, keel_bottom_y))
+	curves.add_child(_create_labeled_point_with_meters(cd.bow_top, "BOW_TOP", Color.MAGENTA, keel_bottom_y))
 	
-	# Control points (smaller, with labels and measurements)
-	curves.add_child(_create_labeled_point_with_meters(stern_s_p1, "S1", Color.ORANGE, keel_bottom_y, 0.06))
-	curves.add_child(_create_labeled_point_with_meters(stern_s_p2, "S2", Color.ORANGE, keel_bottom_y, 0.06))
-	curves.add_child(_create_labeled_point_with_meters(bow_s_p1, "B1", Color.CYAN, keel_bottom_y, 0.06))
-	curves.add_child(_create_labeled_point_with_meters(bow_s_p2, "B2", Color.CYAN, keel_bottom_y, 0.06))
+	curves.add_child(_create_labeled_point_with_meters(cd.stern_s_p1, "S1", Color.ORANGE, keel_bottom_y, 0.06))
+	curves.add_child(_create_labeled_point_with_meters(cd.stern_s_p2, "S2", Color.ORANGE, keel_bottom_y, 0.06))
+	curves.add_child(_create_labeled_point_with_meters(cd.bow_s_p1, "B1", Color.CYAN, keel_bottom_y, 0.06))
+	curves.add_child(_create_labeled_point_with_meters(cd.bow_s_p2, "B2", Color.CYAN, keel_bottom_y, 0.06))
 	
 	# ============================================
-	# GUNWALE (REKKE) - Top edge of hull (WHITE)
-	# Goes from S2, curves down to flat section at S1/B1 height,
-	# flat from -50% to +50%, then curves up to B2
+	# GUNWALE CURVES (WHITE)
 	# ============================================
-	var gunwale_y = stern_s_p1.y * 0.85  # Height at S1/B1 level, reduced 15%
-	var half_beam_max = beam * 0.5  # Max width at midship
+	# Starboard gunwale
+	curves.add_child(_draw_curve(cd.gun_stern,
+		Vector3(cd.gun_stern.x + (cd.flat_start_x - cd.gun_stern.x) * 0.3, cd.gunwale_y + cd.height_diff * 0.3, cd.gun_stern.z - cd.half_beam_max * 0.2),
+		Vector3(cd.flat_start_x + (cd.gun_stern.x - cd.flat_start_x) * 0.5, cd.gunwale_y, cd.gun_flat_start.z),
+		cd.gun_flat_start, Color.WHITE, 0.03))
 	
-	# Key points for gunwale
-	var flat_start_x = stern_keel.x * 0.65  # 15% further out from center
-	var flat_end_x = bow_keel.x * 0.65      # 15% further out from center
+	curves.add_child(_draw_curve(cd.gun_flat_start,
+		cd.gun_flat_start + Vector3((cd.flat_end_x - cd.flat_start_x) * 0.4, 0, 0),
+		cd.gun_flat_end + Vector3((cd.flat_start_x - cd.flat_end_x) * 0.4, 0, 0),
+		cd.gun_flat_end, Color.WHITE, 0.03))
 	
-	# Gunwale points (starboard side, Z = negative)
-	var gun_stern = stern_s_p2 + Vector3(0, 0, -half_beam_max * 0.1)  # Near S2
-	var gun_flat_start = Vector3(flat_start_x, gunwale_y, -half_beam_max)
-	var gun_flat_end = Vector3(flat_end_x, gunwale_y, -half_beam_max)
-	var gun_bow = bow_s_p2 + Vector3(0, 0, -half_beam_max * 0.1)  # Near B2
+	curves.add_child(_draw_curve(cd.gun_flat_end,
+		Vector3(cd.flat_end_x + (cd.gun_bow.x - cd.flat_end_x) * 0.5, cd.gunwale_y, cd.gun_flat_end.z),
+		Vector3(cd.gun_bow.x + (cd.flat_end_x - cd.gun_bow.x) * 0.3, cd.gunwale_y + cd.height_diff_bow * 0.3, cd.gun_bow.z - cd.half_beam_max * 0.2),
+		cd.gun_bow, Color.WHITE, 0.03))
 	
-	# Starboard gunwale: S2 → flat start (curve DOWN with smooth transition at GS)
-	var height_diff = gun_stern.y - gunwale_y
-	curves.add_child(_draw_curve(gun_stern,
-		Vector3(gun_stern.x + (flat_start_x - gun_stern.x) * 0.3, gunwale_y + height_diff * 0.3, gun_stern.z - half_beam_max * 0.2),
-		Vector3(flat_start_x + (gun_stern.x - flat_start_x) * 0.5, gunwale_y, gun_flat_start.z),  # P2 horizontal for smooth transition
-		gun_flat_start, Color.WHITE, 0.03))
+	# Port gunwale
+	curves.add_child(_draw_curve(cd.gun_stern_p,
+		Vector3(cd.gun_stern_p.x + (cd.flat_start_x - cd.gun_stern_p.x) * 0.3, cd.gunwale_y + cd.height_diff * 0.3, cd.gun_stern_p.z + cd.half_beam_max * 0.2),
+		Vector3(cd.flat_start_x + (cd.gun_stern_p.x - cd.flat_start_x) * 0.5, cd.gunwale_y, cd.gun_flat_start_p.z),
+		cd.gun_flat_start_p, Color.WHITE, 0.03))
 	
-	# Starboard gunwale: flat section (with smooth entry/exit)
-	curves.add_child(_draw_curve(gun_flat_start,
-		gun_flat_start + Vector3((flat_end_x - flat_start_x) * 0.4, 0, 0),  # Longer control arm
-		gun_flat_end + Vector3((flat_start_x - flat_end_x) * 0.4, 0, 0),
-		gun_flat_end, Color.WHITE, 0.03))
+	curves.add_child(_draw_curve(cd.gun_flat_start_p,
+		cd.gun_flat_start_p + Vector3((cd.flat_end_x - cd.flat_start_x) * 0.4, 0, 0),
+		cd.gun_flat_end_p + Vector3((cd.flat_start_x - cd.flat_end_x) * 0.4, 0, 0),
+		cd.gun_flat_end_p, Color.WHITE, 0.03))
 	
-	# Starboard gunwale: flat end → B2 (curve UP with smooth transition from GE)
-	var height_diff_bow = gun_bow.y - gunwale_y
-	curves.add_child(_draw_curve(gun_flat_end,
-		Vector3(flat_end_x + (gun_bow.x - flat_end_x) * 0.5, gunwale_y, gun_flat_end.z),  # P1 horizontal for smooth transition
-		Vector3(gun_bow.x + (flat_end_x - gun_bow.x) * 0.3, gunwale_y + height_diff_bow * 0.3, gun_bow.z - half_beam_max * 0.2),
-		gun_bow, Color.WHITE, 0.03))
+	curves.add_child(_draw_curve(cd.gun_flat_end_p,
+		Vector3(cd.flat_end_x + (cd.gun_bow_p.x - cd.flat_end_x) * 0.5, cd.gunwale_y, cd.gun_flat_end_p.z),
+		Vector3(cd.gun_bow_p.x + (cd.flat_end_x - cd.gun_bow_p.x) * 0.3, cd.gunwale_y + cd.height_diff_bow * 0.3, cd.gun_bow_p.z + cd.half_beam_max * 0.2),
+		cd.gun_bow_p, Color.WHITE, 0.03))
 	
-	# Port gunwale (mirror, Z = positive)
-	var gun_stern_p = stern_s_p2 + Vector3(0, 0, half_beam_max * 0.1)
-	var gun_flat_start_p = Vector3(flat_start_x, gunwale_y, half_beam_max)
-	var gun_flat_end_p = Vector3(flat_end_x, gunwale_y, half_beam_max)
-	var gun_bow_p = bow_s_p2 + Vector3(0, 0, half_beam_max * 0.1)
+	# Mark gunwale key points
+	curves.add_child(_create_labeled_point_with_meters(cd.gun_flat_start, "GS", Color.WHITE, keel_bottom_y, 0.05))
+	curves.add_child(_create_labeled_point_with_meters(cd.gun_flat_end, "GE", Color.WHITE, keel_bottom_y, 0.05))
 	
-	# Port: S2 → flat start (curve DOWN with smooth transition)
-	curves.add_child(_draw_curve(gun_stern_p,
-		Vector3(gun_stern_p.x + (flat_start_x - gun_stern_p.x) * 0.3, gunwale_y + height_diff * 0.3, gun_stern_p.z + half_beam_max * 0.2),
-		Vector3(flat_start_x + (gun_stern_p.x - flat_start_x) * 0.5, gunwale_y, gun_flat_start_p.z),
-		gun_flat_start_p, Color.WHITE, 0.03))
-	
-	# Port: flat section (with smooth entry/exit)
-	curves.add_child(_draw_curve(gun_flat_start_p,
-		gun_flat_start_p + Vector3((flat_end_x - flat_start_x) * 0.4, 0, 0),
-		gun_flat_end_p + Vector3((flat_start_x - flat_end_x) * 0.4, 0, 0),
-		gun_flat_end_p, Color.WHITE, 0.03))
-	
-	# Port: flat end → B2 (curve UP with smooth transition)
-	curves.add_child(_draw_curve(gun_flat_end_p,
-		Vector3(flat_end_x + (gun_bow_p.x - flat_end_x) * 0.5, gunwale_y, gun_flat_end_p.z),
-		Vector3(gun_bow_p.x + (flat_end_x - gun_bow_p.x) * 0.3, gunwale_y + height_diff_bow * 0.3, gun_bow_p.z + half_beam_max * 0.2),
-		gun_bow_p, Color.WHITE, 0.03))
-	
-	# Mark gunwale key points with measurements
-	curves.add_child(_create_labeled_point_with_meters(gun_flat_start, "GS", Color.WHITE, keel_bottom_y, 0.05))
-	curves.add_child(_create_labeled_point_with_meters(gun_flat_end, "GE", Color.WHITE, keel_bottom_y, 0.05))
+	# Use curve data for rib range
+	var rib_start_x = cd.rib_start_x
+	var rib_end_x = cd.rib_end_x
 	
 	# ============================================
-	# RIBS (SPANT) - Distributed along the spine from stern_s_p1 to bow_s_p1
-	# Ribs go from the spine (red curve) up to the gunwale (white curve)
-	# We extend slightly onto the stems (where hull planking ends)
+	# RIBS (SPANT) - Using shared curve data
 	# ============================================
-	
-	# Calculate rib distribution range
-	# Ribs should cover from ~halfway up stern stem to ~halfway up bow stem
-	# This means covering more of the red spine line
-	var rib_start_x = stern_keel.x + (stern_s_p1.x - stern_keel.x) * 0.5  # Halfway onto stern stem
-	var rib_end_x = bow_keel.x + (bow_s_p1.x - bow_keel.x) * 0.5  # Halfway onto bow stem
-	
 	for i in range(rib_count):
-		# Distribute ribs evenly across the hull area (from stern stem to bow stem)
 		var t = float(i) / float(max(1, rib_count - 1))
 		var x = lerp(rib_start_x, rib_end_x, t)
 		
-		# Find spine Y at this X position (on the red curve)
-		var spine_y: float
-		if x < stern_keel.x:
-			# On stern stem
-			var seg_t = (x - stern_s_p1.x) / (stern_keel.x - stern_s_p1.x)
-			seg_t = clamp(seg_t, 0.0, 1.0)
-			# Approximate: lerp between stern_s_p1 and stern_keel heights
-			spine_y = lerp(stern_s_p1.y, stern_keel.y, seg_t)
-		elif x > bow_keel.x:
-			# On bow stem  
-			var seg_t = (x - bow_keel.x) / (bow_s_p1.x - bow_keel.x)
-			seg_t = clamp(seg_t, 0.0, 1.0)
-			spine_y = lerp(bow_keel.y, bow_s_p1.y, seg_t)
-		else:
-			# On keel (flat section)
-			spine_y = keel_y
+		# Use helper functions for consistent calculations
+		var spine_y = get_spine_y(x, cd)
+		var gunwale = get_gunwale_at_x(x, cd)
+		var rib_top_y = gunwale.y
+		var rib_top_z = gunwale.z
 		
-		# Find gunwale position at this X
-		# The gunwale has 3 segments: stern curve, flat middle, bow curve
-		var rib_top_y: float
-		var rib_top_z: float
-		
-		if x < flat_start_x:
-			# In stern curve section (S2 → GS)
-			var seg_t = (x - gun_stern.x) / (flat_start_x - gun_stern.x)
-			seg_t = clamp(seg_t, 0.0, 1.0)
-			# Interpolate along the stern→GS bezier curve
-			var p0 = gun_stern
-			var p1 = Vector3(gun_stern.x + (flat_start_x - gun_stern.x) * 0.3, gunwale_y + height_diff * 0.3, gun_stern.z - half_beam_max * 0.2)
-			var p2 = Vector3(flat_start_x + (gun_stern.x - flat_start_x) * 0.5, gunwale_y, gun_flat_start.z)
-			var p3 = gun_flat_start
-			var point = bezier_point(p0, p1, p2, p3, seg_t)
-			rib_top_y = point.y
-			rib_top_z = abs(point.z)
-		elif x > flat_end_x:
-			# In bow curve section (GE → B2)
-			var seg_t = (x - flat_end_x) / (gun_bow.x - flat_end_x)
-			seg_t = clamp(seg_t, 0.0, 1.0)
-			var p0 = gun_flat_end
-			var p1 = Vector3(flat_end_x + (gun_bow.x - flat_end_x) * 0.5, gunwale_y, gun_flat_end.z)
-			var p2 = Vector3(gun_bow.x + (flat_end_x - gun_bow.x) * 0.3, gunwale_y + height_diff_bow * 0.3, gun_bow.z - half_beam_max * 0.2)
-			var p3 = gun_bow
-			var point = bezier_point(p0, p1, p2, p3, seg_t)
-			rib_top_y = point.y
-			rib_top_z = abs(point.z)
-		else:
-			# In flat section (GS → GE)
-			rib_top_y = gunwale_y
-			rib_top_z = half_beam_max
-		
-		# Rib bottom on spine (follows the red curve)
 		var rib_bottom = Vector3(x, spine_y, 0)
-		# Rib top on gunwale (starboard and port)
 		var rib_top_s = Vector3(x, rib_top_y, -rib_top_z)
 		var rib_top_p = Vector3(x, rib_top_y, rib_top_z)
-		
-		# Height from spine to gunwale
 		var rib_height = rib_top_y - spine_y
 		
-		# Starboard rib - bezier curve with no X movement
+		# Starboard rib
 		curves.add_child(_draw_curve(rib_bottom, 
 			rib_bottom + Vector3(0, rib_height * 0.5, -rib_top_z * 0.5),
 			rib_top_s + Vector3(0, -rib_height * 0.3, 0),
@@ -391,95 +494,52 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 			rib_top_p, Color.CYAN, 0.02))
 	
 	# ============================================
-	# STRAKES (BORDGANGER) - Follow the ribs from keel to gunwale
+	# STRAKES (BORDGANGER) - Using shared curve data
 	# ============================================
-	var strake_count = 5  # Number of strakes
+	var strake_count = 5
 	var strake_color = Color.ORANGE
 	
-	# For each strake level (from keel to gunwale)
 	for s in range(1, strake_count + 1):
-		var strake_t = float(s) / float(strake_count + 1)  # 0 = keel, 1 = gunwale
+		var strake_t = float(s) / float(strake_count + 1)
 		
-		# Collect points along this strake for all ribs
-		var strake_points_s: Array[Vector3] = []  # Starboard
-		var strake_points_p: Array[Vector3] = []  # Port
+		var strake_points_s: Array[Vector3] = []
+		var strake_points_p: Array[Vector3] = []
 		
-		# Start point on STERN stem (red curve) - at the strake height
-		var stern_strake_point = bezier_point(stern_s_p0, stern_s_p1, stern_s_p2, stern_s_p3, strake_t)
+		# Start point on STERN stem
+		var stern_strake_point = bezier_point(cd.stern_s_p0, cd.stern_s_p1, cd.stern_s_p2, cd.stern_s_p3, strake_t)
 		strake_points_s.append(stern_strake_point)
 		strake_points_p.append(stern_strake_point)
 		
-		# Use same X distribution as ribs (from rib_start_x to rib_end_x)
+		# Points along ribs
 		for i in range(rib_count):
 			var t = float(i) / float(max(1, rib_count - 1))
 			var x = lerp(rib_start_x, rib_end_x, t)
 			
-			# Find gunwale position at this X (same logic as ribs)
-			var rib_top_y: float
-			var rib_top_z: float
+			var spine_y = get_spine_y(x, cd)
+			var gunwale = get_gunwale_at_x(x, cd)
+			var rib_top_y = gunwale.y
+			var rib_top_z = gunwale.z
 			
-			if x < flat_start_x:
-				var seg_t = (x - gun_stern.x) / (flat_start_x - gun_stern.x)
-				seg_t = clamp(seg_t, 0.0, 1.0)
-				var p0 = gun_stern
-				var p1 = Vector3(gun_stern.x + (flat_start_x - gun_stern.x) * 0.3, gunwale_y + height_diff * 0.3, gun_stern.z - half_beam_max * 0.2)
-				var p2 = Vector3(flat_start_x + (gun_stern.x - flat_start_x) * 0.5, gunwale_y, gun_flat_start.z)
-				var p3 = gun_flat_start
-				var point = bezier_point(p0, p1, p2, p3, seg_t)
-				rib_top_y = point.y
-				rib_top_z = abs(point.z)
-			elif x > flat_end_x:
-				var seg_t = (x - flat_end_x) / (gun_bow.x - flat_end_x)
-				seg_t = clamp(seg_t, 0.0, 1.0)
-				var p0 = gun_flat_end
-				var p1 = Vector3(flat_end_x + (gun_bow.x - flat_end_x) * 0.5, gunwale_y, gun_flat_end.z)
-				var p2 = Vector3(gun_bow.x + (flat_end_x - gun_bow.x) * 0.3, gunwale_y + height_diff_bow * 0.3, gun_bow.z - half_beam_max * 0.2)
-				var p3 = gun_bow
-				var point = bezier_point(p0, p1, p2, p3, seg_t)
-				rib_top_y = point.y
-				rib_top_z = abs(point.z)
-			else:
-				rib_top_y = gunwale_y
-				rib_top_z = half_beam_max
-			
-			# Find spine Y at this X position (same logic as ribs)
-			var strake_spine_y: float
-			if x < stern_keel.x:
-				var seg_t = (x - stern_s_p1.x) / (stern_keel.x - stern_s_p1.x)
-				seg_t = clamp(seg_t, 0.0, 1.0)
-				strake_spine_y = lerp(stern_s_p1.y, stern_keel.y, seg_t)
-			elif x > bow_keel.x:
-				var seg_t = (x - bow_keel.x) / (bow_s_p1.x - bow_keel.x)
-				seg_t = clamp(seg_t, 0.0, 1.0)
-				strake_spine_y = lerp(bow_keel.y, bow_s_p1.y, seg_t)
-			else:
-				strake_spine_y = keel_y
-			
-			# Interpolate along the rib from spine to gunwale
-			var rib_bottom = Vector3(x, strake_spine_y, 0)
+			var rib_bottom = Vector3(x, spine_y, 0)
 			var rib_top_s = Vector3(x, rib_top_y, -rib_top_z)
 			var rib_top_p = Vector3(x, rib_top_y, rib_top_z)
+			var rib_height = rib_top_y - spine_y
 			
-			# Height from spine to gunwale
-			var rib_height = rib_top_y - strake_spine_y
-			
-			# Point on rib at strake_t (using bezier for curved rib shape)
+			# Point on rib at strake_t
 			var rib_p1_s = rib_bottom + Vector3(0, rib_height * 0.5, -rib_top_z * 0.5)
 			var rib_p2_s = rib_top_s + Vector3(0, -rib_height * 0.3, 0)
-			var strake_point_s = bezier_point(rib_bottom, rib_p1_s, rib_p2_s, rib_top_s, strake_t)
-			strake_points_s.append(strake_point_s)
+			strake_points_s.append(bezier_point(rib_bottom, rib_p1_s, rib_p2_s, rib_top_s, strake_t))
 			
 			var rib_p1_p = rib_bottom + Vector3(0, rib_height * 0.5, rib_top_z * 0.5)
 			var rib_p2_p = rib_top_p + Vector3(0, -rib_height * 0.3, 0)
-			var strake_point_p = bezier_point(rib_bottom, rib_p1_p, rib_p2_p, rib_top_p, strake_t)
-			strake_points_p.append(strake_point_p)
+			strake_points_p.append(bezier_point(rib_bottom, rib_p1_p, rib_p2_p, rib_top_p, strake_t))
 		
-		# End point on BOW stem (red curve)
-		var bow_strake_point = bezier_point(bow_s_p0, bow_s_p1, bow_s_p2, bow_s_p3, strake_t)
+		# End point on BOW stem
+		var bow_strake_point = bezier_point(cd.bow_s_p0, cd.bow_s_p1, cd.bow_s_p2, cd.bow_s_p3, strake_t)
 		strake_points_s.append(bow_strake_point)
 		strake_points_p.append(bow_strake_point)
 		
-		# Draw strake as connected bezier segments
+		# Draw strake curves
 		for i in range(strake_points_s.size() - 1):
 			var p0_s = strake_points_s[i]
 			var p3_s = strake_points_s[i + 1]
@@ -494,8 +554,8 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	# ============================================
 	# XYZ AXIS INDICATOR
 	# ============================================
-	var axis_length = beam * 0.5
-	var axis_origin = Vector3(0, keel_y - beam * 0.3, 0)
+	var axis_length = design.beam * 0.5
+	var axis_origin = Vector3(0, cd.keel_y - design.beam * 0.3, 0)
 	# X axis (RED) - length direction
 	curves.add_child(_draw_curve(axis_origin, axis_origin + Vector3(axis_length * 0.33, 0, 0),
 		axis_origin + Vector3(axis_length * 0.66, 0, 0), axis_origin + Vector3(axis_length, 0, 0), Color.RED, 0.02))
@@ -513,69 +573,22 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 
 
 ## Create 3D hull mesh from Bezier curves
+## Uses ShipCurveData for consistent geometry with design curves
 static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	var hull = Node3D.new()
 	hull.name = "BezierHull"
 	
-	var length = params.length
-	var beam = params.beam
-	var rib_count = params.rib_count
+	# Create design params and calculate curve data (SINGLE SOURCE OF TRUTH)
+	var design = ShipDesignParams.new(params)
+	var cd = calculate_curve_data(design)
 	
-	# ============================================
-	# MUST MATCH _create_design_curves EXACTLY
-	# ============================================
-	var keel_length = length * 0.6  # Gokstad-style: 60% keel
-	var keel_y = -beam * 0.3
-	
-	var min_ribs = 5.0
-	var max_ribs = 25.0
-	var min_stem_height = 1.0
-	var max_stem_height = 5.0
-	var size_t = clamp((float(rib_count) - min_ribs) / (max_ribs - min_ribs), 0.0, 1.0)
-	var stem_height = lerp(min_stem_height, max_stem_height, size_t)
-	
-	var stern_height = stem_height
-	var bow_height = stem_height
-	
-	var stern_keel = Vector3(-keel_length / 2, keel_y, 0)
-	var bow_keel = Vector3(keel_length / 2, keel_y, 0)
-	# Stem tops extend beyond keel ends (Gokstad has elegant outward curve)
-	var stern_top = Vector3(-length / 2 * 0.85, keel_y + stern_height, 0)
-	var bow_top = Vector3(length / 2 * 0.85, keel_y + bow_height, 0)
-	
-	# Stem curves - Gokstad-style bowing OUTWARD
-	var stern_s_p0 = stern_keel
-	var stern_s_p1 = Vector3(stern_top.x - stern_height * 0.15, stern_keel.y + stern_height * 0.25, 0)
-	var stern_s_p2 = Vector3(stern_top.x - stern_height * 0.08, stern_top.y - stern_height * 0.15, 0)
-	var stern_s_p3 = stern_top
-	
-	var bow_s_p0 = bow_keel
-	var bow_s_p1 = Vector3(bow_top.x + bow_height * 0.15, bow_keel.y + bow_height * 0.25, 0)
-	var bow_s_p2 = Vector3(bow_top.x + bow_height * 0.08, bow_top.y - bow_height * 0.15, 0)
-	var bow_s_p3 = bow_top
-	
-	# Calculate rib distribution range (same as design curves)
-	var rib_start_x = stern_keel.x + (stern_s_p1.x - stern_keel.x) * 0.5
-	var rib_end_x = bow_keel.x + (bow_s_p1.x - bow_keel.x) * 0.5
-	
-	# Gunwale parameters
-	var gunwale_y = stern_s_p1.y * 0.85
-	var half_beam_max = beam * 0.5
-	var flat_start_x = stern_keel.x * 0.65
-	var flat_end_x = bow_keel.x * 0.65
-	
-	var gun_stern = stern_s_p2 + Vector3(0, 0, -half_beam_max * 0.1)
-	var gun_flat_start = Vector3(flat_start_x, gunwale_y, -half_beam_max)
-	var gun_flat_end = Vector3(flat_end_x, gunwale_y, -half_beam_max)
-	var gun_bow = bow_s_p2 + Vector3(0, 0, -half_beam_max * 0.1)
-	var height_diff = gun_stern.y - gunwale_y
-	var height_diff_bow = gun_bow.y - gunwale_y
+	var rib_count = design.rib_count
+	var beam = design.beam
 	
 	# Number of strakes for mesh
-	var strake_count = 8
-	var segments_per_section = rib_count + 2  # ribs plus stem endpoints
+	var strake_count = design.strake_count
 	
-	# Build grid of points: rows = strakes (0=keel, strake_count=gunwale), cols = position along ship
+	# Build grid of points using curve data
 	var grid_s: Array = []  # Starboard
 	var grid_p: Array = []  # Port
 	
@@ -585,73 +598,35 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 		var row_p: Array[Vector3] = []
 		
 		# Stern stem point
-		var stern_point = bezier_point(stern_s_p0, stern_s_p1, stern_s_p2, stern_s_p3, strake_t)
+		var stern_point = bezier_point(cd.stern_s_p0, cd.stern_s_p1, cd.stern_s_p2, cd.stern_s_p3, strake_t)
 		row_s.append(stern_point)
 		row_p.append(stern_point)
 		
-		# Points along ribs - use same X distribution as design curves
+		# Points along ribs - use helper functions
 		for i in range(rib_count):
 			var t = float(i) / float(max(1, rib_count - 1))
-			var x = lerp(rib_start_x, rib_end_x, t)
+			var x = lerp(cd.rib_start_x, cd.rib_end_x, t)
 			
-			# Find spine Y at this X position
-			var spine_y: float
-			if x < stern_keel.x:
-				var seg_t = (x - stern_s_p1.x) / (stern_keel.x - stern_s_p1.x)
-				seg_t = clamp(seg_t, 0.0, 1.0)
-				spine_y = lerp(stern_s_p1.y, stern_keel.y, seg_t)
-			elif x > bow_keel.x:
-				var seg_t = (x - bow_keel.x) / (bow_s_p1.x - bow_keel.x)
-				seg_t = clamp(seg_t, 0.0, 1.0)
-				spine_y = lerp(bow_keel.y, bow_s_p1.y, seg_t)
-			else:
-				spine_y = keel_y
+			var spine_y = get_spine_y(x, cd)
+			var gunwale = get_gunwale_at_x(x, cd)
+			var rib_top_y = gunwale.y
+			var rib_top_z = gunwale.z
 			
-			var rib_top_y: float
-			var rib_top_z: float
-			
-			if x < flat_start_x:
-				var seg_t = clamp((x - gun_stern.x) / (flat_start_x - gun_stern.x), 0.0, 1.0)
-				var p0 = gun_stern
-				var p1 = Vector3(gun_stern.x + (flat_start_x - gun_stern.x) * 0.3, gunwale_y + height_diff * 0.3, gun_stern.z - half_beam_max * 0.2)
-				var p2 = Vector3(flat_start_x + (gun_stern.x - flat_start_x) * 0.5, gunwale_y, gun_flat_start.z)
-				var p3 = gun_flat_start
-				var point = bezier_point(p0, p1, p2, p3, seg_t)
-				rib_top_y = point.y
-				rib_top_z = abs(point.z)
-			elif x > flat_end_x:
-				var seg_t = clamp((x - flat_end_x) / (gun_bow.x - flat_end_x), 0.0, 1.0)
-				var p0 = gun_flat_end
-				var p1 = Vector3(flat_end_x + (gun_bow.x - flat_end_x) * 0.5, gunwale_y, gun_flat_end.z)
-				var p2 = Vector3(gun_bow.x + (flat_end_x - gun_bow.x) * 0.3, gunwale_y + height_diff_bow * 0.3, gun_bow.z - half_beam_max * 0.2)
-				var p3 = gun_bow
-				var point = bezier_point(p0, p1, p2, p3, seg_t)
-				rib_top_y = point.y
-				rib_top_z = abs(point.z)
-			else:
-				rib_top_y = gunwale_y
-				rib_top_z = half_beam_max
-			
-			# Rib bottom on spine (follows the red curve)
 			var rib_bottom = Vector3(x, spine_y, 0)
 			var rib_top_s = Vector3(x, rib_top_y, -rib_top_z)
 			var rib_top_p = Vector3(x, rib_top_y, rib_top_z)
-			
-			# Height from spine to gunwale
 			var rib_height = rib_top_y - spine_y
 			
 			var rib_p1_s = rib_bottom + Vector3(0, rib_height * 0.5, -rib_top_z * 0.5)
 			var rib_p2_s = rib_top_s + Vector3(0, -rib_height * 0.3, 0)
-			var strake_point_s = bezier_point(rib_bottom, rib_p1_s, rib_p2_s, rib_top_s, strake_t)
-			row_s.append(strake_point_s)
+			row_s.append(bezier_point(rib_bottom, rib_p1_s, rib_p2_s, rib_top_s, strake_t))
 			
 			var rib_p1_p = rib_bottom + Vector3(0, rib_height * 0.5, rib_top_z * 0.5)
 			var rib_p2_p = rib_top_p + Vector3(0, -rib_height * 0.3, 0)
-			var strake_point_p = bezier_point(rib_bottom, rib_p1_p, rib_p2_p, rib_top_p, strake_t)
-			row_p.append(strake_point_p)
+			row_p.append(bezier_point(rib_bottom, rib_p1_p, rib_p2_p, rib_top_p, strake_t))
 		
 		# Bow stem point
-		var bow_point = bezier_point(bow_s_p0, bow_s_p1, bow_s_p2, bow_s_p3, strake_t)
+		var bow_point = bezier_point(cd.bow_s_p0, cd.bow_s_p1, cd.bow_s_p2, cd.bow_s_p3, strake_t)
 		row_s.append(bow_point)
 		row_p.append(bow_point)
 		
@@ -661,21 +636,31 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	# Generate mesh from grid
 	var vertices = PackedVector3Array()
 	var normals = PackedVector3Array()
+	var uvs = PackedVector2Array()
 	var indices = PackedInt32Array()
 	
 	var cols = grid_s[0].size()
 	var rows = grid_s.size()
 	
-	# Add vertices for starboard side
+	# Add vertices for starboard side with UV coordinates
+	# UV mapping: U along ship length (col), V along strakes (row)
 	for row in range(rows):
 		for col in range(cols):
 			vertices.append(grid_s[row][col])
+			# UV: col maps to U (0 to 1 along length), row maps to V (0 to 1 along height)
+			var u = float(col) / float(max(1, cols - 1))
+			var v = float(row) / float(max(1, rows - 1))
+			uvs.append(Vector2(u, v))
 	
-	# Add vertices for port side
+	# Add vertices for port side with UV coordinates
 	var port_offset = rows * cols
 	for row in range(rows):
 		for col in range(cols):
 			vertices.append(grid_p[row][col])
+			# Same UV mapping for port side
+			var u = float(col) / float(max(1, cols - 1))
+			var v = float(row) / float(max(1, rows - 1))
+			uvs.append(Vector2(u, v))
 	
 	# Generate triangles for starboard (reverse winding for inside view)
 	for row in range(rows - 1):
@@ -707,6 +692,32 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 			indices.append(v3)
 			indices.append(v2)
 	
+	# ============================================
+	# DECK - Integrated into hull mesh
+	# Connects 2 strakes below gunwale (gives freeboard above deck)
+	# ============================================
+	# Use row 2 below top for deck (rows-1 is gunwale, rows-3 is 2 strakes down)
+	var deck_row = max(0, rows - 3)  # 2 strakes below gunwale
+	
+	# Create deck triangles between starboard and port deck-level vertices
+	for col in range(cols - 1):
+		# Starboard deck vertices
+		var s0 = deck_row * cols + col
+		var s1 = deck_row * cols + col + 1
+		# Port deck vertices
+		var p0 = port_offset + deck_row * cols + col
+		var p1 = port_offset + deck_row * cols + col + 1
+		
+		# Two triangles to form deck quad between s and p
+		# Triangle 1: s0, p0, s1
+		indices.append(s0)
+		indices.append(p0)
+		indices.append(s1)
+		# Triangle 2: s1, p0, p1
+		indices.append(s1)
+		indices.append(p0)
+		indices.append(p1)
+	
 	# Calculate normals
 	normals.resize(vertices.size())
 	for i in range(0, indices.size(), 3):
@@ -723,12 +734,13 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	for i in range(normals.size()):
 		normals[i] = normals[i].normalized()
 	
-	# Create mesh
+	# Create mesh with UV coordinates for texturing
 	var mesh = ArrayMesh.new()
 	var arrays = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = indices
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	
@@ -752,117 +764,19 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	var keel_mat = _create_wood_material(Color(0.32, 0.2, 0.1), true)  # Dark oak
 	
 	# Create full spine mesh (stern stem → keel → bow stem) as one continuous curve
+	# Use curve data from cd (ShipCurveData)
 	var spine_mesh = _create_full_spine_mesh(
-		stern_top, stern_keel,
-		bow_keel, bow_top,
-		stern_s_p1, stern_s_p2,
-		bow_s_p1, bow_s_p2,
+		cd.stern_top, cd.stern_keel,
+		cd.bow_keel, cd.bow_top,
+		cd.stern_s_p1, cd.stern_s_p2,
+		cd.bow_s_p1, cd.bow_s_p2,
 		keel_thickness, keel_height
 	)
 	spine_mesh.material_override = keel_mat
 	hull.add_child(spine_mesh)
 	
-	# ============================================
-	# DECK MESH - Flat surface inside the ship
-	# Anchored at 2nd strake height at midship (X=0)
-	# Follows the bordgang curve for width, flat in Y
-	# ============================================
-	
-	# Calculate deck height from 2nd strake at midship (X=0)
-	# strake_count is the number of strakes, 2nd strake is index 1
-	# At midship, hull is at full beam
-	var strake_index_for_deck = min(1, strake_count - 1)  # 2nd strake (0-indexed)
-	var strake_height_ratio = float(strake_index_for_deck + 1) / float(strake_count)
-	# Deck Y is at the 2nd strake level, relative to keel
-	var deck_y = keel_y + (gunwale_y - keel_y) * strake_height_ratio
-	
-	# Collect deck edge points (follow hull shape for Z, flat for Y)
-	var deck_points_s: Array[Vector3] = []  # Starboard edge
-	var deck_points_p: Array[Vector3] = []  # Port edge
-	
-	# Stern point (where deck meets stern)
-	var stern_deck = Vector3(stern_keel.x, deck_y, 0)
-	deck_points_s.append(stern_deck)
-	deck_points_p.append(stern_deck)
-	
-	# Points along the ship - width follows 2nd strake
-	for i in range(rib_count):
-		var t = float(i) / float(max(1, rib_count - 1))
-		var x = lerp(stern_keel.x, bow_keel.x, t)
-		
-		# Calculate width at this X position using the rib curve logic
-		# At midship (t=0.5), width should be full beam * strake ratio
-		# At stems, width tapers to 0
-		var rib_t: float
-		if x < flat_start_x:
-			rib_t = clamp((x - stern_keel.x) / (flat_start_x - stern_keel.x), 0.0, 1.0) * 0.5
-		elif x > flat_end_x:
-			rib_t = 0.5 + clamp((x - flat_end_x) / (bow_keel.x - flat_end_x), 0.0, 1.0) * 0.5
-		else:
-			rib_t = 0.5  # Midship - full width
-		
-		# Width factor (0 at stems, 1 at midship)
-		var width_factor = sin(rib_t * PI)
-		var deck_z = half_beam_max * width_factor * strake_height_ratio * 0.9  # Slightly inward
-		
-		deck_points_s.append(Vector3(x, deck_y, -deck_z))
-		deck_points_p.append(Vector3(x, deck_y, deck_z))
-	
-	# Bow point (where deck meets bow)
-	var bow_deck = Vector3(bow_keel.x, deck_y, 0)
-	deck_points_s.append(bow_deck)
-	deck_points_p.append(bow_deck)
-	
-	# Create deck mesh
-	var deck_vertices = PackedVector3Array()
-	var deck_normals = PackedVector3Array()
-	var deck_indices = PackedInt32Array()
-	
-	# Add all points - starboard then port
-	for p in deck_points_s:
-		deck_vertices.append(p)
-	for p in deck_points_p:
-		deck_vertices.append(p)
-	
-	var num_points = deck_points_s.size()
-	
-	# Create triangles between starboard and port edges
-	for i in range(num_points - 1):
-		var s0 = i
-		var s1 = i + 1
-		var p0 = num_points + i
-		var p1 = num_points + i + 1
-		
-		# Two triangles per quad
-		deck_indices.append(s0)
-		deck_indices.append(p0)
-		deck_indices.append(s1)
-		
-		deck_indices.append(s1)
-		deck_indices.append(p0)
-		deck_indices.append(p1)
-	
-	# All normals point up
-	for i in range(deck_vertices.size()):
-		deck_normals.append(Vector3(0, 1, 0))
-	
-	var deck_mesh = ArrayMesh.new()
-	var deck_arrays = []
-	deck_arrays.resize(Mesh.ARRAY_MAX)
-	deck_arrays[Mesh.ARRAY_VERTEX] = deck_vertices
-	deck_arrays[Mesh.ARRAY_NORMAL] = deck_normals
-	deck_arrays[Mesh.ARRAY_INDEX] = deck_indices
-	deck_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, deck_arrays)
-	
-	var deck_instance = MeshInstance3D.new()
-	deck_instance.mesh = deck_mesh
-	deck_instance.name = "DeckMesh"
-	
-	# Deck material - lighter wood planks with texture
-	var deck_mat = _create_wood_material(Color(0.65, 0.5, 0.32))  # Light pine
-	deck_instance.material_override = deck_mat
-	
-	hull.add_child(deck_instance)
+	# NOTE: Deck is now integrated into the hull mesh above
+	# It connects the top row (gunwale) of starboard and port sides
 	
 	return hull
 
@@ -1834,104 +1748,143 @@ static func _create_single_rib(x: float, half_width: float, depth: float, thickn
 
 
 ## Create oars
+## Uses ShipCurveData for consistent positioning
+## Oars rest on gunwale (top strake) and angle down into water
 static func _create_oars(params: Dictionary) -> Node3D:
 	var oars = Node3D.new()
 	oars.name = "Oars"
 	
-	var half_l = params.length * 0.5
-	var half_b = params.beam * 0.5
-	var depth = params.depth
+	# Create design params and calculate curve data (SINGLE SOURCE OF TRUTH)
+	var design = ShipDesignParams.new(params)
+	var cd = calculate_curve_data(design)
+	
+	var half_b = cd.half_beam_max
 	# Rowers = crew - 2 (captain + helmsman don't row)
-	# Each oar position has 2 rowers (one starboard, one port)
-	var rowers = max(2, params.rib_count - 2)
-	var oar_pairs = max(1, rowers / 2)  # Half on each side
-	var oar_length = params.beam * 1.5
+	var rowers = max(2, design.rib_count - 2)
+	var oar_pairs = max(1, rowers / 2)  # Pairs along the ship
+	
+	# Oar dimensions - length is about 1.5x beam for proper reach
+	var oar_length = design.beam * 1.5
+	var oar_inboard = oar_length * 0.3  # Part inside the ship (handle)
+	var oar_outboard = oar_length * 0.7  # Part outside (blade end)
 	
 	var oar_mat = _wood_material(Color(0.55, 0.45, 0.30))
 	
-	# Place oars evenly from center (mast), within GS/GE bounds
-	# GS/GE are at ~65% of keel half-length from center
-	var keel_length = params.length * 0.7
-	var gs_ge_limit = keel_length * 0.5 * 0.65  # Same as flat_start_x/flat_end_x
+	# Use flat section (GS to GE) for oar placement - more compressed
+	var oar_start_x = cd.flat_start_x * 0.9  # Slightly inside flat section
+	var oar_end_x = cd.flat_end_x * 0.9
 	
 	for i in range(oar_pairs):
-		# Distribute evenly from center outward (symmetric around mast)
-		var t = float(i + 1) / float(oar_pairs + 1)  # Evenly spaced, avoiding edges
-		var x = lerp(-gs_ge_limit, gs_ge_limit, t)
-		var gunwale_y = depth * 0.5
+		# Distribute evenly along the ship, more compressed
+		var t = float(i + 0.5) / float(oar_pairs)
+		var x = lerp(oar_start_x, oar_end_x, t)
 		
-		# Starboard oar
-		var s_oar = _create_single_oar(oar_length, oar_mat)
+		# Oar pivot point is at gunwale level, at the hull edge
+		var gunwale_y = cd.gunwale_y
+		
+		# Starboard oar (negative Z side)
+		# Oar extends outward (-Z) and tips down into water
+		var s_oar = _create_single_oar(oar_length, oar_inboard, oar_mat, true)
 		s_oar.position = Vector3(x, gunwale_y, -half_b)
-		s_oar.rotation.y = deg_to_rad(180)
-		s_oar.rotation.x = deg_to_rad(20)
 		oars.add_child(s_oar)
 		
-		# Port oar
-		var p_oar = _create_single_oar(oar_length, oar_mat)
+		# Port oar (positive Z side)
+		var p_oar = _create_single_oar(oar_length, oar_inboard, oar_mat, false)
 		p_oar.position = Vector3(x, gunwale_y, half_b)
-		p_oar.rotation.x = deg_to_rad(20)
 		oars.add_child(p_oar)
 	
 	return oars
 
 
-static func _create_single_oar(length: float, mat: StandardMaterial3D) -> MeshInstance3D:
-	var oar = MeshInstance3D.new()
-	oar.name = "Oar"
+## Create a single oar mesh
+## Oar is built along Z-axis (outward from ship) with proper tilt
+## is_starboard: true for -Z side, false for +Z side
+static func _create_single_oar(total_length: float, inboard: float, mat: StandardMaterial3D, is_starboard: bool) -> Node3D:
+	var oar_root = Node3D.new()
+	oar_root.name = "Oar"
 	
-	var cylinder = CylinderMesh.new()
-	cylinder.height = length
-	cylinder.top_radius = 0.02
-	cylinder.bottom_radius = 0.03
-	cylinder.radial_segments = 6
-	oar.mesh = cylinder
-	oar.rotation.x = deg_to_rad(90)
-	oar.position.z = length * 0.4
-	oar.material_override = mat
+	var outboard = total_length - inboard
+	var z_dir = -1.0 if is_starboard else 1.0
+	var tilt_angle = deg_to_rad(25)  # Angle down into water
 	
-	return oar
+	# Shaft (main part of oar) - built as a box for simplicity
+	var shaft = MeshInstance3D.new()
+	var shaft_mesh = CylinderMesh.new()
+	shaft_mesh.height = total_length
+	shaft_mesh.top_radius = 0.025  # Blade end
+	shaft_mesh.bottom_radius = 0.035  # Handle end
+	shaft_mesh.radial_segments = 6
+	shaft.mesh = shaft_mesh
+	shaft.material_override = mat
+	
+	# Rotate shaft to lie along Z-axis (horizontal, pointing outward)
+	shaft.rotation.x = deg_to_rad(90)
+	
+	# Position: inboard part inside ship, outboard part outside
+	# Center of shaft is at (total_length/2 - inboard) from pivot
+	var shaft_center_offset = (total_length / 2.0 - inboard)
+	shaft.position.z = z_dir * shaft_center_offset
+	
+	oar_root.add_child(shaft)
+	
+	# Blade (flat paddle end)
+	var blade = MeshInstance3D.new()
+	var blade_mesh = BoxMesh.new()
+	blade_mesh.size = Vector3(0.12, 0.02, 0.5)  # Wide in X, thin in Y, long in Z
+	blade.mesh = blade_mesh
+	blade.material_override = mat
+	# Blade at the tip (outboard end)
+	blade.position.z = z_dir * (outboard - 0.25)
+	
+	oar_root.add_child(blade)
+	
+	# Tilt the whole oar down (outer end goes into water)
+	oar_root.rotation.x = tilt_angle * z_dir
+	
+	return oar_root
 
 
-## Create shields
+## Create shields - uses ShipCurveData for consistent positioning
 static func _create_shields(params: Dictionary) -> Node3D:
 	var shields = Node3D.new()
 	shields.name = "Shields"
 	
-	var half_l = params.length * 0.5
-	var half_b = params.beam * 0.5
-	var depth = params.depth
+	# Use ShipCurveData for consistent geometry
+	var design = ShipDesignParams.new(params)
+	var cd = calculate_curve_data(design)
+	
+	var half_b = cd.half_beam_max
 	# Shield count matches oar positions (one shield per rower)
-	var rowers = max(2, params.rib_count - 2)
+	var rowers = max(2, design.rib_count - 2)
 	var count = max(1, rowers / 2)  # Shield positions (half on each side)
-	var radius = 0.2 + params.rib_count * 0.008
+	var radius = 0.2 + design.rib_count * 0.008
 	
 	var colors = [Color(0.7, 0.15, 0.1), Color(0.8, 0.75, 0.2)]
-	var color1 = colors[params.rib_count % 2]
-	var color2 = colors[(params.rib_count + 1) % 2]
+	var color1 = colors[design.rib_count % 2]
+	var color2 = colors[(design.rib_count + 1) % 2]
 	
-	# Place shields evenly from center (mast), within GS/GE bounds
-	var keel_length = params.length * 0.7
-	var gs_ge_limit = keel_length * 0.5 * 0.65
+	# Use curve data for flat section bounds (GS/GE)
+	var gs_ge_limit_start = cd.flat_start_x
+	var gs_ge_limit_end = cd.flat_end_x
 	
 	for i in range(count):
 		# Distribute evenly from center outward (symmetric around mast)
 		var t = float(i + 1) / float(count + 1)
-		var x = lerp(-gs_ge_limit, gs_ge_limit, t)
-		var y = depth * 0.55
+		var x = lerp(gs_ge_limit_start, gs_ge_limit_end, t)
+		var y = cd.gunwale_y * 1.1  # Slightly above gunwale
 		
 		var color = color1 if (i % 2 == 0) else color2
 		
 		# Starboard
 		var s_shield = _create_shield_mesh(radius, color)
 		s_shield.position = Vector3(x, y, -half_b - 0.05)
-		s_shield.rotation.y = deg_to_rad(90)
+		# No additional rotation needed - shield mesh already faces outward
 		shields.add_child(s_shield)
 		
 		# Port
 		var p_shield = _create_shield_mesh(radius, color)
 		p_shield.position = Vector3(x, y, half_b + 0.05)
-		p_shield.rotation.y = deg_to_rad(-90)
+		# No additional rotation needed
 		shields.add_child(p_shield)
 	
 	return shields
@@ -1945,7 +1898,9 @@ static func _create_shield_mesh(radius: float, color: Color) -> MeshInstance3D:
 	disc.bottom_radius = radius
 	disc.radial_segments = 12
 	shield.mesh = disc
-	shield.rotation.x = deg_to_rad(90)
+	# Rotate to face outward (flat side facing out from ship)
+	# Cylinder is vertical by default, rotate 90° around Z to lay flat facing outward
+	shield.rotation.z = deg_to_rad(90)
 	
 	var mat = StandardMaterial3D.new()
 	mat.albedo_color = color
@@ -1955,14 +1910,22 @@ static func _create_shield_mesh(radius: float, color: Color) -> MeshInstance3D:
 	return shield
 
 
-## Create mast
+## Create mast - uses ShipCurveData for consistent positioning
 static func _create_mast(params: Dictionary) -> Node3D:
 	var mast_root = Node3D.new()
 	mast_root.name = "Mast"
 	
-	var depth = params.depth
-	var mast_height = params.length * 0.4
-	var mast_radius = 0.05 + params.rib_count * 0.002
+	# Use ShipCurveData for consistent geometry
+	var design = ShipDesignParams.new(params)
+	var cd = calculate_curve_data(design)
+	
+	var mast_height = design.length * 0.4
+	var mast_radius = 0.05 + design.rib_count * 0.002
+	
+	# Calculate deck height for mast base
+	# Deck is 2 strakes below gunwale, roughly 60-65% from keel to gunwale
+	var deck_height_ratio = 0.60
+	var deck_y = cd.keel_y + (cd.gunwale_y - cd.keel_y) * deck_height_ratio
 	
 	var pole = MeshInstance3D.new()
 	var cylinder = CylinderMesh.new()
@@ -1970,18 +1933,19 @@ static func _create_mast(params: Dictionary) -> Node3D:
 	cylinder.top_radius = mast_radius * 0.6
 	cylinder.bottom_radius = mast_radius
 	pole.mesh = cylinder
-	pole.position.y = depth * 0.3 + mast_height * 0.5
+	# Mast at center (X=0), base at deck level
+	pole.position = Vector3(0, deck_y + mast_height * 0.5, 0)
 	pole.material_override = _wood_material(Color(0.45, 0.32, 0.18))
 	mast_root.add_child(pole)
 	
 	# Yard (crossbeam)
 	var yard = MeshInstance3D.new()
 	var yard_mesh = CylinderMesh.new()
-	yard_mesh.height = params.beam * 1.2
+	yard_mesh.height = design.beam * 1.2
 	yard_mesh.top_radius = mast_radius * 0.4
 	yard_mesh.bottom_radius = mast_radius * 0.4
 	yard.mesh = yard_mesh
-	yard.position.y = depth * 0.3 + mast_height * 0.8
+	yard.position = Vector3(0, deck_y + mast_height * 0.8, 0)
 	yard.rotation.x = deg_to_rad(90)
 	yard.material_override = _wood_material(Color(0.45, 0.32, 0.18))
 	mast_root.add_child(yard)
@@ -1989,59 +1953,61 @@ static func _create_mast(params: Dictionary) -> Node3D:
 	return mast_root
 
 
-## Create crew reference figures (vikings for scale)
+## Create crew reference figures (vikings for scale) - uses ShipCurveData
+## Crew layout: 1 rower per oar + styrmann (aft center) + jarl (fore center)
 static func _create_crew_figures(params: Dictionary) -> Node3D:
 	var crew = Node3D.new()
 	crew.name = "Crew"
 	
-	var length = params.length
-	var beam = params.beam
-	var depth = params.depth
-	var rib_count = params.rib_count
+	# Use ShipCurveData for consistent geometry
+	var design = ShipDesignParams.new(params)
+	var cd = calculate_curve_data(design)
 	
 	# Figure dimensions (average Viking male ~1.70-1.75m)
 	var figure_height = 1.72
 	var figure_width = 0.4
 	var head_radius = 0.12
 	
-	# Number of crew = number of ribs (spant)
-	var crew_count: int = rib_count
+	# Deck height (where crew stands) - 2 strakes below gunwale (~60%)
+	var deck_height_ratio = 0.60
+	var deck_y = cd.keel_y + (cd.gunwale_y - cd.keel_y) * deck_height_ratio
 	
-	# Deck height (where crew stands) - at 2nd strake level
-	# Match the deck mesh calculation
-	var keel_y = -beam * 0.3
-	var strake_count = params.get("strake_count", 8)
-	var strake_height_ratio = 2.0 / float(strake_count)  # 2nd strake
-	var gunwale_y_approx = depth * 0.5
-	var deck_y = keel_y + (gunwale_y_approx - keel_y) * strake_height_ratio
+	# Calculate number of oar pairs (same as in _create_oars)
+	var rowers = max(2, design.rib_count - 2)
+	var oar_pairs = max(1, rowers / 2)
 	
-	# Place crew evenly from center (mast), within GS/GE bounds
-	# GS/GE are at ~65% of keel half-length, crew 20% closer to mast
-	var keel_length = length * 0.7
-	var gs_ge_limit = keel_length * 0.5 * 0.65
-	var crew_limit = gs_ge_limit * 1.0  # Same as GS/GE (was 0.8, now spread 20% more)
+	# Use flat section for rower placement (same as oars)
+	var oar_start_x = cd.flat_start_x * 0.9
+	var oar_end_x = cd.flat_end_x * 0.9
 	
-	for i in range(crew_count):
-		# Alternate between port and starboard
-		var side = 1.0 if (i % 2 == 0) else -1.0
-		var row = int(i / 2)
-		var rows_per_side = int((crew_count + 1) / 2)
+	# Place one rower per oar position (both sides)
+	for i in range(oar_pairs):
+		var t = float(i + 0.5) / float(oar_pairs)
+		var x = lerp(oar_start_x, oar_end_x, t)
 		
-		# Distribute evenly from center outward
-		var t = float(row + 1) / float(rows_per_side + 1)
-		var x = lerp(-crew_limit, crew_limit, t)
+		# Starboard rower - sitting at their oar
+		var rower_s = _create_single_figure(figure_height, figure_width, head_radius)
+		rower_s.position = Vector3(x, deck_y, -cd.half_beam_max * 0.5)
+		rower_s.rotation.y = deg_to_rad(-90)  # Facing outward (toward oar)
+		crew.add_child(rower_s)
 		
-		# Position across beam (closer to sides where rowers sit)
-		var z = side * beam * 0.25
-		
-		# Create figure
-		var figure = _create_single_figure(figure_height, figure_width, head_radius)
-		figure.position = Vector3(x, deck_y, z)
-		
-		# Slight random rotation for natural look
-		figure.rotation.y = randf_range(-0.2, 0.2)
-		
-		crew.add_child(figure)
+		# Port rower
+		var rower_p = _create_single_figure(figure_height, figure_width, head_radius)
+		rower_p.position = Vector3(x, deck_y, cd.half_beam_max * 0.5)
+		rower_p.rotation.y = deg_to_rad(90)  # Facing outward (toward oar)
+		crew.add_child(rower_p)
+	
+	# Styrmann (helmsman) - at stern center, facing forward
+	var styrmann = _create_single_figure(figure_height, figure_width, head_radius)
+	styrmann.position = Vector3(cd.stern_keel.x * 0.7, deck_y, 0)
+	styrmann.rotation.y = 0  # Facing forward (toward bow)
+	crew.add_child(styrmann)
+	
+	# Jarl (chieftain) - at bow center, facing forward
+	var jarl = _create_single_figure(figure_height, figure_width, head_radius)
+	jarl.position = Vector3(cd.bow_keel.x * 0.7, deck_y, 0)
+	jarl.rotation.y = 0  # Facing forward
+	crew.add_child(jarl)
 	
 	return crew
 

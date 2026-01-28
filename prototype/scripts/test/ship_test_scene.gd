@@ -71,19 +71,20 @@ func _create_test_ships() -> void:
 		{"ribs": 25, "name": "Drakeskip"},   # Dragon ship
 	]
 	
-	var spacing_x = 50.0  # Space between ship types
-	var spacing_z = 20.0  # Space between views (bezier, wireframe, mesh)
+	var spacing_x = 35.0  # Space between ship types (reduced from 50)
+	var spacing_z = 15.0  # Space between views (reduced from 20)
 	var x_offset = -spacing_x * (test_configs.size() - 1) * 0.5
 	
 	for i in range(test_configs.size()):
 		var config = test_configs[i]
 		var rib_count = config.ribs
 		
-		# Calculate dimensions (beam increased 20%)
-		var length = 4.0 + (rib_count - 2) * 1.3
-		var beam = (1.0 + rib_count * 0.12) * 1.2  # 20% wider
+		# Calculate historically accurate dimensions based on rib count (spant)
+		var dims = BezierShipGenerator.calculate_ship_dimensions(rib_count)
+		var length = dims.length
+		var beam = dims.beam
 		
-		print("  Creating %s: %d ribs, %.1fm x %.1fm (3 views)" % [config.name, rib_count, length, beam])
+		print("  Creating %s: %d spant, %.1fm x %.1fm (3 views)" % [config.name, rib_count, length, beam])
 		
 		var base_x = x_offset + i * spacing_x
 		
