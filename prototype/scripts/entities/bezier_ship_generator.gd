@@ -208,18 +208,21 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	curves.add_child(_draw_curve(bow_s_p0, bow_s_p1, bow_s_p2, bow_s_p3, Color.RED, 0.05))
 	
 	# ============================================
-	# LABELED CONTROL POINTS
+	# LABELED CONTROL POINTS with meter measurements
+	# X=0 is ship center (mast), Y is relative to keel bottom
 	# ============================================
-	curves.add_child(_create_labeled_point(stern_keel, "STERN_KEEL", Color.YELLOW))
-	curves.add_child(_create_labeled_point(bow_keel, "BOW_KEEL", Color.YELLOW))
-	curves.add_child(_create_labeled_point(stern_top, "STERN_TOP", Color.MAGENTA))
-	curves.add_child(_create_labeled_point(bow_top, "BOW_TOP", Color.MAGENTA))
+	var keel_bottom_y = keel_y  # Reference point for Y measurements
 	
-	# Control points (smaller, with labels)
-	curves.add_child(_create_labeled_point(stern_s_p1, "S1", Color.ORANGE, 0.06))
-	curves.add_child(_create_labeled_point(stern_s_p2, "S2", Color.ORANGE, 0.06))
-	curves.add_child(_create_labeled_point(bow_s_p1, "B1", Color.CYAN, 0.06))
-	curves.add_child(_create_labeled_point(bow_s_p2, "B2", Color.CYAN, 0.06))
+	curves.add_child(_create_labeled_point_with_meters(stern_keel, "STERN_KEEL", Color.YELLOW, keel_bottom_y))
+	curves.add_child(_create_labeled_point_with_meters(bow_keel, "BOW_KEEL", Color.YELLOW, keel_bottom_y))
+	curves.add_child(_create_labeled_point_with_meters(stern_top, "STERN_TOP", Color.MAGENTA, keel_bottom_y))
+	curves.add_child(_create_labeled_point_with_meters(bow_top, "BOW_TOP", Color.MAGENTA, keel_bottom_y))
+	
+	# Control points (smaller, with labels and measurements)
+	curves.add_child(_create_labeled_point_with_meters(stern_s_p1, "S1", Color.ORANGE, keel_bottom_y, 0.06))
+	curves.add_child(_create_labeled_point_with_meters(stern_s_p2, "S2", Color.ORANGE, keel_bottom_y, 0.06))
+	curves.add_child(_create_labeled_point_with_meters(bow_s_p1, "B1", Color.CYAN, keel_bottom_y, 0.06))
+	curves.add_child(_create_labeled_point_with_meters(bow_s_p2, "B2", Color.CYAN, keel_bottom_y, 0.06))
 	
 	# ============================================
 	# GUNWALE (REKKE) - Top edge of hull (WHITE)
@@ -283,9 +286,9 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 		Vector3(gun_bow_p.x + (flat_end_x - gun_bow_p.x) * 0.3, gunwale_y + height_diff_bow * 0.3, gun_bow_p.z + half_beam_max * 0.2),
 		gun_bow_p, Color.WHITE, 0.03))
 	
-	# Mark gunwale key points
-	curves.add_child(_create_labeled_point(gun_flat_start, "GS", Color.WHITE, 0.05))
-	curves.add_child(_create_labeled_point(gun_flat_end, "GE", Color.WHITE, 0.05))
+	# Mark gunwale key points with measurements
+	curves.add_child(_create_labeled_point_with_meters(gun_flat_start, "GS", Color.WHITE, keel_bottom_y, 0.05))
+	curves.add_child(_create_labeled_point_with_meters(gun_flat_end, "GE", Color.WHITE, keel_bottom_y, 0.05))
 	
 	# ============================================
 	# RIBS (SPANT) - Cross-sections anchored to keel and gunwale
@@ -998,7 +1001,54 @@ static func _create_point(pos: Vector3, color: Color, size: float = 0.08) -> Mes
 	return point
 
 
-## Create a labeled point marker with 3D text
+## Create a labeled point marker with 3D text and meter measurements
+## keel_bottom_y is the reference Y position (keel underside = 0m height)
+static func _create_labeled_point_with_meters(pos: Vector3, label: String, color: Color, keel_bottom_y: float, size: float = 0.1) -> Node3D:
+	var container = Node3D.new()
+	container.name = label
+	
+	# Create the sphere
+	var point = MeshInstance3D.new()
+	var mesh = SphereMesh.new()
+	mesh.radius = size
+	mesh.height = size * 2
+	mesh.radial_segments = 8
+	mesh.rings = 4
+	point.mesh = mesh
+	point.position = pos
+	
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	point.material_override = mat
+	container.add_child(point)
+	
+	# Calculate meter values relative to center (X=0) and keel bottom (Y=0)
+	var x_meters = pos.x  # X=0 is mast/center
+	var y_meters = pos.y - keel_bottom_y  # Height above keel bottom
+	var z_meters = pos.z  # Z=0 is centerline
+	
+	# Format label with measurements
+	var x_sign = "+" if x_meters >= 0 else ""
+	var meter_text = "%s\nX:%s%.1fm Y:%.1fm" % [label, x_sign, x_meters, y_meters]
+	if abs(z_meters) > 0.1:
+		meter_text += " Z:%.1fm" % z_meters
+	
+	# Create the label
+	var label3d = Label3D.new()
+	label3d.text = meter_text
+	label3d.position = pos + Vector3(0, size * 3.0, 0)  # Above the point
+	label3d.font_size = 24
+	label3d.outline_size = 3
+	label3d.modulate = color
+	label3d.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label3d.no_depth_test = true  # Always visible
+	container.add_child(label3d)
+	
+	return container
+
+
+## Create a labeled point marker with 3D text (simple, no measurements)
 static func _create_labeled_point(pos: Vector3, label: String, color: Color, size: float = 0.1) -> Node3D:
 	var container = Node3D.new()
 	container.name = label
