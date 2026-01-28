@@ -404,14 +404,15 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 		var strake_points_s: Array[Vector3] = []  # Starboard
 		var strake_points_p: Array[Vector3] = []  # Port
 		
-		# Start point on STERN stem (red curve)
+		# Start point on STERN stem (red curve) - at the strake height
 		var stern_strake_point = bezier_point(stern_s_p0, stern_s_p1, stern_s_p2, stern_s_p3, strake_t)
 		strake_points_s.append(stern_strake_point)
 		strake_points_p.append(stern_strake_point)
 		
+		# Use same X distribution as ribs (from rib_start_x to rib_end_x)
 		for i in range(rib_count):
 			var t = float(i) / float(max(1, rib_count - 1))
-			var x = lerp(stern_keel.x, bow_keel.x, t)
+			var x = lerp(rib_start_x, rib_end_x, t)
 			
 			# Find gunwale position at this X (same logic as ribs)
 			var rib_top_y: float
@@ -441,19 +442,35 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 				rib_top_y = gunwale_y
 				rib_top_z = half_beam_max
 			
-			# Interpolate along the rib from keel to gunwale
-			var rib_bottom = Vector3(x, keel_y, 0)
+			# Find spine Y at this X position (same logic as ribs)
+			var strake_spine_y: float
+			if x < stern_keel.x:
+				var seg_t = (x - stern_s_p1.x) / (stern_keel.x - stern_s_p1.x)
+				seg_t = clamp(seg_t, 0.0, 1.0)
+				strake_spine_y = lerp(stern_s_p1.y, stern_keel.y, seg_t)
+			elif x > bow_keel.x:
+				var seg_t = (x - bow_keel.x) / (bow_s_p1.x - bow_keel.x)
+				seg_t = clamp(seg_t, 0.0, 1.0)
+				strake_spine_y = lerp(bow_keel.y, bow_s_p1.y, seg_t)
+			else:
+				strake_spine_y = keel_y
+			
+			# Interpolate along the rib from spine to gunwale
+			var rib_bottom = Vector3(x, strake_spine_y, 0)
 			var rib_top_s = Vector3(x, rib_top_y, -rib_top_z)
 			var rib_top_p = Vector3(x, rib_top_y, rib_top_z)
 			
+			# Height from spine to gunwale
+			var rib_height = rib_top_y - strake_spine_y
+			
 			# Point on rib at strake_t (using bezier for curved rib shape)
-			var rib_p1_s = rib_bottom + Vector3(0, (rib_top_y - keel_y) * 0.5, -rib_top_z * 0.5)
-			var rib_p2_s = rib_top_s + Vector3(0, -(rib_top_y - keel_y) * 0.3, 0)
+			var rib_p1_s = rib_bottom + Vector3(0, rib_height * 0.5, -rib_top_z * 0.5)
+			var rib_p2_s = rib_top_s + Vector3(0, -rib_height * 0.3, 0)
 			var strake_point_s = bezier_point(rib_bottom, rib_p1_s, rib_p2_s, rib_top_s, strake_t)
 			strake_points_s.append(strake_point_s)
 			
-			var rib_p1_p = rib_bottom + Vector3(0, (rib_top_y - keel_y) * 0.5, rib_top_z * 0.5)
-			var rib_p2_p = rib_top_p + Vector3(0, -(rib_top_y - keel_y) * 0.3, 0)
+			var rib_p1_p = rib_bottom + Vector3(0, rib_height * 0.5, rib_top_z * 0.5)
+			var rib_p2_p = rib_top_p + Vector3(0, -rib_height * 0.3, 0)
 			var strake_point_p = bezier_point(rib_bottom, rib_p1_p, rib_p2_p, rib_top_p, strake_t)
 			strake_points_p.append(strake_point_p)
 		
