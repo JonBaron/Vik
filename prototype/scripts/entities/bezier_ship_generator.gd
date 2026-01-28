@@ -860,19 +860,36 @@ static func _create_curved_spine_plank(p0: Vector3, p1: Vector3, p2: Vector3, p3
 	var half_t = thickness * 0.5
 	var half_h = height * 0.5
 	
+	# Track previous right vector to ensure consistent orientation
+	var prev_right = Vector3.ZERO
+	
 	# Generate vertices along the curve
 	for i in range(segments + 1):
 		var t = float(i) / float(segments)
 		var pos = bezier_point(p0, p1, p2, p3, t)
 		var tangent = bezier_tangent(p0, p1, p2, p3, t).normalized()
-		if tangent.length() < 0.01:
-			tangent = Vector3(1, 0, 0)
+		if tangent.length_squared() < 0.0001:
+			tangent = (p3 - p0).normalized()
 		
-		var up = Vector3(0, 1, 0)
-		var right = tangent.cross(up).normalized()
-		if right.length() < 0.01:
-			right = Vector3(0, 0, 1)
+		# Use Z-axis as primary reference for "right" (ship goes along X)
+		# This keeps the plank oriented consistently in the XY plane
+		var right: Vector3
+		var up: Vector3
+		
+		# For a stem that curves in XY plane, right should be along Z
+		right = Vector3(0, 0, 1)
 		up = right.cross(tangent).normalized()
+		if up.length_squared() < 0.0001:
+			up = Vector3(0, 1, 0)
+		right = tangent.cross(up).normalized()
+		if right.length_squared() < 0.0001:
+			right = Vector3(0, 0, 1)
+		
+		# Ensure consistent orientation - don't flip
+		if prev_right != Vector3.ZERO and right.dot(prev_right) < 0:
+			right = -right
+			up = -up
+		prev_right = right
 		
 		# 4 vertices per segment (rectangle cross-section)
 		vertices.append(pos + right * half_t - up * half_h)
