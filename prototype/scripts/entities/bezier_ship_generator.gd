@@ -521,8 +521,10 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	var beam = params.beam
 	var rib_count = params.rib_count
 	
-	# Same calculations as in _create_design_curves
-	var keel_length = length * 0.7
+	# ============================================
+	# MUST MATCH _create_design_curves EXACTLY
+	# ============================================
+	var keel_length = length * 0.6  # Gokstad-style: 60% keel
 	var keel_y = -beam * 0.3
 	
 	var min_ribs = 5.0
@@ -537,19 +539,24 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	
 	var stern_keel = Vector3(-keel_length / 2, keel_y, 0)
 	var bow_keel = Vector3(keel_length / 2, keel_y, 0)
-	var stern_top = Vector3(-keel_length / 2 - stern_height * 0.2, keel_y + stern_height, 0)
-	var bow_top = Vector3(keel_length / 2 + bow_height * 0.2, keel_y + bow_height, 0)
+	# Stem tops extend beyond keel ends (Gokstad has elegant outward curve)
+	var stern_top = Vector3(-length / 2 * 0.85, keel_y + stern_height, 0)
+	var bow_top = Vector3(length / 2 * 0.85, keel_y + bow_height, 0)
 	
-	# Stem curves
+	# Stem curves - Gokstad-style bowing OUTWARD
 	var stern_s_p0 = stern_keel
-	var stern_s_p1 = Vector3(stern_top.x - stern_height * 0.3, stern_keel.y + stern_height * 0.4, 0)
-	var stern_s_p2 = stern_top + Vector3(-stern_height * 0.1, -stern_height * 0.2, 0)
+	var stern_s_p1 = Vector3(stern_top.x - stern_height * 0.15, stern_keel.y + stern_height * 0.25, 0)
+	var stern_s_p2 = Vector3(stern_top.x - stern_height * 0.08, stern_top.y - stern_height * 0.15, 0)
 	var stern_s_p3 = stern_top
 	
 	var bow_s_p0 = bow_keel
-	var bow_s_p1 = Vector3(bow_top.x + bow_height * 0.3, bow_keel.y + bow_height * 0.4, 0)
-	var bow_s_p2 = bow_top + Vector3(bow_height * 0.1, -bow_height * 0.2, 0)
+	var bow_s_p1 = Vector3(bow_top.x + bow_height * 0.15, bow_keel.y + bow_height * 0.25, 0)
+	var bow_s_p2 = Vector3(bow_top.x + bow_height * 0.08, bow_top.y - bow_height * 0.15, 0)
 	var bow_s_p3 = bow_top
+	
+	# Calculate rib distribution range (same as design curves)
+	var rib_start_x = stern_keel.x + (stern_s_p1.x - stern_keel.x) * 0.5
+	var rib_end_x = bow_keel.x + (bow_s_p1.x - bow_keel.x) * 0.5
 	
 	# Gunwale parameters
 	var gunwale_y = stern_s_p1.y * 0.85
@@ -582,10 +589,23 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 		row_s.append(stern_point)
 		row_p.append(stern_point)
 		
-		# Points along ribs
+		# Points along ribs - use same X distribution as design curves
 		for i in range(rib_count):
 			var t = float(i) / float(max(1, rib_count - 1))
-			var x = lerp(stern_keel.x, bow_keel.x, t)
+			var x = lerp(rib_start_x, rib_end_x, t)
+			
+			# Find spine Y at this X position
+			var spine_y: float
+			if x < stern_keel.x:
+				var seg_t = (x - stern_s_p1.x) / (stern_keel.x - stern_s_p1.x)
+				seg_t = clamp(seg_t, 0.0, 1.0)
+				spine_y = lerp(stern_s_p1.y, stern_keel.y, seg_t)
+			elif x > bow_keel.x:
+				var seg_t = (x - bow_keel.x) / (bow_s_p1.x - bow_keel.x)
+				seg_t = clamp(seg_t, 0.0, 1.0)
+				spine_y = lerp(bow_keel.y, bow_s_p1.y, seg_t)
+			else:
+				spine_y = keel_y
 			
 			var rib_top_y: float
 			var rib_top_z: float
@@ -612,17 +632,21 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 				rib_top_y = gunwale_y
 				rib_top_z = half_beam_max
 			
-			var rib_bottom = Vector3(x, keel_y, 0)
+			# Rib bottom on spine (follows the red curve)
+			var rib_bottom = Vector3(x, spine_y, 0)
 			var rib_top_s = Vector3(x, rib_top_y, -rib_top_z)
 			var rib_top_p = Vector3(x, rib_top_y, rib_top_z)
 			
-			var rib_p1_s = rib_bottom + Vector3(0, (rib_top_y - keel_y) * 0.5, -rib_top_z * 0.5)
-			var rib_p2_s = rib_top_s + Vector3(0, -(rib_top_y - keel_y) * 0.3, 0)
+			# Height from spine to gunwale
+			var rib_height = rib_top_y - spine_y
+			
+			var rib_p1_s = rib_bottom + Vector3(0, rib_height * 0.5, -rib_top_z * 0.5)
+			var rib_p2_s = rib_top_s + Vector3(0, -rib_height * 0.3, 0)
 			var strake_point_s = bezier_point(rib_bottom, rib_p1_s, rib_p2_s, rib_top_s, strake_t)
 			row_s.append(strake_point_s)
 			
-			var rib_p1_p = rib_bottom + Vector3(0, (rib_top_y - keel_y) * 0.5, rib_top_z * 0.5)
-			var rib_p2_p = rib_top_p + Vector3(0, -(rib_top_y - keel_y) * 0.3, 0)
+			var rib_p1_p = rib_bottom + Vector3(0, rib_height * 0.5, rib_top_z * 0.5)
+			var rib_p2_p = rib_top_p + Vector3(0, -rib_height * 0.3, 0)
 			var strake_point_p = bezier_point(rib_bottom, rib_p1_p, rib_p2_p, rib_top_p, strake_t)
 			row_p.append(strake_point_p)
 		
