@@ -161,7 +161,7 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	# Smallest ship (5 ribs) = 0.5m, Largest (25 ribs) = 5.0m
 	var min_ribs = 5.0
 	var max_ribs = 25.0
-	var min_stem_height = 0.5
+	var min_stem_height = 1.0
 	var max_stem_height = 5.0
 	var size_t = clamp((float(rib_count) - min_ribs) / (max_ribs - min_ribs), 0.0, 1.0)
 	var stem_height = lerp(min_stem_height, max_stem_height, size_t)
@@ -471,7 +471,7 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	
 	var min_ribs = 5.0
 	var max_ribs = 25.0
-	var min_stem_height = 0.5
+	var min_stem_height = 1.0
 	var max_stem_height = 5.0
 	var size_t = clamp((float(rib_count) - min_ribs) / (max_ribs - min_ribs), 0.0, 1.0)
 	var stem_height = lerp(min_stem_height, max_stem_height, size_t)
@@ -1597,7 +1597,10 @@ static func _create_oars(params: Dictionary) -> Node3D:
 	var half_l = params.length * 0.5
 	var half_b = params.beam * 0.5
 	var depth = params.depth
-	var oar_pairs = max(1, params.rib_count - 2)
+	# Rowers = crew - 2 (captain + helmsman don't row)
+	# Each oar position has 2 rowers (one starboard, one port)
+	var rowers = max(2, params.rib_count - 2)
+	var oar_pairs = max(1, rowers / 2)  # Half on each side
 	var oar_length = params.beam * 1.5
 	
 	var oar_mat = _wood_material(Color(0.55, 0.45, 0.30))
@@ -1651,7 +1654,9 @@ static func _create_shields(params: Dictionary) -> Node3D:
 	var half_l = params.length * 0.5
 	var half_b = params.beam * 0.5
 	var depth = params.depth
-	var count = max(1, params.rib_count - 2)
+	# Shield count matches oar positions (one shield per rower)
+	var rowers = max(2, params.rib_count - 2)
+	var count = max(1, rowers / 2)  # Shield positions (half on each side)
 	var radius = 0.2 + params.rib_count * 0.008
 	
 	var colors = [Color(0.7, 0.15, 0.1), Color(0.8, 0.75, 0.2)]

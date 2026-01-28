@@ -79,9 +79,9 @@ func _create_test_ships() -> void:
 		var config = test_configs[i]
 		var rib_count = config.ribs
 		
-		# Calculate dimensions
+		# Calculate dimensions (beam increased 20%)
 		var length = 4.0 + (rib_count - 2) * 1.3
-		var beam = 1.0 + rib_count * 0.12
+		var beam = (1.0 + rib_count * 0.12) * 1.2  # 20% wider
 		
 		print("  Creating %s: %d ribs, %.1fm x %.1fm (3 views)" % [config.name, rib_count, length, beam])
 		
