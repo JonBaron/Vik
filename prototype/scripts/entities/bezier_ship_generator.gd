@@ -1715,8 +1715,8 @@ static func _create_crew_figures(params: Dictionary) -> Node3D:
 	# Deck height (where crew stands)
 	var deck_y = depth * 0.25
 	
-	# Place crew along the ship
-	var half_length = length * 0.35  # Keep crew within central area
+	# Place crew along the ship (20% closer to mast/center)
+	var half_length = length * 0.28  # Keep crew within central area, closer to mast
 	
 	for i in range(crew_count):
 		# Alternate between port and starboard
