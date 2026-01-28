@@ -119,6 +119,10 @@ static func create_ship(length: float, beam: float, rib_count: int, show_debug_c
 		var mast = _create_mast(params)
 		ship.add_child(mast)
 	
+	# Add crew reference figures (scale reference)
+	var crew = _create_crew_figures(params)
+	ship.add_child(crew)
+	
 	# Old debug curves disabled
 	#if show_debug_curves:
 	#	var debug_curves = _create_debug_curves(params)
@@ -1679,6 +1683,131 @@ static func _create_mast(params: Dictionary) -> Node3D:
 	mast_root.add_child(yard)
 	
 	return mast_root
+
+
+## Create crew reference figures (vikings for scale)
+static func _create_crew_figures(params: Dictionary) -> Node3D:
+	var crew = Node3D.new()
+	crew.name = "Crew"
+	
+	var length = params.length
+	var beam = params.beam
+	var depth = params.depth
+	var rib_count = params.rib_count
+	
+	# Figure dimensions (average Viking male ~1.70-1.75m)
+	var figure_height = 1.72
+	var figure_width = 0.4
+	var head_radius = 0.12
+	
+	# Number of crew based on ship size
+	# Small boat: 2-4, medium: 6-12, large: 16-30
+	var crew_count: int
+	if rib_count <= 5:
+		crew_count = 2
+	elif rib_count <= 10:
+		crew_count = max(2, rib_count - 3)
+	elif rib_count <= 16:
+		crew_count = max(4, rib_count - 4)
+	else:
+		crew_count = max(8, int(rib_count * 0.6))
+	
+	# Deck height (where crew stands)
+	var deck_y = depth * 0.25
+	
+	# Place crew along the ship
+	var half_length = length * 0.35  # Keep crew within central area
+	
+	for i in range(crew_count):
+		# Alternate between port and starboard
+		var side = 1.0 if (i % 2 == 0) else -1.0
+		var row = int(i / 2)
+		
+		# Position along length
+		var t = float(row) / float(max(1, int(crew_count / 2) - 1)) if crew_count > 2 else 0.5
+		var x = lerp(-half_length, half_length, t)
+		
+		# Position across beam (closer to sides where rowers sit)
+		var z = side * beam * 0.25
+		
+		# Create figure
+		var figure = _create_single_figure(figure_height, figure_width, head_radius)
+		figure.position = Vector3(x, deck_y, z)
+		
+		# Slight random rotation for natural look
+		figure.rotation.y = randf_range(-0.2, 0.2)
+		
+		crew.add_child(figure)
+	
+	return crew
+
+
+## Create a single human figure (capsule body + sphere head)
+static func _create_single_figure(height: float, width: float, head_radius: float) -> Node3D:
+	var figure = Node3D.new()
+	figure.name = "Viking"
+	
+	# Body (capsule-like: cylinder with spheres at ends)
+	var body_height = height - head_radius * 2 - 0.1  # Leave room for head and neck
+	
+	# Torso (cylinder)
+	var torso = MeshInstance3D.new()
+	var torso_mesh = CapsuleMesh.new()
+	torso_mesh.height = body_height * 0.9
+	torso_mesh.radius = width * 0.4
+	torso.mesh = torso_mesh
+	torso.position.y = body_height * 0.45
+	
+	# Clothing color (muted earth tones)
+	var clothing_colors = [
+		Color(0.35, 0.28, 0.22),  # Brown tunic
+		Color(0.25, 0.30, 0.35),  # Gray-blue
+		Color(0.40, 0.35, 0.25),  # Tan/beige
+		Color(0.30, 0.25, 0.20),  # Dark brown
+	]
+	var body_mat = StandardMaterial3D.new()
+	body_mat.albedo_color = clothing_colors[randi() % clothing_colors.size()]
+	body_mat.roughness = 0.9
+	torso.material_override = body_mat
+	figure.add_child(torso)
+	
+	# Head (sphere)
+	var head = MeshInstance3D.new()
+	var head_mesh = SphereMesh.new()
+	head_mesh.radius = head_radius
+	head_mesh.height = head_radius * 2
+	head.mesh = head_mesh
+	head.position.y = body_height + head_radius
+	
+	# Skin tone
+	var skin_mat = StandardMaterial3D.new()
+	skin_mat.albedo_color = Color(0.85, 0.70, 0.55)  # Light skin tone
+	skin_mat.roughness = 0.8
+	head.material_override = skin_mat
+	figure.add_child(head)
+	
+	# Optional: Hair (slightly larger dark sphere behind head)
+	var hair = MeshInstance3D.new()
+	var hair_mesh = SphereMesh.new()
+	hair_mesh.radius = head_radius * 1.1
+	hair_mesh.height = head_radius * 2
+	hair.mesh = hair_mesh
+	hair.position.y = body_height + head_radius
+	hair.position.z = -head_radius * 0.2
+	
+	var hair_colors = [
+		Color(0.15, 0.10, 0.05),  # Dark brown
+		Color(0.35, 0.25, 0.15),  # Light brown
+		Color(0.55, 0.40, 0.25),  # Blonde
+		Color(0.65, 0.35, 0.15),  # Red/ginger
+	]
+	var hair_mat = StandardMaterial3D.new()
+	hair_mat.albedo_color = hair_colors[randi() % hair_colors.size()]
+	hair_mat.roughness = 0.95
+	hair.material_override = hair_mat
+	figure.add_child(hair)
+	
+	return figure
 
 
 ## Helper: Create mesh from vertex and index arrays
