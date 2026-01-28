@@ -30,13 +30,11 @@ func _ready() -> void:
 	# _create_water()  # Disabled for cleaner curve visualization
 	_create_test_ships()
 	_update_camera()
-	print("Ship Test: Ready (Curves Only Mode)")
+	print("Ship Test: Ready (3 views per ship: Curves | Wireframe | Final)")
 	print("  WASD/QE - Move camera")
 	print("  LEFT/RIGHT - Cycle ships")
 	print("  SCROLL - Zoom")
 	print("  RIGHT-CLICK + drag - Orbit")
-	print("  M - Toggle mesh/curves mode")
-	print("  B - Toggle debug curves (in mesh mode)")
 	print("  O - Toggle strakes only (orange lines)")
 	print("  SPACE - Take screenshot")
 	print("  ESC/F5 - Return to main game")
@@ -71,8 +69,9 @@ func _create_test_ships() -> void:
 		{"ribs": 25, "name": "Drakeskip"},
 	]
 	
-	var spacing = 30.0  # More space between ships for inspection
-	var x_offset = -spacing * (test_configs.size() - 1) * 0.5
+	var spacing_x = 50.0  # Space between ship types
+	var spacing_z = 20.0  # Space between views (bezier, wireframe, mesh)
+	var x_offset = -spacing_x * (test_configs.size() - 1) * 0.5
 	
 	for i in range(test_configs.size()):
 		var config = test_configs[i]
@@ -82,22 +81,37 @@ func _create_test_ships() -> void:
 		var length = 4.0 + (rib_count - 2) * 1.3
 		var beam = 1.0 + rib_count * 0.12
 		
-		print("  Creating %s: %d ribs, %.1fm x %.1fm" % [config.name, rib_count, length, beam])
+		print("  Creating %s: %d ribs, %.1fm x %.1fm (3 views)" % [config.name, rib_count, length, beam])
 		
-		# Create ship using new Bezier generator
-		var ship = BezierShipGenerator.create_ship(length, beam, rib_count, show_bezier_curves, curves_only_mode, strakes_only_mode)
-		ship.name = config.name
-		ship.position = Vector3(x_offset + i * spacing, 0.3, 0)
+		var base_x = x_offset + i * spacing_x
 		
-		# No motion - static for inspection
-		ships_container.add_child(ship)
-		ships.append(ship)
+		# === VIEW 1: Bezier Curves (front row) ===
+		var ship_curves = BezierShipGenerator.create_ship(length, beam, rib_count, true, true, strakes_only_mode)
+		ship_curves.name = config.name + "_Curves"
+		ship_curves.position = Vector3(base_x, 0.3, -spacing_z)
+		ships_container.add_child(ship_curves)
+		ships.append(ship_curves)
+		
+		# === VIEW 2: Wireframe Mesh (middle row) ===
+		var ship_wireframe = BezierShipGenerator.create_ship(length, beam, rib_count, false, false, false)
+		ship_wireframe.name = config.name + "_Wireframe"
+		ship_wireframe.position = Vector3(base_x, 0.3, 0)
+		_apply_wireframe_material(ship_wireframe)
+		ships_container.add_child(ship_wireframe)
+		ships.append(ship_wireframe)
+		
+		# === VIEW 3: Final Mesh (back row) ===
+		var ship_final = BezierShipGenerator.create_ship(length, beam, rib_count, false, false, false)
+		ship_final.name = config.name + "_Final"
+		ship_final.position = Vector3(base_x, 0.3, spacing_z)
+		ships_container.add_child(ship_final)
+		ships.append(ship_final)
 	
-	print("Created %d test ships" % ships.size())
+	print("Created %d ship views (%d ships x 3 views)" % [ships.size(), test_configs.size()])
 	
-	# Focus on first ship
+	# Focus on first ship (curves view)
 	if not ships.is_empty():
-		camera_target = ships[0].global_position
+		camera_target = ships[0].global_position + Vector3(0, 0, spacing_z)  # Center on middle view
 
 
 func _update_camera() -> void:
@@ -123,14 +137,6 @@ func _input(event: InputEvent) -> void:
 				target_ship_index = (target_ship_index + 1) % ships.size()
 				camera_target = ships[target_ship_index].global_position
 				print("Viewing: %s" % ships[target_ship_index].name)
-			KEY_M:
-				curves_only_mode = not curves_only_mode
-				print("Mode: %s" % ("CURVES ONLY" if curves_only_mode else "3D MESHES"))
-				_regenerate_ships()
-			KEY_B:
-				show_bezier_curves = not show_bezier_curves
-				print("Debug curves: %s" % ("ON" if show_bezier_curves else "OFF"))
-				_regenerate_ships()
 			KEY_O:
 				strakes_only_mode = not strakes_only_mode
 				print("Strakes only: %s" % ("ON (orange lines)" if strakes_only_mode else "OFF"))
@@ -190,6 +196,32 @@ func _regenerate_ships() -> void:
 	# Wait a frame and recreate
 	await get_tree().process_frame
 	_create_test_ships()
+
+
+func _apply_wireframe_material(node: Node3D) -> void:
+	# Load wireframe shader
+	var shader = load("res://shaders/wireframe.gdshader")
+	if shader:
+		var wireframe_mat = ShaderMaterial.new()
+		wireframe_mat.shader = shader
+		wireframe_mat.set_shader_parameter("wire_color", Color(0.2, 0.9, 0.3, 1.0))
+		_apply_material_recursive(node, wireframe_mat)
+	else:
+		# Fallback to unshaded material
+		var wireframe_mat = StandardMaterial3D.new()
+		wireframe_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		wireframe_mat.albedo_color = Color(0.2, 0.8, 0.3)
+		wireframe_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_apply_material_recursive(node, wireframe_mat)
+
+
+func _apply_material_recursive(node: Node, mat: Material) -> void:
+	if node is MeshInstance3D:
+		var mesh_instance = node as MeshInstance3D
+		mesh_instance.material_override = mat
+	
+	for child in node.get_children():
+		_apply_material_recursive(child, mat)
 
 
 func _take_screenshot() -> void:
