@@ -1635,14 +1635,14 @@ static func _create_oars(params: Dictionary) -> Node3D:
 		
 		# Starboard oar
 		var s_oar = _create_single_oar(oar_length, oar_mat)
-		s_oar.position = Vector3(x, gunwale_y, -local_half_beam)
+		s_oar.position = Vector3(x, gunwale_y, -half_b)
 		s_oar.rotation.y = deg_to_rad(180)
 		s_oar.rotation.x = deg_to_rad(20)
 		oars.add_child(s_oar)
 		
 		# Port oar
 		var p_oar = _create_single_oar(oar_length, oar_mat)
-		p_oar.position = Vector3(x, gunwale_y, local_half_beam)
+		p_oar.position = Vector3(x, gunwale_y, half_b)
 		p_oar.rotation.x = deg_to_rad(20)
 		oars.add_child(p_oar)
 	
@@ -1697,13 +1697,13 @@ static func _create_shields(params: Dictionary) -> Node3D:
 		
 		# Starboard
 		var s_shield = _create_shield_mesh(radius, color)
-		s_shield.position = Vector3(x, y, -local_half_beam - 0.05)
+		s_shield.position = Vector3(x, y, -half_b - 0.05)
 		s_shield.rotation.y = deg_to_rad(90)
 		shields.add_child(s_shield)
 		
 		# Port
 		var p_shield = _create_shield_mesh(radius, color)
-		p_shield.position = Vector3(x, y, local_half_beam + 0.05)
+		p_shield.position = Vector3(x, y, half_b + 0.05)
 		p_shield.rotation.y = deg_to_rad(-90)
 		shields.add_child(p_shield)
 	
