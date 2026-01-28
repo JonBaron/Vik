@@ -1750,17 +1750,9 @@ static func _create_crew_figures(params: Dictionary) -> Node3D:
 	var figure_width = 0.4
 	var head_radius = 0.12
 	
-	# Number of crew based on ship size
-	# Small boat: 2-4, medium: 6-12, large: 16-30
-	var crew_count: int
-	if rib_count <= 5:
-		crew_count = 2
-	elif rib_count <= 10:
-		crew_count = max(2, rib_count - 3)
-	elif rib_count <= 16:
-		crew_count = max(4, rib_count - 4)
-	else:
-		crew_count = max(8, int(rib_count * 0.6))
+	# Number of crew = number of ribs (spant)
+	# Each rib position has one crew member
+	var crew_count: int = rib_count
 	
 	# Deck height (where crew stands)
 	var deck_y = depth * 0.25

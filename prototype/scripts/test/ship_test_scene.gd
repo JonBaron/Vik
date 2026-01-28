@@ -225,21 +225,21 @@ func _get_wireframe_color_for_node(node: Node) -> Color:
 	var node_name = node.name.to_lower()
 	var parent_name = node.get_parent().name.to_lower() if node.get_parent() else ""
 	
-	# Hull components - blue tones
-	if "hull" in node_name or "hull" in parent_name:
-		return Color(0.2, 0.5, 1.0)  # Blue
+	# Deck - yellow (check first, before hull - "deckmesh" specifically)
+	if "deckmesh" in node_name or "deck" in node_name:
+		return Color(1.0, 0.9, 0.2)  # Yellow
+	
+	# Hull/Skrog mesh - GREEN (specifically "hullmesh")
+	if "hullmesh" in node_name:
+		return Color(0.2, 0.9, 0.3)  # Green
 	
 	# Keel and spine - red
-	if "keel" in node_name or "spine" in node_name or "keel" in parent_name:
+	if "keel" in node_name or "spine" in node_name:
 		return Color(1.0, 0.2, 0.2)  # Red
 	
 	# Stems (bow/stern) - orange
-	if "stem" in node_name or "bow" in node_name or "stern" in node_name:
+	if "stem" in node_name or "bowstem" in node_name or "sternstem" in node_name:
 		return Color(1.0, 0.6, 0.2)  # Orange
-	
-	# Deck - yellow
-	if "deck" in node_name or "deck" in parent_name:
-		return Color(1.0, 0.9, 0.2)  # Yellow
 	
 	# Oars - cyan
 	if "oar" in node_name or "oar" in parent_name:
@@ -250,12 +250,12 @@ func _get_wireframe_color_for_node(node: Node) -> Color:
 		return Color(0.9, 0.2, 0.9)  # Magenta
 	
 	# Mast and yard - brown/tan
-	if "mast" in node_name or "yard" in node_name or "pole" in node_name or "mast" in parent_name:
+	if "mast" in node_name or "yard" in node_name or "pole" in node_name:
 		return Color(0.8, 0.6, 0.3)  # Tan/brown
 	
-	# Crew/Vikings - green
-	if "crew" in node_name or "viking" in node_name or "crew" in parent_name or "viking" in parent_name:
-		return Color(0.3, 0.9, 0.3)  # Green
+	# Crew/Vikings - light blue
+	if "crew" in parent_name or "viking" in node_name:
+		return Color(0.6, 0.8, 1.0)  # Light blue
 	
 	# Default - light gray
 	return Color(0.7, 0.7, 0.7)
