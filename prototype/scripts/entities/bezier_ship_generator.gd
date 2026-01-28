@@ -691,10 +691,19 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	
 	# ============================================
 	# DECK MESH - Flat surface inside the ship
+	# Anchored at 2nd strake height at midship (X=0)
+	# Follows the bordgang curve for width, flat in Y
 	# ============================================
-	var deck_y = gunwale_y - beam * 0.05  # Slightly below gunwale
 	
-	# Collect deck edge points (from gunwale positions)
+	# Calculate deck height from 2nd strake at midship (X=0)
+	# strake_count is the number of strakes, 2nd strake is index 1
+	# At midship, hull is at full beam
+	var strake_index_for_deck = min(1, strake_count - 1)  # 2nd strake (0-indexed)
+	var strake_height_ratio = float(strake_index_for_deck + 1) / float(strake_count)
+	# Deck Y is at the 2nd strake level, relative to keel
+	var deck_y = keel_y + (gunwale_y - keel_y) * strake_height_ratio
+	
+	# Collect deck edge points (follow hull shape for Z, flat for Y)
 	var deck_points_s: Array[Vector3] = []  # Starboard edge
 	var deck_points_p: Array[Vector3] = []  # Port edge
 	
@@ -703,31 +712,25 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	deck_points_s.append(stern_deck)
 	deck_points_p.append(stern_deck)
 	
-	# Points along the ship at gunwale width
+	# Points along the ship - width follows 2nd strake
 	for i in range(rib_count):
 		var t = float(i) / float(max(1, rib_count - 1))
 		var x = lerp(stern_keel.x, bow_keel.x, t)
 		
-		# Get width at this position from gunwale
-		var deck_z: float
+		# Calculate width at this X position using the rib curve logic
+		# At midship (t=0.5), width should be full beam * strake ratio
+		# At stems, width tapers to 0
+		var rib_t: float
 		if x < flat_start_x:
-			var seg_t = clamp((x - gun_stern.x) / (flat_start_x - gun_stern.x), 0.0, 1.0)
-			var p0_g = gun_stern
-			var p1_g = Vector3(gun_stern.x + (flat_start_x - gun_stern.x) * 0.3, gunwale_y + height_diff * 0.3, gun_stern.z - half_beam_max * 0.2)
-			var p2_g = Vector3(flat_start_x + (gun_stern.x - flat_start_x) * 0.5, gunwale_y, gun_flat_start.z)
-			var p3_g = gun_flat_start
-			var point = bezier_point(p0_g, p1_g, p2_g, p3_g, seg_t)
-			deck_z = abs(point.z) * 0.95  # Slightly inward from gunwale
+			rib_t = clamp((x - stern_keel.x) / (flat_start_x - stern_keel.x), 0.0, 1.0) * 0.5
 		elif x > flat_end_x:
-			var seg_t = clamp((x - flat_end_x) / (gun_bow.x - flat_end_x), 0.0, 1.0)
-			var p0_g = gun_flat_end
-			var p1_g = Vector3(flat_end_x + (gun_bow.x - flat_end_x) * 0.5, gunwale_y, gun_flat_end.z)
-			var p2_g = Vector3(gun_bow.x + (flat_end_x - gun_bow.x) * 0.3, gunwale_y + height_diff_bow * 0.3, gun_bow.z - half_beam_max * 0.2)
-			var p3_g = gun_bow
-			var point = bezier_point(p0_g, p1_g, p2_g, p3_g, seg_t)
-			deck_z = abs(point.z) * 0.95
+			rib_t = 0.5 + clamp((x - flat_end_x) / (bow_keel.x - flat_end_x), 0.0, 1.0) * 0.5
 		else:
-			deck_z = half_beam_max * 0.95
+			rib_t = 0.5  # Midship - full width
+		
+		# Width factor (0 at stems, 1 at midship)
+		var width_factor = sin(rib_t * PI)
+		var deck_z = half_beam_max * width_factor * strake_height_ratio * 0.9  # Slightly inward
 		
 		deck_points_s.append(Vector3(x, deck_y, -deck_z))
 		deck_points_p.append(Vector3(x, deck_y, deck_z))
@@ -1780,14 +1783,19 @@ static func _create_crew_figures(params: Dictionary) -> Node3D:
 	# Number of crew = number of ribs (spant)
 	var crew_count: int = rib_count
 	
-	# Deck height (where crew stands)
-	var deck_y = depth * 0.25
+	# Deck height (where crew stands) - at 2nd strake level
+	# Match the deck mesh calculation
+	var keel_y = -beam * 0.3
+	var strake_count = params.get("strake_count", 8)
+	var strake_height_ratio = 2.0 / float(strake_count)  # 2nd strake
+	var gunwale_y_approx = depth * 0.5
+	var deck_y = keel_y + (gunwale_y_approx - keel_y) * strake_height_ratio
 	
 	# Place crew evenly from center (mast), within GS/GE bounds
 	# GS/GE are at ~65% of keel half-length, crew 20% closer to mast
 	var keel_length = length * 0.7
 	var gs_ge_limit = keel_length * 0.5 * 0.65
-	var crew_limit = gs_ge_limit * 0.8  # 20% closer to mast
+	var crew_limit = gs_ge_limit * 1.0  # Same as GS/GE (was 0.8, now spread 20% more)
 	
 	for i in range(crew_count):
 		# Alternate between port and starboard
