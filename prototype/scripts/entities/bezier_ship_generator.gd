@@ -70,9 +70,10 @@ class ShipDesignParams:
 ## Note: spant (ribs) ≠ årepar (oar pairs) - a ship has more ribs than oar positions
 static func calculate_ship_dimensions(rib_count: int) -> Dictionary:
 	# Historical data points:
-	# Oseberg (karv): 21.5m x 5.0m (beam/length = 0.233)
-	# Gokstad (karv): 23.8m x 5.2m (beam/length = 0.218)
-	# Skuldelev 2 (langskip): 29.4m x 3.8m (beam/length = 0.129)
+	# Oseberg (karv): 21.5m x 5.0m, 15 årepar (1.43m/årepar)
+	# Gokstad (karv): 23.8m x 5.2m, 16 årepar (1.49m/årepar)
+	# Skuldelev 2 (langskip): 29.4m x 3.8m, 30 årepar (0.98m/årepar)
+	# Roskilde 6 (skeide): 36m x 3.5m, 39 årepar (0.92m/årepar)
 	#
 	# Generator target: Average Viking ship
 	# - Small boats: wider ratio (~25%) for stability
@@ -99,7 +100,57 @@ static func calculate_ship_dimensions(rib_count: int) -> Dictionary:
 	length = clamp(length, 3.0, 50.0)
 	beam = clamp(beam, 1.0, 5.5)  # Max ~5.5m (Gokstad was 5.2m)
 	
-	return {"length": length, "beam": beam, "rib_count": rib_count}
+	# ============================================
+	# OAR PAIRS - calculated from ship length
+	# Historical: Oseberg 21.5m/15åp=1.43, Gokstad 23.8m/16åp=1.49
+	# Using ~1.5m per oar pair for karv-type ships
+	# ============================================
+	var oar_pairs: int
+	if length < 10:
+		# Small boats: 2-4 oar pairs, ~2.5m spacing
+		oar_pairs = max(2, int(length / 2.5))
+	elif length < 25:
+		# Medium ships (karv-type): ~1.5m per oar pair (matches Oseberg/Gokstad)
+		oar_pairs = int(length / 1.5)
+	else:
+		# Large ships (langskip/skeide): ~1.2m per oar pair
+		oar_pairs = int(length / 1.2)
+	
+	oar_pairs = clamp(oar_pairs, 2, 40)
+	
+	# ============================================
+	# CREW - based on ship size and oar count
+	# Small ships (<15m): 1 rower per oar
+	# Medium ships (15-25m): 1 rower per oar + reserve crew in center
+	# Large ships (>25m): 2 rowers per oar (for heavy oars)
+	# ============================================
+	var rowers_per_oar: int
+	var reserve_crew: int = 0
+	
+	if length < 15:
+		# Small: 1 rower per oar
+		rowers_per_oar = 1
+	elif length < 25:
+		# Medium: 1 rower per oar + extra crew in center (10-20% extra)
+		rowers_per_oar = 1
+		reserve_crew = int(oar_pairs * 0.15)  # ~15% reserve/resting crew
+	else:
+		# Large: 2 rowers per oar (heavy oars need more power)
+		rowers_per_oar = 2
+	
+	var total_rowers = oar_pairs * 2 * rowers_per_oar  # 2 sides
+	var officers = 2  # Styrmann + Jarl
+	var total_crew = total_rowers + reserve_crew + officers
+	
+	return {
+		"length": length,
+		"beam": beam,
+		"rib_count": rib_count,
+		"oar_pairs": oar_pairs,
+		"rowers_per_oar": rowers_per_oar,
+		"reserve_crew": reserve_crew,
+		"total_crew": total_crew
+	}
 
 
 ## ============================================
@@ -300,10 +351,9 @@ static func _create_wood_material(base_color: Color, darker: bool = false) -> St
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	
 	# UV scaling to tile texture appropriately
-	# The texture has vertical planks - we want them running along the ship length
-	# U is along ship length, V is along strakes (vertical on hull)
-	# Rotate UV 90 degrees so vertical planks become horizontal (along ship)
-	mat.uv1_scale = Vector3(3.0, 1.0, 1.0)  # Repeat 3x along length for plank look
+	# UV is rotated: U is across strakes (height), V is along ship length
+	# The texture has vertical planks which now run along ship length (bordgang)
+	mat.uv1_scale = Vector3(1.0, 4.0, 1.0)  # Repeat 4x along ship length for proper plank scale
 	
 	return mat
 
@@ -643,13 +693,14 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	var rows = grid_s.size()
 	
 	# Add vertices for starboard side with UV coordinates
-	# UV mapping: U along ship length (col), V along strakes (row)
+	# UV mapping: Rotate 90° so texture planks run along ship length (bordgang)
+	# Swap U and V: row (strake) becomes U, col (length) becomes V
 	for row in range(rows):
 		for col in range(cols):
 			vertices.append(grid_s[row][col])
-			# UV: col maps to U (0 to 1 along length), row maps to V (0 to 1 along height)
-			var u = float(col) / float(max(1, cols - 1))
-			var v = float(row) / float(max(1, rows - 1))
+			# Swap: row->U (across planks), col->V (along plank length)
+			var u = float(row) / float(max(1, rows - 1))
+			var v = float(col) / float(max(1, cols - 1))
 			uvs.append(Vector2(u, v))
 	
 	# Add vertices for port side with UV coordinates
@@ -657,9 +708,9 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	for row in range(rows):
 		for col in range(cols):
 			vertices.append(grid_p[row][col])
-			# Same UV mapping for port side
-			var u = float(col) / float(max(1, cols - 1))
-			var v = float(row) / float(max(1, rows - 1))
+			# Same rotated UV mapping for port side
+			var u = float(row) / float(max(1, rows - 1))
+			var v = float(col) / float(max(1, cols - 1))
 			uvs.append(Vector2(u, v))
 	
 	# Generate triangles for starboard (reverse winding for inside view)
@@ -1759,23 +1810,25 @@ static func _create_oars(params: Dictionary) -> Node3D:
 	var cd = calculate_curve_data(design)
 	
 	var half_b = cd.half_beam_max
-	# Rowers = crew - 2 (captain + helmsman don't row)
-	var rowers = max(2, design.rib_count - 2)
-	var oar_pairs = max(1, rowers / 2)  # Pairs along the ship
+	
+	# Get oar count from ship dimensions (calculated from length)
+	var dims = calculate_ship_dimensions(design.rib_count)
+	var oar_pairs: int = dims["oar_pairs"]
 	
 	# Oar dimensions - length is about 1.5x beam for proper reach
 	var oar_length = design.beam * 1.5
 	var oar_inboard = oar_length * 0.3  # Part inside the ship (handle)
-	var oar_outboard = oar_length * 0.7  # Part outside (blade end)
 	
 	var oar_mat = _wood_material(Color(0.55, 0.45, 0.30))
 	
-	# Use flat section (GS to GE) for oar placement - more compressed
-	var oar_start_x = cd.flat_start_x * 0.9  # Slightly inside flat section
-	var oar_end_x = cd.flat_end_x * 0.9
+	# Use stern_keel to bow_keel for oar placement
+	var stern_x = cd.stern_keel.x  # Negative X
+	var bow_x = cd.bow_keel.x      # Positive X
+	var oar_start_x = stern_x * 0.85  # Slightly inside stern
+	var oar_end_x = bow_x * 0.85      # Slightly inside bow
 	
 	for i in range(oar_pairs):
-		# Distribute evenly along the ship, more compressed
+		# Distribute evenly along the ship
 		var t = float(i + 0.5) / float(oar_pairs)
 		var x = lerp(oar_start_x, oar_end_x, t)
 		
@@ -1783,7 +1836,6 @@ static func _create_oars(params: Dictionary) -> Node3D:
 		var gunwale_y = cd.gunwale_y
 		
 		# Starboard oar (negative Z side)
-		# Oar extends outward (-Z) and tips down into water
 		var s_oar = _create_single_oar(oar_length, oar_inboard, oar_mat, true)
 		s_oar.position = Vector3(x, gunwale_y, -half_b)
 		oars.add_child(s_oar)
@@ -1854,37 +1906,39 @@ static func _create_shields(params: Dictionary) -> Node3D:
 	var cd = calculate_curve_data(design)
 	
 	var half_b = cd.half_beam_max
-	# Shield count matches oar positions (one shield per rower)
-	var rowers = max(2, design.rib_count - 2)
-	var count = max(1, rowers / 2)  # Shield positions (half on each side)
+	
+	# Get oar count from ship dimensions (shields match oar positions)
+	var dims = calculate_ship_dimensions(design.rib_count)
+	var count: int = dims["oar_pairs"]  # One shield per oar position
+	
 	var radius = 0.2 + design.rib_count * 0.008
 	
 	var colors = [Color(0.7, 0.15, 0.1), Color(0.8, 0.75, 0.2)]
 	var color1 = colors[design.rib_count % 2]
 	var color2 = colors[(design.rib_count + 1) % 2]
 	
-	# Use curve data for flat section bounds (GS/GE)
-	var gs_ge_limit_start = cd.flat_start_x
-	var gs_ge_limit_end = cd.flat_end_x
+	# Use stern_keel to bow_keel for shield placement (matching oars)
+	var stern_x = cd.stern_keel.x  # Negative X
+	var bow_x = cd.bow_keel.x      # Positive X
+	var shield_start_x = stern_x * 0.85  # Slightly inside stern
+	var shield_end_x = bow_x * 0.85      # Slightly inside bow
 	
 	for i in range(count):
-		# Distribute evenly from center outward (symmetric around mast)
-		var t = float(i + 1) / float(count + 1)
-		var x = lerp(gs_ge_limit_start, gs_ge_limit_end, t)
-		var y = cd.gunwale_y * 1.1  # Slightly above gunwale
+		# Distribute evenly along the ship (same as oars)
+		var t = float(i + 0.5) / float(count)
+		var x = lerp(shield_start_x, shield_end_x, t)
+		var y = cd.gunwale_y * 1.05  # Slightly above gunwale
 		
 		var color = color1 if (i % 2 == 0) else color2
 		
 		# Starboard
 		var s_shield = _create_shield_mesh(radius, color)
 		s_shield.position = Vector3(x, y, -half_b - 0.05)
-		# No additional rotation needed - shield mesh already faces outward
 		shields.add_child(s_shield)
 		
 		# Port
 		var p_shield = _create_shield_mesh(radius, color)
 		p_shield.position = Vector3(x, y, half_b + 0.05)
-		# No additional rotation needed
 		shields.add_child(p_shield)
 	
 	return shields
@@ -1972,40 +2026,76 @@ static func _create_crew_figures(params: Dictionary) -> Node3D:
 	var deck_height_ratio = 0.60
 	var deck_y = cd.keel_y + (cd.gunwale_y - cd.keel_y) * deck_height_ratio
 	
-	# Calculate number of oar pairs (same as in _create_oars)
-	var rowers = max(2, design.rib_count - 2)
-	var oar_pairs = max(1, rowers / 2)
+	# Get crew data from ship dimensions (calculated from length)
+	var dims = calculate_ship_dimensions(design.rib_count)
+	var oar_pairs: int = dims["oar_pairs"]
+	var rowers_per_oar: int = dims["rowers_per_oar"]
+	var reserve_crew: int = dims["reserve_crew"]
 	
-	# Use flat section for rower placement (same as oars)
-	var oar_start_x = cd.flat_start_x * 0.9
-	var oar_end_x = cd.flat_end_x * 0.9
+	# Placement bounds - styrmann and jarl at 85% toward ends
+	var stern_x = cd.stern_keel.x  # Negative X (stern)
+	var bow_x = cd.bow_keel.x      # Positive X (bow)
 	
-	# Place one rower per oar position (both sides)
+	# Officers positioned 15% inward from keel points
+	var styrmann_x = stern_x * 0.85  # 15% closer to center
+	var jarl_x = bow_x * 0.85        # 15% closer to center
+	
+	# Rowers/oars distributed between styrmann and jarl
+	var rower_start_x = styrmann_x * 0.95  # Just inside styrmann
+	var rower_end_x = jarl_x * 0.95        # Just inside jarl
+	
+	# ============================================
+	# ROWERS - at each oar position
+	# ============================================
 	for i in range(oar_pairs):
 		var t = float(i + 0.5) / float(oar_pairs)
-		var x = lerp(oar_start_x, oar_end_x, t)
+		var x = lerp(rower_start_x, rower_end_x, t)
 		
-		# Starboard rower - sitting at their oar
-		var rower_s = _create_single_figure(figure_height, figure_width, head_radius)
-		rower_s.position = Vector3(x, deck_y, -cd.half_beam_max * 0.5)
-		rower_s.rotation.y = deg_to_rad(-90)  # Facing outward (toward oar)
-		crew.add_child(rower_s)
-		
-		# Port rower
-		var rower_p = _create_single_figure(figure_height, figure_width, head_radius)
-		rower_p.position = Vector3(x, deck_y, cd.half_beam_max * 0.5)
-		rower_p.rotation.y = deg_to_rad(90)  # Facing outward (toward oar)
-		crew.add_child(rower_p)
+		# For each rower at this oar (1 or 2 depending on ship size)
+		for r in range(rowers_per_oar):
+			# Offset multiple rowers slightly along X
+			var x_offset = 0.0
+			if rowers_per_oar > 1:
+				x_offset = (r - 0.5) * 0.4  # Spread 0.4m between rowers
+			
+			# Starboard rower(s)
+			var rower_s = _create_single_figure(figure_height, figure_width, head_radius)
+			rower_s.position = Vector3(x + x_offset, deck_y, -cd.half_beam_max * 0.5)
+			rower_s.rotation.y = deg_to_rad(-90)  # Facing outward (toward oar)
+			crew.add_child(rower_s)
+			
+			# Port rower(s)
+			var rower_p = _create_single_figure(figure_height, figure_width, head_radius)
+			rower_p.position = Vector3(x + x_offset, deck_y, cd.half_beam_max * 0.5)
+			rower_p.rotation.y = deg_to_rad(90)  # Facing outward (toward oar)
+			crew.add_child(rower_p)
 	
-	# Styrmann (helmsman) - at stern center, facing forward
+	# ============================================
+	# RESERVE CREW - in the center (medium ships only)
+	# ============================================
+	if reserve_crew > 0:
+		# Place reserve crew along centerline
+		var center_start_x = rower_start_x * 0.5  # Closer to center
+		var center_end_x = rower_end_x * 0.5
+		for i in range(reserve_crew):
+			var t = float(i + 0.5) / float(reserve_crew)
+			var x = lerp(center_start_x, center_end_x, t)
+			
+			var reserve = _create_single_figure(figure_height, figure_width, head_radius)
+			reserve.position = Vector3(x, deck_y, 0)  # Centerline
+			reserve.rotation.y = 0  # Facing forward
+			crew.add_child(reserve)
+	
+	# ============================================
+	# OFFICERS - Styrmann (stern) and Jarl (bow)
+	# ============================================
 	var styrmann = _create_single_figure(figure_height, figure_width, head_radius)
-	styrmann.position = Vector3(cd.stern_keel.x * 0.7, deck_y, 0)
+	styrmann.position = Vector3(styrmann_x, deck_y, 0)
 	styrmann.rotation.y = 0  # Facing forward (toward bow)
 	crew.add_child(styrmann)
 	
-	# Jarl (chieftain) - at bow center, facing forward
 	var jarl = _create_single_figure(figure_height, figure_width, head_radius)
-	jarl.position = Vector3(cd.bow_keel.x * 0.7, deck_y, 0)
+	jarl.position = Vector3(jarl_x, deck_y, 0)
 	jarl.rotation.y = 0  # Facing forward
 	crew.add_child(jarl)
 	
