@@ -1605,12 +1605,15 @@ static func _create_oars(params: Dictionary) -> Node3D:
 	
 	var oar_mat = _wood_material(Color(0.55, 0.45, 0.30))
 	
+	# Place oars evenly from center (mast), within GS/GE bounds
+	# GS/GE are at ~65% of keel half-length from center
+	var keel_length = params.length * 0.7
+	var gs_ge_limit = keel_length * 0.5 * 0.65  # Same as flat_start_x/flat_end_x
+	
 	for i in range(oar_pairs):
-		# Match old generator: 25% to 75% of length (compressed towards center)
-		var t = 0.25 + (float(i) / float(max(1, oar_pairs - 1))) * 0.5 if oar_pairs > 1 else 0.5
-		var x = half_l * (1.0 - 2.0 * t)
-		var width_factor = pow(sin(t * PI), 0.85)
-		var local_half_beam = half_b * width_factor
+		# Distribute evenly from center outward (symmetric around mast)
+		var t = float(i + 1) / float(oar_pairs + 1)  # Evenly spaced, avoiding edges
+		var x = lerp(-gs_ge_limit, gs_ge_limit, t)
 		var gunwale_y = depth * 0.5
 		
 		# Starboard oar
@@ -1663,12 +1666,14 @@ static func _create_shields(params: Dictionary) -> Node3D:
 	var color1 = colors[params.rib_count % 2]
 	var color2 = colors[(params.rib_count + 1) % 2]
 	
+	# Place shields evenly from center (mast), within GS/GE bounds
+	var keel_length = params.length * 0.7
+	var gs_ge_limit = keel_length * 0.5 * 0.65
+	
 	for i in range(count):
-		# Match old generator: 25% to 75% of length
-		var t = 0.25 + (float(i) / float(max(1, count - 1))) * 0.5 if count > 1 else 0.5
-		var x = half_l * (1.0 - 2.0 * t)
-		var width_factor = pow(sin(t * PI), 0.85)
-		var local_half_beam = half_b * width_factor
+		# Distribute evenly from center outward (symmetric around mast)
+		var t = float(i + 1) / float(count + 1)
+		var x = lerp(-gs_ge_limit, gs_ge_limit, t)
 		var y = depth * 0.55
 		
 		var color = color1 if (i % 2 == 0) else color2
@@ -1756,23 +1761,26 @@ static func _create_crew_figures(params: Dictionary) -> Node3D:
 	var head_radius = 0.12
 	
 	# Number of crew = number of ribs (spant)
-	# Each rib position has one crew member
 	var crew_count: int = rib_count
 	
 	# Deck height (where crew stands)
 	var deck_y = depth * 0.25
 	
-	# Place crew along the ship (20% closer to mast/center)
-	var half_length = length * 0.28  # Keep crew within central area, closer to mast
+	# Place crew evenly from center (mast), within GS/GE bounds
+	# GS/GE are at ~65% of keel half-length, crew 20% closer to mast
+	var keel_length = length * 0.7
+	var gs_ge_limit = keel_length * 0.5 * 0.65
+	var crew_limit = gs_ge_limit * 0.8  # 20% closer to mast
 	
 	for i in range(crew_count):
 		# Alternate between port and starboard
 		var side = 1.0 if (i % 2 == 0) else -1.0
 		var row = int(i / 2)
+		var rows_per_side = int((crew_count + 1) / 2)
 		
-		# Position along length
-		var t = float(row) / float(max(1, int(crew_count / 2) - 1)) if crew_count > 2 else 0.5
-		var x = lerp(-half_length, half_length, t)
+		# Distribute evenly from center outward
+		var t = float(row + 1) / float(rows_per_side + 1)
+		var x = lerp(-crew_limit, crew_limit, t)
 		
 		# Position across beam (closer to sides where rowers sit)
 		var z = side * beam * 0.25
