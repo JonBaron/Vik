@@ -154,7 +154,8 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	# ============================================
 	
 	# Basic dimensions
-	var keel_length = length * 0.7  # Longer keel to match oars/shields placement
+	# Gokstad-style: shorter flat keel section, longer curved stems for smooth hull
+	var keel_length = length * 0.45  # Shorter keel - stems handle more of the length
 	var keel_y = -beam * 0.3         # Keel depth
 	
 	# Stem height scales with ship size (rib_count)
@@ -171,10 +172,12 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	var bow_height = stem_height
 	
 	# The 4 key points (symmetric height)
+	# Gokstad-style: stern/bow_keel closer to center, tops extend outward
 	var stern_keel = Vector3(-keel_length / 2, keel_y, 0)
 	var bow_keel = Vector3(keel_length / 2, keel_y, 0)
-	var stern_top = Vector3(-keel_length / 2 - stern_height * 0.2, keel_y + stern_height, 0)
-	var bow_top = Vector3(keel_length / 2 + bow_height * 0.2, keel_y + bow_height, 0)
+	# Stem tops extend beyond keel ends (Gokstad has elegant outward curve)
+	var stern_top = Vector3(-length / 2 * 0.85, keel_y + stern_height, 0)
+	var bow_top = Vector3(length / 2 * 0.85, keel_y + bow_height, 0)
 	
 	# ============================================
 	# KEEL: Simple straight line
@@ -185,19 +188,25 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	var keel_p3 = bow_keel
 	
 	# ============================================
-	# STERN STEM: S1 further out than STERN_TOP
+	# STERN STEM: Gokstad-style smooth curve from keel to top
+	# S1 controls lower curve, S2 controls upper curve
 	# ============================================
 	var stern_s_p0 = stern_keel
-	var stern_s_p1 = Vector3(stern_top.x - stern_height * 0.3, stern_keel.y + stern_height * 0.4, 0)  # Further out than stern_top
-	var stern_s_p2 = stern_top + Vector3(-stern_height * 0.1, -stern_height * 0.2, 0)  # Near top, slightly in
+	# S1: Low point, extends outward to create smooth transition from keel
+	var stern_s_p1 = Vector3(stern_keel.x - (stern_top.x - stern_keel.x) * 0.3, stern_keel.y + stern_height * 0.15, 0)
+	# S2: Near top, controls the elegant curve into the stem top
+	var stern_s_p2 = Vector3(stern_top.x + stern_height * 0.05, stern_top.y - stern_height * 0.3, 0)
 	var stern_s_p3 = stern_top
 	
 	# ============================================
-	# BOW STEM: B1 further out than BOW_TOP
+	# BOW STEM: Gokstad-style smooth curve from keel to top
+	# B1 controls lower curve, B2 controls upper curve
 	# ============================================
 	var bow_s_p0 = bow_keel
-	var bow_s_p1 = Vector3(bow_top.x + bow_height * 0.3, bow_keel.y + bow_height * 0.4, 0)  # Further out than bow_top
-	var bow_s_p2 = bow_top + Vector3(bow_height * 0.1, -bow_height * 0.2, 0)  # Near top, slightly out
+	# B1: Low point, extends outward to create smooth transition from keel
+	var bow_s_p1 = Vector3(bow_keel.x + (bow_top.x - bow_keel.x) * 0.3, bow_keel.y + bow_height * 0.15, 0)
+	# B2: Near top, controls the elegant curve into the stem top
+	var bow_s_p2 = Vector3(bow_top.x - bow_height * 0.05, bow_top.y - bow_height * 0.3, 0)
 	var bow_s_p3 = bow_top
 	
 	# ============================================
@@ -291,15 +300,44 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 	curves.add_child(_create_labeled_point_with_meters(gun_flat_end, "GE", Color.WHITE, keel_bottom_y, 0.05))
 	
 	# ============================================
-	# RIBS (SPANT) - Cross-sections anchored to keel and gunwale
-	# Bottom: on keel at Y=keel_y, Z=0
-	# Top: on gunwale (white line) - height and width from gunwale curve
-	# No movement in X (ribs are perpendicular to ship length)
+	# RIBS (SPANT) - Distributed along the entire spine from S1 to B1
+	# (Not at S2 or B2 - those are at the stem tops)
+	# Bottom: on the spine curve (red line)
+	# Top: on gunwale (white line)
 	# ============================================
+	
+	# Ribs are distributed along the spine from stern_s_p1 area to bow_s_p1 area
+	# Using t from 0.15 to 0.85 (avoiding the very tips at S2 and B2)
 	for i in range(rib_count):
-		# Distribute evenly from stern_keel to bow_keel (inclusive)
-		var t = float(i) / float(max(1, rib_count - 1))
-		var x = lerp(stern_keel.x, bow_keel.x, t)
+		# Distribute evenly from S1 region to B1 region (avoiding stem tops)
+		# t=0 is stern_top (S2), t=0.5 is midship, t=1 is bow_top (B2)
+		# We place ribs from t=0.1 to t=0.9 to avoid the stem tips
+		var spine_t = 0.1 + (float(i) / float(max(1, rib_count - 1))) * 0.8
+		
+		# Calculate X position along spine
+		# Spine goes: stern_top → stern_keel → bow_keel → bow_top
+		# t=0 to 0.33: stern stem (stern_top to stern_keel)
+		# t=0.33 to 0.66: keel (stern_keel to bow_keel)
+		# t=0.66 to 1: bow stem (bow_keel to bow_top)
+		var x: float
+		var spine_y: float
+		if spine_t < 0.33:
+			# On stern stem - use reverse bezier (from top to keel)
+			var seg_t = spine_t / 0.33
+			var pos = bezier_point(stern_s_p3, stern_s_p2, stern_s_p1, stern_s_p0, seg_t)
+			x = pos.x
+			spine_y = pos.y
+		elif spine_t > 0.66:
+			# On bow stem
+			var seg_t = (spine_t - 0.66) / 0.34
+			var pos = bezier_point(bow_s_p0, bow_s_p1, bow_s_p2, bow_s_p3, seg_t)
+			x = pos.x
+			spine_y = pos.y
+		else:
+			# On keel (flat section)
+			var seg_t = (spine_t - 0.33) / 0.33
+			x = lerp(stern_keel.x, bow_keel.x, seg_t)
+			spine_y = keel_y
 		
 		# Find gunwale position at this X
 		# The gunwale has 3 segments: stern curve, flat middle, bow curve
@@ -334,21 +372,24 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 			rib_top_y = gunwale_y
 			rib_top_z = half_beam_max
 		
-		# Rib bottom on keel
-		var rib_bottom = Vector3(x, keel_y, 0)
+		# Rib bottom on spine (follows the red curve)
+		var rib_bottom = Vector3(x, spine_y, 0)
 		# Rib top on gunwale (starboard and port)
 		var rib_top_s = Vector3(x, rib_top_y, -rib_top_z)
 		var rib_top_p = Vector3(x, rib_top_y, rib_top_z)
 		
+		# Height from spine to gunwale
+		var rib_height = rib_top_y - spine_y
+		
 		# Starboard rib - bezier curve with no X movement
 		curves.add_child(_draw_curve(rib_bottom, 
-			rib_bottom + Vector3(0, (rib_top_y - keel_y) * 0.5, -rib_top_z * 0.5),
-			rib_top_s + Vector3(0, -(rib_top_y - keel_y) * 0.3, 0),
+			rib_bottom + Vector3(0, rib_height * 0.5, -rib_top_z * 0.5),
+			rib_top_s + Vector3(0, -rib_height * 0.3, 0),
 			rib_top_s, Color.CYAN, 0.02))
 		# Port rib
 		curves.add_child(_draw_curve(rib_bottom,
-			rib_bottom + Vector3(0, (rib_top_y - keel_y) * 0.5, rib_top_z * 0.5),
-			rib_top_p + Vector3(0, -(rib_top_y - keel_y) * 0.3, 0),
+			rib_bottom + Vector3(0, rib_height * 0.5, rib_top_z * 0.5),
+			rib_top_p + Vector3(0, -rib_height * 0.3, 0),
 			rib_top_p, Color.CYAN, 0.02))
 	
 	# ============================================
