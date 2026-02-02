@@ -460,27 +460,29 @@ func _add_ship_labels(ship: Node3D, dims: Dictionary) -> void:
 	
 	# Baug (Bow) label
 	var bow_label = _create_3d_label("BAUG", label_scale)
-	bow_label.position = Vector3(cd.bow_keel.x * 0.7, cd.gunwale_y + 2.0, 0)
+	var bow_gunwale = cd.get_gunwale_at_t(0.9)
+	bow_label.position = Vector3(cd.bow_top.x * 0.7, bow_gunwale.y + 2.0, 0)
 	ship.add_child(bow_label)
 	
 	# Akter (Stern) label
 	var stern_label = _create_3d_label("AKTER", label_scale)
-	stern_label.position = Vector3(cd.stern_keel.x * 0.7, cd.gunwale_y + 2.0, 0)
+	var stern_gunwale = cd.get_gunwale_at_t(0.1)
+	stern_label.position = Vector3(cd.stern_top.x * 0.7, stern_gunwale.y + 2.0, 0)
 	ship.add_child(stern_label)
 	
 	# Styrbord (Starboard) label
 	var starboard_label = _create_3d_label("STYRBORD", label_scale)
-	starboard_label.position = Vector3(0, cd.gunwale_y + 1.0, -cd.half_beam_max - 2.0)
+	starboard_label.position = Vector3(0, cd.gunwale_y_center + 1.0, -cd.half_beam_max - 2.0)
 	ship.add_child(starboard_label)
 	
 	# Babord (Port) label
 	var port_label = _create_3d_label("BABORD", label_scale)
-	port_label.position = Vector3(0, cd.gunwale_y + 1.0, cd.half_beam_max + 2.0)
+	port_label.position = Vector3(0, cd.gunwale_y_center + 1.0, cd.half_beam_max + 2.0)
 	ship.add_child(port_label)
 	
 	# Mast label
 	var mast_height = dims.length * 0.4
-	var deck_y = cd.keel_y + (cd.gunwale_y - cd.keel_y) * 0.6
+	var deck_y = cd.keel_center.y + (cd.gunwale_y_center - cd.keel_center.y) * 0.6
 	var mast_label = _create_3d_label("MAST", label_scale * 0.8)
 	mast_label.position = Vector3(1.0, deck_y + mast_height * 0.5, 0)
 	ship.add_child(mast_label)

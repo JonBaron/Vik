@@ -16,22 +16,25 @@ static func create_oars(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	var oar_inboard = oar_length * 0.3
 	var oar_mat = ShipMaterials.oar_wood()
 	
-	var stern_x = cd.stern_keel.x
-	var bow_x = cd.bow_keel.x
-	var oar_start_x = stern_x * 0.95
-	var oar_end_x = bow_x * 0.95
+	# Use spine points for positioning
+	var stern_x = cd.stern_top.x
+	var bow_x = cd.bow_top.x
+	var oar_start_x = stern_x * 0.85
+	var oar_end_x = bow_x * 0.85
 	
 	for i in range(oar_pairs):
 		var t = float(i + 0.5) / float(oar_pairs)
 		var x = lerp(oar_start_x, oar_end_x, t)
-		var gunwale_y = cd.gunwale_y
+		var gunwale = cd.get_gunwale_at_t(lerp(0.1, 0.9, t))
+		var gunwale_y = gunwale.y
+		var half_width = gunwale.z
 		
 		var s_oar = _create_single_oar(oar_length, oar_inboard, oar_mat, true)
-		s_oar.position = Vector3(x, gunwale_y, -half_b)
+		s_oar.position = Vector3(x, gunwale_y, -half_width)
 		oars.add_child(s_oar)
 		
 		var p_oar = _create_single_oar(oar_length, oar_inboard, oar_mat, false)
-		p_oar.position = Vector3(x, gunwale_y, half_b)
+		p_oar.position = Vector3(x, gunwale_y, half_width)
 		oars.add_child(p_oar)
 	
 	return oars
@@ -76,7 +79,6 @@ static func create_shields(design: ShipDesignParams, cd: ShipCurveData) -> Node3
 	var shields = Node3D.new()
 	shields.name = "Shields"
 	
-	var half_b = cd.half_beam_max
 	var dims = ShipDesignParams.calculate_dimensions(design.rib_count)
 	var count: int = dims["oar_pairs"]
 	
@@ -85,24 +87,22 @@ static func create_shields(design: ShipDesignParams, cd: ShipCurveData) -> Node3
 	var color1 = colors[design.rib_count % 2]
 	var color2 = colors[(design.rib_count + 1) % 2]
 	
-	var stern_x = cd.stern_keel.x
-	var bow_x = cd.bow_keel.x
-	var shield_start_x = stern_x * 0.95
-	var shield_end_x = bow_x * 0.95
-	
 	for i in range(count):
-		var t = float(i + 1.0) / float(count + 1)
-		var x = lerp(shield_start_x, shield_end_x, t)
-		var y = cd.gunwale_y * 1.05
+		var t = lerp(0.1, 0.9, float(i + 1.0) / float(count + 1))
+		var spine_pt = cd.get_spine_point(t)
+		var gunwale = cd.get_gunwale_at_t(t)
+		var x = spine_pt.x
+		var y = gunwale.y * 1.05
+		var half_width = gunwale.z
 		var color = color1 if (i % 2 == 0) else color2
 		
 		var s_shield = _create_shield_mesh(radius, color)
-		s_shield.position = Vector3(x, y, -half_b - 0.05)
+		s_shield.position = Vector3(x, y, -half_width - 0.05)
 		s_shield.rotation.x = deg_to_rad(90)
 		shields.add_child(s_shield)
 		
 		var p_shield = _create_shield_mesh(radius, color)
-		p_shield.position = Vector3(x, y, half_b + 0.05)
+		p_shield.position = Vector3(x, y, half_width + 0.05)
 		p_shield.rotation.x = deg_to_rad(-90)
 		shields.add_child(p_shield)
 	
@@ -134,8 +134,10 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	var mast_height = design.length * 0.4
 	var mast_radius = 0.05 + design.rib_count * 0.002
 	
+	var keel_y = cd.keel_center.y
+	var gunwale_y = cd.gunwale_y_center
 	var deck_height_ratio = 0.60
-	var deck_y = cd.keel_y + (cd.gunwale_y - cd.keel_y) * deck_height_ratio
+	var deck_y = keel_y + (gunwale_y - keel_y) * deck_height_ratio
 	
 	var mast_top = Vector3(0, deck_y + mast_height, 0)
 	var yard_height = deck_y + mast_height * 0.75
@@ -167,12 +169,14 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	yard.material_override = wood_mat
 	mast_root.add_child(yard)
 	
-	# Forestay
-	var bow_attachment = Vector3(cd.bow_keel.x, cd.gunwale_y * 0.9, 0)
+	# Forestay - to bow
+	var bow_gunwale = cd.get_gunwale_at_t(0.95)
+	var bow_attachment = Vector3(cd.bow_top.x * 0.9, bow_gunwale.y * 0.9, 0)
 	mast_root.add_child(_create_rope(mast_top, bow_attachment, rope_mat, 0.02))
 	
-	# Backstay
-	var stern_attachment = Vector3(cd.stern_keel.x, cd.gunwale_y * 0.9, 0)
+	# Backstay - to stern
+	var stern_gunwale = cd.get_gunwale_at_t(0.05)
+	var stern_attachment = Vector3(cd.stern_top.x * 0.9, stern_gunwale.y * 0.9, 0)
 	mast_root.add_child(_create_rope(mast_top, stern_attachment, rope_mat, 0.02))
 	
 	# Shrouds
@@ -181,10 +185,10 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 		var t = float(i) / float(shroud_count - 1) if shroud_count > 1 else 0.5
 		var x_offset = lerp(-design.length * 0.15, design.length * 0.15, t)
 		
-		var starboard_attach = Vector3(x_offset, cd.gunwale_y, -cd.half_beam_max)
+		var starboard_attach = Vector3(x_offset, gunwale_y, -cd.half_beam_max)
 		mast_root.add_child(_create_rope(mast_top, starboard_attach, rope_mat, 0.015))
 		
-		var port_attach = Vector3(x_offset, cd.gunwale_y, cd.half_beam_max)
+		var port_attach = Vector3(x_offset, gunwale_y, cd.half_beam_max)
 		mast_root.add_child(_create_rope(mast_top, port_attach, rope_mat, 0.015))
 	
 	# Yard lifts
@@ -194,10 +198,10 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	mast_root.add_child(_create_rope(mast_top, yard_end_port, rope_mat, 0.012))
 	
 	# Braces
-	var brace_starboard = Vector3(cd.stern_keel.x * 0.6, deck_y, -cd.half_beam_max * 0.8)
+	var brace_starboard = Vector3(cd.stern_top.x * 0.5, deck_y, -cd.half_beam_max * 0.8)
 	mast_root.add_child(_create_rope(yard_end_starboard, brace_starboard, rope_mat, 0.012))
 	
-	var brace_port = Vector3(cd.stern_keel.x * 0.6, deck_y, cd.half_beam_max * 0.8)
+	var brace_port = Vector3(cd.stern_top.x * 0.5, deck_y, cd.half_beam_max * 0.8)
 	mast_root.add_child(_create_rope(yard_end_port, brace_port, rope_mat, 0.012))
 	
 	return mast_root
@@ -240,19 +244,21 @@ static func create_crew(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	var figure_width = 0.4
 	var head_radius = 0.12
 	
+	var keel_y = cd.keel_center.y
+	var gunwale_y = cd.gunwale_y_center
 	var deck_height_ratio = 0.60
-	var deck_y = cd.keel_y + (cd.gunwale_y - cd.keel_y) * deck_height_ratio
+	var deck_y = keel_y + (gunwale_y - keel_y) * deck_height_ratio
 	
 	var dims = ShipDesignParams.calculate_dimensions(design.rib_count)
 	var oar_pairs: int = dims["oar_pairs"]
 	var deck_crew: int = dims["deck_crew"]
 	
-	var stern_x = cd.stern_keel.x
-	var bow_x = cd.bow_keel.x
-	var styrmann_x = stern_x * 1.0
-	var jarl_x = bow_x * 1.0
-	var rower_start_x = stern_x * 0.95
-	var rower_end_x = bow_x * 0.95
+	var stern_x = cd.stern_top.x
+	var bow_x = cd.bow_top.x
+	var styrmann_x = stern_x * 0.9
+	var jarl_x = bow_x * 0.9
+	var rower_start_x = stern_x * 0.85
+	var rower_end_x = bow_x * 0.85
 	
 	# Styrmann (captain) at stern
 	var styrmann = _create_single_figure(figure_height, figure_width, head_radius)
@@ -267,10 +273,12 @@ static func create_crew(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	crew.add_child(jarl)
 	
 	# Rowers
-	var inboard_z = cd.half_beam_max * 0.6
 	for i in range(oar_pairs):
-		var t = float(i + 0.5) / float(oar_pairs)
-		var x = lerp(rower_start_x, rower_end_x, t)
+		var t = lerp(0.1, 0.9, float(i + 0.5) / float(oar_pairs))
+		var spine_pt = cd.get_spine_point(t)
+		var gunwale = cd.get_gunwale_at_t(t)
+		var x = spine_pt.x
+		var inboard_z = gunwale.z * 0.6
 		
 		var starboard_rower = _create_single_figure(figure_height, figure_width, head_radius)
 		starboard_rower.name = "Rower_S_%d" % i
