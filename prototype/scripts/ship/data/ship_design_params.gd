@@ -71,14 +71,16 @@ static func calculate_dimensions(rib_count: int) -> Dictionary:
 	if rib_count <= 5:
 		# Småbåter (færing, pram)
 		# 2 spant: ~4m, 5 spant: ~8m
-		length = 2.5 + rib_count * 1.1
+		# +10% length adjustment
+		length = (2.5 + rib_count * 1.1) * 1.1
 		# Wider ratio for small boats (stability)
 		beam = length * 0.25
 	else:
 		# Medium to large ships
 		# Linear scaling: roughly 1.4m per spant
 		# 6 spant: ~10m, 15 spant: ~23m, 30 spant: ~44m
-		length = 2.0 + rib_count * 1.4
+		# +10% length adjustment
+		length = (2.0 + rib_count * 1.4) * 1.1
 		# Average beam ratio ~18% (between karv 22% and langskip 13%)
 		beam = length * 0.18
 	

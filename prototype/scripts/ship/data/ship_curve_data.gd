@@ -175,8 +175,8 @@ static func calculate(design: ShipDesignParams) -> ShipCurveData:
 		0
 	)
 	
-	# Beam width +20% at center
-	data.half_beam_max = design.beam * 0.5 * 1.2  # +20% wider
+	# Beam width +32% at center (+20% original + 10% adjustment)
+	data.half_beam_max = design.beam * 0.5 * 1.32  # +32% wider for ripa
 	
 	# === Z-WIDTH CURVE (flat section in middle, tapers at ends) ===
 	# Similar structure to keel: quarter-circle taper at ends, flat in middle
