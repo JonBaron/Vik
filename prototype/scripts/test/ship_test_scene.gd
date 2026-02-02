@@ -1,214 +1,503 @@
 extends Node3D
-## Test scene for rapid ship generation iteration
-## Skips terrain generation for fast loading
+## Interactive ship test scene with UI controls
+## Shows a single ship with adjustable rib count (spant)
+## Includes Bezier curves, wireframe, and final mesh views
 
 @onready var camera: Camera3D = $Camera3D
 @onready var ships_container: Node3D = $Ships
-@onready var water_mesh: MeshInstance3D = $Water
 
-# Camera control - free fly mode
+# Camera control
 var camera_target: Vector3 = Vector3.ZERO
-var camera_distance: float = 20.0
-var camera_angle: float = 0.0
-var camera_pitch: float = 0.5
+var camera_distance: float = 25.0
+var camera_angle: float = 0.3
+var camera_pitch: float = 0.4
 var camera_speed: float = 15.0
 
-var target_ship_index: int = 0
-var ships: Array[Node3D] = []
+# Current ship settings
+var current_rib_count: int = 10
+var show_shields: bool = true
+var show_bezier: bool = true
+var show_wireframe: bool = true
+var show_oars: bool = true
+var show_rigging: bool = true
+var show_crew: bool = true
+
+# Ship nodes
+var ship_final: Node3D = null
+var ship_bezier: Node3D = null
+var ship_wireframe: Node3D = null
+var shadow_test_box: MeshInstance3D = null  # Box in front of ship to verify shadows/light
+
+# UI elements
+var ui_container: Control
+var rib_label: Label
+var info_label: Label
+var shield_btn: Button
+var bezier_btn: Button
+var wireframe_btn: Button
+var oars_btn: Button
+var rigging_btn: Button
+var crew_btn: Button
 
 # Ship generator
-const BezierShipGenerator = preload("res://scripts/entities/bezier_ship_generator.gd")
-
-# Debug visualization
-var show_bezier_curves: bool = true
-var curves_only_mode: bool = true  # Only show curves, no 3D meshes
-var strakes_only_mode: bool = false  # Only show strakes (orange lines)
+const ShipGen = preload("res://scripts/entities/bezier_ship_generator.gd")
 
 
 func _ready() -> void:
 	print("=== Ship Test Scene ===")
-	# _create_water()  # Disabled for cleaner curve visualization
-	_create_test_ships()
+	_setup_environment()
+	_setup_lighting()
+	_create_ui()
+	_create_ships()
 	_update_camera()
-	print("Ship Test: Ready (3 views per ship: Curves | Wireframe | Final)")
-	print("  WASD/QE - Move camera")
-	print("  LEFT/RIGHT - Cycle ships")
-	print("  SCROLL - Zoom")
-	print("  RIGHT-CLICK + drag - Orbit")
-	print("  O - Toggle strakes only (orange lines)")
-	print("  SPACE - Take screenshot")
-	print("  ESC/F5 - Return to main game")
+	print("Controls: +/- to change ribs, WASD to move, scroll to zoom, right-click to orbit")
 
 
-func _create_water() -> void:
-	# Simple water plane
-	var plane = PlaneMesh.new()
-	plane.size = Vector2(300, 300)
-	plane.subdivide_width = 32
-	plane.subdivide_depth = 32
-	water_mesh.mesh = plane
+func _setup_environment() -> void:
+	# Create environment with SSAO and better sky
+	var env = Environment.new()
 	
-	# Simple blue material for speed
+	# Sky background
+	env.background_mode = Environment.BG_SKY
+	var sky = Sky.new()
+	var sky_mat = ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.4, 0.6, 0.9)  # Blue sky
+	sky_mat.sky_horizon_color = Color(0.7, 0.8, 0.95)
+	sky_mat.ground_bottom_color = Color(0.2, 0.25, 0.3)
+	sky_mat.ground_horizon_color = Color(0.5, 0.55, 0.6)
+	sky_mat.sun_angle_max = 30.0
+	sky.sky_material = sky_mat
+	env.sky = sky
+	
+	# Ambient light from sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.4
+	
+	# SSAO (Screen Space Ambient Occlusion)
+	env.ssao_enabled = true
+	env.ssao_radius = 1.0
+	env.ssao_intensity = 2.0
+	env.ssao_power = 1.5
+	env.ssao_light_affect = 0.3
+	
+	# Subtle glow for highlights
+	env.glow_enabled = false
+	
+	# Tonemap for better color
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.0
+	
+	# Apply to WorldEnvironment node
+	var world_env = $WorldEnvironment
+	world_env.environment = env
+
+
+func _setup_lighting() -> void:
+	# Improve the directional light
+	var sun = $DirectionalLight3D
+	sun.light_color = Color(1.0, 0.95, 0.85)  # Warm sunlight
+	sun.light_energy = 1.3
+	sun.shadow_enabled = true
+	sun.shadow_blur = 1.0  # Soft shadows
+	sun.light_angular_distance = 1.0  # Soft sun edge
+	
+	# Position sun for nice lighting angle
+	sun.rotation_degrees = Vector3(-35, 30, 0)
+	
+	# Add fill light (softer, from opposite side)
+	var fill_light = DirectionalLight3D.new()
+	fill_light.name = "FillLight"
+	fill_light.light_color = Color(0.7, 0.8, 1.0)  # Cool sky fill
+	fill_light.light_energy = 0.3
+	fill_light.shadow_enabled = false
+	fill_light.rotation_degrees = Vector3(-20, -120, 0)
+	add_child(fill_light)
+
+
+func _create_ui() -> void:
+	# Create CanvasLayer for UI
+	var canvas = CanvasLayer.new()
+	canvas.name = "UI"
+	add_child(canvas)
+	
+	# Main UI container
+	ui_container = Control.new()
+	ui_container.name = "UIContainer"
+	ui_container.set_anchors_preset(Control.PRESET_FULL_RECT)
+	canvas.add_child(ui_container)
+	
+	# Top panel for rib controls
+	var top_panel = HBoxContainer.new()
+	top_panel.name = "TopPanel"
+	top_panel.position = Vector2(20, 20)
+	ui_container.add_child(top_panel)
+	
+	# Minus button
+	var minus_btn = Button.new()
+	minus_btn.name = "MinusBtn"
+	minus_btn.text = " - "
+	minus_btn.custom_minimum_size = Vector2(50, 50)
+	minus_btn.pressed.connect(_on_minus_pressed)
+	top_panel.add_child(minus_btn)
+	
+	# Rib count label
+	rib_label = Label.new()
+	rib_label.name = "RibLabel"
+	rib_label.text = str(current_rib_count) + " spant"
+	rib_label.custom_minimum_size = Vector2(120, 50)
+	rib_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rib_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	rib_label.add_theme_font_size_override("font_size", 24)
+	top_panel.add_child(rib_label)
+	
+	# Plus button
+	var plus_btn = Button.new()
+	plus_btn.name = "PlusBtn"
+	plus_btn.text = " + "
+	plus_btn.custom_minimum_size = Vector2(50, 50)
+	plus_btn.pressed.connect(_on_plus_pressed)
+	top_panel.add_child(plus_btn)
+	
+	# Spacer
+	var spacer = Control.new()
+	spacer.custom_minimum_size = Vector2(30, 0)
+	top_panel.add_child(spacer)
+	
+	# Shield toggle button
+	shield_btn = Button.new()
+	shield_btn.name = "ShieldBtn"
+	shield_btn.text = "Skjold: PÅ"
+	shield_btn.custom_minimum_size = Vector2(100, 50)
+	shield_btn.pressed.connect(_on_shield_toggle)
+	top_panel.add_child(shield_btn)
+	
+	# Bezier toggle button
+	bezier_btn = Button.new()
+	bezier_btn.name = "BezierBtn"
+	bezier_btn.text = "Bezier: PÅ"
+	bezier_btn.custom_minimum_size = Vector2(100, 50)
+	bezier_btn.pressed.connect(_on_bezier_toggle)
+	top_panel.add_child(bezier_btn)
+	
+	# Wireframe toggle button
+	wireframe_btn = Button.new()
+	wireframe_btn.name = "WireframeBtn"
+	wireframe_btn.text = "Wireframe: PÅ"
+	wireframe_btn.custom_minimum_size = Vector2(120, 50)
+	wireframe_btn.pressed.connect(_on_wireframe_toggle)
+	top_panel.add_child(wireframe_btn)
+	
+	# Spacer 2
+	var spacer2 = Control.new()
+	spacer2.custom_minimum_size = Vector2(20, 0)
+	top_panel.add_child(spacer2)
+	
+	# Oars toggle button
+	oars_btn = Button.new()
+	oars_btn.name = "OarsBtn"
+	oars_btn.text = "Årer: PÅ"
+	oars_btn.custom_minimum_size = Vector2(90, 50)
+	oars_btn.pressed.connect(_on_oars_toggle)
+	top_panel.add_child(oars_btn)
+	
+	# Rigging toggle button
+	rigging_btn = Button.new()
+	rigging_btn.name = "RiggingBtn"
+	rigging_btn.text = "Rigg: PÅ"
+	rigging_btn.custom_minimum_size = Vector2(90, 50)
+	rigging_btn.pressed.connect(_on_rigging_toggle)
+	top_panel.add_child(rigging_btn)
+	
+	# Crew toggle button
+	crew_btn = Button.new()
+	crew_btn.name = "CrewBtn"
+	crew_btn.text = "Mannskap: PÅ"
+	crew_btn.custom_minimum_size = Vector2(120, 50)
+	crew_btn.pressed.connect(_on_crew_toggle)
+	top_panel.add_child(crew_btn)
+	
+	# Info panel below
+	var info_panel = PanelContainer.new()
+	info_panel.name = "InfoPanel"
+	info_panel.position = Vector2(20, 80)
+	info_panel.custom_minimum_size = Vector2(250, 0)
+	ui_container.add_child(info_panel)
+	
+	info_label = Label.new()
+	info_label.name = "InfoLabel"
+	info_label.text = ""
+	info_label.add_theme_font_size_override("font_size", 16)
+	info_panel.add_child(info_label)
+	
+	# Help text at bottom
+	var help_label = Label.new()
+	help_label.name = "HelpLabel"
+	help_label.text = "WASD - Flytt | Scroll - Zoom | Høyreklikk+dra - Roter | SPACE - Screenshot | ESC - Tilbake"
+	help_label.position = Vector2(20, 0)
+	help_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	help_label.position.y = -40
+	help_label.add_theme_font_size_override("font_size", 14)
+	ui_container.add_child(help_label)
+
+
+func _on_minus_pressed() -> void:
+	current_rib_count = max(2, current_rib_count - 1)
+	_create_ships()
+
+
+func _on_plus_pressed() -> void:
+	current_rib_count = min(20, current_rib_count + 1)  # Focus on smaller ships (2-20 spant)
+	_create_ships()
+
+
+func _on_shield_toggle() -> void:
+	show_shields = not show_shields
+	shield_btn.text = "Skjold: " + ("PÅ" if show_shields else "AV")
+	_update_shield_visibility()
+
+
+func _on_bezier_toggle() -> void:
+	show_bezier = not show_bezier
+	bezier_btn.text = "Bezier: " + ("PÅ" if show_bezier else "AV")
+	if ship_bezier:
+		ship_bezier.visible = show_bezier
+
+
+func _on_wireframe_toggle() -> void:
+	show_wireframe = not show_wireframe
+	wireframe_btn.text = "Wireframe: " + ("PÅ" if show_wireframe else "AV")
+	if ship_wireframe:
+		ship_wireframe.visible = show_wireframe
+
+
+func _on_oars_toggle() -> void:
+	show_oars = not show_oars
+	oars_btn.text = "Årer: " + ("PÅ" if show_oars else "AV")
+	_update_oars_visibility()
+
+
+func _on_rigging_toggle() -> void:
+	show_rigging = not show_rigging
+	rigging_btn.text = "Rigg: " + ("PÅ" if show_rigging else "AV")
+	_update_rigging_visibility()
+
+
+func _on_crew_toggle() -> void:
+	show_crew = not show_crew
+	crew_btn.text = "Mannskap: " + ("PÅ" if show_crew else "AV")
+	_update_crew_visibility()
+
+
+func _update_shield_visibility() -> void:
+	for ship in [ship_final, ship_wireframe]:
+		if ship:
+			var shields_node = ship.find_child("Shields", true, false)
+			if shields_node:
+				shields_node.visible = show_shields
+
+
+func _update_oars_visibility() -> void:
+	for ship in [ship_final, ship_wireframe]:
+		if ship:
+			var oars_node = ship.find_child("Oars", true, false)
+			if oars_node:
+				oars_node.visible = show_oars
+
+
+func _update_rigging_visibility() -> void:
+	for ship in [ship_final, ship_wireframe]:
+		if ship:
+			var rigging_node = ship.find_child("MastAndRigging", true, false)
+			if rigging_node:
+				rigging_node.visible = show_rigging
+
+
+func _update_crew_visibility() -> void:
+	for ship in [ship_final, ship_wireframe]:
+		if ship:
+			var crew_node = ship.find_child("Crew", true, false)
+			if crew_node:
+				crew_node.visible = show_crew
+
+
+func _create_ships() -> void:
+	# Remove existing ships
+	if ship_final:
+		ship_final.queue_free()
+		ship_final = null
+	if ship_bezier:
+		ship_bezier.queue_free()
+		ship_bezier = null
+	if ship_wireframe:
+		ship_wireframe.queue_free()
+		ship_wireframe = null
+	if shadow_test_box:
+		shadow_test_box.queue_free()
+		shadow_test_box = null
+	
+	# Calculate dimensions
+	var dims = ShipGen.calculate_ship_dimensions(current_rib_count)
+	var length = dims.length
+	var beam = dims.beam
+	var oar_pairs = dims.oar_pairs
+	var total_crew = dims.total_crew
+	
+	# Determine ship type name
+	var ship_name = _get_ship_type_name(current_rib_count, length)
+	
+	# Update UI
+	rib_label.text = str(current_rib_count) + " spant"
+	info_label.text = """Skipstype: %s
+Lengde: %.1f m
+Bredde: %.1f m
+Årepar: %d
+Mannskap: %d""" % [ship_name, length, beam, oar_pairs, total_crew]
+	
+	var spacing_z = length * 0.8  # Space between views
+	
+	# === VIEW 1: Final Mesh (center) ===
+	ship_final = ShipGen.create_ship(length, beam, current_rib_count, false, false, false)
+	ship_final.name = ship_name + "_Final"
+	ship_final.position = Vector3(0, 0, 0)
+	ships_container.add_child(ship_final)
+	
+	# Add terminology labels to the final ship
+	_add_ship_labels(ship_final, dims)
+	
+	# Update visibility for all toggleable elements
+	_update_shield_visibility()
+	_update_oars_visibility()
+	_update_rigging_visibility()
+	_update_crew_visibility()
+	
+	# === Shadow/light test box (in front of ship, same coordinate system) ===
+	shadow_test_box = _create_shadow_test_box(length)
+	shadow_test_box.position = Vector3(length * 0.5 + 3.0, 0.0, 0.0)  # In front of bow
+	ships_container.add_child(shadow_test_box)
+	
+	# === VIEW 2: Bezier Curves (front) ===
+	ship_bezier = ShipGen.create_ship(length, beam, current_rib_count, true, true, false)
+	ship_bezier.name = ship_name + "_Bezier"
+	ship_bezier.position = Vector3(0, 0, -spacing_z)
+	ship_bezier.visible = show_bezier
+	ships_container.add_child(ship_bezier)
+	
+	# Add label for bezier view
+	var bezier_label = _create_3d_label("[BEZIER KURVER]", length * 0.012)
+	bezier_label.position = Vector3(0, length * 0.25, 0)
+	ship_bezier.add_child(bezier_label)
+	
+	# === VIEW 3: Wireframe Mesh (back) ===
+	ship_wireframe = ShipGen.create_ship(length, beam, current_rib_count, false, false, false)
+	ship_wireframe.name = ship_name + "_Wireframe"
+	ship_wireframe.position = Vector3(0, 0, spacing_z)
+	ship_wireframe.visible = show_wireframe
+	_apply_wireframe_material(ship_wireframe)
+	ships_container.add_child(ship_wireframe)
+	
+	# Add label for wireframe view
+	var wireframe_label = _create_3d_label("[WIREFRAME]", length * 0.012)
+	wireframe_label.position = Vector3(0, length * 0.25, 0)
+	ship_wireframe.add_child(wireframe_label)
+	
+	# Update camera target to center ship
+	camera_target = Vector3(0, dims.beam * 0.5, 0)
+	
+	print("Created: %s (%d spant, %.1fm x %.1fm, %d årepar, %d mann)" % [
+		ship_name, current_rib_count, length, beam, oar_pairs, total_crew
+	])
+
+
+func _create_shadow_test_box(_ship_length: float) -> MeshInstance3D:
+	var box = MeshInstance3D.new()
+	box.name = "ShadowTestBox"
+	var mesh = BoxMesh.new()
+	mesh.size = Vector3(2.0, 2.0, 2.0)  # 2m cube
+	box.mesh = mesh
 	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.1, 0.25, 0.4)
-	mat.metallic = 0.3
-	mat.roughness = 0.3
-	water_mesh.material_override = mat
+	mat.albedo_color = Color(0.75, 0.7, 0.65)  # Light grey so shadows are visible
+	mat.roughness = 0.8
+	mat.metallic = 0.0
+	box.material_override = mat
+	return box
 
 
-func _create_test_ships() -> void:
-	print("Creating test ships with Bezier hull generator...")
-	
-	# Create ships with varying rib counts (from smallest to largest)
-	var test_configs = [
-		{"ribs": 2, "name": "Stokkebåt"},   # Smallest - log boat
-		{"ribs": 3, "name": "Pram"},         # Tiny rowboat
-		{"ribs": 5, "name": "Småbåt"},       # Small boat
-		{"ribs": 8, "name": "Færing"},       # 4-oar boat
-		{"ribs": 12, "name": "Karv"},        # Coastal vessel
-		{"ribs": 16, "name": "Langskip"},    # Longship
-		{"ribs": 20, "name": "Snekkje"},     # War/trade ship
-		{"ribs": 25, "name": "Drakeskip"},   # Dragon ship
-	]
-	
-	var spacing_x = 35.0  # Space between ship types (reduced from 50)
-	var spacing_z = 15.0  # Space between views (reduced from 20)
-	var x_offset = -spacing_x * (test_configs.size() - 1) * 0.5
-	
-	for i in range(test_configs.size()):
-		var config = test_configs[i]
-		var rib_count = config.ribs
-		
-		# Calculate historically accurate dimensions based on rib count (spant)
-		var dims = BezierShipGenerator.calculate_ship_dimensions(rib_count)
-		var length = dims.length
-		var beam = dims.beam
-		
-		print("  Creating %s: %d spant, %.1fm x %.1fm (3 views)" % [config.name, rib_count, length, beam])
-		
-		var base_x = x_offset + i * spacing_x
-		
-		# Ship info for label
-		var ship_info = "%s\n%d spant | %.1fm x %.1fm" % [config.name, rib_count, length, beam]
-		
-		# === VIEW 1: Bezier Curves (front row) ===
-		var ship_curves = BezierShipGenerator.create_ship(length, beam, rib_count, true, true, strakes_only_mode)
-		ship_curves.name = config.name + "_Curves"
-		ship_curves.position = Vector3(base_x, 0.3, -spacing_z)
-		ship_curves.add_child(_create_ship_label(ship_info + "\n[Bezier]", length))
-		ships_container.add_child(ship_curves)
-		ships.append(ship_curves)
-		
-		# === VIEW 2: Wireframe Mesh (middle row) ===
-		var ship_wireframe = BezierShipGenerator.create_ship(length, beam, rib_count, false, false, false)
-		ship_wireframe.name = config.name + "_Wireframe"
-		ship_wireframe.position = Vector3(base_x, 0.3, 0)
-		ship_wireframe.add_child(_create_ship_label(ship_info + "\n[Wireframe]", length))
-		_apply_wireframe_material(ship_wireframe)
-		ships_container.add_child(ship_wireframe)
-		ships.append(ship_wireframe)
-		
-		# === VIEW 3: Final Mesh (back row) ===
-		var ship_final = BezierShipGenerator.create_ship(length, beam, rib_count, false, false, false)
-		ship_final.name = config.name + "_Final"
-		ship_final.position = Vector3(base_x, 0.3, spacing_z)
-		ship_final.add_child(_create_ship_label(ship_info + "\n[Final]", length))
-		ships_container.add_child(ship_final)
-		ships.append(ship_final)
-	
-	print("Created %d ship views (%d ships x 3 views)" % [ships.size(), test_configs.size()])
-	
-	# Focus on first ship (curves view)
-	if not ships.is_empty():
-		camera_target = ships[0].global_position + Vector3(0, 0, spacing_z)  # Center on middle view
+func _get_ship_type_name(_ribs: int, length: float) -> String:
+	if length < 6:
+		return "Pram"
+	elif length < 10:
+		return "Færing"
+	elif length < 15:
+		return "Seksæring"
+	elif length < 20:
+		return "Karv"
+	elif length < 28:
+		return "Langskip"
+	elif length < 35:
+		return "Snekkje"
+	else:
+		return "Drakeskip"
 
 
-func _update_camera() -> void:
-	# Orbit camera around target
-	var offset = Vector3(
-		sin(camera_angle) * camera_distance,
-		camera_distance * camera_pitch,
-		cos(camera_angle) * camera_distance
-	)
+func _add_ship_labels(ship: Node3D, dims: Dictionary) -> void:
+	# Get curve data for positions
+	var design = ShipGen.ShipDesignParams.new({
+		"length": dims.length,
+		"beam": dims.beam,
+		"rib_count": current_rib_count
+	})
+	var cd = ShipGen.calculate_curve_data(design)
 	
-	camera.global_position = camera_target + offset
-	camera.look_at(camera_target + Vector3(0, 0.5, 0))
+	var label_scale = dims.length * 0.012
+	
+	# Baug (Bow) label
+	var bow_label = _create_3d_label("BAUG", label_scale)
+	bow_label.position = Vector3(cd.bow_keel.x * 0.7, cd.gunwale_y + 2.0, 0)
+	ship.add_child(bow_label)
+	
+	# Akter (Stern) label
+	var stern_label = _create_3d_label("AKTER", label_scale)
+	stern_label.position = Vector3(cd.stern_keel.x * 0.7, cd.gunwale_y + 2.0, 0)
+	ship.add_child(stern_label)
+	
+	# Styrbord (Starboard) label
+	var starboard_label = _create_3d_label("STYRBORD", label_scale)
+	starboard_label.position = Vector3(0, cd.gunwale_y + 1.0, -cd.half_beam_max - 2.0)
+	ship.add_child(starboard_label)
+	
+	# Babord (Port) label
+	var port_label = _create_3d_label("BABORD", label_scale)
+	port_label.position = Vector3(0, cd.gunwale_y + 1.0, cd.half_beam_max + 2.0)
+	ship.add_child(port_label)
+	
+	# Mast label
+	var mast_height = dims.length * 0.4
+	var deck_y = cd.keel_y + (cd.gunwale_y - cd.keel_y) * 0.6
+	var mast_label = _create_3d_label("MAST", label_scale * 0.8)
+	mast_label.position = Vector3(1.0, deck_y + mast_height * 0.5, 0)
+	ship.add_child(mast_label)
+	
+	# Rå (Yard) label
+	var yard_height = deck_y + mast_height * 0.75
+	var ra_label = _create_3d_label("RÅ", label_scale * 0.8)
+	ra_label.position = Vector3(0, yard_height + 1.5, dims.beam * 0.8)
+	ship.add_child(ra_label)
 
 
-func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed:
-		match event.keycode:
-			KEY_LEFT:
-				target_ship_index = (target_ship_index - 1 + ships.size()) % ships.size()
-				camera_target = ships[target_ship_index].global_position
-				print("Viewing: %s" % ships[target_ship_index].name)
-			KEY_RIGHT:
-				target_ship_index = (target_ship_index + 1) % ships.size()
-				camera_target = ships[target_ship_index].global_position
-				print("Viewing: %s" % ships[target_ship_index].name)
-			KEY_O:
-				strakes_only_mode = not strakes_only_mode
-				print("Strakes only: %s" % ("ON (orange lines)" if strakes_only_mode else "OFF"))
-				_regenerate_ships()
-			KEY_SPACE:
-				_take_screenshot()
-			KEY_ESCAPE, KEY_F5:
-				# Return to main game scene
-				get_tree().change_scene_to_file("res://scenes/main.tscn")
-	
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			camera_distance = max(3.0, camera_distance - 2.0)
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			camera_distance = min(80.0, camera_distance + 2.0)
-	
-	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-		camera_angle += event.relative.x * 0.01
-		camera_pitch = clamp(camera_pitch + event.relative.y * 0.005, 0.1, 2.0)
-
-
-func _process(delta: float) -> void:
-	# WASD camera movement
-	var move_dir = Vector3.ZERO
-	
-	if Input.is_key_pressed(KEY_W):
-		move_dir.z -= 1
-	if Input.is_key_pressed(KEY_S):
-		move_dir.z += 1
-	if Input.is_key_pressed(KEY_A):
-		move_dir.x -= 1
-	if Input.is_key_pressed(KEY_D):
-		move_dir.x += 1
-	if Input.is_key_pressed(KEY_Q):
-		move_dir.y -= 1
-	if Input.is_key_pressed(KEY_E):
-		move_dir.y += 1
-	
-	if move_dir != Vector3.ZERO:
-		# Transform movement relative to camera angle
-		var forward = Vector3(sin(camera_angle), 0, cos(camera_angle))
-		var right = Vector3(cos(camera_angle), 0, -sin(camera_angle))
-		
-		camera_target += forward * move_dir.z * camera_speed * delta
-		camera_target += right * move_dir.x * camera_speed * delta
-		camera_target.y += move_dir.y * camera_speed * delta
-	
-	_update_camera()
-
-
-func _regenerate_ships() -> void:
-	# Clear existing ships
-	for ship in ships:
-		ship.queue_free()
-	ships.clear()
-	
-	# Wait a frame and recreate
-	await get_tree().process_frame
-	_create_test_ships()
+func _create_3d_label(text: String, label_scale: float = 1.0) -> Label3D:
+	var label = Label3D.new()
+	label.text = text
+	label.font_size = int(160 * label_scale)  # Very large font for readability
+	label.outline_size = int(16 * label_scale)
+	label.modulate = Color(1, 1, 0.8)  # Slightly yellow/cream
+	label.outline_modulate = Color(0.1, 0.1, 0.1)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return label
 
 
 func _apply_wireframe_material(node: Node3D) -> void:
-	# Apply different colors per component type
 	_apply_colored_wireframe_recursive(node)
 
 
@@ -226,54 +515,20 @@ func _get_wireframe_color_for_node(node: Node) -> Color:
 	var node_name = node.name.to_lower()
 	var parent_name = node.get_parent().name.to_lower() if node.get_parent() else ""
 	
-	# Deck - yellow (check first, before hull - "deckmesh" specifically)
-	if "deckmesh" in node_name or "deck" in node_name:
-		return Color(1.0, 0.9, 0.2)  # Yellow
-	
-	# Hull/Skrog mesh - GREEN (specifically "hullmesh")
 	if "hullmesh" in node_name:
 		return Color(0.2, 0.9, 0.3)  # Green
-	
-	# Keel and spine - red
 	if "keel" in node_name or "spine" in node_name:
 		return Color(1.0, 0.2, 0.2)  # Red
-	
-	# Stems (bow/stern) - orange
-	if "stem" in node_name or "bowstem" in node_name or "sternstem" in node_name:
-		return Color(1.0, 0.6, 0.2)  # Orange
-	
-	# Oars - cyan
 	if "oar" in node_name or "oar" in parent_name:
 		return Color(0.2, 0.9, 0.9)  # Cyan
-	
-	# Shields - magenta
 	if "shield" in node_name or "shield" in parent_name:
 		return Color(0.9, 0.2, 0.9)  # Magenta
-	
-	# Mast and yard - brown/tan
-	if "mast" in node_name or "yard" in node_name or "pole" in node_name:
+	if "mast" in node_name or "rope" in node_name:
 		return Color(0.8, 0.6, 0.3)  # Tan/brown
-	
-	# Crew/Vikings - light blue
 	if "crew" in parent_name or "viking" in node_name:
 		return Color(0.6, 0.8, 1.0)  # Light blue
 	
-	# Default - light gray
-	return Color(0.7, 0.7, 0.7)
-
-
-func _create_ship_label(text: String, ship_length: float) -> Label3D:
-	var label = Label3D.new()
-	label.name = "ShipLabel"
-	label.text = text
-	label.position = Vector3(0, ship_length * 0.3 + 2.0, 0)  # Above ship, scales with size
-	label.font_size = 48
-	label.outline_size = 6
-	label.modulate = Color.WHITE
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = true  # Always visible
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	return label
+	return Color(0.7, 0.7, 0.7)  # Default gray
 
 
 func _create_wireframe_material(color: Color) -> Material:
@@ -284,7 +539,6 @@ func _create_wireframe_material(color: Color) -> Material:
 		mat.set_shader_parameter("wire_color", color)
 		return mat
 	else:
-		# Fallback
 		var mat = StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.albedo_color = color
@@ -292,27 +546,89 @@ func _create_wireframe_material(color: Color) -> Material:
 		return mat
 
 
+func _update_camera() -> void:
+	var offset = Vector3(
+		sin(camera_angle) * camera_distance,
+		camera_distance * camera_pitch,
+		cos(camera_angle) * camera_distance
+	)
+	
+	camera.global_position = camera_target + offset
+	camera.look_at(camera_target + Vector3(0, 1.0, 0))
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed:
+		match event.keycode:
+			KEY_MINUS, KEY_KP_SUBTRACT:
+				_on_minus_pressed()
+			KEY_EQUAL, KEY_KP_ADD:
+				_on_plus_pressed()
+			KEY_S when event.ctrl_pressed:
+				_on_shield_toggle()
+			KEY_B when event.ctrl_pressed:
+				_on_bezier_toggle()
+			KEY_W when event.ctrl_pressed:
+				_on_wireframe_toggle()
+			KEY_ESCAPE, KEY_F5:
+				get_tree().change_scene_to_file("res://scenes/main.tscn")
+			KEY_SPACE:
+				_take_screenshot()
+	
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			camera_distance = max(5.0, camera_distance - 2.0)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			camera_distance = min(100.0, camera_distance + 2.0)
+	
+	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		camera_angle += event.relative.x * 0.01
+		camera_pitch = clamp(camera_pitch + event.relative.y * 0.005, 0.1, 2.0)
+
+
+func _process(delta: float) -> void:
+	var move_dir = Vector3.ZERO
+	
+	if Input.is_key_pressed(KEY_W) and not Input.is_key_pressed(KEY_CTRL):
+		move_dir.z -= 1
+	if Input.is_key_pressed(KEY_S) and not Input.is_key_pressed(KEY_CTRL):
+		move_dir.z += 1
+	if Input.is_key_pressed(KEY_A):
+		move_dir.x -= 1
+	if Input.is_key_pressed(KEY_D):
+		move_dir.x += 1
+	if Input.is_key_pressed(KEY_Q):
+		move_dir.y -= 1
+	if Input.is_key_pressed(KEY_E):
+		move_dir.y += 1
+	
+	if move_dir != Vector3.ZERO:
+		var forward = Vector3(sin(camera_angle), 0, cos(camera_angle))
+		var right = Vector3(cos(camera_angle), 0, -sin(camera_angle))
+		
+		camera_target += forward * move_dir.z * camera_speed * delta
+		camera_target += right * move_dir.x * camera_speed * delta
+		camera_target.y += move_dir.y * camera_speed * delta
+	
+	_update_camera()
+
+
 func _take_screenshot() -> void:
-	# Get the viewport image
 	var viewport = get_viewport()
 	var image = viewport.get_texture().get_image()
 	
-	# Create screenshots folder if needed
 	var dir = DirAccess.open("user://")
 	if not dir.dir_exists("screenshots"):
 		dir.make_dir("screenshots")
 	
-	# Generate filename with timestamp
 	var datetime = Time.get_datetime_dict_from_system()
 	var filename = "user://screenshots/ship_%04d%02d%02d_%02d%02d%02d.png" % [
 		datetime.year, datetime.month, datetime.day,
 		datetime.hour, datetime.minute, datetime.second
 	]
 	
-	# Save the image
 	var error = image.save_png(filename)
 	if error == OK:
-		var global_path = ProjectSettings.globalize_path(filename)
-		print("Screenshot saved: %s" % global_path)
+		print("Screenshot saved: %s" % ProjectSettings.globalize_path(filename))
 	else:
-		print("Failed to save screenshot: error %d" % error)
+		print("Failed to save screenshot")

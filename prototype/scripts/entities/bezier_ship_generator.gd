@@ -119,36 +119,32 @@ static func calculate_ship_dimensions(rib_count: int) -> Dictionary:
 	oar_pairs = clamp(oar_pairs, 2, 40)
 	
 	# ============================================
-	# CREW - based on ship size and oar count
-	# Small ships (<15m): 1 rower per oar
-	# Medium ships (15-25m): 1 rower per oar + reserve crew in center
-	# Large ships (>25m): 2 rowers per oar (for heavy oars)
+	# CREW - Linear scaling from smallest to largest
+	# 2 spant = 2 crew (minimum: 1 årepar, styrmann+jarl stand together)
+	# 30 spant = 100 crew
+	# Linear interpolation between these points
 	# ============================================
-	var rowers_per_oar: int
-	var reserve_crew: int = 0
+	# Total crew = 2 + (rib_count - 2) * (100 - 2) / (30 - 2)
+	#            = 2 + (rib_count - 2) * 3.5
+	var total_crew: int = int(2 + (rib_count - 2) * 3.5)
+	total_crew = clamp(total_crew, 2, 150)
 	
-	if length < 15:
-		# Small: 1 rower per oar
-		rowers_per_oar = 1
-	elif length < 25:
-		# Medium: 1 rower per oar + extra crew in center (10-20% extra)
-		rowers_per_oar = 1
-		reserve_crew = int(oar_pairs * 0.15)  # ~15% reserve/resting crew
-	else:
-		# Large: 2 rowers per oar (heavy oars need more power)
-		rowers_per_oar = 2
+	# Officers: Styrmann + Jarl (always 2)
+	var officers = 2
 	
-	var total_rowers = oar_pairs * 2 * rowers_per_oar  # 2 sides
-	var officers = 2  # Styrmann + Jarl
-	var total_crew = total_rowers + reserve_crew + officers
+	# Rowers: 1 per oar (2 sides = oar_pairs * 2)
+	var rowers = oar_pairs * 2
+	
+	# Deck crew: remaining crew after rowers and officers
+	var deck_crew = max(0, total_crew - rowers - officers)
 	
 	return {
 		"length": length,
 		"beam": beam,
 		"rib_count": rib_count,
 		"oar_pairs": oar_pairs,
-		"rowers_per_oar": rowers_per_oar,
-		"reserve_crew": reserve_crew,
+		"rowers": rowers,
+		"deck_crew": deck_crew,
 		"total_crew": total_crew
 	}
 
@@ -271,6 +267,326 @@ static func calculate_curve_data(design: ShipDesignParams) -> ShipCurveData:
 	return data
 
 
+## ============================================
+## SPANT DATA - A single rib (spant) with breakpoints for each strake
+## ============================================
+class SpantData:
+	var x_position: float = 0.0              # X position along ship
+	var strake_points_s: Array = []          # Starboard breakpoints (keel to gunwale)
+	var strake_points_p: Array = []          # Port breakpoints (keel to gunwale)
+	var keel_point: Vector3 = Vector3.ZERO   # Bottom center point on keel
+
+
+## ============================================
+## HULL FRAME DATA - All spant + stem endpoints
+## This defines the skeleton on which planking is stretched
+## ============================================
+class HullFrameData:
+	var spant_list: Array = []               # All ribs from stern to bow
+	var stern_strake_points: Array = []      # Stern stem breakpoints (same count as strakes)
+	var bow_strake_points: Array = []        # Bow stem breakpoints
+
+
+## Generate complete hull frame with all spant breakpoints
+## Each spant has strake_count+1 breakpoints (from keel to gunwale)
+static func generate_hull_frame(design: ShipDesignParams, cd: ShipCurveData) -> HullFrameData:
+	var frame = HullFrameData.new()
+	frame.spant_list = []
+	frame.stern_strake_points = []
+	frame.bow_strake_points = []
+	
+	var rib_count = design.rib_count
+	var strake_count = design.strake_count
+	
+	# Generate stern stem breakpoints
+	for s in range(strake_count + 1):
+		var t = float(s) / float(strake_count)
+		var point = bezier_point(cd.stern_s_p0, cd.stern_s_p1, cd.stern_s_p2, cd.stern_s_p3, t)
+		frame.stern_strake_points.append(point)
+	
+	# Generate each spant with breakpoints
+	for i in range(rib_count):
+		var spant = SpantData.new()
+		
+		# Position along ship
+		var rib_t = float(i) / float(max(1, rib_count - 1))
+		spant.x_position = lerp(cd.rib_start_x, cd.rib_end_x, rib_t)
+		var x = spant.x_position
+		
+		# Get hull shape at this position
+		var spine_y = get_spine_y(x, cd)
+		var gunwale = get_gunwale_at_x(x, cd)
+		var top_y = gunwale.y
+		var top_z = gunwale.z
+		
+		spant.keel_point = Vector3(x, spine_y, 0)
+		spant.strake_points_s = []
+		spant.strake_points_p = []
+		
+		# Generate breakpoints from keel to gunwale for each strake
+		# Using same Bezier curve as hull mesh generation
+		var rib_bottom = Vector3(x, spine_y, 0)
+		var rib_top_s = Vector3(x, top_y, -top_z)
+		var rib_top_p = Vector3(x, top_y, top_z)
+		var rib_height = top_y - spine_y
+		
+		# Bezier control points for rib curve (same as hull mesh)
+		var rib_p1_s = rib_bottom + Vector3(0, rib_height * 0.5, -top_z * 0.5)
+		var rib_p2_s = rib_top_s + Vector3(0, -rib_height * 0.3, 0)
+		var rib_p1_p = rib_bottom + Vector3(0, rib_height * 0.5, top_z * 0.5)
+		var rib_p2_p = rib_top_p + Vector3(0, -rib_height * 0.3, 0)
+		
+		for s in range(strake_count + 1):
+			var strake_t = float(s) / float(strake_count)
+			var point_s = bezier_point(rib_bottom, rib_p1_s, rib_p2_s, rib_top_s, strake_t)
+			var point_p = bezier_point(rib_bottom, rib_p1_p, rib_p2_p, rib_top_p, strake_t)
+			spant.strake_points_s.append(point_s)
+			spant.strake_points_p.append(point_p)
+		
+		frame.spant_list.append(spant)
+	
+	# Generate bow stem breakpoints
+	for s in range(strake_count + 1):
+		var t = float(s) / float(strake_count)
+		var point = bezier_point(cd.bow_s_p0, cd.bow_s_p1, cd.bow_s_p2, cd.bow_s_p3, t)
+		frame.bow_strake_points.append(point)
+	
+	return frame
+
+
+## Generate hull planking mesh by stretching strakes across spant breakpoints
+static func generate_planking_from_frame(frame: HullFrameData, design: ShipDesignParams) -> MeshInstance3D:
+	var mesh_instance = MeshInstance3D.new()
+	mesh_instance.name = "Planking"
+	
+	var vertices = PackedVector3Array()
+	var normals = PackedVector3Array()
+	var uvs = PackedVector2Array()
+	var indices = PackedInt32Array()
+	
+	var strake_count = design.strake_count
+	var spant_count = frame.spant_list.size()
+	
+	# Planking thickness offset (planks sit outside the spant)
+	# Must be larger than spant thickness (beam * 0.025) to fully cover ribs
+	var plank_offset = design.beam * 0.03 + 0.02  # Slightly more than rib thickness
+	
+	# Total columns: stern + all spant + bow
+	var total_cols = spant_count + 2
+	
+	# Build vertex grid: [strake_row][column] for each side
+	# Column 0 = stern, columns 1..spant_count = spant, column spant_count+1 = bow
+	
+	# Starboard side vertices
+	for row in range(strake_count + 1):
+		# Stern point
+		var stern_pt = frame.stern_strake_points[row]
+		vertices.append(stern_pt)
+		uvs.append(Vector2(float(row) / float(strake_count), 0.0))
+		
+		# Spant points with plank offset
+		for col in range(spant_count):
+			var spant = frame.spant_list[col]
+			var pt = spant.strake_points_s[row]
+			# Offset outward (negative Z for starboard)
+			var offset_pt = pt + Vector3(0, 0, -plank_offset)
+			vertices.append(offset_pt)
+			uvs.append(Vector2(float(row) / float(strake_count), float(col + 1) / float(total_cols - 1)))
+		
+		# Bow point
+		var bow_pt = frame.bow_strake_points[row]
+		vertices.append(bow_pt)
+		uvs.append(Vector2(float(row) / float(strake_count), 1.0))
+	
+	var starboard_vertex_count = vertices.size()
+	
+	# Port side vertices
+	for row in range(strake_count + 1):
+		# Stern point (same as starboard at centerline)
+		var stern_pt = frame.stern_strake_points[row]
+		vertices.append(stern_pt)
+		uvs.append(Vector2(float(row) / float(strake_count), 0.0))
+		
+		# Spant points with plank offset
+		for col in range(spant_count):
+			var spant = frame.spant_list[col]
+			var pt = spant.strake_points_p[row]
+			# Offset outward (positive Z for port)
+			var offset_pt = pt + Vector3(0, 0, plank_offset)
+			vertices.append(offset_pt)
+			uvs.append(Vector2(float(row) / float(strake_count), float(col + 1) / float(total_cols - 1)))
+		
+		# Bow point (same as starboard at centerline)
+		var bow_pt = frame.bow_strake_points[row]
+		vertices.append(bow_pt)
+		uvs.append(Vector2(float(row) / float(strake_count), 1.0))
+	
+	# Generate triangles for starboard side
+	# Starboard is negative Z, normals should point outward (negative Z)
+	# CCW winding when viewed from -Z (outside): v0 -> v2 -> v1
+	for row in range(strake_count):
+		for col in range(total_cols - 1):
+			var v0 = row * total_cols + col
+			var v1 = row * total_cols + col + 1
+			var v2 = (row + 1) * total_cols + col
+			var v3 = (row + 1) * total_cols + col + 1
+			# CCW from -Z: v0 -> v2 -> v1 gives normal pointing to -Z (outward)
+			indices.append(v0)
+			indices.append(v2)
+			indices.append(v1)
+			indices.append(v1)
+			indices.append(v2)
+			indices.append(v3)
+	
+	# Generate triangles for port side
+	# Port is positive Z, normals should point outward (positive Z)
+	# CCW winding when viewed from +Z (outside): v0 -> v1 -> v2
+	for row in range(strake_count):
+		for col in range(total_cols - 1):
+			var v0 = starboard_vertex_count + row * total_cols + col
+			var v1 = starboard_vertex_count + row * total_cols + col + 1
+			var v2 = starboard_vertex_count + (row + 1) * total_cols + col
+			var v3 = starboard_vertex_count + (row + 1) * total_cols + col + 1
+			# CCW from +Z: v0 -> v1 -> v2 gives normal pointing to +Z (outward)
+			indices.append(v0)
+			indices.append(v1)
+			indices.append(v2)
+			indices.append(v1)
+			indices.append(v3)
+			indices.append(v2)
+	
+	# Set normals explicitly based on vertex position (side of ship)
+	# Starboard vertices (first half) should point to -Z
+	# Port vertices (second half) should point to +Z
+	normals.resize(vertices.size())
+	
+	for i in range(vertices.size()):
+		var vert = vertices[i]
+		if i < starboard_vertex_count:
+			# Starboard side - normal points outward (negative Z)
+			# But also consider the hull curve - normal should be perpendicular to surface
+			# For simplicity, use the vertex Z position to estimate outward direction
+			if abs(vert.z) < 0.01:
+				# At centerline (stem), use backward/forward based on X
+				normals[i] = Vector3(-1 if vert.x < 0 else 1, 0, 0).normalized()
+			else:
+				normals[i] = Vector3(0, 0.3, -1).normalized()  # Slightly up and outward
+		else:
+			# Port side - normal points outward (positive Z)
+			if abs(vert.z) < 0.01:
+				# At centerline (stem), use backward/forward based on X
+				normals[i] = Vector3(-1 if vert.x < 0 else 1, 0, 0).normalized()
+			else:
+				normals[i] = Vector3(0, 0.3, 1).normalized()  # Slightly up and outward
+	
+	# Create mesh
+	var mesh = ArrayMesh.new()
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh_instance.mesh = mesh
+	
+	return mesh_instance
+
+
+## Generate visible spant meshes from hull frame
+static func generate_spant_meshes(frame: HullFrameData, design: ShipDesignParams) -> Node3D:
+	var container = Node3D.new()
+	container.name = "Ribs"
+	
+	var rib_thickness = design.beam * 0.025
+	var rib_width = design.beam * 0.04
+	
+	var rib_mat = _create_wood_material(Color(0.35, 0.25, 0.15), true)
+	
+	for spant in frame.spant_list:
+		var rib_mesh = _create_spant_mesh_from_points(spant, rib_thickness, rib_width)
+		rib_mesh.material_override = rib_mat
+		container.add_child(rib_mesh)
+	
+	return container
+
+
+## Create a single spant mesh from breakpoints
+static func _create_spant_mesh_from_points(spant: SpantData, thickness: float, width: float) -> MeshInstance3D:
+	var mesh_instance = MeshInstance3D.new()
+	mesh_instance.name = "Spant"
+	
+	var vertices = PackedVector3Array()
+	var normals = PackedVector3Array()
+	var indices = PackedInt32Array()
+	
+	# Collect all points: starboard (top to bottom) + port (bottom to top)
+	var curve_points: Array[Vector3] = []
+	
+	# Starboard side (gunwale to keel)
+	for i in range(spant.strake_points_s.size() - 1, -1, -1):
+		curve_points.append(spant.strake_points_s[i])
+	
+	# Port side (keel to gunwale) - skip keel point as it's the same
+	for i in range(1, spant.strake_points_p.size()):
+		curve_points.append(spant.strake_points_p[i])
+	
+	var half_w = width * 0.5
+	var half_t = thickness * 0.5
+	
+	# Create vertices along the curve
+	for i in range(curve_points.size()):
+		var p = curve_points[i]
+		var forward = Vector3(1, 0, 0)  # Spant faces along X
+		
+		# Get tangent direction
+		var tangent = Vector3.UP
+		if i < curve_points.size() - 1:
+			tangent = (curve_points[i + 1] - p).normalized()
+		elif i > 0:
+			tangent = (p - curve_points[i - 1]).normalized()
+		
+		var right = tangent.cross(forward).normalized()
+		if right.length() < 0.01:
+			right = Vector3(0, 0, 1)
+		
+		# Four corners of spant cross-section
+		vertices.append(p + forward * half_w - right * half_t)
+		vertices.append(p + forward * half_w + right * half_t)
+		vertices.append(p - forward * half_w + right * half_t)
+		vertices.append(p - forward * half_w - right * half_t)
+		
+		normals.append(forward)
+		normals.append(right)
+		normals.append(-forward)
+		normals.append(-right)
+	
+	# Create quad faces between segments
+	for i in range(curve_points.size() - 1):
+		var base = i * 4
+		var next = (i + 1) * 4
+		
+		for j in range(4):
+			var j_next = (j + 1) % 4
+			indices.append(base + j)
+			indices.append(next + j)
+			indices.append(next + j_next)
+			indices.append(base + j)
+			indices.append(next + j_next)
+			indices.append(base + j_next)
+	
+	var mesh = ArrayMesh.new()
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh_instance.mesh = mesh
+	
+	return mesh_instance
+
+
 ## Get spine Y position at a given X coordinate
 static func get_spine_y(x: float, curve_data: ShipCurveData) -> float:
 	if x < curve_data.stern_keel.x:
@@ -335,25 +651,46 @@ static func _create_wood_material(base_color: Color, darker: bool = false) -> St
 	if wood_texture:
 		mat.albedo_texture = wood_texture
 		# Tint the texture slightly with base_color for variation
-		# Use white to show texture as-is, or tint for darker/lighter variations
 		if darker:
-			mat.albedo_color = base_color.lerp(Color.WHITE, 0.3)  # Darker tint
+			mat.albedo_color = base_color.lerp(Color.WHITE, 0.4)  # Darker tint
 		else:
-			mat.albedo_color = Color.WHITE  # Show texture as-is
+			mat.albedo_color = Color(0.95, 0.92, 0.88)  # Slight warm tint
 	else:
-		# Fallback to solid color if texture not found
 		mat.albedo_color = base_color
 		push_warning("Wood texture not found at: " + texture_path)
 	
-	# Wood properties
-	mat.roughness = 0.75
-	mat.metallic = 0.0
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# ============================================
+	# PROCEDURAL NORMAL MAP for wood grain depth
+	# ============================================
+	var normal_noise = FastNoiseLite.new()
+	normal_noise.noise_type = FastNoiseLite.TYPE_PERLIN
+	normal_noise.frequency = 0.15  # Fine grain
+	normal_noise.fractal_octaves = 2
 	
-	# UV scaling to tile texture appropriately
-	# UV is rotated: U is across strakes (height), V is along ship length
-	# The texture has vertical planks which now run along ship length (bordgang)
-	mat.uv1_scale = Vector3(1.0, 4.0, 1.0)  # Repeat 4x along ship length for proper plank scale
+	var normal_tex = NoiseTexture2D.new()
+	normal_tex.noise = normal_noise
+	normal_tex.width = 256
+	normal_tex.height = 256
+	normal_tex.seamless = true
+	normal_tex.as_normal_map = true
+	normal_tex.bump_strength = 3.0  # Strong wood grain depth
+	
+	mat.normal_texture = normal_tex
+	mat.normal_scale = 0.6  # Visible but not overpowering
+	
+	# ============================================
+	# Wood PBR properties
+	# ============================================
+	mat.roughness = 0.85 if darker else 0.75  # Weathered wood is rougher
+	mat.metallic = 0.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED  # Render both sides
+	
+	# Ambient occlusion approximation via detail texture
+	mat.ao_enabled = true
+	mat.ao_light_affect = 0.4
+	
+	# UV scaling - planks run along ship length
+	mat.uv1_scale = Vector3(1.0, 4.0, 1.0)
 	
 	return mat
 
@@ -434,7 +771,7 @@ static func create_ship(length: float, beam: float, rib_count: int, show_debug_c
 
 ## Create clean design curves for hull shape design
 ## Uses ShipCurveData for consistent geometry
-static func _create_design_curves(params: Dictionary, strakes_only: bool = false) -> Node3D:
+static func _create_design_curves(params: Dictionary, _strakes_only: bool = false) -> Node3D:
 	var curves = Node3D.new()
 	curves.name = "DesignCurves"
 	
@@ -623,7 +960,12 @@ static func _create_design_curves(params: Dictionary, strakes_only: bool = false
 
 
 ## Create 3D hull mesh from Bezier curves
-## Uses ShipCurveData for consistent geometry with design curves
+## NEW UNIFIED ARCHITECTURE: One mesh for entire hull structure
+## - Keel and stems with attachment vertices for ribs
+## - Ribs (spant) attached to keel vertices
+## - Planking stretched on rib vertices
+## - Thwarts/deck integrated
+## Focus: 2-20 spant (smaller ships), higher vertex count for detail
 static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	var hull = Node3D.new()
 	hull.name = "BezierHull"
@@ -633,159 +975,444 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	var cd = calculate_curve_data(design)
 	
 	var rib_count = design.rib_count
+	
+	# ============================================
+	# UNIFIED HULL MESH GENERATION
+	# All structural elements share vertices for cohesion
+	# ============================================
+	
+	# Generate the unified hull mesh
+	var unified_mesh = _create_unified_hull(design, cd)
+	hull.add_child(unified_mesh)
+	
+	return hull
+
+
+## ============================================
+## UNIFIED HULL GENERATOR
+## Creates one cohesive mesh with:
+## - Keel and stems (with attachment points)
+## - Ribs (spant) connected to keel
+## - Planking on outside of ribs
+## - Thwarts/deck connected to ribs
+## ============================================
+static func _create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> MeshInstance3D:
+	var mesh_instance = MeshInstance3D.new()
+	mesh_instance.name = "UnifiedHull"
+	
+	var rib_count = design.rib_count
+	var strake_count = design.strake_count
 	var beam = design.beam
 	
-	# Number of strakes for mesh
-	var strake_count = design.strake_count
+	# Higher detail for smaller ships (2-20 spant focus)
+	var detail_level = 2 if rib_count <= 10 else 1
 	
-	# Build grid of points using curve data
-	var grid_s: Array = []  # Starboard
-	var grid_p: Array = []  # Port
-	
-	for s in range(strake_count + 1):
-		var strake_t = float(s) / float(strake_count)
-		var row_s: Array[Vector3] = []
-		var row_p: Array[Vector3] = []
-		
-		# Stern stem point
-		var stern_point = bezier_point(cd.stern_s_p0, cd.stern_s_p1, cd.stern_s_p2, cd.stern_s_p3, strake_t)
-		row_s.append(stern_point)
-		row_p.append(stern_point)
-		
-		# Points along ribs - use helper functions
-		for i in range(rib_count):
-			var t = float(i) / float(max(1, rib_count - 1))
-			var x = lerp(cd.rib_start_x, cd.rib_end_x, t)
-			
-			var spine_y = get_spine_y(x, cd)
-			var gunwale = get_gunwale_at_x(x, cd)
-			var rib_top_y = gunwale.y
-			var rib_top_z = gunwale.z
-			
-			var rib_bottom = Vector3(x, spine_y, 0)
-			var rib_top_s = Vector3(x, rib_top_y, -rib_top_z)
-			var rib_top_p = Vector3(x, rib_top_y, rib_top_z)
-			var rib_height = rib_top_y - spine_y
-			
-			var rib_p1_s = rib_bottom + Vector3(0, rib_height * 0.5, -rib_top_z * 0.5)
-			var rib_p2_s = rib_top_s + Vector3(0, -rib_height * 0.3, 0)
-			row_s.append(bezier_point(rib_bottom, rib_p1_s, rib_p2_s, rib_top_s, strake_t))
-			
-			var rib_p1_p = rib_bottom + Vector3(0, rib_height * 0.5, rib_top_z * 0.5)
-			var rib_p2_p = rib_top_p + Vector3(0, -rib_height * 0.3, 0)
-			row_p.append(bezier_point(rib_bottom, rib_p1_p, rib_p2_p, rib_top_p, strake_t))
-		
-		# Bow stem point
-		var bow_point = bezier_point(cd.bow_s_p0, cd.bow_s_p1, cd.bow_s_p2, cd.bow_s_p3, strake_t)
-		row_s.append(bow_point)
-		row_p.append(bow_point)
-		
-		grid_s.append(row_s)
-		grid_p.append(row_p)
-	
-	# Generate mesh from grid
+	# Mesh data arrays
 	var vertices = PackedVector3Array()
 	var normals = PackedVector3Array()
 	var uvs = PackedVector2Array()
 	var indices = PackedInt32Array()
 	
-	var cols = grid_s[0].size()
-	var rows = grid_s.size()
-	
-	# Add vertices for starboard side with UV coordinates
-	# UV mapping: Rotate 90° so texture planks run along ship length (bordgang)
-	# Swap U and V: row (strake) becomes U, col (length) becomes V
-	for row in range(rows):
-		for col in range(cols):
-			vertices.append(grid_s[row][col])
-			# Swap: row->U (across planks), col->V (along plank length)
-			var u = float(row) / float(max(1, rows - 1))
-			var v = float(col) / float(max(1, cols - 1))
-			uvs.append(Vector2(u, v))
-	
-	# Add vertices for port side with UV coordinates
-	var port_offset = rows * cols
-	for row in range(rows):
-		for col in range(cols):
-			vertices.append(grid_p[row][col])
-			# Same rotated UV mapping for port side
-			var u = float(row) / float(max(1, rows - 1))
-			var v = float(col) / float(max(1, cols - 1))
-			uvs.append(Vector2(u, v))
-	
-	# Generate triangles for starboard (reverse winding for inside view)
-	for row in range(rows - 1):
-		for col in range(cols - 1):
-			var v0 = row * cols + col
-			var v1 = row * cols + col + 1
-			var v2 = (row + 1) * cols + col
-			var v3 = (row + 1) * cols + col + 1
-			# Two triangles per quad
-			indices.append(v0)
-			indices.append(v2)
-			indices.append(v1)
-			indices.append(v1)
-			indices.append(v2)
-			indices.append(v3)
-	
-	# Generate triangles for port
-	for row in range(rows - 1):
-		for col in range(cols - 1):
-			var v0 = port_offset + row * cols + col
-			var v1 = port_offset + row * cols + col + 1
-			var v2 = port_offset + (row + 1) * cols + col
-			var v3 = port_offset + (row + 1) * cols + col + 1
-			# Two triangles per quad (opposite winding)
-			indices.append(v0)
-			indices.append(v1)
-			indices.append(v2)
-			indices.append(v1)
-			indices.append(v3)
-			indices.append(v2)
+	# Track vertex indices for each component
+	var keel_top_indices: Array[int] = []  # Vertices on top of keel where ribs attach
+	var rib_vertices: Array = []  # Array of arrays: [rib_index][strake_index] -> {s: idx, p: idx}
 	
 	# ============================================
-	# DECK - Integrated into hull mesh
-	# Connects 2 strakes below gunwale (gives freeboard above deck)
+	# PART 1: UNIFIED SPINE (KEEL + STEMS as one continuous piece)
+	# One smooth curve from stern_top -> stern_keel -> bow_keel -> bow_top
 	# ============================================
-	# Use row 2 below top for deck (rows-1 is gunwale, rows-3 is 2 strakes down)
-	var deck_row = max(0, rows - 3)  # 2 strakes below gunwale
 	
-	# Create deck triangles between starboard and port deck-level vertices
-	for col in range(cols - 1):
-		# Starboard deck vertices
-		var s0 = deck_row * cols + col
-		var s1 = deck_row * cols + col + 1
-		# Port deck vertices
-		var p0 = port_offset + deck_row * cols + col
-		var p1 = port_offset + deck_row * cols + col + 1
+	var keel_thickness = beam * 0.05
+	var keel_height = beam * 0.10
+	var half_kt = keel_thickness * 0.5
+	var half_kh = keel_height * 0.5
+	
+	# Clamp stem control points to prevent inward bowing (max 90 degrees)
+	var stern_s_p1_clamped = cd.stern_s_p1
+	var stern_s_p2_clamped = cd.stern_s_p2
+	stern_s_p2_clamped.x = min(stern_s_p2_clamped.x, cd.stern_s_p3.x)
+	stern_s_p1_clamped.x = min(stern_s_p1_clamped.x, stern_s_p2_clamped.x)
+	
+	var bow_s_p1_clamped = cd.bow_s_p1
+	var bow_s_p2_clamped = cd.bow_s_p2
+	bow_s_p2_clamped.x = max(bow_s_p2_clamped.x, cd.bow_s_p3.x)
+	bow_s_p1_clamped.x = max(bow_s_p1_clamped.x, bow_s_p2_clamped.x)
+	
+	# Build unified spine points: stern_top -> keel -> bow_top
+	var spine_points: Array[Vector3] = []
+	var stem_segments = 6  # Segments per stem (enough for smooth curve)
+	var keel_segments = 4  # Segments for flat keel
+	var stem_curve_segments = 3  # Extra points for planking along stems
+	
+	# STERN STEM: from stern_top (t=1) down to stern_keel (t=0)
+	for i in range(stem_segments, 0, -1):
+		var t = float(i) / float(stem_segments)
+		var pt = bezier_point(cd.stern_s_p0, stern_s_p1_clamped, stern_s_p2_clamped, cd.stern_s_p3, t)
+		spine_points.append(pt)
+	
+	# FLAT KEEL: from stern_keel to bow_keel
+	for i in range(keel_segments + 1):
+		var t = float(i) / float(keel_segments)
+		var x = lerp(cd.stern_keel.x, cd.bow_keel.x, t)
+		spine_points.append(Vector3(x, cd.keel_y, 0))
+	
+	# BOW STEM: from bow_keel (t=0) up to bow_top (t=1)
+	for i in range(1, stem_segments + 1):
+		var t = float(i) / float(stem_segments)
+		var pt = bezier_point(cd.bow_s_p0, bow_s_p1_clamped, bow_s_p2_clamped, cd.bow_s_p3, t)
+		spine_points.append(pt)
+	
+	# ============================================
+	# BUILD UNIFIED SPINE MESH (one continuous piece)
+	# ============================================
+	var spine_start_idx = vertices.size()
+	for i in range(spine_points.size()):
+		var p = spine_points[i]
 		
-		# Two triangles to form deck quad between s and p
-		# Triangle 1: s0, p0, s1
-		indices.append(s0)
-		indices.append(p0)
-		indices.append(s1)
-		# Triangle 2: s1, p0, p1
-		indices.append(s1)
-		indices.append(p0)
-		indices.append(p1)
+		# Calculate tangent direction (smooth across all points)
+		var dir = Vector3(1, 0, 0)
+		if i > 0 and i < spine_points.size() - 1:
+			dir = (spine_points[i + 1] - spine_points[i - 1]).normalized()
+		elif i < spine_points.size() - 1:
+			dir = (spine_points[i + 1] - p).normalized()
+		elif i > 0:
+			dir = (p - spine_points[i - 1]).normalized()
+		
+		# Calculate perpendicular vectors for box profile
+		var right = dir.cross(Vector3(0, 0, 1)).normalized()
+		if right.length_squared() < 0.01:
+			right = Vector3(0, 0, 1)
+		var up = right.cross(dir).normalized()
+		
+		# 4 vertices per cross-section
+		vertices.append(p - right * half_kt - up * half_kh)
+		vertices.append(p + right * half_kt - up * half_kh)
+		vertices.append(p + right * half_kt + up * half_kh)
+		vertices.append(p - right * half_kt + up * half_kh)
+		
+		normals.append(-up)
+		normals.append(-up)
+		normals.append(up)
+		normals.append(up)
+		
+		var u_sp = float(i) / float(max(1, spine_points.size() - 1))
+		uvs.append(Vector2(u_sp, 0.0))
+		uvs.append(Vector2(u_sp, 0.33))
+		uvs.append(Vector2(u_sp, 0.66))
+		uvs.append(Vector2(u_sp, 1.0))
+		
+		keel_top_indices.append(spine_start_idx + i * 4 + 2)
 	
-	# Calculate normals
-	normals.resize(vertices.size())
-	for i in range(0, indices.size(), 3):
-		var i0 = indices[i]
-		var i1 = indices[i + 1]
-		var i2 = indices[i + 2]
-		var v0 = vertices[i0]
-		var v1 = vertices[i1]
-		var v2 = vertices[i2]
-		var normal = (v1 - v0).cross(v2 - v0).normalized()
-		normals[i0] += normal
-		normals[i1] += normal
-		normals[i2] += normal
-	for i in range(normals.size()):
-		normals[i] = normals[i].normalized()
+	# Build spine triangles
+	for i in range(spine_points.size() - 1):
+		var base = spine_start_idx + i * 4
+		var next_sp = spine_start_idx + (i + 1) * 4
+		
+		# Bottom face
+		indices.append(base + 0); indices.append(next_sp + 1); indices.append(base + 1)
+		indices.append(base + 0); indices.append(next_sp + 0); indices.append(next_sp + 1)
+		# Right face
+		indices.append(base + 1); indices.append(next_sp + 2); indices.append(base + 2)
+		indices.append(base + 1); indices.append(next_sp + 1); indices.append(next_sp + 2)
+		# Top face
+		indices.append(base + 2); indices.append(next_sp + 3); indices.append(base + 3)
+		indices.append(base + 2); indices.append(next_sp + 2); indices.append(next_sp + 3)
+		# Left face
+		indices.append(base + 3); indices.append(next_sp + 0); indices.append(base + 0)
+		indices.append(base + 3); indices.append(next_sp + 3); indices.append(next_sp + 0)
 	
-	# Create mesh with UV coordinates for texturing
+	# ============================================
+	# PART 2: RIBS (SPANT)
+	# Each rib attaches to keel and extends to gunwale
+	# ============================================
+	
+	var rib_thickness = beam * 0.03
+	var rib_width = beam * 0.05
+	var half_rt = rib_thickness * 0.5
+	var half_rw = rib_width * 0.5
+	
+	# Strake breakpoints per rib (more for detail)
+	var rib_segments = strake_count * detail_level
+	
+	for rib_i in range(rib_count):
+		var rib_t = float(rib_i) / float(max(1, rib_count - 1))
+		var x = lerp(cd.rib_start_x, cd.rib_end_x, rib_t)
+		
+		# Get hull shape at this position
+		var spine_y = get_spine_y(x, cd)
+		var gunwale = get_gunwale_at_x(x, cd)
+		var top_y = gunwale.y
+		var top_z = gunwale.z
+		
+		# Rib curve from keel to gunwale (bezier)
+		var rib_bottom = Vector3(x, spine_y + half_kh, 0)  # Start at top of keel
+		var rib_top_s = Vector3(x, top_y, -top_z)
+		var rib_top_p = Vector3(x, top_y, top_z)
+		var rib_height = top_y - spine_y - half_kh
+		
+		# Bezier control points for rib curve
+		var rib_p1_s = rib_bottom + Vector3(0, rib_height * 0.5, -top_z * 0.5)
+		var rib_p2_s = rib_top_s + Vector3(0, -rib_height * 0.3, 0)
+		var rib_p1_p = rib_bottom + Vector3(0, rib_height * 0.5, top_z * 0.5)
+		var rib_p2_p = rib_top_p + Vector3(0, -rib_height * 0.3, 0)
+		
+		var rib_verts_this: Array = []  # [{s: idx, p: idx}, ...]
+		var rib_start_idx = vertices.size()
+		
+		# Generate rib cross-sections from keel to gunwale
+		for seg_i in range(rib_segments + 1):
+			var seg_t = float(seg_i) / float(rib_segments)
+			
+			# Points on starboard and port sides
+			var pt_s = bezier_point(rib_bottom, rib_p1_s, rib_p2_s, rib_top_s, seg_t)
+			var pt_p = bezier_point(rib_bottom, rib_p1_p, rib_p2_p, rib_top_p, seg_t)
+			
+			# At bottom (seg_i == 0), both points are at centerline
+			if seg_i == 0:
+				pt_s = rib_bottom
+				pt_p = rib_bottom
+			
+			# Tangent direction along rib
+			var tan_s = Vector3.UP
+			var tan_p = Vector3.UP
+			if seg_i < rib_segments:
+				var next_s = bezier_point(rib_bottom, rib_p1_s, rib_p2_s, rib_top_s, float(seg_i + 1) / float(rib_segments))
+				var next_p = bezier_point(rib_bottom, rib_p1_p, rib_p2_p, rib_top_p, float(seg_i + 1) / float(rib_segments))
+				tan_s = (next_s - pt_s).normalized()
+				tan_p = (next_p - pt_p).normalized()
+			
+			# Cross-section orientation
+			var forward = Vector3(1, 0, 0)  # Rib faces fore-aft
+			
+			# Calculate outward direction for this point on the rib curve
+			# For starboard (negative Z), outward is towards more negative Z
+			# For port (positive Z), outward is towards more positive Z
+			var outward_s = Vector3(0, 0, -1)  # Starboard outward direction
+			var outward_p = Vector3(0, 0, 1)   # Port outward direction
+			
+			# Starboard rib cross-section (4 verts)
+			# Rib sits on INSIDE of hull, planking attaches to OUTSIDE of rib
+			# Vertices: inner-front, inner-back, outer-back, outer-front
+			var idx_s = vertices.size()
+			vertices.append(pt_s + forward * half_rw - Vector3(0, half_rt, 0))   # v0: front, bottom (inner side)
+			vertices.append(pt_s + forward * half_rw + Vector3(0, half_rt, 0))   # v1: front, top
+			vertices.append(pt_s - forward * half_rw + Vector3(0, half_rt, 0))   # v2: back, top
+			vertices.append(pt_s - forward * half_rw - Vector3(0, half_rt, 0))   # v3: back, bottom (inner side)
+			
+			var normal_s = outward_s
+			for _j in range(4):
+				normals.append(normal_s)
+				uvs.append(Vector2(seg_t, float(rib_i) / float(rib_count)))
+			
+			# Port rib cross-section (4 verts)
+			var idx_p = vertices.size()
+			vertices.append(pt_p + forward * half_rw - Vector3(0, half_rt, 0))   # v0: front, bottom
+			vertices.append(pt_p + forward * half_rw + Vector3(0, half_rt, 0))   # v1: front, top
+			vertices.append(pt_p - forward * half_rw + Vector3(0, half_rt, 0))   # v2: back, top
+			vertices.append(pt_p - forward * half_rw - Vector3(0, half_rt, 0))   # v3: back, bottom
+			
+			var normal_p = outward_p
+			for _j in range(4):
+				normals.append(normal_p)
+				uvs.append(Vector2(seg_t, float(rib_i) / float(rib_count)))
+			
+			rib_verts_this.append({"s": idx_s, "p": idx_p, "pt_s": pt_s, "pt_p": pt_p})
+		
+		# Build rib triangles (connect cross-sections)
+		for seg_i in range(rib_segments):
+			var curr = rib_verts_this[seg_i]
+			var next_rv = rib_verts_this[seg_i + 1]
+			
+			# Starboard rib faces
+			for face in range(4):
+				var f0 = face
+				var f1 = (face + 1) % 4
+				indices.append(curr["s"] + f0)
+				indices.append(next_rv["s"] + f0)
+				indices.append(next_rv["s"] + f1)
+				indices.append(curr["s"] + f0)
+				indices.append(next_rv["s"] + f1)
+				indices.append(curr["s"] + f1)
+			
+			# Port rib faces
+			for face in range(4):
+				var f0 = face
+				var f1 = (face + 1) % 4
+				indices.append(curr["p"] + f0)
+				indices.append(curr["p"] + f1)
+				indices.append(next_rv["p"] + f1)
+				indices.append(curr["p"] + f0)
+				indices.append(next_rv["p"] + f1)
+				indices.append(next_rv["p"] + f0)
+		
+		rib_vertices.append(rib_verts_this)
+	
+	# ============================================
+	# PART 3: PLANKING (BORDGANG)
+	# Stretched from stern stem -> ribs -> bow stem
+	# Simple: one point per stem, all rib points in between
+	# ============================================
+	
+	var plank_offset = beam * 0.035  # Planks sit outside ribs
+	var planking_start_idx = vertices.size()
+	
+	# Columns: stern + ribs + bow
+	var cols_per_row = 1 + rib_count + 1
+	
+	# For each strake level, create planking
+	for strake_i in range(strake_count + 1):
+		var strake_t = float(strake_i) / float(strake_count)
+		var seg_i = int(strake_t * rib_segments)
+		seg_i = min(seg_i, rib_segments)
+		
+		# === STERN STEM POINT ===
+		var stern_pt = bezier_point(cd.stern_s_p0, stern_s_p1_clamped, stern_s_p2_clamped, cd.stern_s_p3, strake_t)
+		vertices.append(stern_pt)
+		normals.append(Vector3(-1, 0.3, 0).normalized())
+		uvs.append(Vector2(strake_t, 0.0))
+		
+		# === RIB POINTS (STARBOARD) ===
+		for rib_i in range(rib_count):
+			var rv = rib_vertices[rib_i]
+			var seg_idx = min(seg_i, rv.size() - 1)
+			var pt_s: Vector3 = rv[seg_idx]["pt_s"]
+			# Offset outward (starboard = -Z)
+			vertices.append(pt_s + Vector3(0, 0, -plank_offset))
+			normals.append(Vector3(0, 0.3, -1).normalized())
+			uvs.append(Vector2(strake_t, float(1 + rib_i) / float(cols_per_row - 1)))
+		
+		# === BOW STEM POINT ===
+		var bow_pt = bezier_point(cd.bow_s_p0, bow_s_p1_clamped, bow_s_p2_clamped, cd.bow_s_p3, strake_t)
+		vertices.append(bow_pt)
+		normals.append(Vector3(1, 0.3, 0).normalized())
+		uvs.append(Vector2(strake_t, 1.0))
+	
+	var starboard_plank_count = vertices.size() - planking_start_idx
+	
+	# Port planking vertices
+	for strake_i in range(strake_count + 1):
+		var strake_t = float(strake_i) / float(strake_count)
+		var seg_i = int(strake_t * rib_segments)
+		seg_i = min(seg_i, rib_segments)
+		
+		# === STERN STEM POINT ===
+		var stern_pt = bezier_point(cd.stern_s_p0, stern_s_p1_clamped, stern_s_p2_clamped, cd.stern_s_p3, strake_t)
+		vertices.append(stern_pt)
+		normals.append(Vector3(-1, 0.3, 0).normalized())
+		uvs.append(Vector2(strake_t, 0.0))
+		
+		# === RIB POINTS (PORT) ===
+		for rib_i in range(rib_count):
+			var rv = rib_vertices[rib_i]
+			var seg_idx = min(seg_i, rv.size() - 1)
+			var pt_p: Vector3 = rv[seg_idx]["pt_p"]
+			# Offset outward (port = +Z)
+			vertices.append(pt_p + Vector3(0, 0, plank_offset))
+			normals.append(Vector3(0, 0.3, 1).normalized())
+			uvs.append(Vector2(strake_t, float(1 + rib_i) / float(cols_per_row - 1)))
+		
+		# === BOW STEM POINT ===
+		var bow_pt = bezier_point(cd.bow_s_p0, bow_s_p1_clamped, bow_s_p2_clamped, cd.bow_s_p3, strake_t)
+		vertices.append(bow_pt)
+		normals.append(Vector3(1, 0.3, 0).normalized())
+		uvs.append(Vector2(strake_t, 1.0))
+	
+	# Build planking triangles
+	# Starboard (negative Z side) - normals should point outward (towards -Z)
+	# Counter-clockwise winding when viewed from -Z (outside the ship)
+	for row in range(strake_count):
+		for col in range(cols_per_row - 1):
+			var v0 = planking_start_idx + row * cols_per_row + col
+			var v1 = planking_start_idx + row * cols_per_row + col + 1
+			var v2 = planking_start_idx + (row + 1) * cols_per_row + col
+			var v3 = planking_start_idx + (row + 1) * cols_per_row + col + 1
+			# CCW from -Z: v0 -> v2 -> v1 (normal points to -Z, outward)
+			indices.append(v0); indices.append(v2); indices.append(v1)
+			indices.append(v1); indices.append(v2); indices.append(v3)
+	
+	# Port (positive Z side) - normals should point outward (towards +Z)
+	# Counter-clockwise winding when viewed from +Z (outside the ship)
+	var port_start = planking_start_idx + starboard_plank_count
+	for row in range(strake_count):
+		for col in range(cols_per_row - 1):
+			var v0 = port_start + row * cols_per_row + col
+			var v1 = port_start + row * cols_per_row + col + 1
+			var v2 = port_start + (row + 1) * cols_per_row + col
+			var v3 = port_start + (row + 1) * cols_per_row + col + 1
+			# CCW from +Z: v0 -> v1 -> v2 (normal points to +Z, outward)
+			indices.append(v0); indices.append(v1); indices.append(v2)
+			indices.append(v1); indices.append(v3); indices.append(v2)
+	
+	# ============================================
+	# PART 4: THWARTS (TOFTER) - Benches
+	# Connected to rib top vertices
+	# ============================================
+	
+	var thwart_height = 0.05
+	var thwart_width = 0.25
+	var thwart_spacing = 3 if rib_count <= 8 else 4
+	
+	for rib_i in range(1, rib_count - 1, thwart_spacing):
+		if rib_i >= rib_vertices.size():
+			continue
+		var rv = rib_vertices[rib_i]
+		if rv.size() == 0:
+			continue
+		
+		# Get top points of this rib
+		var top_idx = rv.size() - 1
+		var pt_s: Vector3 = rv[top_idx]["pt_s"]
+		var pt_p: Vector3 = rv[top_idx]["pt_p"]
+		
+		# Thwart sits slightly below gunwale
+		var thwart_y = (pt_s.y + pt_p.y) * 0.5 - 0.1
+		var thwart_z_s = pt_s.z * 0.85
+		var thwart_z_p = pt_p.z * 0.85
+		var thwart_x = pt_s.x
+		
+		# Create thwart as a simple box
+		var t_start = vertices.size()
+		var hw = thwart_width * 0.5
+		var hh = thwart_height * 0.5
+		
+		# 8 vertices for thwart box
+		vertices.append(Vector3(thwart_x - hw, thwart_y - hh, thwart_z_s))
+		vertices.append(Vector3(thwart_x + hw, thwart_y - hh, thwart_z_s))
+		vertices.append(Vector3(thwart_x + hw, thwart_y + hh, thwart_z_s))
+		vertices.append(Vector3(thwart_x - hw, thwart_y + hh, thwart_z_s))
+		vertices.append(Vector3(thwart_x - hw, thwart_y - hh, thwart_z_p))
+		vertices.append(Vector3(thwart_x + hw, thwart_y - hh, thwart_z_p))
+		vertices.append(Vector3(thwart_x + hw, thwart_y + hh, thwart_z_p))
+		vertices.append(Vector3(thwart_x - hw, thwart_y + hh, thwart_z_p))
+		
+		for _v in range(8):
+			normals.append(Vector3.UP)
+			uvs.append(Vector2(0.5, 0.5))
+		
+		# Thwart box faces
+		# Front (starboard)
+		indices.append(t_start + 0); indices.append(t_start + 1); indices.append(t_start + 2)
+		indices.append(t_start + 0); indices.append(t_start + 2); indices.append(t_start + 3)
+		# Back (port)
+		indices.append(t_start + 4); indices.append(t_start + 6); indices.append(t_start + 5)
+		indices.append(t_start + 4); indices.append(t_start + 7); indices.append(t_start + 6)
+		# Top
+		indices.append(t_start + 3); indices.append(t_start + 2); indices.append(t_start + 6)
+		indices.append(t_start + 3); indices.append(t_start + 6); indices.append(t_start + 7)
+		# Bottom
+		indices.append(t_start + 0); indices.append(t_start + 5); indices.append(t_start + 1)
+		indices.append(t_start + 0); indices.append(t_start + 4); indices.append(t_start + 5)
+		# Left
+		indices.append(t_start + 0); indices.append(t_start + 3); indices.append(t_start + 7)
+		indices.append(t_start + 0); indices.append(t_start + 7); indices.append(t_start + 4)
+		# Right
+		indices.append(t_start + 1); indices.append(t_start + 5); indices.append(t_start + 6)
+		indices.append(t_start + 1); indices.append(t_start + 6); indices.append(t_start + 2)
+	
+	# ============================================
+	# CREATE MESH
+	# ============================================
+	
 	var mesh = ArrayMesh.new()
 	var arrays = []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -795,41 +1422,203 @@ static func _create_bezier_hull_mesh(params: Dictionary) -> Node3D:
 	arrays[Mesh.ARRAY_INDEX] = indices
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	
-	var mesh_instance = MeshInstance3D.new()
 	mesh_instance.mesh = mesh
-	mesh_instance.name = "HullMesh"
 	
-	# Wood material with plank texture
-	var mat = _create_wood_material(Color(0.55, 0.38, 0.22))  # Hull wood brown
+	# Apply unified wood material
+	var mat = _create_wood_material(Color(0.50, 0.38, 0.25))
 	mesh_instance.material_override = mat
 	
-	hull.add_child(mesh_instance)
+	return mesh_instance
+
+
+## Create visible ribs (spant) on the inside of the hull
+## These are the curved frames that give the ship its shape
+static func _create_visible_ribs(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
+	var ribs_container = Node3D.new()
+	ribs_container.name = "Ribs"
 	
-	# ============================================
-	# KEEL AND STEMS MESH (the red spine)
-	# ============================================
-	var keel_thickness = beam * 0.04
-	var keel_height = beam * 0.08
+	var rib_count = design.rib_count
+	var beam = design.beam
 	
-	# Keel material - darker wood with texture
-	var keel_mat = _create_wood_material(Color(0.32, 0.2, 0.1), true)  # Dark oak
+	# Rib dimensions - scaled to ship size
+	var rib_thickness = beam * 0.025  # Thin ribs
+	var rib_width = beam * 0.04  # Width of rib timber
 	
-	# Create full spine mesh (stern stem → keel → bow stem) as one continuous curve
-	# Use curve data from cd (ShipCurveData)
-	var spine_mesh = _create_full_spine_mesh(
-		cd.stern_top, cd.stern_keel,
-		cd.bow_keel, cd.bow_top,
-		cd.stern_s_p1, cd.stern_s_p2,
-		cd.bow_s_p1, cd.bow_s_p2,
-		keel_thickness, keel_height
-	)
-	spine_mesh.material_override = keel_mat
-	hull.add_child(spine_mesh)
+	# Dark wood material for ribs
+	var rib_mat = _create_wood_material(Color(0.35, 0.25, 0.15), true)
 	
-	# NOTE: Deck is now integrated into the hull mesh above
-	# It connects the top row (gunwale) of starboard and port sides
+	# Create ribs at each spant position
+	for i in range(rib_count):
+		var t = float(i) / float(max(1, rib_count - 1))
+		var x = lerp(cd.rib_start_x, cd.rib_end_x, t)
+		
+		# Get hull shape at this position
+		var spine_y = get_spine_y(x, cd)
+		var gunwale = get_gunwale_at_x(x, cd)
+		var rib_top_y = gunwale.y
+		var rib_top_z = gunwale.z
+		
+		# Create rib as a curved shape from keel to gunwale (both sides)
+		var rib_mesh = _create_single_rib(x, spine_y, rib_top_y, rib_top_z, rib_thickness, rib_width)
+		rib_mesh.material_override = rib_mat
+		ribs_container.add_child(rib_mesh)
 	
-	return hull
+	return ribs_container
+
+
+## Create a single rib (spant) mesh - U-shaped curve
+## Ribs are the internal frame - hull planking sits OUTSIDE on top of ribs
+static func _create_single_rib(x: float, bottom_y: float, top_y: float, half_beam: float, 
+							   thickness: float, width: float) -> MeshInstance3D:
+	var mesh_instance = MeshInstance3D.new()
+	mesh_instance.name = "Rib"
+	
+	var vertices = PackedVector3Array()
+	var normals = PackedVector3Array()
+	var indices = PackedInt32Array()
+	
+	# Create U-shaped rib with segments
+	var segments = 8  # Curve segments per side
+	
+	# Ribs use the base half_beam - hull planks are placed OUTSIDE these ribs
+	# No inset needed since hull mesh now has plank_thickness offset outward
+	
+	# Build vertices along the rib curve (starboard side, bottom, port side)
+	var curve_points: Array[Vector3] = []
+	
+	# Starboard side (top to bottom)
+	for i in range(segments + 1):
+		var t = float(i) / float(segments)
+		var y = lerp(top_y, bottom_y, t)
+		var z = -half_beam * (1.0 - t * t)  # Parabolic curve inward
+		curve_points.append(Vector3(x, y, z))
+	
+	# Port side (bottom to top)
+	for i in range(1, segments + 1):
+		var t = float(i) / float(segments)
+		var y = lerp(bottom_y, top_y, t)
+		var z = half_beam * (1.0 - (1.0 - t) * (1.0 - t))  # Parabolic curve outward
+		curve_points.append(Vector3(x, y, z))
+	
+	# Create box-like mesh along the curve
+	var half_w = width * 0.5
+	var half_t = thickness * 0.5
+	
+	for i in range(curve_points.size()):
+		var p = curve_points[i]
+		# Get direction for this segment
+		var dir = Vector3.UP
+		if i < curve_points.size() - 1:
+			dir = (curve_points[i + 1] - p).normalized()
+		elif i > 0:
+			dir = (p - curve_points[i - 1]).normalized()
+		
+		var right = dir.cross(Vector3(1, 0, 0)).normalized()
+		if right.length() < 0.01:
+			right = Vector3(0, 0, 1)
+		var forward = Vector3(1, 0, 0)  # Rib faces along X
+		
+		# Four corners of rib cross-section
+		vertices.append(p + forward * half_w - right * half_t)  # Inner front
+		vertices.append(p + forward * half_w + right * half_t)  # Outer front
+		vertices.append(p - forward * half_w + right * half_t)  # Outer back
+		vertices.append(p - forward * half_w - right * half_t)  # Inner back
+		
+		# Simple normals pointing outward
+		normals.append(Vector3(1, 0, 0))
+		normals.append(Vector3(0, 0, 1) if p.z < 0 else Vector3(0, 0, -1))
+		normals.append(Vector3(-1, 0, 0))
+		normals.append(Vector3(0, 0, -1) if p.z < 0 else Vector3(0, 0, 1))
+	
+	# Create quad faces between segments
+	for i in range(curve_points.size() - 1):
+		var base = i * 4
+		var next = (i + 1) * 4
+		
+		# Front face
+		indices.append(base + 0)
+		indices.append(next + 0)
+		indices.append(next + 1)
+		indices.append(base + 0)
+		indices.append(next + 1)
+		indices.append(base + 1)
+		
+		# Outer face
+		indices.append(base + 1)
+		indices.append(next + 1)
+		indices.append(next + 2)
+		indices.append(base + 1)
+		indices.append(next + 2)
+		indices.append(base + 2)
+		
+		# Back face
+		indices.append(base + 2)
+		indices.append(next + 2)
+		indices.append(next + 3)
+		indices.append(base + 2)
+		indices.append(next + 3)
+		indices.append(base + 3)
+		
+		# Inner face
+		indices.append(base + 3)
+		indices.append(next + 3)
+		indices.append(next + 0)
+		indices.append(base + 3)
+		indices.append(next + 0)
+		indices.append(base + 0)
+	
+	var mesh = ArrayMesh.new()
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh_instance.mesh = mesh
+	
+	return mesh_instance
+
+
+## Create thwarts (tofter) - benches across the ship
+static func _create_thwarts(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
+	var thwarts_container = Node3D.new()
+	thwarts_container.name = "Thwarts"
+	
+	var rib_count = design.rib_count
+	
+	# Thwart dimensions
+	var thwart_height = 0.04  # 4cm thick planks
+	var thwart_width = 0.20   # 20cm wide benches
+	
+	# Wood material for thwarts
+	var thwart_mat = _create_wood_material(Color(0.50, 0.40, 0.28), false)
+	
+	# Calculate deck level (where thwarts sit)
+	var deck_height_ratio = 0.55  # Slightly below deck level
+	var deck_y = cd.keel_y + (cd.gunwale_y - cd.keel_y) * deck_height_ratio
+	
+	# Place thwarts at every other rib position (or every 3rd for larger boats)
+	var thwart_spacing = 2 if rib_count <= 8 else 3
+	
+	for i in range(1, rib_count - 1, thwart_spacing):
+		var t = float(i) / float(max(1, rib_count - 1))
+		var x = lerp(cd.rib_start_x, cd.rib_end_x, t)
+		
+		# Get beam at this position
+		var gunwale = get_gunwale_at_x(x, cd)
+		var local_half_beam = gunwale.z * 0.85  # Slightly inside the hull
+		
+		# Create simple box for thwart
+		var thwart = MeshInstance3D.new()
+		thwart.name = "Thwart"
+		var box = BoxMesh.new()
+		box.size = Vector3(thwart_width, thwart_height, local_half_beam * 2)
+		thwart.mesh = box
+		thwart.position = Vector3(x, deck_y, 0)
+		thwart.material_override = thwart_mat
+		thwarts_container.add_child(thwart)
+	
+	return thwarts_container
 
 
 ## Create a straight plank mesh between two points
@@ -1545,7 +2334,7 @@ static func _create_straked_hull(params: Dictionary) -> Node3D:
 	var hull = Node3D.new()
 	hull.name = "Hull"
 	
-	var half_l = params.length * 0.5
+	var _half_l = params.length * 0.5  # Reserved for future use
 	var half_b = params.beam * 0.5
 	var depth = params.depth
 	var strake_count = params.strake_count
@@ -1721,83 +2510,6 @@ static func _create_stem(params: Dictionary, is_bow: bool) -> MeshInstance3D:
 	return stem
 
 
-## Create internal ribs (spant)
-static func _create_ribs(params: Dictionary) -> Node3D:
-	var ribs = Node3D.new()
-	ribs.name = "Ribs"
-	
-	var half_l = params.length * 0.5
-	var half_b = params.beam * 0.5
-	var depth = params.depth
-	var rib_count = params.rib_count
-	var thickness = 0.04
-	
-	for i in range(rib_count):
-		# Position along ship (avoid very ends)
-		var t = 0.15 + (float(i) / float(max(1, rib_count - 1))) * 0.7
-		var x = half_l * (1.0 - 2.0 * t)
-		
-		# Width at this position
-		var width_factor = pow(sin(t * PI), 0.7)
-		var local_half_beam = half_b * width_factor
-		
-		var rib = _create_single_rib(x, local_half_beam, depth, thickness)
-		rib.name = "Rib_%d" % i
-		ribs.add_child(rib)
-	
-	return ribs
-
-
-## Create a single U-shaped rib
-static func _create_single_rib(x: float, half_width: float, depth: float, thickness: float) -> MeshInstance3D:
-	var rib = MeshInstance3D.new()
-	
-	# Rib follows U-shape from one gunwale down to keel and up to other gunwale
-	var p0 = Vector3(x, depth * 0.5, -half_width)      # Starboard gunwale
-	var p1 = Vector3(x, -depth * 0.2, -half_width * 0.3)  # Control down
-	var p2 = Vector3(x, -depth * 0.2, half_width * 0.3)   # Control up
-	var p3 = Vector3(x, depth * 0.5, half_width)       # Port gunwale
-	
-	var vertices = PackedVector3Array()
-	var indices = PackedInt32Array()
-	
-	var segments = 10
-	var radial = 4
-	
-	for i in range(segments + 1):
-		var t = float(i) / float(segments)
-		var pos = bezier_point(p0, p1, p2, p3, t)
-		var tangent = bezier_tangent(p0, p1, p2, p3, t).normalized()
-		
-		var forward = Vector3(1, 0, 0)
-		var up = tangent.cross(forward).normalized()
-		
-		for j in range(radial):
-			var angle = float(j) / float(radial) * TAU
-			var offset = forward * cos(angle) * thickness + up * sin(angle) * thickness
-			vertices.append(pos + offset)
-	
-	for i in range(segments):
-		for j in range(radial):
-			var v0 = i * radial + j
-			var v1 = i * radial + ((j + 1) % radial)
-			var v2 = (i + 1) * radial + j
-			var v3 = (i + 1) * radial + ((j + 1) % radial)
-			
-			indices.append(v0)
-			indices.append(v1)
-			indices.append(v2)
-			indices.append(v1)
-			indices.append(v3)
-			indices.append(v2)
-	
-	var mesh = _create_mesh_from_arrays(vertices, indices)
-	rib.mesh = mesh
-	rib.material_override = _wood_material(Color(0.45, 0.35, 0.22))
-	
-	return rib
-
-
 ## Create oars
 ## Uses ShipCurveData for consistent positioning
 ## Oars rest on gunwale (top strake) and angle down into water
@@ -1970,7 +2682,7 @@ static func _create_shield_mesh(radius: float, color: Color) -> MeshInstance3D:
 ## Create mast - uses ShipCurveData for consistent positioning
 static func _create_mast(params: Dictionary) -> Node3D:
 	var mast_root = Node3D.new()
-	mast_root.name = "Mast"
+	mast_root.name = "MastAndRigging"
 	
 	# Use ShipCurveData for consistent geometry
 	var design = ShipDesignParams.new(params)
@@ -1980,34 +2692,140 @@ static func _create_mast(params: Dictionary) -> Node3D:
 	var mast_radius = 0.05 + design.rib_count * 0.002
 	
 	# Calculate deck height for mast base
-	# Deck is 2 strakes below gunwale, roughly 60-65% from keel to gunwale
 	var deck_height_ratio = 0.60
 	var deck_y = cd.keel_y + (cd.gunwale_y - cd.keel_y) * deck_height_ratio
 	
+	# Key positions
+	var _mast_base = Vector3(0, deck_y, 0)  # Reserved for future use
+	var mast_top = Vector3(0, deck_y + mast_height, 0)
+	var yard_height = deck_y + mast_height * 0.75
+	
+	# Wood material for mast and yard
+	var wood_mat = _wood_material(Color(0.45, 0.32, 0.18))
+	
+	# Rope material (hemp/tar color)
+	var rope_mat = StandardMaterial3D.new()
+	rope_mat.albedo_color = Color(0.25, 0.20, 0.15)  # Dark hemp/tar
+	rope_mat.roughness = 0.9
+	
+	# ============================================
+	# MAST (vertical pole)
+	# ============================================
 	var pole = MeshInstance3D.new()
 	var cylinder = CylinderMesh.new()
 	cylinder.height = mast_height
 	cylinder.top_radius = mast_radius * 0.6
 	cylinder.bottom_radius = mast_radius
 	pole.mesh = cylinder
-	# Mast at center (X=0), base at deck level
 	pole.position = Vector3(0, deck_y + mast_height * 0.5, 0)
-	pole.material_override = _wood_material(Color(0.45, 0.32, 0.18))
+	pole.material_override = wood_mat
 	mast_root.add_child(pole)
 	
-	# Yard (crossbeam)
+	# ============================================
+	# YARD (RÅ) - horizontal crossbeam for sail
+	# Runs across the ship (Z-axis) - traditional Viking rigging
+	# ============================================
+	var yard_length = design.beam * 1.5  # Wider than ship beam
 	var yard = MeshInstance3D.new()
 	var yard_mesh = CylinderMesh.new()
-	yard_mesh.height = design.beam * 1.2
-	yard_mesh.top_radius = mast_radius * 0.4
-	yard_mesh.bottom_radius = mast_radius * 0.4
+	yard_mesh.height = yard_length
+	yard_mesh.top_radius = mast_radius * 0.35
+	yard_mesh.bottom_radius = mast_radius * 0.35
 	yard.mesh = yard_mesh
-	yard.position = Vector3(0, deck_y + mast_height * 0.8, 0)
-	yard.rotation.x = deg_to_rad(90)
-	yard.material_override = _wood_material(Color(0.45, 0.32, 0.18))
+	yard.position = Vector3(0, yard_height, 0)
+	yard.rotation.x = deg_to_rad(90)  # Lay horizontal along Z-axis (across ship)
+	yard.material_override = wood_mat
 	mast_root.add_child(yard)
 	
+	# ============================================
+	# FORESTAY (FORSTAG) - mast top to bow stem (at stem, above deck)
+	# ============================================
+	var bow_attachment = Vector3(cd.bow_keel.x, cd.gunwale_y * 0.9, 0)  # At bow stem
+	mast_root.add_child(_create_rope(mast_top, bow_attachment, rope_mat, 0.02))
+	
+	# ============================================
+	# BACKSTAY (AKTERSTAG) - mast top to stern stem (at stem, above deck)
+	# ============================================
+	var stern_attachment = Vector3(cd.stern_keel.x, cd.gunwale_y * 0.9, 0)  # At stern stem
+	mast_root.add_child(_create_rope(mast_top, stern_attachment, rope_mat, 0.02))
+	
+	# ============================================
+	# SHROUDS (VANT) - mast top to gunwales (both sides)
+	# Multiple shrouds per side for stability
+	# ============================================
+	var shroud_count = 3  # Number of shrouds per side
+	for i in range(shroud_count):
+		var t = float(i) / float(shroud_count - 1) if shroud_count > 1 else 0.5
+		var x_offset = lerp(-design.length * 0.15, design.length * 0.15, t)
+		
+		# Starboard shrouds (-Z)
+		var starboard_attach = Vector3(x_offset, cd.gunwale_y, -cd.half_beam_max)
+		mast_root.add_child(_create_rope(mast_top, starboard_attach, rope_mat, 0.015))
+		
+		# Port shrouds (+Z)
+		var port_attach = Vector3(x_offset, cd.gunwale_y, cd.half_beam_max)
+		mast_root.add_child(_create_rope(mast_top, port_attach, rope_mat, 0.015))
+	
+	# ============================================
+	# YARD LIFTS (RAKKEBÅND) - from mast top to yard ends
+	# Yard runs across ship (Z-axis): ends at ±Z (starboard/port)
+	# ============================================
+	var yard_end_starboard = Vector3(0, yard_height, -yard_length * 0.5)  # Starboard end (-Z)
+	var yard_end_port = Vector3(0, yard_height, yard_length * 0.5)        # Port end (+Z)
+	mast_root.add_child(_create_rope(mast_top, yard_end_starboard, rope_mat, 0.012))
+	mast_root.add_child(_create_rope(mast_top, yard_end_port, rope_mat, 0.012))
+	
+	# ============================================
+	# BRACES (BRASSAR) - from yard ends to stern gunwales
+	# These control the yard angle - run aft from the yard ends
+	# ============================================
+	# Starboard yard end: brace runs aft to stern starboard
+	var brace_starboard = Vector3(cd.stern_keel.x * 0.6, deck_y, -cd.half_beam_max * 0.8)
+	mast_root.add_child(_create_rope(yard_end_starboard, brace_starboard, rope_mat, 0.012))
+	
+	# Port yard end: brace runs aft to stern port
+	var brace_port = Vector3(cd.stern_keel.x * 0.6, deck_y, cd.half_beam_max * 0.8)
+	mast_root.add_child(_create_rope(yard_end_port, brace_port, rope_mat, 0.012))
+	
 	return mast_root
+
+
+## Create a rope mesh between two points
+static func _create_rope(start: Vector3, end: Vector3, mat: StandardMaterial3D, radius: float) -> MeshInstance3D:
+	var rope = MeshInstance3D.new()
+	rope.name = "Rope"
+	
+	var length = start.distance_to(end)
+	var midpoint = (start + end) * 0.5
+	
+	# Create cylinder for rope
+	var rope_mesh = CylinderMesh.new()
+	rope_mesh.height = length
+	rope_mesh.top_radius = radius
+	rope_mesh.bottom_radius = radius
+	rope_mesh.radial_segments = 6
+	rope.mesh = rope_mesh
+	rope.material_override = mat
+	
+	# Position at midpoint
+	rope.position = midpoint
+	
+	# Calculate rotation to point from start to end
+	var direction = (end - start).normalized()
+	# Default cylinder points up (Y+), we need to rotate to point along direction
+	if direction.length() > 0.001:
+		# Use look_at logic: find rotation from Y+ to direction
+		var up = Vector3.UP
+		if abs(direction.dot(up)) > 0.99:
+			up = Vector3.FORWARD  # Avoid gimbal lock when pointing straight up/down
+		
+		# Create a basis that looks along the direction
+		var z_axis = direction.cross(up).normalized()
+		var x_axis = z_axis.cross(direction).normalized()
+		var basis = Basis(x_axis, direction, z_axis)
+		rope.basis = basis
+	
+	return rope
 
 
 ## Create crew reference figures (vikings for scale) - uses ShipCurveData
@@ -2032,8 +2850,7 @@ static func _create_crew_figures(params: Dictionary) -> Node3D:
 	# Get crew data from ship dimensions (calculated from length)
 	var dims = calculate_ship_dimensions(design.rib_count)
 	var oar_pairs: int = dims["oar_pairs"]
-	var rowers_per_oar: int = dims["rowers_per_oar"]
-	var reserve_crew: int = dims["reserve_crew"]
+	var deck_crew: int = dims["deck_crew"]
 	
 	# Placement bounds - styrmann at stern, jarl at bow
 	var stern_x = cd.stern_keel.x  # Negative X (stern)
@@ -2048,46 +2865,53 @@ static func _create_crew_figures(params: Dictionary) -> Node3D:
 	var rower_end_x = bow_x * 0.95      # Almost at bow
 	
 	# ============================================
-	# ROWERS - at each oar position
+	# ROWERS - 1 per oar (both sides)
 	# ============================================
 	for i in range(oar_pairs):
 		var t = float(i + 0.5) / float(oar_pairs)
 		var x = lerp(rower_start_x, rower_end_x, t)
 		
-		# For each rower at this oar (1 or 2 depending on ship size)
-		for r in range(rowers_per_oar):
-			# Offset multiple rowers slightly along X
-			var x_offset = 0.0
-			if rowers_per_oar > 1:
-				x_offset = (r - 0.5) * 0.4  # Spread 0.4m between rowers
-			
-			# Starboard rower(s)
-			var rower_s = _create_single_figure(figure_height, figure_width, head_radius)
-			rower_s.position = Vector3(x + x_offset, deck_y, -cd.half_beam_max * 0.5)
-			rower_s.rotation.y = deg_to_rad(-90)  # Facing outward (toward oar)
-			crew.add_child(rower_s)
-			
-			# Port rower(s)
-			var rower_p = _create_single_figure(figure_height, figure_width, head_radius)
-			rower_p.position = Vector3(x + x_offset, deck_y, cd.half_beam_max * 0.5)
-			rower_p.rotation.y = deg_to_rad(90)  # Facing outward (toward oar)
-			crew.add_child(rower_p)
+		# Starboard rower
+		var rower_s = _create_single_figure(figure_height, figure_width, head_radius)
+		rower_s.position = Vector3(x, deck_y, -cd.half_beam_max * 0.5)
+		rower_s.rotation.y = deg_to_rad(-90)  # Facing outward (toward oar)
+		crew.add_child(rower_s)
+		
+		# Port rower
+		var rower_p = _create_single_figure(figure_height, figure_width, head_radius)
+		rower_p.position = Vector3(x, deck_y, cd.half_beam_max * 0.5)
+		rower_p.rotation.y = deg_to_rad(90)  # Facing outward (toward oar)
+		crew.add_child(rower_p)
 	
 	# ============================================
-	# RESERVE CREW - in the center (medium ships only)
+	# DECK CREW - extra crew spread on deck (centerline and inner rows)
 	# ============================================
-	if reserve_crew > 0:
-		# Place reserve crew along centerline
-		var center_start_x = rower_start_x * 0.5  # Closer to center
-		var center_end_x = rower_end_x * 0.5
-		for i in range(reserve_crew):
-			var t = float(i + 0.5) / float(reserve_crew)
-			var x = lerp(center_start_x, center_end_x, t)
+	if deck_crew > 0:
+		# Place deck crew in rows along the centerline
+		var center_start_x = rower_start_x * 0.85
+		var center_end_x = rower_end_x * 0.85
+		
+		# Arrange in multiple rows if many deck crew
+		var crew_per_row = max(1, int(oar_pairs * 0.8))  # Roughly one per oar spacing
+		var rows_needed = int(ceil(float(deck_crew) / float(crew_per_row)))
+		
+		var placed = 0
+		for row in range(rows_needed):
+			# Alternate between center and slightly offset rows
+			var z_offset = 0.0
+			if rows_needed > 1:
+				z_offset = (row - (rows_needed - 1) * 0.5) * 0.5  # Spread rows in Z
 			
-			var reserve = _create_single_figure(figure_height, figure_width, head_radius)
-			reserve.position = Vector3(x, deck_y, 0)  # Centerline
-			reserve.rotation.y = 0  # Facing forward
-			crew.add_child(reserve)
+			var crew_in_this_row = min(crew_per_row, deck_crew - placed)
+			for i in range(crew_in_this_row):
+				var t = float(i + 0.5) / float(max(1, crew_in_this_row))
+				var x = lerp(center_start_x, center_end_x, t)
+				
+				var deck_member = _create_single_figure(figure_height, figure_width, head_radius)
+				deck_member.position = Vector3(x, deck_y, z_offset)
+				deck_member.rotation.y = 0  # Facing forward
+				crew.add_child(deck_member)
+				placed += 1
 	
 	# ============================================
 	# OFFICERS - Styrmann (stern) and Jarl (bow)
@@ -2110,16 +2934,20 @@ static func _create_single_figure(height: float, width: float, head_radius: floa
 	var figure = Node3D.new()
 	figure.name = "Viking"
 	
-	# Body (capsule-like: cylinder with spheres at ends)
-	var body_height = height - head_radius * 2 - 0.1  # Leave room for head and neck
+	# Body proportions
+	var torso_height = height * 0.7  # Torso is 70% of total height
+	var neck_gap = 0.05  # Small gap between torso and head
 	
-	# Torso (cylinder)
+	# Torso (capsule) - low poly for performance
 	var torso = MeshInstance3D.new()
 	var torso_mesh = CapsuleMesh.new()
-	torso_mesh.height = body_height * 0.9
+	torso_mesh.height = torso_height
 	torso_mesh.radius = width * 0.4
+	torso_mesh.radial_segments = 6  # Low poly (default is 64)
+	torso_mesh.rings = 2  # Low poly (default is 8)
 	torso.mesh = torso_mesh
-	torso.position.y = body_height * 0.45
+	# Capsule center at half torso height (so bottom is at y=0)
+	torso.position.y = torso_height * 0.5
 	
 	# Clothing color (muted earth tones)
 	var clothing_colors = [
@@ -2134,13 +2962,16 @@ static func _create_single_figure(height: float, width: float, head_radius: floa
 	torso.material_override = body_mat
 	figure.add_child(torso)
 	
-	# Head (sphere)
+	# Head (sphere) - low poly for performance
 	var head = MeshInstance3D.new()
 	var head_mesh = SphereMesh.new()
 	head_mesh.radius = head_radius
 	head_mesh.height = head_radius * 2
+	head_mesh.radial_segments = 6  # Low poly (default is 64)
+	head_mesh.rings = 3  # Low poly (default is 32)
 	head.mesh = head_mesh
-	head.position.y = body_height + head_radius
+	# Head center is at torso top + neck gap + head radius
+	head.position.y = torso_height + neck_gap + head_radius
 	
 	# Skin tone
 	var skin_mat = StandardMaterial3D.new()
@@ -2149,14 +2980,16 @@ static func _create_single_figure(height: float, width: float, head_radius: floa
 	head.material_override = skin_mat
 	figure.add_child(head)
 	
-	# Optional: Hair (slightly larger dark sphere behind head)
+	# Hair (slightly larger dark sphere behind head) - low poly
 	var hair = MeshInstance3D.new()
 	var hair_mesh = SphereMesh.new()
 	hair_mesh.radius = head_radius * 1.1
 	hair_mesh.height = head_radius * 2
+	hair_mesh.radial_segments = 6  # Low poly
+	hair_mesh.rings = 3  # Low poly
 	hair.mesh = hair_mesh
-	hair.position.y = body_height + head_radius
-	hair.position.z = -head_radius * 0.2
+	hair.position.y = torso_height + neck_gap + head_radius
+	hair.position.z = -head_radius * 0.3
 	
 	var hair_colors = [
 		Color(0.15, 0.10, 0.05),  # Dark brown

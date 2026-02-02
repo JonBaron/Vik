@@ -19,7 +19,7 @@ func take_screenshot() -> void:
 	
 	# Save to project directory (res:// = prototype folder)
 	var project_path = ProjectSettings.globalize_path("res://")
-	var screenshots_dir = project_path + "screenshots"
+	var screenshots_dir = "../" + project_path + "screenshots"
 	
 	# Create screenshots folder if needed
 	var dir = DirAccess.open(project_path)
