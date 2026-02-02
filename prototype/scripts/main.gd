@@ -422,9 +422,9 @@ func _place_ship_on_water(ship_data: Dictionary) -> void:
 	# Get unique Norse name for this ship
 	var ship_name = ShipNameGeneratorScript.get_unique_name()
 	
-	# Create 3D ship using new Bezier generator
+	# Create 3D ship using ShipGenerator
 	var rib_count = ship_data.get("ribs", 5)
-	var ship_node = BezierShipGenerator.create_ship(
+	var ship_node = ShipGenerator.create_ship(
 		ship_data.length, 
 		ship_data.beam, 
 		rib_count,
@@ -501,7 +501,7 @@ func _spawn_all_ships_for_testing() -> void:
 	var ship_count = 0
 	for rib_count in range(2, 31):
 		# Calculate historically accurate dimensions
-		var dims = BezierShipGenerator.calculate_ship_dimensions(rib_count)
+		var dims = ShipGenerator.get_ship_dimensions(rib_count)
 		var length = dims.length
 		var beam = dims.beam
 		
@@ -513,8 +513,8 @@ func _spawn_all_ships_for_testing() -> void:
 		# Get unique Norse name for this ship
 		var ship_name = ShipNameGeneratorScript.get_unique_name()
 		
-		# Create ship using new Bezier generator
-		var ship_node = BezierShipGenerator.create_ship(length, beam, rib_count, false, false)
+		# Create ship using ShipGenerator
+		var ship_node = ShipGenerator.create_ship(length, beam, rib_count, false, false)
 		ship_node.name = ship_name
 		
 		# Create motion node for bobbing
@@ -565,8 +565,8 @@ func _spawn_ship_at_tile(ship_def: Dictionary, tile_pos: Vector2i) -> void:
 	var strake_count = hull_params.get("strake_count", 5)
 	var rib_count = strake_count  # Use strake count as rib count
 	
-	# Create the 3D ship using new Bezier generator
-	var ship_node = BezierShipGenerator.create_ship(length, beam, rib_count, false, false)
+	# Create the 3D ship using ShipGenerator
+	var ship_node = ShipGenerator.create_ship(length, beam, rib_count, false, false)
 	ship_node.name = "TestShip_" + ship_def.get("id", "unknown")
 	
 	# Calculate world position

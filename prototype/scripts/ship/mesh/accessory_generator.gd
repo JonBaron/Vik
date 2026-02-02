@@ -1,0 +1,341 @@
+class_name ShipAccessoryGenerator
+extends RefCounted
+## Generates ship accessories: oars, shields, mast, rigging, crew
+
+
+## Create oars for the ship
+static func create_oars(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
+	var oars = Node3D.new()
+	oars.name = "Oars"
+	
+	var half_b = cd.half_beam_max
+	var dims = ShipDesignParams.calculate_dimensions(design.rib_count)
+	var oar_pairs: int = dims["oar_pairs"]
+	
+	var oar_length = design.beam * 1.5
+	var oar_inboard = oar_length * 0.3
+	var oar_mat = ShipMaterials.oar_wood()
+	
+	var stern_x = cd.stern_keel.x
+	var bow_x = cd.bow_keel.x
+	var oar_start_x = stern_x * 0.95
+	var oar_end_x = bow_x * 0.95
+	
+	for i in range(oar_pairs):
+		var t = float(i + 0.5) / float(oar_pairs)
+		var x = lerp(oar_start_x, oar_end_x, t)
+		var gunwale_y = cd.gunwale_y
+		
+		var s_oar = _create_single_oar(oar_length, oar_inboard, oar_mat, true)
+		s_oar.position = Vector3(x, gunwale_y, -half_b)
+		oars.add_child(s_oar)
+		
+		var p_oar = _create_single_oar(oar_length, oar_inboard, oar_mat, false)
+		p_oar.position = Vector3(x, gunwale_y, half_b)
+		oars.add_child(p_oar)
+	
+	return oars
+
+
+static func _create_single_oar(total_length: float, inboard: float, mat: StandardMaterial3D, is_starboard: bool) -> Node3D:
+	var oar_root = Node3D.new()
+	oar_root.name = "Oar"
+	
+	var outboard = total_length - inboard
+	var z_dir = -1.0 if is_starboard else 1.0
+	var tilt_angle = deg_to_rad(25)
+	
+	var shaft = MeshInstance3D.new()
+	var shaft_mesh = CylinderMesh.new()
+	shaft_mesh.height = total_length
+	shaft_mesh.top_radius = 0.025
+	shaft_mesh.bottom_radius = 0.035
+	shaft_mesh.radial_segments = 6
+	shaft.mesh = shaft_mesh
+	shaft.material_override = mat
+	shaft.rotation.x = deg_to_rad(90)
+	
+	var shaft_center_offset = (total_length / 2.0 - inboard)
+	shaft.position.z = z_dir * shaft_center_offset
+	oar_root.add_child(shaft)
+	
+	var blade = MeshInstance3D.new()
+	var blade_mesh = BoxMesh.new()
+	blade_mesh.size = Vector3(0.12, 0.02, 0.5)
+	blade.mesh = blade_mesh
+	blade.material_override = mat
+	blade.position.z = z_dir * (outboard - 0.25)
+	oar_root.add_child(blade)
+	
+	oar_root.rotation.x = tilt_angle * z_dir
+	return oar_root
+
+
+## Create shields along the gunwale
+static func create_shields(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
+	var shields = Node3D.new()
+	shields.name = "Shields"
+	
+	var half_b = cd.half_beam_max
+	var dims = ShipDesignParams.calculate_dimensions(design.rib_count)
+	var count: int = dims["oar_pairs"]
+	
+	var radius = 0.2 + design.rib_count * 0.008
+	var colors = [Color(0.7, 0.15, 0.1), Color(0.8, 0.75, 0.2)]
+	var color1 = colors[design.rib_count % 2]
+	var color2 = colors[(design.rib_count + 1) % 2]
+	
+	var stern_x = cd.stern_keel.x
+	var bow_x = cd.bow_keel.x
+	var shield_start_x = stern_x * 0.95
+	var shield_end_x = bow_x * 0.95
+	
+	for i in range(count):
+		var t = float(i + 1.0) / float(count + 1)
+		var x = lerp(shield_start_x, shield_end_x, t)
+		var y = cd.gunwale_y * 1.05
+		var color = color1 if (i % 2 == 0) else color2
+		
+		var s_shield = _create_shield_mesh(radius, color)
+		s_shield.position = Vector3(x, y, -half_b - 0.05)
+		s_shield.rotation.x = deg_to_rad(90)
+		shields.add_child(s_shield)
+		
+		var p_shield = _create_shield_mesh(radius, color)
+		p_shield.position = Vector3(x, y, half_b + 0.05)
+		p_shield.rotation.x = deg_to_rad(-90)
+		shields.add_child(p_shield)
+	
+	return shields
+
+
+static func _create_shield_mesh(radius: float, color: Color) -> MeshInstance3D:
+	var shield = MeshInstance3D.new()
+	var disc = CylinderMesh.new()
+	disc.height = 0.02
+	disc.top_radius = radius
+	disc.bottom_radius = radius
+	disc.radial_segments = 12
+	shield.mesh = disc
+	
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.6
+	shield.material_override = mat
+	
+	return shield
+
+
+## Create mast with rigging
+static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
+	var mast_root = Node3D.new()
+	mast_root.name = "MastAndRigging"
+	
+	var mast_height = design.length * 0.4
+	var mast_radius = 0.05 + design.rib_count * 0.002
+	
+	var deck_height_ratio = 0.60
+	var deck_y = cd.keel_y + (cd.gunwale_y - cd.keel_y) * deck_height_ratio
+	
+	var mast_top = Vector3(0, deck_y + mast_height, 0)
+	var yard_height = deck_y + mast_height * 0.75
+	
+	var wood_mat = ShipMaterials.oar_wood()
+	var rope_mat = ShipMaterials.rope()
+	
+	# Mast pole
+	var pole = MeshInstance3D.new()
+	var cylinder = CylinderMesh.new()
+	cylinder.height = mast_height
+	cylinder.top_radius = mast_radius * 0.6
+	cylinder.bottom_radius = mast_radius
+	pole.mesh = cylinder
+	pole.position = Vector3(0, deck_y + mast_height * 0.5, 0)
+	pole.material_override = wood_mat
+	mast_root.add_child(pole)
+	
+	# Yard (horizontal beam)
+	var yard_length = design.beam * 1.5
+	var yard = MeshInstance3D.new()
+	var yard_mesh = CylinderMesh.new()
+	yard_mesh.height = yard_length
+	yard_mesh.top_radius = mast_radius * 0.35
+	yard_mesh.bottom_radius = mast_radius * 0.35
+	yard.mesh = yard_mesh
+	yard.position = Vector3(0, yard_height, 0)
+	yard.rotation.x = deg_to_rad(90)
+	yard.material_override = wood_mat
+	mast_root.add_child(yard)
+	
+	# Forestay
+	var bow_attachment = Vector3(cd.bow_keel.x, cd.gunwale_y * 0.9, 0)
+	mast_root.add_child(_create_rope(mast_top, bow_attachment, rope_mat, 0.02))
+	
+	# Backstay
+	var stern_attachment = Vector3(cd.stern_keel.x, cd.gunwale_y * 0.9, 0)
+	mast_root.add_child(_create_rope(mast_top, stern_attachment, rope_mat, 0.02))
+	
+	# Shrouds
+	var shroud_count = 3
+	for i in range(shroud_count):
+		var t = float(i) / float(shroud_count - 1) if shroud_count > 1 else 0.5
+		var x_offset = lerp(-design.length * 0.15, design.length * 0.15, t)
+		
+		var starboard_attach = Vector3(x_offset, cd.gunwale_y, -cd.half_beam_max)
+		mast_root.add_child(_create_rope(mast_top, starboard_attach, rope_mat, 0.015))
+		
+		var port_attach = Vector3(x_offset, cd.gunwale_y, cd.half_beam_max)
+		mast_root.add_child(_create_rope(mast_top, port_attach, rope_mat, 0.015))
+	
+	# Yard lifts
+	var yard_end_starboard = Vector3(0, yard_height, -yard_length * 0.5)
+	var yard_end_port = Vector3(0, yard_height, yard_length * 0.5)
+	mast_root.add_child(_create_rope(mast_top, yard_end_starboard, rope_mat, 0.012))
+	mast_root.add_child(_create_rope(mast_top, yard_end_port, rope_mat, 0.012))
+	
+	# Braces
+	var brace_starboard = Vector3(cd.stern_keel.x * 0.6, deck_y, -cd.half_beam_max * 0.8)
+	mast_root.add_child(_create_rope(yard_end_starboard, brace_starboard, rope_mat, 0.012))
+	
+	var brace_port = Vector3(cd.stern_keel.x * 0.6, deck_y, cd.half_beam_max * 0.8)
+	mast_root.add_child(_create_rope(yard_end_port, brace_port, rope_mat, 0.012))
+	
+	return mast_root
+
+
+static func _create_rope(start: Vector3, end: Vector3, mat: StandardMaterial3D, radius: float) -> MeshInstance3D:
+	var rope = MeshInstance3D.new()
+	rope.name = "Rope"
+	
+	var length = start.distance_to(end)
+	var midpoint = (start + end) * 0.5
+	
+	var rope_mesh = CylinderMesh.new()
+	rope_mesh.height = length
+	rope_mesh.top_radius = radius
+	rope_mesh.bottom_radius = radius
+	rope_mesh.radial_segments = 6
+	rope.mesh = rope_mesh
+	rope.material_override = mat
+	rope.position = midpoint
+	
+	var direction = (end - start).normalized()
+	if direction.length() > 0.001:
+		var up = Vector3.UP
+		if abs(direction.dot(up)) > 0.99:
+			up = Vector3.FORWARD
+		var z_axis = direction.cross(up).normalized()
+		var x_axis = z_axis.cross(direction).normalized()
+		rope.basis = Basis(x_axis, direction, z_axis)
+	
+	return rope
+
+
+## Create crew figures for scale reference
+static func create_crew(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
+	var crew = Node3D.new()
+	crew.name = "Crew"
+	
+	var figure_height = 1.72
+	var figure_width = 0.4
+	var head_radius = 0.12
+	
+	var deck_height_ratio = 0.60
+	var deck_y = cd.keel_y + (cd.gunwale_y - cd.keel_y) * deck_height_ratio
+	
+	var dims = ShipDesignParams.calculate_dimensions(design.rib_count)
+	var oar_pairs: int = dims["oar_pairs"]
+	var deck_crew: int = dims["deck_crew"]
+	
+	var stern_x = cd.stern_keel.x
+	var bow_x = cd.bow_keel.x
+	var styrmann_x = stern_x * 1.0
+	var jarl_x = bow_x * 1.0
+	var rower_start_x = stern_x * 0.95
+	var rower_end_x = bow_x * 0.95
+	
+	# Styrmann (captain) at stern
+	var styrmann = _create_single_figure(figure_height, figure_width, head_radius)
+	styrmann.name = "Styrmann"
+	styrmann.position = Vector3(styrmann_x, deck_y, 0)
+	crew.add_child(styrmann)
+	
+	# Jarl (chieftain) at bow
+	var jarl = _create_single_figure(figure_height * 1.05, figure_width * 1.1, head_radius * 1.1)
+	jarl.name = "Jarl"
+	jarl.position = Vector3(jarl_x, deck_y, 0)
+	crew.add_child(jarl)
+	
+	# Rowers
+	var inboard_z = cd.half_beam_max * 0.6
+	for i in range(oar_pairs):
+		var t = float(i + 0.5) / float(oar_pairs)
+		var x = lerp(rower_start_x, rower_end_x, t)
+		
+		var starboard_rower = _create_single_figure(figure_height, figure_width, head_radius)
+		starboard_rower.name = "Rower_S_%d" % i
+		starboard_rower.position = Vector3(x, deck_y, -inboard_z)
+		crew.add_child(starboard_rower)
+		
+		var port_rower = _create_single_figure(figure_height, figure_width, head_radius)
+		port_rower.name = "Rower_P_%d" % i
+		port_rower.position = Vector3(x, deck_y, inboard_z)
+		crew.add_child(port_rower)
+	
+	# Deck crew (center)
+	if deck_crew > 0:
+		var crew_start_x = rower_start_x * 0.6
+		var crew_end_x = rower_end_x * 0.6
+		var rows = ceil(float(deck_crew) / 2.0)
+		var per_row = 2
+		
+		var crew_idx = 0
+		for row_i in range(int(rows)):
+			var row_t = float(row_i + 0.5) / float(rows) if rows > 1 else 0.5
+			var row_x = lerp(crew_start_x, crew_end_x, row_t)
+			
+			for col_i in range(per_row):
+				if crew_idx >= deck_crew:
+					break
+				var z_offset = (col_i - 0.5) * 0.6
+				
+				var deck_fig = _create_single_figure(figure_height, figure_width, head_radius)
+				deck_fig.name = "DeckCrew_%d" % crew_idx
+				deck_fig.position = Vector3(row_x, deck_y, z_offset)
+				crew.add_child(deck_fig)
+				crew_idx += 1
+	
+	return crew
+
+
+static func _create_single_figure(height: float, width: float, head_radius: float) -> Node3D:
+	var figure = Node3D.new()
+	
+	var body_height = height - head_radius * 2
+	var body = MeshInstance3D.new()
+	var body_mesh = CapsuleMesh.new()
+	body_mesh.height = body_height
+	body_mesh.radius = width * 0.5
+	body.mesh = body_mesh
+	body.position.y = body_height * 0.5
+	
+	var body_mat = StandardMaterial3D.new()
+	body_mat.albedo_color = Color(0.4, 0.35, 0.3)
+	body_mat.roughness = 0.8
+	body.material_override = body_mat
+	figure.add_child(body)
+	
+	var head = MeshInstance3D.new()
+	var head_mesh = SphereMesh.new()
+	head_mesh.radius = head_radius
+	head_mesh.height = head_radius * 2
+	head.mesh = head_mesh
+	head.position.y = body_height + head_radius
+	
+	var head_mat = StandardMaterial3D.new()
+	head_mat.albedo_color = Color(0.85, 0.75, 0.65)
+	head_mat.roughness = 0.7
+	head.material_override = head_mat
+	figure.add_child(head)
+	
+	return figure

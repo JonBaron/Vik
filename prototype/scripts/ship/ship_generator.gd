@@ -1,0 +1,106 @@
+class_name ShipGenerator
+extends RefCounted
+## Main ship generator class - coordinates all ship generation
+##
+## Usage:
+##   var ship = ShipGenerator.create_ship(length, beam, rib_count)
+##   # or with options:
+##   var ship = ShipGenerator.create_ship(10.0, 2.5, 8, true, false)  # with debug curves
+
+
+## Create a complete ship with all components
+## Parameters:
+##   length: Ship length in meters
+##   beam: Ship beam (width) in meters
+##   rib_count: Number of ribs (spant)
+##   show_debug_curves: If true, adds debug curve visualization
+##   curves_only: If true, only shows design curves (no mesh)
+static func create_ship(length: float, beam: float, rib_count: int, 
+						show_debug_curves: bool = false, curves_only: bool = false) -> Node3D:
+	var ship = Node3D.new()
+	ship.name = "Ship"
+	
+	# Calculate strake count based on ship size
+	var strake_count = ShipDesignParams.calculate_strake_count(rib_count)
+	
+	# Create design parameters
+	var params = {
+		"length": length,
+		"beam": beam,
+		"rib_count": rib_count,
+		"depth": beam * 0.45,
+		"strake_count": strake_count,
+	}
+	
+	var design = ShipDesignParams.new(params)
+	var cd = ShipCurveData.calculate(design)
+	
+	# Curves only mode - just show design curves
+	if curves_only:
+		var curves = ShipCurveVisualizer.create_design_curves(design, cd)
+		ship.add_child(curves)
+		return ship
+	
+	# Generate hull mesh
+	var hull = Node3D.new()
+	hull.name = "Hull"
+	var unified_mesh = HullMeshGenerator.create_unified_hull(design, cd)
+	hull.add_child(unified_mesh)
+	ship.add_child(hull)
+	
+	# Add debug curves overlay if requested
+	if show_debug_curves:
+		var curves = ShipCurveVisualizer.create_design_curves(design, cd)
+		ship.add_child(curves)
+	
+	# Add accessories for larger ships
+	if rib_count >= 4:
+		var oars = ShipAccessoryGenerator.create_oars(design, cd)
+		ship.add_child(oars)
+		
+		var shields = ShipAccessoryGenerator.create_shields(design, cd)
+		ship.add_child(shields)
+	
+	# Add mast for larger ships
+	if rib_count >= 6:
+		var mast = ShipAccessoryGenerator.create_mast(design, cd)
+		ship.add_child(mast)
+	
+	# Add crew reference figures
+	var crew = ShipAccessoryGenerator.create_crew(design, cd)
+	ship.add_child(crew)
+	
+	return ship
+
+
+## Create a ship from rib count only (auto-calculates dimensions)
+static func create_ship_from_rib_count(rib_count: int, show_debug_curves: bool = false) -> Node3D:
+	var dims = ShipDesignParams.calculate_dimensions(rib_count)
+	return create_ship(dims.length, dims.beam, rib_count, show_debug_curves)
+
+
+## Get ship dimensions from rib count (for UI/planning)
+static func get_ship_dimensions(rib_count: int) -> Dictionary:
+	return ShipDesignParams.calculate_dimensions(rib_count)
+
+
+## Create design curves only (for design visualization)
+static func create_design_curves(length: float, beam: float, rib_count: int) -> Node3D:
+	return create_ship(length, beam, rib_count, false, true)
+
+
+# ============================================
+# LEGACY COMPATIBILITY
+# These methods maintain backwards compatibility with BezierShipGenerator
+# ============================================
+
+## Legacy method - redirects to create_ship
+static func create_ship_legacy(length: float, beam: float, rib_count: int, 
+							   show_debug_curves: bool = false, curves_only: bool = true, 
+							   _strakes_only: bool = false) -> Node3D:
+	return create_ship(length, beam, rib_count, show_debug_curves, curves_only)
+
+
+## Legacy method - calculate ship dimensions
+static func calculate_ship_dimensions(rib_count: int) -> Dictionary:
+	return ShipDesignParams.calculate_dimensions(rib_count)

@@ -58,7 +58,7 @@ func update_ship_full(params: Dictionary) -> void:
 
 func _calculate_dimensions() -> void:
 	# Calculate historically accurate dimensions based on rib count (spant)
-	# Uses same formula as BezierShipGenerator.calculate_ship_dimensions()
+	# Uses same formula as ShipDesignParams.calculate_dimensions()
 	# Historical reference (average Viking ship):
 	# - Oseberg (karv): 21.5m x 5.0m (22%)
 	# - Gokstad (karv): 23.8m x 5.2m (22%)

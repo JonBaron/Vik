@@ -39,8 +39,8 @@ var oars_btn: Button
 var rigging_btn: Button
 var crew_btn: Button
 
-# Ship generator
-const ShipGen = preload("res://scripts/entities/bezier_ship_generator.gd")
+# Ship generator - uses the new modular ship system
+const ShipGen = preload("res://scripts/ship/ship_generator.gd")
 
 
 func _ready() -> void:
@@ -336,7 +336,7 @@ func _create_ships() -> void:
 		shadow_test_box = null
 	
 	# Calculate dimensions
-	var dims = ShipGen.calculate_ship_dimensions(current_rib_count)
+	var dims = ShipDesignParams.calculate_dimensions(current_rib_count)
 	var length = dims.length
 	var beam = dims.beam
 	var oar_pairs = dims.oar_pairs
@@ -356,7 +356,7 @@ Mannskap: %d""" % [ship_name, length, beam, oar_pairs, total_crew]
 	var spacing_z = length * 0.8  # Space between views
 	
 	# === VIEW 1: Final Mesh (center) ===
-	ship_final = ShipGen.create_ship(length, beam, current_rib_count, false, false, false)
+	ship_final = ShipGen.create_ship(length, beam, current_rib_count, false, false)
 	ship_final.name = ship_name + "_Final"
 	ship_final.position = Vector3(0, 0, 0)
 	ships_container.add_child(ship_final)
@@ -376,7 +376,7 @@ Mannskap: %d""" % [ship_name, length, beam, oar_pairs, total_crew]
 	ships_container.add_child(shadow_test_box)
 	
 	# === VIEW 2: Bezier Curves (front) ===
-	ship_bezier = ShipGen.create_ship(length, beam, current_rib_count, true, true, false)
+	ship_bezier = ShipGen.create_ship(length, beam, current_rib_count, false, true)  # curves_only=true
 	ship_bezier.name = ship_name + "_Bezier"
 	ship_bezier.position = Vector3(0, 0, -spacing_z)
 	ship_bezier.visible = show_bezier
@@ -388,7 +388,7 @@ Mannskap: %d""" % [ship_name, length, beam, oar_pairs, total_crew]
 	ship_bezier.add_child(bezier_label)
 	
 	# === VIEW 3: Wireframe Mesh (back) ===
-	ship_wireframe = ShipGen.create_ship(length, beam, current_rib_count, false, false, false)
+	ship_wireframe = ShipGen.create_ship(length, beam, current_rib_count, false, false)
 	ship_wireframe.name = ship_name + "_Wireframe"
 	ship_wireframe.position = Vector3(0, 0, spacing_z)
 	ship_wireframe.visible = show_wireframe
@@ -441,12 +441,12 @@ func _get_ship_type_name(_ribs: int, length: float) -> String:
 
 func _add_ship_labels(ship: Node3D, dims: Dictionary) -> void:
 	# Get curve data for positions
-	var design = ShipGen.ShipDesignParams.new({
+	var design = ShipDesignParams.new({
 		"length": dims.length,
 		"beam": dims.beam,
 		"rib_count": current_rib_count
 	})
-	var cd = ShipGen.calculate_curve_data(design)
+	var cd = ShipCurveData.calculate(design)
 	
 	var label_scale = dims.length * 0.012
 	
