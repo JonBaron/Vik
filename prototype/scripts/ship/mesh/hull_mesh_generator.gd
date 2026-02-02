@@ -112,6 +112,10 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 	var half_rw = rib_width * 0.5
 	var rib_segments = 8  # Segments per rib curve
 	
+	# Collect rib outer points for strake placement
+	var rib_points_starboard: Array = []
+	var rib_points_port: Array = []
+	
 	for rib_i in range(rib_count):
 		# Distribute ribs evenly along the spine
 		var rib_t = lerp(cd.rib_start_t, cd.rib_end_t, float(rib_i) / float(max(1, rib_count - 1)))
@@ -129,6 +133,9 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 		
 		# Skip if rib would be too short or inverted
 		if rib_height < 0.1:
+			# Add empty arrays to keep indices aligned
+			rib_points_starboard.append([])
+			rib_points_port.append([])
 			continue
 		
 		# Bezier control points for rib curve (creates nice hull shape)
@@ -138,8 +145,10 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 		var rib_p1_p = rib_bottom + Vector3(0, rib_height * 0.4, top_z * bulge)
 		var rib_p2_p = rib_top_p + Vector3(0, -rib_height * 0.2, top_z * 0.1)
 		
-		# Generate rib vertices
+		# Generate rib vertices and collect outer points
 		var rib_start_idx = vertices.size()
+		var this_rib_starboard: Array = []
+		var this_rib_port: Array = []
 		
 		for seg_i in range(rib_segments + 1):
 			var seg_t = float(seg_i) / float(rib_segments)
@@ -152,11 +161,15 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 				pt_s = rib_bottom
 				pt_p = rib_bottom
 			
+			# Store the OUTER surface points for strake placement
+			# Outer is the side facing away from ship center (Z direction)
+			this_rib_starboard.append(pt_s)
+			this_rib_port.append(pt_p)
+			
 			# Direction vectors for rib cross-section
 			var forward = Vector3(1, 0, 0)  # Along ship length
 			
 			# Starboard vertices (4 per segment)
-			var idx_s = vertices.size()
 			vertices.append(pt_s + forward * half_rw - Vector3(0, half_rt, 0))
 			vertices.append(pt_s + forward * half_rw + Vector3(0, half_rt, 0))
 			vertices.append(pt_s - forward * half_rw + Vector3(0, half_rt, 0))
@@ -168,7 +181,6 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 				uvs.append(Vector2(seg_t, float(rib_i) / float(rib_count)))
 			
 			# Port vertices (4 per segment)
-			var idx_p = vertices.size()
 			vertices.append(pt_p + forward * half_rw - Vector3(0, half_rt, 0))
 			vertices.append(pt_p + forward * half_rw + Vector3(0, half_rt, 0))
 			vertices.append(pt_p - forward * half_rw + Vector3(0, half_rt, 0))
@@ -178,6 +190,10 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 			for _j in range(4):
 				normals.append(outward_p)
 				uvs.append(Vector2(seg_t, float(rib_i) / float(rib_count)))
+		
+		# Store rib points for strake generation
+		rib_points_starboard.append(this_rib_starboard)
+		rib_points_port.append(this_rib_port)
 		
 		# Rib triangles - connect segments
 		for seg_i in range(rib_segments):
@@ -209,11 +225,12 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 				indices.append(next_p + f0)
 	
 	# ============================================
-	# PART 3: BORDGANGER (STRAKES) - planking between ribs
+	# PART 3: BORDGANGER (STRAKES) - planking using rib points
 	# ============================================
 	
 	var strake_count = max(2, rib_count / 3)
-	_add_strake_mesh(vertices, normals, uvs, indices, cd, strake_count, beam)
+	_add_strake_mesh_from_ribs(vertices, normals, uvs, indices, 
+		rib_points_starboard, rib_points_port, strake_count, rib_segments, beam)
 	
 	# ============================================
 	# CREATE MESH
@@ -234,74 +251,92 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 	return mesh_instance
 
 
-## Add strake (bordgang) mesh - planking between ripe and keel
-## Double-sided and offset outward from ribs
-static func _add_strake_mesh(
+## Add strake (bordgang) mesh - planking using rib outer points
+## Double-sided and placed exactly at rib surface
+static func _add_strake_mesh_from_ribs(
 	vertices: PackedVector3Array,
 	normals: PackedVector3Array,
 	uvs: PackedVector2Array,
 	indices: PackedInt32Array,
-	cd: ShipCurveData,
+	rib_points_starboard: Array,  # Array of Arrays: rib_points_starboard[rib_i][seg_i] = Vector3
+	rib_points_port: Array,
 	strake_count: int,
+	rib_segments: int,
 	beam: float
 ) -> void:
-	var plank_thickness = beam * 0.02  # Plank thickness
-	var plank_offset = beam * 0.03     # Offset outward from ribs
-	var length_segments = 32  # Segments along the length of the ship
+	var plank_thickness = beam * 0.015  # Thin planks
+	var plank_offset = beam * 0.01      # Small offset outward from rib surface
 	
-	# Generate strakes from ripe (top) down to keel (bottom)
-	for strake_i in range(strake_count + 1):  # +1 to include bottom edge at keel
-		# strake_t: 0 = at ripe, 1 = at keel
-		var strake_t = float(strake_i) / float(strake_count)
-		var next_strake_t = float(strake_i + 1) / float(strake_count)
+	var rib_count = rib_points_starboard.size()
+	if rib_count < 2:
+		return
+	
+	# For each strake (horizontal band around the hull)
+	for strake_i in range(strake_count):
+		# Which rib segments does this strake cover?
+		# strake_i=0 is at top (ripe), strake_i=strake_count-1 is at bottom (keel)
+		var seg_top = int(float(strake_i) / float(strake_count) * float(rib_segments))
+		var seg_bottom = int(float(strake_i + 1) / float(strake_count) * float(rib_segments))
+		seg_top = clamp(seg_top, 0, rib_segments)
+		seg_bottom = clamp(seg_bottom, 0, rib_segments)
 		
-		if strake_i >= strake_count:
-			break  # Don't create strake below keel
+		if seg_top >= seg_bottom:
+			continue
 		
-		# For each side (starboard and port)
-		for side in [-1.0, 1.0]:
-			# Generate vertices along the length for this strake
-			# We need 4 vertices per segment: outer-top, outer-bottom, inner-top, inner-bottom
+		# For each side
+		for side_idx in range(2):  # 0 = starboard, 1 = port
+			var rib_points = rib_points_starboard if side_idx == 0 else rib_points_port
+			var side_sign = -1.0 if side_idx == 0 else 1.0
+			
 			var start_idx = vertices.size()
 			
-			for seg_i in range(length_segments + 1):
-				var t = float(seg_i) / float(length_segments)
+			# Generate vertices: for each rib, sample the top and bottom of this strake
+			for rib_i in range(rib_count):
+				var rib_segs = rib_points[rib_i] as Array
+				if rib_segs.size() <= seg_bottom:
+					continue
 				
-				# Get base positions (at rib surface)
-				var top_base = _get_strake_point(cd, t, strake_t, side)
-				var bottom_base = _get_strake_point(cd, t, next_strake_t, side)
+				var pt_top = rib_segs[seg_top] as Vector3
+				var pt_bottom = rib_segs[seg_bottom] as Vector3
 				
-				# Calculate outward normal (perpendicular to hull surface)
-				var tangent_length = Vector3(1, 0, 0)  # Along ship
-				if seg_i > 0 and seg_i < length_segments:
-					var prev_top = _get_strake_point(cd, float(seg_i - 1) / float(length_segments), strake_t, side)
-					var next_top = _get_strake_point(cd, float(seg_i + 1) / float(length_segments), strake_t, side)
-					tangent_length = (next_top - prev_top).normalized()
+				# Calculate outward normal from rib surface
+				# Normal points away from center (Z=0)
+				var normal = Vector3(0, 0, side_sign).normalized()
 				
-				var tangent_height = (top_base - bottom_base).normalized()
-				var normal = tangent_length.cross(tangent_height).normalized()
-				if side > 0:
-					normal = -normal  # Flip for port side
+				# Better normal: perpendicular to hull surface
+				# Use points above/below to get tangent along rib
+				var tangent_rib = (pt_top - pt_bottom).normalized()
+				# Use neighboring ribs to get tangent along length
+				var tangent_length = Vector3(1, 0, 0)
+				if rib_i > 0 and rib_i < rib_count - 1:
+					var prev_rib = rib_points[rib_i - 1] as Array
+					var next_rib = rib_points[rib_i + 1] as Array
+					if prev_rib.size() > seg_top and next_rib.size() > seg_top:
+						tangent_length = ((next_rib[seg_top] as Vector3) - (prev_rib[seg_top] as Vector3)).normalized()
 				
-				# Offset positions outward from ribs
-				var top_outer = top_base + normal * (plank_offset + plank_thickness * 0.5)
-				var bottom_outer = bottom_base + normal * (plank_offset + plank_thickness * 0.5)
-				var top_inner = top_base + normal * (plank_offset - plank_thickness * 0.5)
-				var bottom_inner = bottom_base + normal * (plank_offset - plank_thickness * 0.5)
+				# Normal = cross product of tangents
+				normal = tangent_rib.cross(tangent_length).normalized()
+				if normal.z * side_sign < 0:
+					normal = -normal  # Ensure normal points outward
 				
-				# 4 vertices per segment
-				vertices.append(top_outer)      # 0: outer top
-				vertices.append(bottom_outer)   # 1: outer bottom
-				vertices.append(top_inner)      # 2: inner top
-				vertices.append(bottom_inner)   # 3: inner bottom
+				# Offset outward
+				var top_outer = pt_top + normal * (plank_offset + plank_thickness * 0.5)
+				var bottom_outer = pt_bottom + normal * (plank_offset + plank_thickness * 0.5)
+				var top_inner = pt_top + normal * (plank_offset - plank_thickness * 0.5)
+				var bottom_inner = pt_bottom + normal * (plank_offset - plank_thickness * 0.5)
 				
-				# Normals: outer faces point outward, inner faces point inward
-				normals.append(normal)          # outer top
-				normals.append(normal)          # outer bottom
-				normals.append(-normal)         # inner top
-				normals.append(-normal)         # inner bottom
+				# 4 vertices per rib position
+				vertices.append(top_outer)
+				vertices.append(bottom_outer)
+				vertices.append(top_inner)
+				vertices.append(bottom_inner)
 				
-				var u = t
+				normals.append(normal)
+				normals.append(normal)
+				normals.append(-normal)
+				normals.append(-normal)
+				
+				var u = float(rib_i) / float(rib_count - 1)
 				var v_top = float(strake_i) / float(strake_count)
 				var v_bottom = float(strake_i + 1) / float(strake_count)
 				uvs.append(Vector2(u, v_top))
@@ -309,13 +344,13 @@ static func _add_strake_mesh(
 				uvs.append(Vector2(u, v_top))
 				uvs.append(Vector2(u, v_bottom))
 			
-			# Create triangles connecting segments
-			for seg_i in range(length_segments):
-				var base = start_idx + seg_i * 4
-				var next_base = start_idx + (seg_i + 1) * 4
+			# Create triangles connecting ribs
+			for rib_i in range(rib_count - 1):
+				var base = start_idx + rib_i * 4
+				var next_base = start_idx + (rib_i + 1) * 4
 				
-				# OUTER FACE (visible from outside)
-				if side < 0:  # Starboard
+				# OUTER FACE
+				if side_idx == 0:  # Starboard
 					indices.append(base + 0)
 					indices.append(base + 1)
 					indices.append(next_base + 1)
@@ -324,20 +359,20 @@ static func _add_strake_mesh(
 					indices.append(next_base + 0)
 				else:  # Port
 					indices.append(base + 0)
-					indices.append(next_base + 1)
-					indices.append(base + 1)
-					indices.append(base + 0)
 					indices.append(next_base + 0)
 					indices.append(next_base + 1)
+					indices.append(base + 0)
+					indices.append(next_base + 1)
+					indices.append(base + 1)
 				
-				# INNER FACE (visible from inside)
-				if side < 0:  # Starboard
-					indices.append(base + 2)
-					indices.append(next_base + 3)
-					indices.append(base + 3)
+				# INNER FACE
+				if side_idx == 0:  # Starboard
 					indices.append(base + 2)
 					indices.append(next_base + 2)
 					indices.append(next_base + 3)
+					indices.append(base + 2)
+					indices.append(next_base + 3)
+					indices.append(base + 3)
 				else:  # Port
 					indices.append(base + 2)
 					indices.append(base + 3)
@@ -345,28 +380,3 @@ static func _add_strake_mesh(
 					indices.append(base + 2)
 					indices.append(next_base + 3)
 					indices.append(next_base + 2)
-
-
-## Get a point on a strake at position t along length, strake_t from ripe to keel
-static func _get_strake_point(cd: ShipCurveData, t: float, strake_t: float, side: float) -> Vector3:
-	# Get ripe (top) point
-	var ripe_pt = cd.get_gunwale_point(t)
-	var ripe_width = cd.get_width_at_t(t)
-	var ripe_pos = Vector3(ripe_pt.x, ripe_pt.y, side * ripe_width)
-	
-	# Get keel (bottom) point
-	var keel_pt = cd.get_spine_point(t)
-	var keel_pos = Vector3(keel_pt.x, keel_pt.y, 0)  # Keel at Z=0
-	
-	# Interpolate Y between ripe and keel
-	var y = lerp(ripe_pos.y, keel_pos.y, strake_t)
-	
-	# Interpolate Z - hull bulges outward, so use a curve
-	# At strake_t=0 (ripe): full width
-	# At strake_t=1 (keel): zero width
-	# In between: follow a smooth curve (more width in upper half)
-	var z_factor = 1.0 - pow(strake_t, 0.7)  # Curved falloff
-	var z = side * ripe_width * z_factor
-	
-	# X comes from the ripe curve (follows ship shape)
-	return Vector3(ripe_pos.x, y, z)
