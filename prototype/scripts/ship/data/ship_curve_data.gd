@@ -88,9 +88,11 @@ static func calculate(design: ShipDesignParams) -> ShipCurveData:
 	data.bow_s_p2 = Vector3(data.bow_top.x + bow_height * curve_out * 0.5, data.bow_top.y - bow_height * 0.15, 0)
 	data.bow_s_p3 = data.bow_top
 	
-	# Rib distribution range
-	data.rib_start_x = data.stern_keel.x + (data.stern_s_p1.x - data.stern_keel.x) * design.rib_spread
-	data.rib_end_x = data.bow_keel.x + (data.bow_s_p1.x - data.bow_keel.x) * design.rib_spread
+	# Rib distribution range - keep ribs on the flat keel, not on stems
+	# Historically, Viking ships had ribs only along the keel, not on the stem posts
+	var keel_margin = data.keel_length * 0.05  # Small margin from keel ends
+	data.rib_start_x = data.stern_keel.x + keel_margin
+	data.rib_end_x = data.bow_keel.x - keel_margin
 	
 	# Gunwale parameters
 	data.gunwale_y = data.stern_s_p1.y * design.gunwale_height_ratio
