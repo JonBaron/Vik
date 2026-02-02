@@ -106,7 +106,8 @@ static func calculate(design: ShipDesignParams) -> ShipCurveData:
 	#              (FLAT SECTION AT KEEL)
 	
 	# flat_keel_ratio: 0.6 = 60% of length is flat keel
-	var flat_extend = data.flat_keel_ratio * 0.45
+	# Increased multiplier for longer flat section
+	var flat_extend = data.flat_keel_ratio * 0.65
 	
 	# Stern segment: stern_top → keel_center
 	# ctrl1: CLOSE to stern_top X, but at keel Y (creates tight quarter-circle)
