@@ -52,13 +52,15 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 	var keel_segments = 4
 	
 	# STERN STEM (from top down to keel)
-	for i in range(stem_segments, 0, -1):
+	# Bezier goes: p0=stern_keel → p3=stern_top, so we use (1-t) to reverse direction
+	for i in range(stem_segments + 1):
 		var t = float(i) / float(stem_segments)
-		var pt = BezierUtils.point(cd.stern_s_p0, stern_s_p1_clamped, stern_s_p2_clamped, cd.stern_s_p3, t)
+		# Use 1.0 - t to go from stern_top (t=0) to stern_keel (t=1)
+		var pt = BezierUtils.point(cd.stern_s_p0, stern_s_p1_clamped, stern_s_p2_clamped, cd.stern_s_p3, 1.0 - t)
 		spine_points.append(pt)
 	
-	# FLAT KEEL
-	for i in range(keel_segments + 1):
+	# FLAT KEEL (skip first point - duplicate of last stern point)
+	for i in range(1, keel_segments + 1):
 		var t = float(i) / float(keel_segments)
 		var x = lerp(cd.stern_keel.x, cd.bow_keel.x, t)
 		spine_points.append(Vector3(x, cd.keel_y, 0))
