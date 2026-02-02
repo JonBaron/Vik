@@ -80,36 +80,42 @@ static func calculate(design: ShipDesignParams) -> ShipCurveData:
 		0
 	)
 	
-	# === CONTROL POINTS FOR SMOOTH CURVE ===
-	# The curve should be smooth and continuous through keel_center
-	
-	var curve_tension = 0.4  # How "tight" the curve is (0.3-0.5 works well)
+	# === CONTROL POINTS FOR U-SHAPED CURVE ===
+	# Goal: smooth U from stern_top → keel_center → bow_top
+	#
+	#   STERN_TOP                           BOW_TOP
+	#       │                                  │
+	#       ↓ ctrl1                    ctrl2 ↓
+	#        ╲                              ╱
+	#         ╲_____ KEEL_CENTER _________╱
+	#              ↑ ctrl2      ctrl1 ↑
+	#              (horizontal at bottom)
 	
 	# Stern segment: stern_top → keel_center
-	# ctrl1: pulls curve down and forward from stern_top
+	# ctrl1: directly below stern_top (pulls curve straight down)
 	data.stern_ctrl1 = Vector3(
-		data.stern_top.x + half_length * curve_tension,
-		data.stern_top.y - data.stem_height_stern * 0.3,
+		data.stern_top.x,
+		data.stern_top.y - data.stem_height_stern * 0.6,
 		0
 	)
-	# ctrl2: pulls curve to arrive horizontally at keel_center
+	# ctrl2: to the LEFT of keel (stern side), at keel height (horizontal entry)
 	data.stern_ctrl2 = Vector3(
-		data.keel_center.x - half_length * curve_tension,
+		data.keel_center.x - half_length * 0.3,
 		data.keel_center.y,
 		0
 	)
 	
 	# Bow segment: keel_center → bow_top
-	# ctrl1: pulls curve to leave horizontally from keel_center
+	# ctrl1: to the RIGHT of keel (bow side), at keel height (horizontal exit)
 	data.bow_ctrl1 = Vector3(
-		data.keel_center.x + half_length * curve_tension,
+		data.keel_center.x + half_length * 0.3,
 		data.keel_center.y,
 		0
 	)
-	# ctrl2: pulls curve up and back toward bow_top
+	# ctrl2: directly below bow_top (pulls curve straight up)
 	data.bow_ctrl2 = Vector3(
-		data.bow_top.x - half_length * curve_tension,
-		data.bow_top.y - data.stem_height_bow * 0.3,
+		data.bow_top.x,
+		data.bow_top.y - data.stem_height_bow * 0.6,
 		0
 	)
 	
