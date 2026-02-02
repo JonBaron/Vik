@@ -79,8 +79,12 @@ static func create_design_curves(design: ShipDesignParams, cd: ShipCurveData) ->
 			rib_top_p,
 			Color.CYAN, 0.015))
 	
-	# === GUNWALE (WHITE) ===
+	# === RIPE (WHITE) ===
 	_add_gunwale_curve(curves, cd, design)
+	
+	# === BORDGANGER (STRAKES) - Green curves between ripe and keel ===
+	var strake_count = max(2, rib_count / 3)  # spant/3 bordganger
+	_add_strake_curves(curves, cd, strake_count)
 	
 	# === XYZ AXIS ===
 	_add_axis_indicator(curves, design.beam, cd.keel_center.y)
@@ -130,6 +134,67 @@ static func _add_gunwale_curve(curves: Node3D, cd: ShipCurveData, _design: ShipD
 	curves.add_child(_create_labeled_point(
 		cd.gunwale_center + Vector3(0, 0.3, -center_width),
 		"RIPE", Color.WHITE, 0.04))
+
+
+## Draw strake curves between ripe and keel
+static func _add_strake_curves(curves: Node3D, cd: ShipCurveData, strake_count: int) -> void:
+	# Strakes are distributed evenly between ripe (top) and keel (bottom)
+	# strake 0 = ripe (already drawn as white)
+	# strake strake_count = at keel level
+	
+	var segments = 24
+	var strake_colors = [
+		Color(0.4, 0.8, 0.4),   # Light green
+		Color(0.3, 0.7, 0.3),   # Medium green
+		Color(0.2, 0.6, 0.2),   # Darker green
+		Color(0.5, 0.9, 0.5),   # Bright green
+	]
+	
+	for strake_i in range(1, strake_count):  # Skip 0 (that's the ripe)
+		# Interpolation factor: 0 = at ripe, 1 = at keel
+		var strake_t = float(strake_i) / float(strake_count)
+		var color = strake_colors[strake_i % strake_colors.size()]
+		
+		for side in [-1.0, 1.0]:  # Starboard and Port
+			var points: Array[Vector3] = []
+			
+			for i in range(segments + 1):
+				var t = float(i) / float(segments)
+				
+				# Get ripe point at this t
+				var ripe_pt = cd.get_gunwale_point(t)
+				var ripe_data = cd.get_gunwale_at_t(t)
+				var ripe_pos = Vector3(ripe_pt.x, ripe_pt.y, side * ripe_data.z)
+				
+				# Get keel point at this t
+				var keel_pt = cd.get_spine_point(t)
+				var keel_pos = Vector3(keel_pt.x, keel_pt.y, 0)  # Keel is at Z=0
+				
+				# Interpolate between ripe and keel
+				# But strakes should bulge outward in Z, not go straight to keel
+				var y_lerp = lerp(ripe_pos.y, keel_pos.y, strake_t)
+				
+				# Z follows a curve - max width in the middle of the strake
+				var z_factor = 1.0 - strake_t * 0.8  # Reduce width as we go down
+				var z_pos = side * ripe_data.z * z_factor
+				
+				points.append(Vector3(ripe_pos.x, y_lerp, z_pos))
+			
+			# Draw strake as connected line segments
+			for i in range(segments):
+				var p0 = points[i]
+				var p3 = points[i + 1]
+				var mid = (p0 + p3) * 0.5
+				curves.add_child(_draw_curve(p0, p0.lerp(mid, 0.5), mid.lerp(p3, 0.5), p3, color, 0.02))
+		
+		# Add label for this strake at center
+		var center_ripe = cd.get_gunwale_at_t(0.5)
+		var center_keel = cd.get_spine_point(0.5)
+		var label_y = lerp(cd.gunwale_center.y, center_keel.y, strake_t)
+		var label_z = center_ripe.z * (1.0 - strake_t * 0.8)
+		curves.add_child(_create_labeled_point(
+			Vector3(0, label_y, -label_z - 0.3),
+			"BORDGANG_%d" % strake_i, color, 0.03))
 
 
 static func _add_axis_indicator(curves: Node3D, beam: float, keel_y: float) -> void:
