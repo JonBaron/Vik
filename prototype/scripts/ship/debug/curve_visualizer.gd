@@ -19,11 +19,24 @@ static func create_design_curves(design: ShipDesignParams, cd: ShipCurveData) ->
 	curves.add_child(_create_labeled_point(cd.keel_center, "KEEL_CENTER", Color.YELLOW, 0.08))
 	curves.add_child(_create_labeled_point(cd.bow_top, "BOW_TOP", Color.YELLOW, 0.08))
 	
-	# Control points
+	# Control points with handles (tangent vectors)
 	curves.add_child(_create_labeled_point(cd.stern_ctrl1, "S_C1", Color.ORANGE, 0.05))
 	curves.add_child(_create_labeled_point(cd.stern_ctrl2, "S_C2", Color.ORANGE, 0.05))
 	curves.add_child(_create_labeled_point(cd.bow_ctrl1, "B_C1", Color.CYAN, 0.05))
 	curves.add_child(_create_labeled_point(cd.bow_ctrl2, "B_C2", Color.CYAN, 0.05))
+	
+	# === TANGENT HANDLES (show direction of "pull") ===
+	# Stern segment: stern_top → keel_center
+	# Handle from stern_top to ctrl1 (shows how curve leaves stern_top)
+	curves.add_child(_create_handle_line(cd.stern_top, cd.stern_ctrl1, Color.ORANGE))
+	# Handle from keel_center to ctrl2 (shows how curve arrives at keel)
+	curves.add_child(_create_handle_line(cd.keel_center, cd.stern_ctrl2, Color.ORANGE))
+	
+	# Bow segment: keel_center → bow_top
+	# Handle from keel_center to ctrl1 (shows how curve leaves keel)
+	curves.add_child(_create_handle_line(cd.keel_center, cd.bow_ctrl1, Color.CYAN))
+	# Handle from bow_top to ctrl2 (shows how curve arrives at bow_top)
+	curves.add_child(_create_handle_line(cd.bow_top, cd.bow_ctrl2, Color.CYAN))
 	
 	# === RIBS (CYAN) ===
 	for i in range(rib_count):
@@ -173,6 +186,66 @@ static func _draw_curve(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, colo
 	curve_mesh.material_override = mat
 	
 	return curve_mesh
+
+
+## Create a dashed line showing tangent handle direction
+static func _create_handle_line(from: Vector3, to: Vector3, color: Color) -> Node3D:
+	var handle = Node3D.new()
+	handle.name = "Handle"
+	
+	# Create a thin cylinder as the handle line
+	var line = MeshInstance3D.new()
+	var cyl = CylinderMesh.new()
+	var length = from.distance_to(to)
+	cyl.height = length
+	cyl.top_radius = 0.02
+	cyl.bottom_radius = 0.02
+	cyl.radial_segments = 4
+	line.mesh = cyl
+	
+	# Position at midpoint
+	line.position = (from + to) / 2.0
+	
+	# Orient to point from → to
+	var direction = (to - from).normalized()
+	if direction.length() > 0.001:
+		var up = Vector3.UP
+		if abs(direction.dot(up)) > 0.99:
+			up = Vector3.FORWARD
+		line.look_at(line.position + direction, up)
+		line.rotate_object_local(Vector3(1, 0, 0), deg_to_rad(90))
+	
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color.a = 0.7  # Semi-transparent
+	line.material_override = mat
+	
+	handle.add_child(line)
+	
+	# Add arrow head at the control point end
+	var arrow = MeshInstance3D.new()
+	var cone = CylinderMesh.new()
+	cone.height = 0.15
+	cone.top_radius = 0.0
+	cone.bottom_radius = 0.06
+	cone.radial_segments = 6
+	arrow.mesh = cone
+	arrow.position = to
+	
+	# Orient arrow to point in direction of handle
+	if direction.length() > 0.001:
+		var up = Vector3.UP
+		if abs(direction.dot(up)) > 0.99:
+			up = Vector3.FORWARD
+		arrow.look_at(arrow.position + direction, up)
+		arrow.rotate_object_local(Vector3(1, 0, 0), deg_to_rad(-90))
+	
+	arrow.material_override = mat
+	handle.add_child(arrow)
+	
+	return handle
 
 
 static func _create_labeled_point(pos: Vector3, label: String, color: Color, size: float = 0.1) -> Node3D:
