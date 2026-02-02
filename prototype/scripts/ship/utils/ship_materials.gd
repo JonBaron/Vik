@@ -42,14 +42,58 @@ static func wood_planks(base_color: Color, darker: bool = false) -> StandardMate
 	return mat
 
 
-## Standard hull planking color (golden oak like Gokstad)
+## Standard hull planking with Wood13 texture (bordgang)
 static func hull_planks() -> StandardMaterial3D:
-	return wood_planks(Color(0.55, 0.40, 0.25), false)
+	var mat = StandardMaterial3D.new()
+	
+	var base_path = "res://prototype/assets/textures/YogeTexturesVol182Wood/Wood13Textures/"
+	
+	# Color/Albedo texture
+	var color_tex = load(base_path + "T_Wood13_Color.png")
+	if color_tex:
+		mat.albedo_texture = color_tex
+		mat.albedo_color = Color(1.0, 0.95, 0.85)  # Slight warm tint
+	else:
+		mat.albedo_color = Color(0.55, 0.40, 0.25)  # Fallback color
+	
+	# Normal map for surface detail
+	var normal_tex = load(base_path + "T_Wood13_Normal.png")
+	if normal_tex:
+		mat.normal_enabled = true
+		mat.normal_texture = normal_tex
+		mat.normal_scale = 1.0
+	
+	# Height/Displacement for depth (used as detail)
+	var height_tex = load(base_path + "T_Wood13_Height.png")
+	if height_tex:
+		mat.heightmap_enabled = true
+		mat.heightmap_texture = height_tex
+		mat.heightmap_scale = 0.02
+	
+	# Ambient Occlusion for shadows in crevices
+	var ao_tex = load(base_path + "T_Wood13_AO.png")
+	if ao_tex:
+		mat.ao_enabled = true
+		mat.ao_texture = ao_tex
+		mat.ao_light_affect = 0.5
+	
+	mat.roughness = 0.75
+	mat.metallic = 0.0
+	
+	# UV scaling - planks run along ship length
+	mat.uv1_scale = Vector3(2.0, 4.0, 1.0)  # Repeat along length
+	
+	# Double-sided for visible from inside
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	
+	return mat
 
 
 ## Darker wood for ribs and internal structure
 static func rib_wood() -> StandardMaterial3D:
-	return wood_planks(Color(0.35, 0.25, 0.15), true)
+	var mat = hull_planks()
+	mat.albedo_color = Color(0.6, 0.5, 0.4)  # Darker tint
+	return mat
 
 
 ## Lighter wood for oars and accessories
