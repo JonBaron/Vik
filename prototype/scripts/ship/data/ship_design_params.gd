@@ -23,11 +23,12 @@ var depth: float = 1.5
 var keel_ratio: float = 0.6          # How much of length is flat keel (vs curved stems)
 var keel_depth_ratio: float = 0.20   # Keel depth as ratio of beam (reduced from 0.3 for higher freeboard)
 
-# Stem curve parameters (for simple boats like Skuldelev 6)
-var stem_curve_outward: float = 0.05  # How much stems bow outward (reduced for simpler boats)
-var stem_height_min: float = 0.8      # Min stem height (small boats) - low, subtle
-var stem_height_max: float = 2.5      # Max stem height (larger boats) - still modest
-# Reference: Skuldelev 6 is a simple fishing boat with low, elegant stems
+# Stem curve parameters
+# Stems should rise WELL ABOVE gunwale (like Gokstad drawing)
+var stem_curve_outward: float = 0.05  # How much stems bow outward
+var stem_height_min: float = 2.0      # Min stem height (small boats) - about 2x gunwale height
+var stem_height_max: float = 6.0      # Max stem height (larger boats) - dramatic Viking stems
+# Reference: Gokstad stems rise ~3m above gunwale
 
 # Rib distribution
 var rib_spread: float = 0.5           # How far onto stems ribs extend (0=keel only, 1=full stem)
