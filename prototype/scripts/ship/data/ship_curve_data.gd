@@ -112,8 +112,8 @@ static func calculate(design: ShipDesignParams) -> ShipCurveData:
 		0
 	)
 	
-	# === GUNWALE (REKKA) CURVE ===
-	# Gunwale is the top edge of the hull planking
+	# === RIPE (top strake / sheerstrake) CURVE ===
+	# Ripe is the Old Norse term for the top edge of the hull planking
 	# It follows an INVERTED profile compared to spine:
 	# - HIGH at the ends (near stem tops)
 	# - LOWER in the middle (but still above waterline)

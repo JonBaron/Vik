@@ -107,10 +107,10 @@ static func _add_gunwale_curve(curves: Node3D, cd: ShipCurveData, design: ShipDe
 		cd.gunwale_center, cd.gunwale_bow_ctrl1, cd.gunwale_bow_ctrl2, cd.gunwale_bow,
 		Color.WHITE, 0.03))
 	
-	# Add "REKKA" label at center of gunwale
+	# Add "RIPE" label at center of gunwale (Old Norse term for top strake)
 	curves.add_child(_create_labeled_point(
 		cd.gunwale_center + Vector3(0, 0.3, 0),  # Slightly above center
-		"REKKA", Color.WHITE, 0.04))
+		"RIPE", Color.WHITE, 0.04))
 	
 	# Also draw the width (Z) as sample points along the curve
 	var segments = 20
