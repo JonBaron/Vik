@@ -137,6 +137,7 @@ func _create_ui() -> void:
 	minus_btn.name = "MinusBtn"
 	minus_btn.text = " - "
 	minus_btn.custom_minimum_size = Vector2(50, 50)
+	minus_btn.focus_mode = Control.FOCUS_NONE  # Prevent SPACE activation
 	minus_btn.pressed.connect(_on_minus_pressed)
 	top_panel.add_child(minus_btn)
 	
@@ -155,6 +156,7 @@ func _create_ui() -> void:
 	plus_btn.name = "PlusBtn"
 	plus_btn.text = " + "
 	plus_btn.custom_minimum_size = Vector2(50, 50)
+	plus_btn.focus_mode = Control.FOCUS_NONE
 	plus_btn.pressed.connect(_on_plus_pressed)
 	top_panel.add_child(plus_btn)
 	
@@ -163,19 +165,12 @@ func _create_ui() -> void:
 	spacer.custom_minimum_size = Vector2(30, 0)
 	top_panel.add_child(spacer)
 	
-	# Shield toggle button
-	shield_btn = Button.new()
-	shield_btn.name = "ShieldBtn"
-	shield_btn.text = "Skjold: PÅ"
-	shield_btn.custom_minimum_size = Vector2(100, 50)
-	shield_btn.pressed.connect(_on_shield_toggle)
-	top_panel.add_child(shield_btn)
-	
 	# Bezier toggle button
 	bezier_btn = Button.new()
 	bezier_btn.name = "BezierBtn"
 	bezier_btn.text = "Bezier: PÅ"
 	bezier_btn.custom_minimum_size = Vector2(100, 50)
+	bezier_btn.focus_mode = Control.FOCUS_NONE
 	bezier_btn.pressed.connect(_on_bezier_toggle)
 	top_panel.add_child(bezier_btn)
 	
@@ -184,6 +179,7 @@ func _create_ui() -> void:
 	wireframe_btn.name = "WireframeBtn"
 	wireframe_btn.text = "Wireframe: PÅ"
 	wireframe_btn.custom_minimum_size = Vector2(120, 50)
+	wireframe_btn.focus_mode = Control.FOCUS_NONE
 	wireframe_btn.pressed.connect(_on_wireframe_toggle)
 	top_panel.add_child(wireframe_btn)
 	
@@ -197,6 +193,7 @@ func _create_ui() -> void:
 	oars_btn.name = "OarsBtn"
 	oars_btn.text = "Årer: PÅ"
 	oars_btn.custom_minimum_size = Vector2(90, 50)
+	oars_btn.focus_mode = Control.FOCUS_NONE
 	oars_btn.pressed.connect(_on_oars_toggle)
 	top_panel.add_child(oars_btn)
 	
@@ -205,6 +202,7 @@ func _create_ui() -> void:
 	rigging_btn.name = "RiggingBtn"
 	rigging_btn.text = "Rigg: PÅ"
 	rigging_btn.custom_minimum_size = Vector2(90, 50)
+	rigging_btn.focus_mode = Control.FOCUS_NONE
 	rigging_btn.pressed.connect(_on_rigging_toggle)
 	top_panel.add_child(rigging_btn)
 	
@@ -213,8 +211,18 @@ func _create_ui() -> void:
 	crew_btn.name = "CrewBtn"
 	crew_btn.text = "Mannskap: PÅ"
 	crew_btn.custom_minimum_size = Vector2(120, 50)
+	crew_btn.focus_mode = Control.FOCUS_NONE
 	crew_btn.pressed.connect(_on_crew_toggle)
 	top_panel.add_child(crew_btn)
+	
+	# Shield toggle button (next to crew)
+	shield_btn = Button.new()
+	shield_btn.name = "ShieldBtn"
+	shield_btn.text = "Skjold: PÅ"
+	shield_btn.custom_minimum_size = Vector2(100, 50)
+	shield_btn.focus_mode = Control.FOCUS_NONE
+	shield_btn.pressed.connect(_on_shield_toggle)
+	top_panel.add_child(shield_btn)
 	
 	# Info panel below
 	var info_panel = PanelContainer.new()
