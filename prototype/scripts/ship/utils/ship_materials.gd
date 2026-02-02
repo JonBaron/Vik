@@ -48,34 +48,43 @@ static func hull_planks() -> StandardMaterial3D:
 	
 	var base_path = "res://prototype/assets/textures/YogeTexturesVol182Wood/Wood13Textures/"
 	
-	# Color/Albedo texture
-	var color_tex = load(base_path + "T_Wood13_Color.png")
-	if color_tex:
-		mat.albedo_texture = color_tex
-		mat.albedo_color = Color(1.0, 0.95, 0.85)  # Slight warm tint
-	else:
+	# Try to load textures - use ResourceLoader.exists() to avoid errors
+	var color_path = base_path + "T_Wood13_Color.png"
+	if ResourceLoader.exists(color_path):
+		var color_tex = load(color_path)
+		if color_tex:
+			mat.albedo_texture = color_tex
+			mat.albedo_color = Color(1.0, 0.95, 0.85)  # Slight warm tint
+	
+	if not mat.albedo_texture:
 		mat.albedo_color = Color(0.55, 0.40, 0.25)  # Fallback color
 	
 	# Normal map for surface detail
-	var normal_tex = load(base_path + "T_Wood13_Normal.png")
-	if normal_tex:
-		mat.normal_enabled = true
-		mat.normal_texture = normal_tex
-		mat.normal_scale = 1.0
+	var normal_path = base_path + "T_Wood13_Normal.png"
+	if ResourceLoader.exists(normal_path):
+		var normal_tex = load(normal_path)
+		if normal_tex:
+			mat.normal_enabled = true
+			mat.normal_texture = normal_tex
+			mat.normal_scale = 1.0
 	
 	# Height/Displacement for depth (used as detail)
-	var height_tex = load(base_path + "T_Wood13_Height.png")
-	if height_tex:
-		mat.heightmap_enabled = true
-		mat.heightmap_texture = height_tex
-		mat.heightmap_scale = 0.02
+	var height_path = base_path + "T_Wood13_Height.png"
+	if ResourceLoader.exists(height_path):
+		var height_tex = load(height_path)
+		if height_tex:
+			mat.heightmap_enabled = true
+			mat.heightmap_texture = height_tex
+			mat.heightmap_scale = 0.02
 	
 	# Ambient Occlusion for shadows in crevices
-	var ao_tex = load(base_path + "T_Wood13_AO.png")
-	if ao_tex:
-		mat.ao_enabled = true
-		mat.ao_texture = ao_tex
-		mat.ao_light_affect = 0.5
+	var ao_path = base_path + "T_Wood13_AO.png"
+	if ResourceLoader.exists(ao_path):
+		var ao_tex = load(ao_path)
+		if ao_tex:
+			mat.ao_enabled = true
+			mat.ao_texture = ao_tex
+			mat.ao_light_affect = 0.5
 	
 	mat.roughness = 0.75
 	mat.metallic = 0.0
@@ -107,34 +116,43 @@ static func keel_wood() -> StandardMaterial3D:
 	
 	var base_path = "res://prototype/assets/textures/YogeTexturesVol182Wood/Wood7Textures/"
 	
-	# Color/Albedo texture
-	var color_tex = load(base_path + "T_Wood7_Color.png")
-	if color_tex:
-		mat.albedo_texture = color_tex
-		mat.albedo_color = Color(0.85, 0.75, 0.65)  # Slight darkening
-	else:
+	# Try to load textures - use ResourceLoader.exists() to avoid errors
+	var color_path = base_path + "T_Wood7_Color.png"
+	if ResourceLoader.exists(color_path):
+		var color_tex = load(color_path)
+		if color_tex:
+			mat.albedo_texture = color_tex
+			mat.albedo_color = Color(0.85, 0.75, 0.65)  # Slight darkening
+	
+	if not mat.albedo_texture:
 		mat.albedo_color = Color(0.35, 0.25, 0.15)  # Fallback color
 	
 	# Normal map for surface detail
-	var normal_tex = load(base_path + "T_Wood7_Normal.png")
-	if normal_tex:
-		mat.normal_enabled = true
-		mat.normal_texture = normal_tex
-		mat.normal_scale = 1.0
+	var normal_path = base_path + "T_Wood7_Normal.png"
+	if ResourceLoader.exists(normal_path):
+		var normal_tex = load(normal_path)
+		if normal_tex:
+			mat.normal_enabled = true
+			mat.normal_texture = normal_tex
+			mat.normal_scale = 1.0
 	
 	# Height/Displacement
-	var height_tex = load(base_path + "T_Wood7_Height.png")
-	if height_tex:
-		mat.heightmap_enabled = true
-		mat.heightmap_texture = height_tex
-		mat.heightmap_scale = 0.015
+	var height_path = base_path + "T_Wood7_Height.png"
+	if ResourceLoader.exists(height_path):
+		var height_tex = load(height_path)
+		if height_tex:
+			mat.heightmap_enabled = true
+			mat.heightmap_texture = height_tex
+			mat.heightmap_scale = 0.015
 	
 	# Ambient Occlusion
-	var ao_tex = load(base_path + "T_Wood7_AO.png")
-	if ao_tex:
-		mat.ao_enabled = true
-		mat.ao_texture = ao_tex
-		mat.ao_light_affect = 0.5
+	var ao_path = base_path + "T_Wood7_AO.png"
+	if ResourceLoader.exists(ao_path):
+		var ao_tex = load(ao_path)
+		if ao_tex:
+			mat.ao_enabled = true
+			mat.ao_texture = ao_tex
+			mat.ao_light_affect = 0.5
 	
 	mat.roughness = 0.8
 	mat.metallic = 0.0
