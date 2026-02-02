@@ -14,10 +14,10 @@ static func create_design_curves(design: ShipDesignParams, cd: ShipCurveData) ->
 	# Draw the single continuous spine curve
 	curves.add_child(_draw_spine_curve(cd, Color.RED, 0.04))
 	
-	# === KEY POINTS ===
-	curves.add_child(_create_labeled_point(cd.stern_top, "STERN_TOP", Color.YELLOW, 0.08))
-	curves.add_child(_create_labeled_point(cd.keel_center, "KEEL_CENTER", Color.YELLOW, 0.08))
-	curves.add_child(_create_labeled_point(cd.bow_top, "BOW_TOP", Color.YELLOW, 0.08))
+	# === KEY POINTS (Norwegian labels) ===
+	curves.add_child(_create_labeled_point(cd.stern_top, "AKTER_STAVN_TOPP", Color.YELLOW, 0.08))
+	curves.add_child(_create_labeled_point(cd.keel_center, "KJOL_SENTER", Color.YELLOW, 0.08))
+	curves.add_child(_create_labeled_point(cd.bow_top, "FORUT_STAVN_TOPP", Color.YELLOW, 0.08))
 	
 	# Control points with handles (tangent vectors)
 	curves.add_child(_create_labeled_point(cd.stern_ctrl1, "S_C1", Color.ORANGE, 0.05))
@@ -95,8 +95,8 @@ static func _draw_spine_curve(cd: ShipCurveData, color: Color, thickness: float)
 	return root
 
 
-static func _add_gunwale_curve(curves: Node3D, cd: ShipCurveData, design: ShipDesignParams) -> void:
-	# Draw gunwale (rekka) as proper Bezier curve
+static func _add_gunwale_curve(curves: Node3D, cd: ShipCurveData, _design: ShipDesignParams) -> void:
+	# Draw ripe (top strake) as proper Bezier curve - center line only (Y profile)
 	# Stern segment
 	curves.add_child(_draw_curve(
 		cd.gunwale_stern, cd.gunwale_stern_ctrl1, cd.gunwale_stern_ctrl2, cd.gunwale_center,
@@ -107,34 +107,10 @@ static func _add_gunwale_curve(curves: Node3D, cd: ShipCurveData, design: ShipDe
 		cd.gunwale_center, cd.gunwale_bow_ctrl1, cd.gunwale_bow_ctrl2, cd.gunwale_bow,
 		Color.WHITE, 0.03))
 	
-	# Add "RIPE" label at center of gunwale (Old Norse term for top strake)
+	# Add "RIPE" label at center
 	curves.add_child(_create_labeled_point(
-		cd.gunwale_center + Vector3(0, 0.3, 0),  # Slightly above center
+		cd.gunwale_center + Vector3(0, 0.3, 0),
 		"RIPE", Color.WHITE, 0.04))
-	
-	# Also draw the width (Z) as sample points along the curve
-	var segments = 20
-	var points_s: Array[Vector3] = []
-	var points_p: Array[Vector3] = []
-	
-	for i in range(segments + 1):
-		var t = float(i) / float(segments)
-		var gunwale_pt = cd.get_gunwale_point(t)
-		var gunwale_data = cd.get_gunwale_at_t(t)
-		points_s.append(Vector3(gunwale_pt.x, gunwale_pt.y, -gunwale_data.z))
-		points_p.append(Vector3(gunwale_pt.x, gunwale_pt.y, gunwale_data.z))
-	
-	# Draw width lines as connected segments (lighter color)
-	for i in range(segments):
-		var p0_s = points_s[i]
-		var p3_s = points_s[i + 1]
-		var mid_s = (p0_s + p3_s) * 0.5
-		curves.add_child(_draw_curve(p0_s, p0_s.lerp(mid_s, 0.5), mid_s.lerp(p3_s, 0.5), p3_s, Color(0.8, 0.8, 0.8), 0.015))
-		
-		var p0_p = points_p[i]
-		var p3_p = points_p[i + 1]
-		var mid_p = (p0_p + p3_p) * 0.5
-		curves.add_child(_draw_curve(p0_p, p0_p.lerp(mid_p, 0.5), mid_p.lerp(p3_p, 0.5), p3_p, Color.WHITE, 0.02))
 
 
 static func _add_axis_indicator(curves: Node3D, beam: float, keel_y: float) -> void:

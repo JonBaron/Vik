@@ -114,37 +114,38 @@ static func calculate(design: ShipDesignParams) -> ShipCurveData:
 	
 	# === RIPE (top strake / sheerstrake) CURVE ===
 	# Ripe is the Old Norse term for the top edge of the hull planking
-	# It follows an INVERTED profile compared to spine:
-	# - HIGH at the ends (near stem tops)
-	# - LOWER in the middle (but still above waterline)
+	# - STARTS at stem tops (BOW_TOP and STERN_TOP)
+	# - DIPS DOWN in the middle (between stem_top.y and keel_center.y)
 	# This creates the classic "sheer line" of Viking ships
 	
-	var gunwale_height_at_ends = data.stern_ctrl1.y  # High at ends (where ctrl1 is)
-	var gunwale_height_at_center = gunwale_height_at_ends - data.beam * 0.15  # Dip in middle
+	# Ripe starts/ends at stem top heights
+	var ripe_height_at_ends = data.stern_top.y  # Same as stem tops
+	# Ripe dips to roughly halfway between stem_top and keel_center
+	var ripe_height_at_center = lerp(data.keel_center.y, data.stern_top.y, 0.5)
 	
-	data.gunwale_stern = Vector3(data.stern_top.x, gunwale_height_at_ends, 0)
-	data.gunwale_bow = Vector3(data.bow_top.x, gunwale_height_at_ends, 0)
-	data.gunwale_center = Vector3(0, gunwale_height_at_center, 0)
+	data.gunwale_stern = Vector3(data.stern_top.x, ripe_height_at_ends, 0)
+	data.gunwale_bow = Vector3(data.bow_top.x, ripe_height_at_ends, 0)
+	data.gunwale_center = Vector3(0, ripe_height_at_center, 0)
 	
-	# Gunwale control points - create smooth curve that dips in middle
+	# Ripe control points - smooth curve from stem tops down to center
 	data.gunwale_stern_ctrl1 = Vector3(
 		data.stern_ctrl1.x,
-		gunwale_height_at_ends - data.beam * 0.05,
+		lerp(ripe_height_at_ends, ripe_height_at_center, 0.3),
 		0
 	)
 	data.gunwale_stern_ctrl2 = Vector3(
 		data.stern_ctrl2.x,
-		gunwale_height_at_center,
+		ripe_height_at_center,
 		0
 	)
 	data.gunwale_bow_ctrl1 = Vector3(
 		data.bow_ctrl1.x,
-		gunwale_height_at_center,
+		ripe_height_at_center,
 		0
 	)
 	data.gunwale_bow_ctrl2 = Vector3(
 		data.bow_ctrl2.x,
-		gunwale_height_at_ends - data.beam * 0.05,
+		lerp(ripe_height_at_ends, ripe_height_at_center, 0.3),
 		0
 	)
 	
