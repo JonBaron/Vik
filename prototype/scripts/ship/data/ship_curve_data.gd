@@ -32,6 +32,18 @@ var gunwale_bow_ctrl2: Vector3
 
 var half_beam_max: float    # Half of max beam width
 
+# === Z-WIDTH CURVE (beam width along the ship) ===
+# Controls how wide the ship is at each point along its length
+# Uses same t parameter as spine/gunwale (0=stern, 1=bow)
+var width_stern: float      # Width at stern (narrow)
+var width_center: float     # Width at center (max)
+var width_bow: float        # Width at bow (narrow)
+# Control values for flat section in the middle
+var width_stern_ctrl1: float  # Near stern
+var width_stern_ctrl2: float  # Approaching center (= width_center for flat section)
+var width_bow_ctrl1: float    # Leaving center (= width_center for flat section)
+var width_bow_ctrl2: float    # Near bow
+
 # === DERIVED VALUES ===
 var length: float
 var beam: float
@@ -165,6 +177,23 @@ static func calculate(design: ShipDesignParams) -> ShipCurveData:
 	# Beam width +20% at center
 	data.half_beam_max = design.beam * 0.5 * 1.2  # +20% wider
 	
+	# === Z-WIDTH CURVE (flat section in middle, tapers at ends) ===
+	# Similar structure to keel: quarter-circle taper at ends, flat in middle
+	data.width_center = data.half_beam_max
+	data.width_stern = data.half_beam_max * 0.05  # Very narrow at stern
+	data.width_bow = data.half_beam_max * 0.05    # Very narrow at bow
+	
+	# Control points for flat section - same ratio as keel's flat_extend
+	var flat_width_extend = data.flat_keel_ratio * 0.45
+	
+	# Stern side: taper quickly then go flat
+	data.width_stern_ctrl1 = data.width_center  # At max width already (quarter-circle)
+	data.width_stern_ctrl2 = data.width_center  # Stay at max (flat section starts here)
+	
+	# Bow side: flat then taper quickly
+	data.width_bow_ctrl1 = data.width_center    # Stay at max (flat section ends here)
+	data.width_bow_ctrl2 = data.width_center    # At max width still (quarter-circle)
+	
 	return data
 
 
@@ -208,14 +237,31 @@ func get_gunwale_point(t: float) -> Vector3:
 ## Returns {y: height, z: half-width}
 func get_gunwale_at_t(t: float) -> Dictionary:
 	var gunwale_pt = get_gunwale_point(t)
-	var center_dist = abs(t - 0.5) * 2.0  # 0 at center, 1 at ends
-	
-	# Width tapers toward ends
-	var width_factor = 1.0 - pow(center_dist, 1.5) * 0.90
-	var half_width = half_beam_max * width_factor
-	half_width = max(half_width, half_beam_max * 0.05)
-	
+	var half_width = get_width_at_t(t)
 	return {"y": gunwale_pt.y, "z": half_width}
+
+
+## Get the ship width (Z) at parameter t using Bezier curve
+## This creates a flat section in the middle, tapering at ends
+func get_width_at_t(t: float) -> float:
+	t = clamp(t, 0.0, 1.0)
+	
+	# Use 1D Bezier interpolation for width
+	# Treat width values as Y-coordinates of a Bezier curve
+	if t <= 0.5:
+		var seg_t = t * 2.0
+		# Bezier from stern → center
+		return _bezier_1d(width_stern, width_stern_ctrl1, width_stern_ctrl2, width_center, seg_t)
+	else:
+		var seg_t = (t - 0.5) * 2.0
+		# Bezier from center → bow
+		return _bezier_1d(width_center, width_bow_ctrl1, width_bow_ctrl2, width_bow, seg_t)
+
+
+## 1D cubic Bezier interpolation
+func _bezier_1d(p0: float, p1: float, p2: float, p3: float, t: float) -> float:
+	var u = 1.0 - t
+	return u*u*u*p0 + 3.0*u*u*t*p1 + 3.0*u*t*t*p2 + t*t*t*p3
 
 
 ## Legacy compatibility
