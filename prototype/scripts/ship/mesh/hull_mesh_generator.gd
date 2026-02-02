@@ -235,6 +235,7 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 
 
 ## Add strake (bordgang) mesh - planking between ripe and keel
+## Double-sided and offset outward from ribs
 static func _add_strake_mesh(
 	vertices: PackedVector3Array,
 	normals: PackedVector3Array,
@@ -244,7 +245,8 @@ static func _add_strake_mesh(
 	strake_count: int,
 	beam: float
 ) -> void:
-	var plank_thickness = beam * 0.015  # Thin planks
+	var plank_thickness = beam * 0.02  # Plank thickness
+	var plank_offset = beam * 0.03     # Offset outward from ribs
 	var length_segments = 32  # Segments along the length of the ship
 	
 	# Generate strakes from ripe (top) down to keel (bottom)
@@ -258,16 +260,16 @@ static func _add_strake_mesh(
 		
 		# For each side (starboard and port)
 		for side in [-1.0, 1.0]:
+			# Generate vertices along the length for this strake
+			# We need 4 vertices per segment: outer-top, outer-bottom, inner-top, inner-bottom
 			var start_idx = vertices.size()
 			
-			# Generate vertices along the length for this strake
 			for seg_i in range(length_segments + 1):
 				var t = float(seg_i) / float(length_segments)
 				
-				# Get top edge of this strake
-				var top_pos = _get_strake_point(cd, t, strake_t, side)
-				# Get bottom edge of this strake (top of next strake)
-				var bottom_pos = _get_strake_point(cd, t, next_strake_t, side)
+				# Get base positions (at rib surface)
+				var top_base = _get_strake_point(cd, t, strake_t, side)
+				var bottom_base = _get_strake_point(cd, t, next_strake_t, side)
 				
 				# Calculate outward normal (perpendicular to hull surface)
 				var tangent_length = Vector3(1, 0, 0)  # Along ship
@@ -276,46 +278,73 @@ static func _add_strake_mesh(
 					var next_top = _get_strake_point(cd, float(seg_i + 1) / float(length_segments), strake_t, side)
 					tangent_length = (next_top - prev_top).normalized()
 				
-				var tangent_height = (top_pos - bottom_pos).normalized()
+				var tangent_height = (top_base - bottom_base).normalized()
 				var normal = tangent_length.cross(tangent_height).normalized()
 				if side > 0:
 					normal = -normal  # Flip for port side
 				
-				# Outer surface vertices (2 per segment - top and bottom of strake)
-				vertices.append(top_pos + normal * plank_thickness * 0.5)
-				vertices.append(bottom_pos + normal * plank_thickness * 0.5)
+				# Offset positions outward from ribs
+				var top_outer = top_base + normal * (plank_offset + plank_thickness * 0.5)
+				var bottom_outer = bottom_base + normal * (plank_offset + plank_thickness * 0.5)
+				var top_inner = top_base + normal * (plank_offset - plank_thickness * 0.5)
+				var bottom_inner = bottom_base + normal * (plank_offset - plank_thickness * 0.5)
 				
-				normals.append(normal)
-				normals.append(normal)
+				# 4 vertices per segment
+				vertices.append(top_outer)      # 0: outer top
+				vertices.append(bottom_outer)   # 1: outer bottom
+				vertices.append(top_inner)      # 2: inner top
+				vertices.append(bottom_inner)   # 3: inner bottom
+				
+				# Normals: outer faces point outward, inner faces point inward
+				normals.append(normal)          # outer top
+				normals.append(normal)          # outer bottom
+				normals.append(-normal)         # inner top
+				normals.append(-normal)         # inner bottom
 				
 				var u = t
 				var v_top = float(strake_i) / float(strake_count)
 				var v_bottom = float(strake_i + 1) / float(strake_count)
 				uvs.append(Vector2(u, v_top))
 				uvs.append(Vector2(u, v_bottom))
+				uvs.append(Vector2(u, v_top))
+				uvs.append(Vector2(u, v_bottom))
 			
 			# Create triangles connecting segments
 			for seg_i in range(length_segments):
-				var base = start_idx + seg_i * 2
-				var next_base = start_idx + (seg_i + 1) * 2
+				var base = start_idx + seg_i * 4
+				var next_base = start_idx + (seg_i + 1) * 4
 				
-				# Two triangles per quad (top-left, bottom-left, bottom-right, top-right)
-				if side < 0:  # Starboard - counter-clockwise from outside
-					indices.append(base + 0)      # top-left
-					indices.append(base + 1)      # bottom-left
-					indices.append(next_base + 1) # bottom-right
-					
-					indices.append(base + 0)      # top-left
-					indices.append(next_base + 1) # bottom-right
-					indices.append(next_base + 0) # top-right
-				else:  # Port - clockwise from outside
-					indices.append(base + 0)      # top-left
-					indices.append(next_base + 1) # bottom-right
-					indices.append(base + 1)      # bottom-left
-					
-					indices.append(base + 0)      # top-left
-					indices.append(next_base + 0) # top-right
-					indices.append(next_base + 1) # bottom-right
+				# OUTER FACE (visible from outside)
+				if side < 0:  # Starboard
+					indices.append(base + 0)
+					indices.append(base + 1)
+					indices.append(next_base + 1)
+					indices.append(base + 0)
+					indices.append(next_base + 1)
+					indices.append(next_base + 0)
+				else:  # Port
+					indices.append(base + 0)
+					indices.append(next_base + 1)
+					indices.append(base + 1)
+					indices.append(base + 0)
+					indices.append(next_base + 0)
+					indices.append(next_base + 1)
+				
+				# INNER FACE (visible from inside)
+				if side < 0:  # Starboard
+					indices.append(base + 2)
+					indices.append(next_base + 3)
+					indices.append(base + 3)
+					indices.append(base + 2)
+					indices.append(next_base + 2)
+					indices.append(next_base + 3)
+				else:  # Port
+					indices.append(base + 2)
+					indices.append(base + 3)
+					indices.append(next_base + 3)
+					indices.append(base + 2)
+					indices.append(next_base + 3)
+					indices.append(next_base + 2)
 
 
 ## Get a point on a strake at position t along length, strake_t from ripe to keel
