@@ -114,7 +114,9 @@ static func calculate(design: ShipDesignParams) -> ShipCurveData:
 	)
 	
 	# === GUNWALE ===
-	data.gunwale_y_center = data.keel_center.y + data.beam * 0.6
+	# Gunwale should be at a reasonable height above keel
+	# For small boats, gunwale is roughly at water level or slightly above
+	data.gunwale_y_center = data.keel_center.y + data.beam * 0.8
 	data.half_beam_max = design.beam * 0.5
 	
 	return data
@@ -151,21 +153,19 @@ func get_spine_tangent(t: float) -> Vector3:
 ## Get gunwale (top edge) position at parameter t
 ## Returns {y: height, z: half-width}
 func get_gunwale_at_t(t: float) -> Dictionary:
-	var spine_pt = get_spine_point(t)
-	
-	# Gunwale height follows spine but offset upward
-	# Height is maximum at center (t=0.5), decreases toward ends
 	var center_dist = abs(t - 0.5) * 2.0  # 0 at center, 1 at ends
-	var height_factor = 1.0 - center_dist * 0.3  # Slightly lower at ends
 	
-	var gunwale_height = spine_pt.y + beam * 0.5 * height_factor
+	# Gunwale height is constant (based on keel_center, not spine)
+	# Slight rise toward ends for sheer line
+	var sheer_factor = 1.0 + center_dist * 0.15  # Rises 15% toward ends
+	var gunwale_height = gunwale_y_center * sheer_factor
 	
 	# Width is maximum at center, tapers toward ends
-	var width_factor = 1.0 - pow(center_dist, 1.5) * 0.8  # Smooth taper
+	var width_factor = 1.0 - pow(center_dist, 1.5) * 0.85  # Smooth taper
 	var half_width = half_beam_max * width_factor
 	
 	# Ensure minimum width at ends
-	half_width = max(half_width, half_beam_max * 0.1)
+	half_width = max(half_width, half_beam_max * 0.08)
 	
 	return {"y": gunwale_height, "z": half_width}
 
