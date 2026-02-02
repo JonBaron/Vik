@@ -9,155 +9,103 @@ static func create_design_curves(design: ShipDesignParams, cd: ShipCurveData) ->
 	curves.name = "DesignCurves"
 	
 	var rib_count = design.rib_count
-	var keel_bottom_y = cd.keel_y
 	
-	# SPINE CURVES (RED)
-	var keel_p0 = cd.stern_keel
-	var keel_p1 = cd.stern_keel.lerp(cd.bow_keel, 0.33)
-	var keel_p2 = cd.stern_keel.lerp(cd.bow_keel, 0.66)
-	var keel_p3 = cd.bow_keel
+	# === SPINE CURVE (RED) ===
+	# Draw the single continuous spine curve
+	curves.add_child(_draw_spine_curve(cd, Color.RED, 0.04))
 	
-	curves.add_child(_draw_curve(keel_p0, keel_p1, keel_p2, keel_p3, Color.RED, 0.05))
-	curves.add_child(_draw_curve(cd.stern_s_p0, cd.stern_s_p1, cd.stern_s_p2, cd.stern_s_p3, Color.RED, 0.05))
-	curves.add_child(_draw_curve(cd.bow_s_p0, cd.bow_s_p1, cd.bow_s_p2, cd.bow_s_p3, Color.RED, 0.05))
+	# === KEY POINTS ===
+	curves.add_child(_create_labeled_point(cd.stern_top, "STERN_TOP", Color.YELLOW, 0.08))
+	curves.add_child(_create_labeled_point(cd.keel_center, "KEEL_CENTER", Color.YELLOW, 0.08))
+	curves.add_child(_create_labeled_point(cd.bow_top, "BOW_TOP", Color.YELLOW, 0.08))
 	
-	# LABELED CONTROL POINTS
-	curves.add_child(_create_labeled_point_with_meters(cd.stern_keel, "STERN_KEEL", Color.YELLOW, keel_bottom_y))
-	curves.add_child(_create_labeled_point_with_meters(cd.bow_keel, "BOW_KEEL", Color.YELLOW, keel_bottom_y))
-	curves.add_child(_create_labeled_point_with_meters(cd.stern_top, "STERN_TOP", Color.MAGENTA, keel_bottom_y))
-	curves.add_child(_create_labeled_point_with_meters(cd.bow_top, "BOW_TOP", Color.MAGENTA, keel_bottom_y))
+	# Control points
+	curves.add_child(_create_labeled_point(cd.stern_ctrl1, "S_C1", Color.ORANGE, 0.05))
+	curves.add_child(_create_labeled_point(cd.stern_ctrl2, "S_C2", Color.ORANGE, 0.05))
+	curves.add_child(_create_labeled_point(cd.bow_ctrl1, "B_C1", Color.CYAN, 0.05))
+	curves.add_child(_create_labeled_point(cd.bow_ctrl2, "B_C2", Color.CYAN, 0.05))
 	
-	curves.add_child(_create_labeled_point_with_meters(cd.stern_s_p1, "S1", Color.ORANGE, keel_bottom_y, 0.06))
-	curves.add_child(_create_labeled_point_with_meters(cd.stern_s_p2, "S2", Color.ORANGE, keel_bottom_y, 0.06))
-	curves.add_child(_create_labeled_point_with_meters(cd.bow_s_p1, "B1", Color.CYAN, keel_bottom_y, 0.06))
-	curves.add_child(_create_labeled_point_with_meters(cd.bow_s_p2, "B2", Color.CYAN, keel_bottom_y, 0.06))
-	
-	# GUNWALE CURVES (WHITE)
-	_add_gunwale_curves(curves, cd)
-	
-	# RIBS (CYAN)
-	var rib_start_x = cd.rib_start_x
-	var rib_end_x = cd.rib_end_x
-	
+	# === RIBS (CYAN) ===
 	for i in range(rib_count):
-		var t = float(i) / float(max(1, rib_count - 1))
-		var x = lerp(rib_start_x, rib_end_x, t)
+		var rib_t = lerp(cd.rib_start_t, cd.rib_end_t, float(i) / float(max(1, rib_count - 1)))
+		var spine_pt = cd.get_spine_point(rib_t)
+		var gunwale = cd.get_gunwale_at_t(rib_t)
 		
-		var spine_y = cd.get_spine_y(x)
-		var gunwale = cd.get_gunwale_at_x(x)
-		var rib_top_y = gunwale.y
-		var rib_top_z = gunwale.z
+		var rib_bottom = spine_pt + Vector3(0, design.beam * 0.05, 0)
+		var rib_top_s = Vector3(spine_pt.x, gunwale.y, -gunwale.z)
+		var rib_top_p = Vector3(spine_pt.x, gunwale.y, gunwale.z)
+		var rib_height = gunwale.y - rib_bottom.y
 		
-		var rib_bottom = Vector3(x, spine_y, 0)
-		var rib_top_s = Vector3(x, rib_top_y, -rib_top_z)
-		var rib_top_p = Vector3(x, rib_top_y, rib_top_z)
-		var rib_height = rib_top_y - spine_y
+		if rib_height < 0.1:
+			continue
 		
-		curves.add_child(_draw_curve(rib_bottom, 
-			rib_bottom + Vector3(0, rib_height * 0.5, -rib_top_z * 0.5),
-			rib_top_s + Vector3(0, -rib_height * 0.3, 0),
-			rib_top_s, Color.CYAN, 0.02))
-		curves.add_child(_draw_curve(rib_bottom,
-			rib_bottom + Vector3(0, rib_height * 0.5, rib_top_z * 0.5),
-			rib_top_p + Vector3(0, -rib_height * 0.3, 0),
-			rib_top_p, Color.CYAN, 0.02))
+		# Starboard rib curve
+		var bulge = 0.5
+		curves.add_child(_draw_curve(
+			rib_bottom,
+			rib_bottom + Vector3(0, rib_height * 0.4, -gunwale.z * bulge),
+			rib_top_s + Vector3(0, -rib_height * 0.2, -gunwale.z * 0.1),
+			rib_top_s,
+			Color.CYAN, 0.015))
+		
+		# Port rib curve
+		curves.add_child(_draw_curve(
+			rib_bottom,
+			rib_bottom + Vector3(0, rib_height * 0.4, gunwale.z * bulge),
+			rib_top_p + Vector3(0, -rib_height * 0.2, gunwale.z * 0.1),
+			rib_top_p,
+			Color.CYAN, 0.015))
 	
-	# STRAKES (ORANGE)
-	_add_strake_curves(curves, design, cd)
+	# === GUNWALE (WHITE) ===
+	_add_gunwale_curve(curves, cd, design)
 	
-	# XYZ AXIS INDICATOR
-	_add_axis_indicator(curves, design.beam, cd.keel_y)
+	# === XYZ AXIS ===
+	_add_axis_indicator(curves, design.beam, cd.keel_center.y)
 	
 	return curves
 
 
-static func _add_gunwale_curves(curves: Node3D, cd: ShipCurveData) -> void:
-	# Starboard gunwale
-	curves.add_child(_draw_curve(cd.gun_stern,
-		Vector3(cd.gun_stern.x + (cd.flat_start_x - cd.gun_stern.x) * 0.3, cd.gunwale_y + cd.height_diff * 0.3, cd.gun_stern.z - cd.half_beam_max * 0.2),
-		Vector3(cd.flat_start_x + (cd.gun_stern.x - cd.flat_start_x) * 0.5, cd.gunwale_y, cd.gun_flat_start.z),
-		cd.gun_flat_start, Color.WHITE, 0.03))
+static func _draw_spine_curve(cd: ShipCurveData, color: Color, thickness: float) -> Node3D:
+	var root = Node3D.new()
+	root.name = "SpineCurve"
 	
-	curves.add_child(_draw_curve(cd.gun_flat_start,
-		cd.gun_flat_start + Vector3((cd.flat_end_x - cd.flat_start_x) * 0.4, 0, 0),
-		cd.gun_flat_end + Vector3((cd.flat_start_x - cd.flat_end_x) * 0.4, 0, 0),
-		cd.gun_flat_end, Color.WHITE, 0.03))
+	# Stern segment
+	root.add_child(_draw_curve(
+		cd.stern_top, cd.stern_ctrl1, cd.stern_ctrl2, cd.keel_center,
+		color, thickness))
 	
-	curves.add_child(_draw_curve(cd.gun_flat_end,
-		Vector3(cd.flat_end_x + (cd.gun_bow.x - cd.flat_end_x) * 0.5, cd.gunwale_y, cd.gun_flat_end.z),
-		Vector3(cd.gun_bow.x + (cd.flat_end_x - cd.gun_bow.x) * 0.3, cd.gunwale_y + cd.height_diff_bow * 0.3, cd.gun_bow.z - cd.half_beam_max * 0.2),
-		cd.gun_bow, Color.WHITE, 0.03))
+	# Bow segment
+	root.add_child(_draw_curve(
+		cd.keel_center, cd.bow_ctrl1, cd.bow_ctrl2, cd.bow_top,
+		color, thickness))
 	
-	# Port gunwale
-	curves.add_child(_draw_curve(cd.gun_stern_p,
-		Vector3(cd.gun_stern_p.x + (cd.flat_start_x - cd.gun_stern_p.x) * 0.3, cd.gunwale_y + cd.height_diff * 0.3, cd.gun_stern_p.z + cd.half_beam_max * 0.2),
-		Vector3(cd.flat_start_x + (cd.gun_stern_p.x - cd.flat_start_x) * 0.5, cd.gunwale_y, cd.gun_flat_start_p.z),
-		cd.gun_flat_start_p, Color.WHITE, 0.03))
-	
-	curves.add_child(_draw_curve(cd.gun_flat_start_p,
-		cd.gun_flat_start_p + Vector3((cd.flat_end_x - cd.flat_start_x) * 0.4, 0, 0),
-		cd.gun_flat_end_p + Vector3((cd.flat_start_x - cd.flat_end_x) * 0.4, 0, 0),
-		cd.gun_flat_end_p, Color.WHITE, 0.03))
-	
-	curves.add_child(_draw_curve(cd.gun_flat_end_p,
-		Vector3(cd.flat_end_x + (cd.gun_bow_p.x - cd.flat_end_x) * 0.5, cd.gunwale_y, cd.gun_flat_end_p.z),
-		Vector3(cd.gun_bow_p.x + (cd.flat_end_x - cd.gun_bow_p.x) * 0.3, cd.gunwale_y + cd.height_diff_bow * 0.3, cd.gun_bow_p.z + cd.half_beam_max * 0.2),
-		cd.gun_bow_p, Color.WHITE, 0.03))
+	return root
 
 
-static func _add_strake_curves(curves: Node3D, design: ShipDesignParams, cd: ShipCurveData) -> void:
-	var strake_count = 5
-	var strake_color = Color.ORANGE
-	var rib_count = design.rib_count
-	var rib_start_x = cd.rib_start_x
-	var rib_end_x = cd.rib_end_x
+static func _add_gunwale_curve(curves: Node3D, cd: ShipCurveData, design: ShipDesignParams) -> void:
+	# Sample gunwale along the spine
+	var segments = 20
+	var points_s: Array[Vector3] = []
+	var points_p: Array[Vector3] = []
 	
-	for s in range(1, strake_count + 1):
-		var strake_t = float(s) / float(strake_count + 1)
+	for i in range(segments + 1):
+		var t = float(i) / float(segments)
+		var spine_pt = cd.get_spine_point(t)
+		var gunwale = cd.get_gunwale_at_t(t)
+		points_s.append(Vector3(spine_pt.x, gunwale.y, -gunwale.z))
+		points_p.append(Vector3(spine_pt.x, gunwale.y, gunwale.z))
+	
+	# Draw gunwale as connected line segments
+	for i in range(segments):
+		var p0_s = points_s[i]
+		var p3_s = points_s[i + 1]
+		var mid_s = (p0_s + p3_s) * 0.5
+		curves.add_child(_draw_curve(p0_s, p0_s.lerp(mid_s, 0.5), mid_s.lerp(p3_s, 0.5), p3_s, Color.WHITE, 0.02))
 		
-		var strake_points_s: Array[Vector3] = []
-		var strake_points_p: Array[Vector3] = []
-		
-		var stern_strake_point = BezierUtils.point(cd.stern_s_p0, cd.stern_s_p1, cd.stern_s_p2, cd.stern_s_p3, strake_t)
-		strake_points_s.append(stern_strake_point)
-		strake_points_p.append(stern_strake_point)
-		
-		for i in range(rib_count):
-			var t = float(i) / float(max(1, rib_count - 1))
-			var x = lerp(rib_start_x, rib_end_x, t)
-			
-			var spine_y = cd.get_spine_y(x)
-			var gunwale = cd.get_gunwale_at_x(x)
-			var rib_top_y = gunwale.y
-			var rib_top_z = gunwale.z
-			
-			var rib_bottom = Vector3(x, spine_y, 0)
-			var rib_top_s = Vector3(x, rib_top_y, -rib_top_z)
-			var rib_top_p = Vector3(x, rib_top_y, rib_top_z)
-			var rib_height = rib_top_y - spine_y
-			
-			var rib_p1_s = rib_bottom + Vector3(0, rib_height * 0.5, -rib_top_z * 0.5)
-			var rib_p2_s = rib_top_s + Vector3(0, -rib_height * 0.3, 0)
-			strake_points_s.append(BezierUtils.point(rib_bottom, rib_p1_s, rib_p2_s, rib_top_s, strake_t))
-			
-			var rib_p1_p = rib_bottom + Vector3(0, rib_height * 0.5, rib_top_z * 0.5)
-			var rib_p2_p = rib_top_p + Vector3(0, -rib_height * 0.3, 0)
-			strake_points_p.append(BezierUtils.point(rib_bottom, rib_p1_p, rib_p2_p, rib_top_p, strake_t))
-		
-		var bow_strake_point = BezierUtils.point(cd.bow_s_p0, cd.bow_s_p1, cd.bow_s_p2, cd.bow_s_p3, strake_t)
-		strake_points_s.append(bow_strake_point)
-		strake_points_p.append(bow_strake_point)
-		
-		for i in range(strake_points_s.size() - 1):
-			var p0_s = strake_points_s[i]
-			var p3_s = strake_points_s[i + 1]
-			var mid_s = (p0_s + p3_s) * 0.5
-			curves.add_child(_draw_curve(p0_s, p0_s.lerp(mid_s, 0.5), mid_s.lerp(p3_s, 0.5), p3_s, strake_color, 0.015))
-			
-			var p0_p = strake_points_p[i]
-			var p3_p = strake_points_p[i + 1]
-			var mid_p = (p0_p + p3_p) * 0.5
-			curves.add_child(_draw_curve(p0_p, p0_p.lerp(mid_p, 0.5), mid_p.lerp(p3_p, 0.5), p3_p, strake_color, 0.015))
+		var p0_p = points_p[i]
+		var p3_p = points_p[i + 1]
+		var mid_p = (p0_p + p3_p) * 0.5
+		curves.add_child(_draw_curve(p0_p, p0_p.lerp(mid_p, 0.5), mid_p.lerp(p3_p, 0.5), p3_p, Color.WHITE, 0.02))
 
 
 static func _add_axis_indicator(curves: Node3D, beam: float, keel_y: float) -> void:
@@ -254,9 +202,3 @@ static func _create_labeled_point(pos: Vector3, label: String, color: Color, siz
 	point_root.add_child(label3d)
 	
 	return point_root
-
-
-static func _create_labeled_point_with_meters(pos: Vector3, label: String, color: Color, keel_bottom_y: float, size: float = 0.1) -> Node3D:
-	var height_above_keel = pos.y - keel_bottom_y
-	var full_label = "%s (%.1fm)" % [label, height_above_keel]
-	return _create_labeled_point(pos, full_label, color, size)
