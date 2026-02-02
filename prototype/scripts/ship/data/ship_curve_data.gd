@@ -125,43 +125,45 @@ static func calculate(design: ShipDesignParams) -> ShipCurveData:
 	)
 	
 	# === RIPE (top strake / sheerstrake) CURVE ===
-	# Ripe is the Old Norse term for the top edge of the hull planking
-	# - STARTS at stem tops (BOW_TOP and STERN_TOP)
-	# - DIPS DOWN in the middle (between stem_top.y and keel_center.y)
-	# This creates the classic "sheer line" of Viking ships
+	# Ripe follows the SAME SHAPE as the keel curve, but:
+	# - Starts at stem tops (high)
+	# - Dips less than keel (shallower curve)
+	# Control points mirror keel structure for consistent shape
 	
-	# Ripe starts/ends at stem top heights
 	var ripe_height_at_ends = data.stern_top.y  # Same as stem tops
-	# Ripe dips to roughly halfway between stem_top and keel_center
-	var ripe_height_at_center = lerp(data.keel_center.y, data.stern_top.y, 0.5)
+	# Ripe dips to roughly 60% up from keel to stem_top (less dip than keel)
+	var ripe_height_at_center = lerp(data.keel_center.y, data.stern_top.y, 0.6)
 	
 	data.gunwale_stern = Vector3(data.stern_top.x, ripe_height_at_ends, 0)
 	data.gunwale_bow = Vector3(data.bow_top.x, ripe_height_at_ends, 0)
 	data.gunwale_center = Vector3(0, ripe_height_at_center, 0)
 	
-	# Ripe control points - smooth curve from stem tops down to center
+	# Ripe control points - MIRROR keel control points structure
+	# ctrl1: Near stem X, at ripe center height (quarter-circle like keel)
 	data.gunwale_stern_ctrl1 = Vector3(
-		data.stern_ctrl1.x,
-		lerp(ripe_height_at_ends, ripe_height_at_center, 0.3),
+		data.stern_top.x * 0.95,  # Same X-ratio as keel ctrl1
+		ripe_height_at_center,    # At center height (creates quarter-circle)
 		0
 	)
+	# ctrl2: Extends toward center to create flat section
 	data.gunwale_stern_ctrl2 = Vector3(
-		data.stern_ctrl2.x,
+		data.stern_ctrl2.x,       # Same X as keel ctrl2
 		ripe_height_at_center,
 		0
 	)
 	data.gunwale_bow_ctrl1 = Vector3(
-		data.bow_ctrl1.x,
+		data.bow_ctrl1.x,         # Same X as keel ctrl1
 		ripe_height_at_center,
 		0
 	)
 	data.gunwale_bow_ctrl2 = Vector3(
-		data.bow_ctrl2.x,
-		lerp(ripe_height_at_ends, ripe_height_at_center, 0.3),
+		data.bow_top.x * 0.95,    # Same X-ratio as keel ctrl2
+		ripe_height_at_center,    # At center height (creates quarter-circle)
 		0
 	)
 	
-	data.half_beam_max = design.beam * 0.5
+	# Beam width +20% at center
+	data.half_beam_max = design.beam * 0.5 * 1.2  # +20% wider
 	
 	return data
 

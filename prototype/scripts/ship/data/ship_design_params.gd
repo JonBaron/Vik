@@ -26,8 +26,8 @@ var keel_depth_ratio: float = 0.20   # Keel depth as ratio of beam (reduced from
 # Stem curve parameters
 # Stems should rise WELL ABOVE gunwale (like Gokstad drawing)
 var stem_curve_outward: float = 0.05  # How much stems bow outward
-var stem_height_min: float = 2.0      # Min stem height (small boats) - about 2x gunwale height
-var stem_height_max: float = 6.0      # Max stem height (larger boats) - dramatic Viking stems
+var stem_height_min: float = 2.3      # Min stem height (small boats) - +15% from 2.0
+var stem_height_max: float = 6.9      # Max stem height (larger boats) - +15% from 6.0
 # Reference: Gokstad stems rise ~3m above gunwale
 
 # Rib distribution
