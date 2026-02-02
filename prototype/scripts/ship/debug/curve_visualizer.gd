@@ -96,7 +96,7 @@ static func _draw_spine_curve(cd: ShipCurveData, color: Color, thickness: float)
 
 
 static func _add_gunwale_curve(curves: Node3D, cd: ShipCurveData, design: ShipDesignParams) -> void:
-	# Draw gunwale as proper Bezier curve (same shape as spine, higher up)
+	# Draw gunwale (rekka) as proper Bezier curve
 	# Stern segment
 	curves.add_child(_draw_curve(
 		cd.gunwale_stern, cd.gunwale_stern_ctrl1, cd.gunwale_stern_ctrl2, cd.gunwale_center,
@@ -106,6 +106,11 @@ static func _add_gunwale_curve(curves: Node3D, cd: ShipCurveData, design: ShipDe
 	curves.add_child(_draw_curve(
 		cd.gunwale_center, cd.gunwale_bow_ctrl1, cd.gunwale_bow_ctrl2, cd.gunwale_bow,
 		Color.WHITE, 0.03))
+	
+	# Add "REKKA" label at center of gunwale
+	curves.add_child(_create_labeled_point(
+		cd.gunwale_center + Vector3(0, 0.3, 0),  # Slightly above center
+		"REKKA", Color.WHITE, 0.04))
 	
 	# Also draw the width (Z) as sample points along the curve
 	var segments = 20

@@ -112,22 +112,24 @@ static func calculate(design: ShipDesignParams) -> ShipCurveData:
 		0
 	)
 	
-	# === GUNWALE CURVE ===
-	# Gunwale follows same profile as spine, but:
-	# - Starts/ends at ctrl1 height (not stem_top height)
-	# - Center is higher than keel_center
+	# === GUNWALE (REKKA) CURVE ===
+	# Gunwale is the top edge of the hull planking
+	# It follows an INVERTED profile compared to spine:
+	# - HIGH at the ends (near stem tops)
+	# - LOWER in the middle (but still above waterline)
+	# This creates the classic "sheer line" of Viking ships
 	
-	var gunwale_height_at_center = data.keel_center.y + data.beam * 0.7
-	var gunwale_height_at_ends = data.stern_ctrl1.y  # Same height as ctrl1
+	var gunwale_height_at_ends = data.stern_ctrl1.y  # High at ends (where ctrl1 is)
+	var gunwale_height_at_center = gunwale_height_at_ends - data.beam * 0.15  # Dip in middle
 	
-	data.gunwale_center = Vector3(0, gunwale_height_at_center, 0)
 	data.gunwale_stern = Vector3(data.stern_top.x, gunwale_height_at_ends, 0)
 	data.gunwale_bow = Vector3(data.bow_top.x, gunwale_height_at_ends, 0)
+	data.gunwale_center = Vector3(0, gunwale_height_at_center, 0)
 	
-	# Gunwale control points - same X positions as spine controls
+	# Gunwale control points - create smooth curve that dips in middle
 	data.gunwale_stern_ctrl1 = Vector3(
 		data.stern_ctrl1.x,
-		lerp(gunwale_height_at_ends, gunwale_height_at_center, 0.3),
+		gunwale_height_at_ends - data.beam * 0.05,
 		0
 	)
 	data.gunwale_stern_ctrl2 = Vector3(
@@ -142,7 +144,7 @@ static func calculate(design: ShipDesignParams) -> ShipCurveData:
 	)
 	data.gunwale_bow_ctrl2 = Vector3(
 		data.bow_ctrl2.x,
-		lerp(gunwale_height_at_ends, gunwale_height_at_center, 0.3),
+		gunwale_height_at_ends - data.beam * 0.05,
 		0
 	)
 	
