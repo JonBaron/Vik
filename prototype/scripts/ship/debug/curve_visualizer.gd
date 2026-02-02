@@ -14,29 +14,39 @@ static func create_design_curves(design: ShipDesignParams, cd: ShipCurveData) ->
 	# Draw the single continuous spine curve
 	curves.add_child(_draw_spine_curve(cd, Color.RED, 0.04))
 	
-	# === KEY POINTS (Norwegian labels) ===
+	# === KJØL KEY POINTS (Norwegian labels, Yellow) ===
 	curves.add_child(_create_labeled_point(cd.stern_top, "AKTER_STAVN_TOPP", Color.YELLOW, 0.08))
 	curves.add_child(_create_labeled_point(cd.keel_center, "KJOL_SENTER", Color.YELLOW, 0.08))
 	curves.add_child(_create_labeled_point(cd.bow_top, "FORUT_STAVN_TOPP", Color.YELLOW, 0.08))
 	
-	# Control points with handles (tangent vectors)
-	curves.add_child(_create_labeled_point(cd.stern_ctrl1, "S_C1", Color.ORANGE, 0.05))
-	curves.add_child(_create_labeled_point(cd.stern_ctrl2, "S_C2", Color.ORANGE, 0.05))
-	curves.add_child(_create_labeled_point(cd.bow_ctrl1, "B_C1", Color.CYAN, 0.05))
-	curves.add_child(_create_labeled_point(cd.bow_ctrl2, "B_C2", Color.CYAN, 0.05))
+	# === KJØL CONTROL POINTS (Orange for stern, Cyan for bow) ===
+	curves.add_child(_create_labeled_point(cd.stern_ctrl1, "KJOL_AKTER_C1", Color.ORANGE, 0.05))
+	curves.add_child(_create_labeled_point(cd.stern_ctrl2, "KJOL_AKTER_C2", Color.ORANGE, 0.05))
+	curves.add_child(_create_labeled_point(cd.bow_ctrl1, "KJOL_FORUT_C1", Color.CYAN, 0.05))
+	curves.add_child(_create_labeled_point(cd.bow_ctrl2, "KJOL_FORUT_C2", Color.CYAN, 0.05))
 	
-	# === TANGENT HANDLES (show direction of "pull") ===
-	# Stern segment: stern_top → keel_center
-	# Handle from stern_top to ctrl1 (shows how curve leaves stern_top)
+	# === RIPE KEY POINTS (White/Light gray) ===
+	curves.add_child(_create_labeled_point(cd.gunwale_stern, "RIPE_AKTER", Color(0.9, 0.9, 0.9), 0.06))
+	curves.add_child(_create_labeled_point(cd.gunwale_center, "RIPE_SENTER", Color(0.9, 0.9, 0.9), 0.06))
+	curves.add_child(_create_labeled_point(cd.gunwale_bow, "RIPE_FORUT", Color(0.9, 0.9, 0.9), 0.06))
+	
+	# === RIPE CONTROL POINTS (Light orange for stern, Light cyan for bow) ===
+	curves.add_child(_create_labeled_point(cd.gunwale_stern_ctrl1, "RIPE_AKTER_C1", Color(1.0, 0.7, 0.5), 0.04))
+	curves.add_child(_create_labeled_point(cd.gunwale_stern_ctrl2, "RIPE_AKTER_C2", Color(1.0, 0.7, 0.5), 0.04))
+	curves.add_child(_create_labeled_point(cd.gunwale_bow_ctrl1, "RIPE_FORUT_C1", Color(0.5, 0.9, 1.0), 0.04))
+	curves.add_child(_create_labeled_point(cd.gunwale_bow_ctrl2, "RIPE_FORUT_C2", Color(0.5, 0.9, 1.0), 0.04))
+	
+	# === KJØL TANGENT HANDLES ===
 	curves.add_child(_create_handle_line(cd.stern_top, cd.stern_ctrl1, Color.ORANGE))
-	# Handle from keel_center to ctrl2 (shows how curve arrives at keel)
 	curves.add_child(_create_handle_line(cd.keel_center, cd.stern_ctrl2, Color.ORANGE))
-	
-	# Bow segment: keel_center → bow_top
-	# Handle from keel_center to ctrl1 (shows how curve leaves keel)
 	curves.add_child(_create_handle_line(cd.keel_center, cd.bow_ctrl1, Color.CYAN))
-	# Handle from bow_top to ctrl2 (shows how curve arrives at bow_top)
 	curves.add_child(_create_handle_line(cd.bow_top, cd.bow_ctrl2, Color.CYAN))
+	
+	# === RIPE TANGENT HANDLES ===
+	curves.add_child(_create_handle_line(cd.gunwale_stern, cd.gunwale_stern_ctrl1, Color(1.0, 0.7, 0.5)))
+	curves.add_child(_create_handle_line(cd.gunwale_center, cd.gunwale_stern_ctrl2, Color(1.0, 0.7, 0.5)))
+	curves.add_child(_create_handle_line(cd.gunwale_center, cd.gunwale_bow_ctrl1, Color(0.5, 0.9, 1.0)))
+	curves.add_child(_create_handle_line(cd.gunwale_bow, cd.gunwale_bow_ctrl2, Color(0.5, 0.9, 1.0)))
 	
 	# === RIBS (CYAN) ===
 	for i in range(rib_count):
