@@ -73,40 +73,37 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 	
 	# BUILD SPINE MESH
 	var spine_start_idx = vertices.size()
+	var prev_right = Vector3.ZERO  # Track for consistent orientation
+	
 	for i in range(spine_points.size()):
 		var p = spine_points[i]
 		
-		var dir = Vector3(1, 0, 0)
+		# Calculate tangent direction
+		var tangent = Vector3(1, 0, 0)
 		if i > 0 and i < spine_points.size() - 1:
-			dir = (spine_points[i + 1] - spine_points[i - 1]).normalized()
+			tangent = (spine_points[i + 1] - spine_points[i - 1]).normalized()
 		elif i < spine_points.size() - 1:
-			dir = (spine_points[i + 1] - p).normalized()
+			tangent = (spine_points[i + 1] - p).normalized()
 		elif i > 0:
-			dir = (p - spine_points[i - 1]).normalized()
+			tangent = (p - spine_points[i - 1]).normalized()
 		
-		# For stems, we need consistent cross-section orientation
-		# Use Z-axis as reference, but handle vertical segments specially
-		var right: Vector3
-		var up: Vector3
+		if tangent.length_squared() < 0.0001:
+			tangent = Vector3(1, 0, 0)
 		
-		if abs(dir.z) > 0.9:
-			# Nearly vertical in Z - use X as up reference
+		# Use Z-axis as primary reference for "right" (ship spine is in XY plane)
+		var right = Vector3(0, 0, 1)
+		var up = right.cross(tangent).normalized()
+		if up.length_squared() < 0.0001:
 			up = Vector3(0, 1, 0)
-			right = dir.cross(up).normalized()
-			if right.length_squared() < 0.01:
-				right = Vector3(1, 0, 0)
-			up = right.cross(dir).normalized()
-		else:
-			# Normal case - use Z as side reference
-			right = dir.cross(Vector3(0, 0, 1)).normalized()
-			if right.length_squared() < 0.01:
-				right = Vector3(0, 0, 1)
-			up = right.cross(dir).normalized()
+		right = tangent.cross(up).normalized()
+		if right.length_squared() < 0.0001:
+			right = Vector3(0, 0, 1)
 		
-		# Ensure up always points generally upward (positive Y)
-		if up.y < 0:
-			up = -up
+		# Ensure consistent orientation - don't flip between segments
+		if prev_right != Vector3.ZERO and right.dot(prev_right) < 0:
 			right = -right
+			up = -up
+		prev_right = right
 		
 		vertices.append(p - right * half_kt - up * half_kh)
 		vertices.append(p + right * half_kt - up * half_kh)
