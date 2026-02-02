@@ -96,24 +96,35 @@ static func _draw_spine_curve(cd: ShipCurveData, color: Color, thickness: float)
 
 
 static func _add_gunwale_curve(curves: Node3D, cd: ShipCurveData, design: ShipDesignParams) -> void:
-	# Sample gunwale along the spine
+	# Draw gunwale as proper Bezier curve (same shape as spine, higher up)
+	# Stern segment
+	curves.add_child(_draw_curve(
+		cd.gunwale_stern, cd.gunwale_stern_ctrl1, cd.gunwale_stern_ctrl2, cd.gunwale_center,
+		Color.WHITE, 0.03))
+	
+	# Bow segment
+	curves.add_child(_draw_curve(
+		cd.gunwale_center, cd.gunwale_bow_ctrl1, cd.gunwale_bow_ctrl2, cd.gunwale_bow,
+		Color.WHITE, 0.03))
+	
+	# Also draw the width (Z) as sample points along the curve
 	var segments = 20
 	var points_s: Array[Vector3] = []
 	var points_p: Array[Vector3] = []
 	
 	for i in range(segments + 1):
 		var t = float(i) / float(segments)
-		var spine_pt = cd.get_spine_point(t)
-		var gunwale = cd.get_gunwale_at_t(t)
-		points_s.append(Vector3(spine_pt.x, gunwale.y, -gunwale.z))
-		points_p.append(Vector3(spine_pt.x, gunwale.y, gunwale.z))
+		var gunwale_pt = cd.get_gunwale_point(t)
+		var gunwale_data = cd.get_gunwale_at_t(t)
+		points_s.append(Vector3(gunwale_pt.x, gunwale_pt.y, -gunwale_data.z))
+		points_p.append(Vector3(gunwale_pt.x, gunwale_pt.y, gunwale_data.z))
 	
-	# Draw gunwale as connected line segments
+	# Draw width lines as connected segments (lighter color)
 	for i in range(segments):
 		var p0_s = points_s[i]
 		var p3_s = points_s[i + 1]
 		var mid_s = (p0_s + p3_s) * 0.5
-		curves.add_child(_draw_curve(p0_s, p0_s.lerp(mid_s, 0.5), mid_s.lerp(p3_s, 0.5), p3_s, Color.WHITE, 0.02))
+		curves.add_child(_draw_curve(p0_s, p0_s.lerp(mid_s, 0.5), mid_s.lerp(p3_s, 0.5), p3_s, Color(0.8, 0.8, 0.8), 0.015))
 		
 		var p0_p = points_p[i]
 		var p3_p = points_p[i + 1]

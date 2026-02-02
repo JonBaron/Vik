@@ -3,14 +3,10 @@ extends RefCounted
 ## Calculated curve data from design parameters
 ## This is the SINGLE SOURCE OF TRUTH for all ship geometry
 ##
-## NEW ARCHITECTURE: Single continuous spine curve (no flat keel section)
-## The spine is a smooth arc from stern_top through keel_center to bow_top
+## ARCHITECTURE: U-shaped spine with flat keel section
+## Gunwale follows same Y-profile as spine, offset upward
 
-# === SPINE CURVE (single continuous arc) ===
-# Two cubic Bezier segments meeting at keel_center:
-#   Segment 1: stern_top → keel_center (aft half)
-#   Segment 2: keel_center → bow_top (fore half)
-
+# === SPINE CURVE ===
 var stern_top: Vector3      # Start point (high, aft)
 var keel_center: Vector3    # Lowest point (center of ship)
 var bow_top: Vector3        # End point (high, fore)
@@ -23,20 +19,30 @@ var stern_ctrl2: Vector3    # Controls curve arriving at keel_center
 var bow_ctrl1: Vector3      # Controls curve leaving keel_center
 var bow_ctrl2: Vector3      # Controls curve arriving at bow_top
 
-# === GUNWALE (top edge of hull) ===
-var gunwale_y_center: float    # Gunwale height at ship center
-var half_beam_max: float       # Half of max beam width
+# === GUNWALE CURVE (follows same shape as spine, higher up) ===
+var gunwale_stern: Vector3  # Gunwale at stern (same X as stern_top)
+var gunwale_bow: Vector3    # Gunwale at bow (same X as bow_top)
+var gunwale_center: Vector3 # Gunwale at center
+
+# Gunwale control points (mirror spine controls, but higher)
+var gunwale_stern_ctrl1: Vector3
+var gunwale_stern_ctrl2: Vector3
+var gunwale_bow_ctrl1: Vector3
+var gunwale_bow_ctrl2: Vector3
+
+var half_beam_max: float    # Half of max beam width
 
 # === DERIVED VALUES ===
 var length: float
 var beam: float
-var keel_depth: float          # How deep the keel goes below waterline
-var stem_height_stern: float   # How high stern rises above keel
-var stem_height_bow: float     # How high bow rises above keel
+var keel_depth: float
+var stem_height_stern: float
+var stem_height_bow: float
+var flat_keel_ratio: float  # How much of the keel is flat (0.0-1.0)
 
 # === RIB DISTRIBUTION ===
-var rib_start_t: float = 0.05  # Start ribs slightly in from stern
-var rib_end_t: float = 0.95    # End ribs slightly before bow
+var rib_start_t: float = 0.05
+var rib_end_t: float = 0.95
 
 
 ## Calculate all curve data from design parameters
@@ -45,8 +51,9 @@ static func calculate(design: ShipDesignParams) -> ShipCurveData:
 	
 	data.length = design.length
 	data.beam = design.beam
+	data.flat_keel_ratio = design.keel_ratio  # Use existing param for flat keel amount
 	
-	# Keel depth - how far down the center goes
+	# Keel depth
 	data.keel_depth = design.beam * design.keel_depth_ratio
 	
 	# Stem heights - scale with ship size
@@ -55,75 +62,90 @@ static func calculate(design: ShipDesignParams) -> ShipCurveData:
 	var size_t = clamp((float(design.rib_count) - min_ribs) / (max_ribs - min_ribs), 0.0, 1.0)
 	var base_stem_height = lerp(design.stem_height_min, design.stem_height_max, size_t)
 	
-	# For simple boats, stems are lower and more subtle
 	data.stem_height_stern = base_stem_height
 	data.stem_height_bow = base_stem_height
 	
 	# === KEY SPINE POINTS ===
 	var half_length = design.length / 2.0
 	
-	# Keel center - lowest point of the ship (at x=0)
+	# Keel center - lowest point
 	data.keel_center = Vector3(0, -data.keel_depth, 0)
 	
-	# Stern top - back of ship, raised
-	# X position is back from center, Y is above keel
+	# Stem tops
 	data.stern_top = Vector3(
 		-half_length * 0.95,
 		-data.keel_depth + data.stem_height_stern,
 		0
 	)
-	
-	# Bow top - front of ship, raised
 	data.bow_top = Vector3(
 		half_length * 0.95,
 		-data.keel_depth + data.stem_height_bow,
 		0
 	)
 	
-	# === CONTROL POINTS FOR U-SHAPED CURVE ===
-	# Goal: smooth U from stern_top → keel_center → bow_top
-	#
-	#   STERN_TOP                           BOW_TOP
-	#       │                                  │
-	#       ↓ ctrl1                    ctrl2 ↓
-	#        ╲                              ╱
-	#         ╲_____ KEEL_CENTER _________╱
-	#              ↑ ctrl2      ctrl1 ↑
-	#              (horizontal at bottom)
+	# === CONTROL POINTS FOR FLAT-BOTTOM U-SHAPE ===
+	# flat_keel_ratio controls how much of the bottom is flat
+	# 0.0 = pure U, 1.0 = very flat bottom
+	var flat_extend = data.flat_keel_ratio * 0.4  # How far ctrl2/ctrl1 extend from center
 	
 	# Stern segment: stern_top → keel_center
-	# ctrl1: directly below stern_top (pulls curve straight down)
 	data.stern_ctrl1 = Vector3(
 		data.stern_top.x,
 		data.stern_top.y - data.stem_height_stern * 0.6,
 		0
 	)
-	# ctrl2: to the LEFT of keel (stern side), at keel height (horizontal entry)
 	data.stern_ctrl2 = Vector3(
-		data.keel_center.x - half_length * 0.3,
+		data.keel_center.x - half_length * flat_extend,
 		data.keel_center.y,
 		0
 	)
 	
-	# Bow segment: keel_center → bow_top
-	# ctrl1: to the RIGHT of keel (bow side), at keel height (horizontal exit)
+	# Bow segment: keel_center → bow_top  
 	data.bow_ctrl1 = Vector3(
-		data.keel_center.x + half_length * 0.3,
+		data.keel_center.x + half_length * flat_extend,
 		data.keel_center.y,
 		0
 	)
-	# ctrl2: directly below bow_top (pulls curve straight up)
 	data.bow_ctrl2 = Vector3(
 		data.bow_top.x,
 		data.bow_top.y - data.stem_height_bow * 0.6,
 		0
 	)
 	
-	# === GUNWALE ===
-	# Gunwale is the top edge of the HULL, well BELOW the stem tops
-	# It should be roughly 40-50% of the way from keel to stem_top
-	var avg_stem_height = (data.stem_height_stern + data.stem_height_bow) / 2.0
-	data.gunwale_y_center = data.keel_center.y + avg_stem_height * 0.45
+	# === GUNWALE CURVE ===
+	# Gunwale follows same profile as spine, but:
+	# - Starts/ends at ctrl1 height (not stem_top height)
+	# - Center is higher than keel_center
+	
+	var gunwale_height_at_center = data.keel_center.y + data.beam * 0.7
+	var gunwale_height_at_ends = data.stern_ctrl1.y  # Same height as ctrl1
+	
+	data.gunwale_center = Vector3(0, gunwale_height_at_center, 0)
+	data.gunwale_stern = Vector3(data.stern_top.x, gunwale_height_at_ends, 0)
+	data.gunwale_bow = Vector3(data.bow_top.x, gunwale_height_at_ends, 0)
+	
+	# Gunwale control points - same X positions as spine controls
+	data.gunwale_stern_ctrl1 = Vector3(
+		data.stern_ctrl1.x,
+		lerp(gunwale_height_at_ends, gunwale_height_at_center, 0.3),
+		0
+	)
+	data.gunwale_stern_ctrl2 = Vector3(
+		data.stern_ctrl2.x,
+		gunwale_height_at_center,
+		0
+	)
+	data.gunwale_bow_ctrl1 = Vector3(
+		data.bow_ctrl1.x,
+		gunwale_height_at_center,
+		0
+	)
+	data.gunwale_bow_ctrl2 = Vector3(
+		data.bow_ctrl2.x,
+		lerp(gunwale_height_at_ends, gunwale_height_at_center, 0.3),
+		0
+	)
+	
 	data.half_beam_max = design.beam * 0.5
 	
 	return data
@@ -134,13 +156,9 @@ func get_spine_point(t: float) -> Vector3:
 	t = clamp(t, 0.0, 1.0)
 	
 	if t <= 0.5:
-		# Stern segment: stern_top → keel_center
-		# Map t from [0, 0.5] to [0, 1]
 		var seg_t = t * 2.0
 		return BezierUtils.point(stern_top, stern_ctrl1, stern_ctrl2, keel_center, seg_t)
 	else:
-		# Bow segment: keel_center → bow_top
-		# Map t from [0.5, 1] to [0, 1]
 		var seg_t = (t - 0.5) * 2.0
 		return BezierUtils.point(keel_center, bow_ctrl1, bow_ctrl2, bow_top, seg_t)
 
@@ -157,46 +175,50 @@ func get_spine_tangent(t: float) -> Vector3:
 		return BezierUtils.tangent(keel_center, bow_ctrl1, bow_ctrl2, bow_top, seg_t).normalized()
 
 
-## Get gunwale (top edge) position at parameter t
+## Get a point on the gunwale curve at parameter t
+func get_gunwale_point(t: float) -> Vector3:
+	t = clamp(t, 0.0, 1.0)
+	
+	if t <= 0.5:
+		var seg_t = t * 2.0
+		return BezierUtils.point(gunwale_stern, gunwale_stern_ctrl1, gunwale_stern_ctrl2, gunwale_center, seg_t)
+	else:
+		var seg_t = (t - 0.5) * 2.0
+		return BezierUtils.point(gunwale_center, gunwale_bow_ctrl1, gunwale_bow_ctrl2, gunwale_bow, seg_t)
+
+
+## Get gunwale position at parameter t (legacy compatible)
 ## Returns {y: height, z: half-width}
 func get_gunwale_at_t(t: float) -> Dictionary:
+	var gunwale_pt = get_gunwale_point(t)
 	var center_dist = abs(t - 0.5) * 2.0  # 0 at center, 1 at ends
 	
-	# Gunwale height - slight rise toward ends (sheer line)
-	# But must stay BELOW the spine at the ends
-	var sheer_factor = 1.0 + center_dist * 0.2  # Rises 20% toward ends
-	var gunwale_height = gunwale_y_center * sheer_factor
-	
-	# Make sure gunwale doesn't exceed stem tops
-	var spine_at_t = get_spine_point(t)
-	gunwale_height = min(gunwale_height, spine_at_t.y - 0.1)  # Stay below spine
-	
-	# Width is maximum at center, tapers toward ends
-	var width_factor = 1.0 - pow(center_dist, 1.8) * 0.92  # Smooth taper
+	# Width tapers toward ends
+	var width_factor = 1.0 - pow(center_dist, 1.5) * 0.90
 	var half_width = half_beam_max * width_factor
-	
-	# Ensure minimum width at ends
 	half_width = max(half_width, half_beam_max * 0.05)
 	
-	return {"y": gunwale_height, "z": half_width}
+	return {"y": gunwale_pt.y, "z": half_width}
 
 
-## Legacy compatibility - get spine Y at X position
+## Legacy compatibility
 func get_spine_y(x: float) -> float:
-	# Convert X to t parameter
 	var t = _x_to_t(x)
 	return get_spine_point(t).y
 
 
-## Legacy compatibility - get gunwale at X position
 func get_gunwale_at_x(x: float) -> Dictionary:
 	var t = _x_to_t(x)
 	return get_gunwale_at_t(t)
 
 
-## Convert X position to curve parameter t
 func _x_to_t(x: float) -> float:
-	# Simple linear mapping from X range to t
 	var x_min = stern_top.x
 	var x_max = bow_top.x
 	return clamp((x - x_min) / (x_max - x_min), 0.0, 1.0)
+
+
+# Legacy compatibility properties
+var gunwale_y_center: float:
+	get:
+		return gunwale_center.y
