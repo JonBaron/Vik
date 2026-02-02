@@ -282,14 +282,17 @@ static func _create_handle_line(from: Vector3, to: Vector3, color: Color) -> Nod
 	# Position at midpoint
 	line.position = (from + to) / 2.0
 	
-	# Orient to point from → to
+	# Orient to point from → to (using basis instead of look_at since node not in tree yet)
 	var direction = (to - from).normalized()
 	if direction.length() > 0.001:
 		var up = Vector3.UP
 		if abs(direction.dot(up)) > 0.99:
 			up = Vector3.FORWARD
-		line.look_at(line.position + direction, up)
-		line.rotate_object_local(Vector3(1, 0, 0), deg_to_rad(90))
+		# Calculate basis manually - cylinder points along Y by default
+		var z_axis = direction
+		var x_axis = up.cross(z_axis).normalized()
+		var y_axis = z_axis.cross(x_axis).normalized()
+		line.basis = Basis(x_axis, z_axis, y_axis)  # Y-axis of cylinder aligned with direction
 	
 	var mat = StandardMaterial3D.new()
 	mat.albedo_color = color
@@ -310,13 +313,16 @@ static func _create_handle_line(from: Vector3, to: Vector3, color: Color) -> Nod
 	arrow.mesh = cone
 	arrow.position = to
 	
-	# Orient arrow to point in direction of handle
+	# Orient arrow to point in direction of handle (using basis since node not in tree yet)
 	if direction.length() > 0.001:
 		var up = Vector3.UP
 		if abs(direction.dot(up)) > 0.99:
 			up = Vector3.FORWARD
-		arrow.look_at(arrow.position + direction, up)
-		arrow.rotate_object_local(Vector3(1, 0, 0), deg_to_rad(-90))
+		# Calculate basis manually - cone points along Y by default, we want it along -direction
+		var z_axis = -direction
+		var x_axis = up.cross(z_axis).normalized()
+		var y_axis = z_axis.cross(x_axis).normalized()
+		arrow.basis = Basis(x_axis, z_axis, y_axis)
 	
 	arrow.material_override = mat
 	handle.add_child(arrow)
