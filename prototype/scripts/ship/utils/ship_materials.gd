@@ -101,9 +101,48 @@ static func oar_wood() -> StandardMaterial3D:
 	return wood(Color(0.6, 0.48, 0.32))
 
 
-## Dark wood for keel and spine
+## Dark wood for keel and spine with Wood7 texture
 static func keel_wood() -> StandardMaterial3D:
-	return wood(Color(0.35, 0.25, 0.15))
+	var mat = StandardMaterial3D.new()
+	
+	var base_path = "res://prototype/assets/textures/YogeTexturesVol182Wood/Wood7Textures/"
+	
+	# Color/Albedo texture
+	var color_tex = load(base_path + "T_Wood7_Color.png")
+	if color_tex:
+		mat.albedo_texture = color_tex
+		mat.albedo_color = Color(0.85, 0.75, 0.65)  # Slight darkening
+	else:
+		mat.albedo_color = Color(0.35, 0.25, 0.15)  # Fallback color
+	
+	# Normal map for surface detail
+	var normal_tex = load(base_path + "T_Wood7_Normal.png")
+	if normal_tex:
+		mat.normal_enabled = true
+		mat.normal_texture = normal_tex
+		mat.normal_scale = 1.0
+	
+	# Height/Displacement
+	var height_tex = load(base_path + "T_Wood7_Height.png")
+	if height_tex:
+		mat.heightmap_enabled = true
+		mat.heightmap_texture = height_tex
+		mat.heightmap_scale = 0.015
+	
+	# Ambient Occlusion
+	var ao_tex = load(base_path + "T_Wood7_AO.png")
+	if ao_tex:
+		mat.ao_enabled = true
+		mat.ao_texture = ao_tex
+		mat.ao_light_affect = 0.5
+	
+	mat.roughness = 0.8
+	mat.metallic = 0.0
+	
+	# UV scaling - grain runs along keel length
+	mat.uv1_scale = Vector3(8.0, 2.0, 1.0)
+	
+	return mat
 
 
 ## Rope material
