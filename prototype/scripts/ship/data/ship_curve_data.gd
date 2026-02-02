@@ -83,17 +83,27 @@ static func calculate(design: ShipDesignParams) -> ShipCurveData:
 		0
 	)
 	
-	# === CONTROL POINTS FOR FLAT-BOTTOM U-SHAPE ===
-	# flat_keel_ratio controls how much of the bottom is flat
-	# 0.0 = pure U, 1.0 = very flat bottom
-	var flat_extend = data.flat_keel_ratio * 0.4  # How far ctrl2/ctrl1 extend from center
+	# === CONTROL POINTS FOR FLAT KEEL + QUARTER-CIRCLE STEMS ===
+	# Goal: Flat horizontal section in middle, tight quarter-circle curves at stems
+	#
+	#   STAVN_TOPP                           STAVN_TOPP
+	#       │                                    │
+	#       ○ ctrl1 (close to stavn, pulls DOWN) ○
+	#       │                                    │
+	#       └─○ ctrl2 ════════════════ ctrl1 ○──┘
+	#              (FLAT SECTION AT KEEL)
+	
+	# flat_keel_ratio: 0.6 = 60% of length is flat keel
+	var flat_extend = data.flat_keel_ratio * 0.45
 	
 	# Stern segment: stern_top → keel_center
+	# ctrl1: CLOSE to stern_top X, but at keel Y (creates tight quarter-circle)
 	data.stern_ctrl1 = Vector3(
-		data.stern_top.x,
-		data.stern_top.y - data.stem_height_stern * 0.6,
+		data.stern_top.x * 0.95,  # Almost at stern X
+		data.keel_center.y,       # But at keel height!
 		0
 	)
+	# ctrl2: Extends toward stern to create flat section
 	data.stern_ctrl2 = Vector3(
 		data.keel_center.x - half_length * flat_extend,
 		data.keel_center.y,
@@ -101,14 +111,16 @@ static func calculate(design: ShipDesignParams) -> ShipCurveData:
 	)
 	
 	# Bow segment: keel_center → bow_top  
+	# ctrl1: Extends toward bow to create flat section
 	data.bow_ctrl1 = Vector3(
 		data.keel_center.x + half_length * flat_extend,
 		data.keel_center.y,
 		0
 	)
+	# ctrl2: CLOSE to bow_top X, but at keel Y (creates tight quarter-circle)
 	data.bow_ctrl2 = Vector3(
-		data.bow_top.x,
-		data.bow_top.y - data.stem_height_bow * 0.6,
+		data.bow_top.x * 0.95,  # Almost at bow X
+		data.keel_center.y,    # But at keel height!
 		0
 	)
 	

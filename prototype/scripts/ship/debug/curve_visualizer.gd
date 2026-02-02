@@ -96,20 +96,29 @@ static func _draw_spine_curve(cd: ShipCurveData, color: Color, thickness: float)
 
 
 static func _add_gunwale_curve(curves: Node3D, cd: ShipCurveData, _design: ShipDesignParams) -> void:
-	# Draw ripe (top strake) as proper Bezier curve - center line only (Y profile)
-	# Stern segment
-	curves.add_child(_draw_curve(
-		cd.gunwale_stern, cd.gunwale_stern_ctrl1, cd.gunwale_stern_ctrl2, cd.gunwale_center,
-		Color.WHITE, 0.03))
+	# Draw ripe at the WIDTH of the ship (following spant tops in Z)
+	# Sample along the curve and get width at each point
+	var segments = 24
 	
-	# Bow segment
-	curves.add_child(_draw_curve(
-		cd.gunwale_center, cd.gunwale_bow_ctrl1, cd.gunwale_bow_ctrl2, cd.gunwale_bow,
-		Color.WHITE, 0.03))
+	for side in [-1.0, 1.0]:  # Starboard (-Z) and Port (+Z)
+		var points: Array[Vector3] = []
+		for i in range(segments + 1):
+			var t = float(i) / float(segments)
+			var gunwale_pt = cd.get_gunwale_point(t)
+			var gunwale_data = cd.get_gunwale_at_t(t)
+			points.append(Vector3(gunwale_pt.x, gunwale_pt.y, side * gunwale_data.z))
+		
+		# Draw as connected line segments
+		for i in range(segments):
+			var p0 = points[i]
+			var p3 = points[i + 1]
+			var mid = (p0 + p3) * 0.5
+			curves.add_child(_draw_curve(p0, p0.lerp(mid, 0.5), mid.lerp(p3, 0.5), p3, Color.WHITE, 0.025))
 	
-	# Add "RIPE" label at center
+	# Add "RIPE" label at center (at actual width)
+	var center_width = cd.get_gunwale_at_t(0.5).z
 	curves.add_child(_create_labeled_point(
-		cd.gunwale_center + Vector3(0, 0.3, 0),
+		cd.gunwale_center + Vector3(0, 0.3, -center_width),
 		"RIPE", Color.WHITE, 0.04))
 
 
