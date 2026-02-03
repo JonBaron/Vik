@@ -27,7 +27,7 @@ static func wood_planks(base_color: Color, darker: bool = false) -> StandardMate
 	mat.metallic = 0.0
 	
 	# Try to load wood texture
-	var texture_path = "res://prototype/assets/textures/YogeTexturesVol182Wood/WoodPlanks001_1K_Color.png"
+	var texture_path = "res://assets/textures/YogeTexturesVol182Wood/WoodPlanks001_1K_Color.png"
 	if FileAccess.file_exists(texture_path):
 		var tex = load(texture_path)
 		if tex:
@@ -43,58 +43,97 @@ static func wood_planks(base_color: Color, darker: bool = false) -> StandardMate
 
 
 ## Standard hull planking with Wood13 texture (bordgang)
+## Used by HullMeshGenerator for the entire hull mesh (strakes, ribs, deck).
 static func hull_planks() -> StandardMaterial3D:
 	var mat = StandardMaterial3D.new()
 	
-	var base_path = "res://prototype/assets/textures/YogeTexturesVol182Wood/Wood13Textures/"
+	var base_path = "res://assets/textures/YogeTexturesVol182Wood/Wood13Textures/"
 	
-	# Try to load textures - use ResourceLoader.exists() to avoid errors
-	var color_path = base_path + "T_Wood13_Color.png"
-	if ResourceLoader.exists(color_path):
-		var color_tex = load(color_path)
-		if color_tex:
-			mat.albedo_texture = color_tex
-			mat.albedo_color = Color(1.0, 0.95, 0.85)  # Slight warm tint
-	
-	if not mat.albedo_texture:
+	# Load textures - try load() so texture is used when file exists (even before reimport)
+	var color_tex = load(base_path + "T_Wood13_Color.png") as Texture2D
+	if color_tex:
+		mat.albedo_texture = color_tex
+		mat.albedo_color = Color(1.0, 0.95, 0.85)  # Slight warm tint
+	else:
 		mat.albedo_color = Color(0.55, 0.40, 0.25)  # Fallback color
 	
 	# Normal map for surface detail
-	var normal_path = base_path + "T_Wood13_Normal.png"
-	if ResourceLoader.exists(normal_path):
-		var normal_tex = load(normal_path)
-		if normal_tex:
-			mat.normal_enabled = true
-			mat.normal_texture = normal_tex
-			mat.normal_scale = 1.0
+	var normal_tex = load(base_path + "T_Wood13_Normal.png") as Texture2D
+	if normal_tex:
+		mat.normal_enabled = true
+		mat.normal_texture = normal_tex
+		mat.normal_scale = 1.0
 	
 	# Height/Displacement for depth (used as detail)
-	var height_path = base_path + "T_Wood13_Height.png"
-	if ResourceLoader.exists(height_path):
-		var height_tex = load(height_path)
-		if height_tex:
-			mat.heightmap_enabled = true
-			mat.heightmap_texture = height_tex
-			mat.heightmap_scale = 0.02
+	var height_tex = load(base_path + "T_Wood13_Height.png") as Texture2D
+	if height_tex:
+		mat.heightmap_enabled = true
+		mat.heightmap_texture = height_tex
+		mat.heightmap_scale = 0.02
 	
 	# Ambient Occlusion for shadows in crevices
-	var ao_path = base_path + "T_Wood13_AO.png"
-	if ResourceLoader.exists(ao_path):
-		var ao_tex = load(ao_path)
-		if ao_tex:
-			mat.ao_enabled = true
-			mat.ao_texture = ao_tex
-			mat.ao_light_affect = 0.5
+	var ao_tex = load(base_path + "T_Wood13_AO.png") as Texture2D
+	if ao_tex:
+		mat.ao_enabled = true
+		mat.ao_texture = ao_tex
+		mat.ao_light_affect = 0.5
 	
 	mat.roughness = 0.75
 	mat.metallic = 0.0
 	
-	# UV scaling - planks run along ship length
-	mat.uv1_scale = Vector3(2.0, 4.0, 1.0)  # Repeat along length
+	# UV scaling: u = station index, v = level index in hull mesh -> one repeat per spant-length, one per strake height
+	mat.uv1_scale = Vector3(1.0, 1.0, 1.0)
 	
 	# Double-sided for visible from inside
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	
+	return mat
+
+
+## Hull planking with a specific wood texture from a folder (e.g. YogeTexturesVol187Wood/Wood12Textures).
+## wood_id: 1-15 for Wood1..Wood15; base_folder e.g. "YogeTexturesVol187Wood" under res://assets/textures/
+static func hull_planks_variant(wood_id: int, base_folder: String = "YogeTexturesVol187Wood") -> StandardMaterial3D:
+	var wood_name = "Wood" + str(wood_id)
+	var base_path = "res://assets/textures/%s/%sTextures/" % [base_folder, wood_name]
+	var prefix = "T_" + wood_name + "_"
+	var mat = StandardMaterial3D.new()
+	
+	var color_tex = load(base_path + prefix + "Color.png") as Texture2D
+	if color_tex:
+		mat.albedo_texture = color_tex
+		mat.albedo_color = Color(1.0, 0.95, 0.85)
+	else:
+		mat.albedo_color = Color(0.55, 0.40, 0.25)
+	
+	var normal_tex = load(base_path + prefix + "Normal.png") as Texture2D
+	if normal_tex:
+		mat.normal_enabled = true
+		mat.normal_texture = normal_tex
+		mat.normal_scale = 1.0
+	
+	var height_tex = load(base_path + prefix + "Height.png") as Texture2D
+	if height_tex:
+		mat.heightmap_enabled = true
+		mat.heightmap_texture = height_tex
+		mat.heightmap_scale = 0.02
+	
+	var ao_tex = load(base_path + prefix + "AO.png") as Texture2D
+	if ao_tex:
+		mat.ao_enabled = true
+		mat.ao_texture = ao_tex
+		mat.ao_light_affect = 0.5
+	
+	mat.roughness = 0.75
+	mat.metallic = 0.0
+	mat.uv1_scale = Vector3(1.0, 1.0, 1.0)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return mat
+
+
+## Same as hull_planks_variant but with lighter tint for deck (avoids very dark look e.g. Wood5).
+static func hull_planks_variant_deck(wood_id: int, base_folder: String = "YogeTexturesVol187Wood") -> StandardMaterial3D:
+	var mat = hull_planks_variant(wood_id, base_folder)
+	mat.albedo_color = Color(1.0, 1.0, 0.95)  # Lighter so deck is not too dark
 	return mat
 
 
@@ -114,45 +153,32 @@ static func oar_wood() -> StandardMaterial3D:
 static func keel_wood() -> StandardMaterial3D:
 	var mat = StandardMaterial3D.new()
 	
-	var base_path = "res://prototype/assets/textures/YogeTexturesVol182Wood/Wood7Textures/"
+	var base_path = "res://assets/textures/YogeTexturesVol182Wood/Wood7Textures/"
 	
-	# Try to load textures - use ResourceLoader.exists() to avoid errors
-	var color_path = base_path + "T_Wood7_Color.png"
-	if ResourceLoader.exists(color_path):
-		var color_tex = load(color_path)
-		if color_tex:
-			mat.albedo_texture = color_tex
-			mat.albedo_color = Color(0.85, 0.75, 0.65)  # Slight darkening
-	
-	if not mat.albedo_texture:
+	var color_tex = load(base_path + "T_Wood7_Color.png") as Texture2D
+	if color_tex:
+		mat.albedo_texture = color_tex
+		mat.albedo_color = Color(0.85, 0.75, 0.65)  # Slight darkening
+	else:
 		mat.albedo_color = Color(0.35, 0.25, 0.15)  # Fallback color
 	
-	# Normal map for surface detail
-	var normal_path = base_path + "T_Wood7_Normal.png"
-	if ResourceLoader.exists(normal_path):
-		var normal_tex = load(normal_path)
-		if normal_tex:
-			mat.normal_enabled = true
-			mat.normal_texture = normal_tex
-			mat.normal_scale = 1.0
+	var normal_tex = load(base_path + "T_Wood7_Normal.png") as Texture2D
+	if normal_tex:
+		mat.normal_enabled = true
+		mat.normal_texture = normal_tex
+		mat.normal_scale = 1.0
 	
-	# Height/Displacement
-	var height_path = base_path + "T_Wood7_Height.png"
-	if ResourceLoader.exists(height_path):
-		var height_tex = load(height_path)
-		if height_tex:
-			mat.heightmap_enabled = true
-			mat.heightmap_texture = height_tex
-			mat.heightmap_scale = 0.015
+	var height_tex = load(base_path + "T_Wood7_Height.png") as Texture2D
+	if height_tex:
+		mat.heightmap_enabled = true
+		mat.heightmap_texture = height_tex
+		mat.heightmap_scale = 0.015
 	
-	# Ambient Occlusion
-	var ao_path = base_path + "T_Wood7_AO.png"
-	if ResourceLoader.exists(ao_path):
-		var ao_tex = load(ao_path)
-		if ao_tex:
-			mat.ao_enabled = true
-			mat.ao_texture = ao_tex
-			mat.ao_light_affect = 0.5
+	var ao_tex = load(base_path + "T_Wood7_AO.png") as Texture2D
+	if ao_tex:
+		mat.ao_enabled = true
+		mat.ao_texture = ao_tex
+		mat.ao_light_affect = 0.5
 	
 	mat.roughness = 0.8
 	mat.metallic = 0.0
@@ -160,6 +186,39 @@ static func keel_wood() -> StandardMaterial3D:
 	# UV scaling - grain runs along keel length
 	mat.uv1_scale = Vector3(8.0, 2.0, 1.0)
 	
+	return mat
+
+
+## Keel wood with a specific wood texture (1-15, same folder as hull_planks_variant).
+static func keel_wood_variant(wood_id: int, base_folder: String = "YogeTexturesVol187Wood") -> StandardMaterial3D:
+	var wood_name = "Wood" + str(wood_id)
+	var base_path = "res://assets/textures/%s/%sTextures/" % [base_folder, wood_name]
+	var prefix = "T_" + wood_name + "_"
+	var mat = StandardMaterial3D.new()
+	var color_tex = load(base_path + prefix + "Color.png") as Texture2D
+	if color_tex:
+		mat.albedo_texture = color_tex
+		mat.albedo_color = Color(0.85, 0.75, 0.65)
+	else:
+		mat.albedo_color = Color(0.35, 0.25, 0.15)
+	var normal_tex = load(base_path + prefix + "Normal.png") as Texture2D
+	if normal_tex:
+		mat.normal_enabled = true
+		mat.normal_texture = normal_tex
+		mat.normal_scale = 1.0
+	var height_tex = load(base_path + prefix + "Height.png") as Texture2D
+	if height_tex:
+		mat.heightmap_enabled = true
+		mat.heightmap_texture = height_tex
+		mat.heightmap_scale = 0.015
+	var ao_tex = load(base_path + prefix + "AO.png") as Texture2D
+	if ao_tex:
+		mat.ao_enabled = true
+		mat.ao_texture = ao_tex
+		mat.ao_light_affect = 0.5
+	mat.roughness = 0.8
+	mat.metallic = 0.0
+	mat.uv1_scale = Vector3(8.0, 2.0, 1.0)
 	return mat
 
 

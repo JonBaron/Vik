@@ -130,7 +130,7 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	var mast_root = Node3D.new()
 	mast_root.name = "MastAndRigging"
 	
-	var mast_height = design.length * 0.4
+	var mast_height = design.length * 0.48  # 20% taller than 0.4
 	var mast_radius = 0.05 + design.rib_count * 0.002
 	
 	var keel_y = cd.keel_center.y
@@ -254,10 +254,15 @@ static func create_crew(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	
 	var stern_x = cd.stern_top.x
 	var bow_x = cd.bow_top.x
-	var styrmann_x = stern_x * 0.9
-	var jarl_x = bow_x * 0.9
-	var rower_start_x = stern_x * 0.85
-	var rower_end_x = bow_x * 0.85
+	var ship_length = bow_x - stern_x
+	# Compress crew placement 10% along X (span = 90% of previous)
+	var compress = 0.9
+	var rower_span = ship_length * 0.8 * compress  # was 0.1..0.9 in t
+	var rower_center_x = (stern_x + bow_x) * 0.5
+	var rower_start_x = rower_center_x - rower_span * 0.5
+	var rower_end_x = rower_center_x + rower_span * 0.5
+	var styrmann_x = stern_x + ship_length * 0.09   # 9% from stern (was 10%)
+	var jarl_x = bow_x - ship_length * 0.09         # 9% from bow
 	
 	# Styrmann (captain) at stern
 	var styrmann = _create_single_figure(figure_height, figure_width, head_radius)
@@ -271,9 +276,9 @@ static func create_crew(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	jarl.position = Vector3(jarl_x, deck_y, 0)
 	crew.add_child(jarl)
 	
-	# Rowers
+	# Rowers (t range compressed 10%: 0.14..0.86 so span = 72% of length)
 	for i in range(oar_pairs):
-		var t = lerp(0.1, 0.9, float(i + 0.5) / float(oar_pairs))
+		var t = lerp(0.14, 0.86, float(i + 0.5) / float(oar_pairs))
 		var spine_pt = cd.get_spine_point(t)
 		var gunwale = cd.get_gunwale_at_t(t)
 		var x = spine_pt.x
@@ -289,10 +294,10 @@ static func create_crew(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 		port_rower.position = Vector3(x, deck_y, inboard_z)
 		crew.add_child(port_rower)
 	
-	# Deck crew (center)
+	# Deck crew (center, uses compressed rower range)
 	if deck_crew > 0:
-		var crew_start_x = rower_start_x * 0.6
-		var crew_end_x = rower_end_x * 0.6
+		var crew_start_x = lerp(rower_center_x, rower_start_x, 0.6)
+		var crew_end_x = lerp(rower_center_x, rower_end_x, 0.6)
 		var rows = ceil(float(deck_crew) / 2.0)
 		var per_row = 2
 		

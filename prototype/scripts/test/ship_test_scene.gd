@@ -15,7 +15,7 @@ var camera_speed: float = 15.0
 
 # Current ship settings
 var current_rib_count: int = 10
-var show_shields: bool = true
+var show_shields: bool = false
 var show_bezier: bool = true
 var show_wireframe: bool = true
 var show_oars: bool = true
@@ -27,6 +27,13 @@ var ship_final: Node3D = null
 var ship_bezier: Node3D = null
 var ship_wireframe: Node3D = null
 var shadow_test_box: MeshInstance3D = null  # Box in front of ship to verify shadows/light
+var hull_mesh_instance: MeshInstance3D = null  # Main ship hull for texture switching
+
+# Wood texture (1-15 for Wood1..Wood15 in YogeTexturesVol187Wood)
+var current_wood_index: int = 7   # Default skrog Wood7
+var current_keel_wood_index: int = 1
+var current_deck_wood_index: int = 5   # Default dekk Wood5
+const WOOD_COUNT: int = 15
 
 # UI elements
 var ui_container: Control
@@ -38,6 +45,9 @@ var wireframe_btn: Button
 var oars_btn: Button
 var rigging_btn: Button
 var crew_btn: Button
+var wood_btn: Button
+var keel_btn: Button
+var deck_btn: Button
 
 # Ship generator - uses the new modular ship system
 const ShipGen = preload("res://scripts/ship/ship_generator.gd")
@@ -69,9 +79,10 @@ func _setup_environment() -> void:
 	sky.sky_material = sky_mat
 	env.sky = sky
 	
-	# Ambient light from sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.4
+	# Ambient: warm neutral so shadows (e.g. keel) don't get blue tint from sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.48, 0.45, 0.42)  # Warm gray, no blue
+	env.ambient_light_energy = 0.45
 	
 	# SSAO (Screen Space Ambient Occlusion)
 	env.ssao_enabled = true
@@ -218,11 +229,38 @@ func _create_ui() -> void:
 	# Shield toggle button (next to crew)
 	shield_btn = Button.new()
 	shield_btn.name = "ShieldBtn"
-	shield_btn.text = "Skjold: PÅ"
+	shield_btn.text = "Skjold: AV"
 	shield_btn.custom_minimum_size = Vector2(100, 50)
 	shield_btn.focus_mode = Control.FOCUS_NONE
 	shield_btn.pressed.connect(_on_shield_toggle)
 	top_panel.add_child(shield_btn)
+	
+	# Wood texture cycle button (Vol187 Wood1..Wood15) - skrog
+	wood_btn = Button.new()
+	wood_btn.name = "WoodBtn"
+	wood_btn.text = "Tre: Wood1"
+	wood_btn.custom_minimum_size = Vector2(110, 50)
+	wood_btn.focus_mode = Control.FOCUS_NONE
+	wood_btn.pressed.connect(_on_wood_cycle)
+	top_panel.add_child(wood_btn)
+	
+	# Kjøl texture cycle
+	keel_btn = Button.new()
+	keel_btn.name = "KeelBtn"
+	keel_btn.text = "Kjøl: Wood1"
+	keel_btn.custom_minimum_size = Vector2(110, 50)
+	keel_btn.focus_mode = Control.FOCUS_NONE
+	keel_btn.pressed.connect(_on_keel_cycle)
+	top_panel.add_child(keel_btn)
+	
+	# Dekk texture cycle
+	deck_btn = Button.new()
+	deck_btn.name = "DeckBtn"
+	deck_btn.text = "Dekk: Wood1"
+	deck_btn.custom_minimum_size = Vector2(110, 50)
+	deck_btn.focus_mode = Control.FOCUS_NONE
+	deck_btn.pressed.connect(_on_deck_cycle)
+	top_panel.add_child(deck_btn)
 	
 	# Info panel below
 	var info_panel = PanelContainer.new()
@@ -262,6 +300,33 @@ func _on_shield_toggle() -> void:
 	show_shields = not show_shields
 	shield_btn.text = "Skjold: " + ("PÅ" if show_shields else "AV")
 	_update_shield_visibility()
+
+
+func _apply_hull_wood_materials() -> void:
+	if not hull_mesh_instance:
+		return
+	# Surface 0 = keel, 1 = hull (skrog), 2 = deck
+	hull_mesh_instance.set_surface_override_material(0, ShipMaterials.keel_wood_variant(current_keel_wood_index))
+	hull_mesh_instance.set_surface_override_material(1, ShipMaterials.hull_planks_variant(current_wood_index))
+	hull_mesh_instance.set_surface_override_material(2, ShipMaterials.hull_planks_variant_deck(current_deck_wood_index))
+
+
+func _on_wood_cycle() -> void:
+	current_wood_index = (current_wood_index % WOOD_COUNT) + 1
+	wood_btn.text = "Tre: Wood%d" % current_wood_index
+	_apply_hull_wood_materials()
+
+
+func _on_keel_cycle() -> void:
+	current_keel_wood_index = (current_keel_wood_index % WOOD_COUNT) + 1
+	keel_btn.text = "Kjøl: Wood%d" % current_keel_wood_index
+	_apply_hull_wood_materials()
+
+
+func _on_deck_cycle() -> void:
+	current_deck_wood_index = (current_deck_wood_index % WOOD_COUNT) + 1
+	deck_btn.text = "Dekk: Wood%d" % current_deck_wood_index
+	_apply_hull_wood_materials()
 
 
 func _on_bezier_toggle() -> void:
@@ -353,13 +418,25 @@ func _create_ships() -> void:
 	# Determine ship type name
 	var ship_name = _get_ship_type_name(current_rib_count, length)
 	
+	# Mast only on larger ships (same logic as ship_generator)
+	var has_mast = current_rib_count >= 6
+	var mast_height_m = length * 0.48 if has_mast else 0.0  # 20% taller
+	
 	# Update UI
 	rib_label.text = str(current_rib_count) + " spant"
 	info_label.text = """Skipstype: %s
 Lengde: %.1f m
 Bredde: %.1f m
 Årepar: %d
-Mannskap: %d""" % [ship_name, length, beam, oar_pairs, total_crew]
+Mannskap: %d
+Mast: %s""" % [
+		ship_name,
+		length,
+		beam,
+		oar_pairs,
+		total_crew,
+		"%.1f m" % mast_height_m if has_mast else "—"
+	]
 	
 	var spacing_z = length * 0.8  # Space between views
 	
@@ -368,6 +445,16 @@ Mannskap: %d""" % [ship_name, length, beam, oar_pairs, total_crew]
 	ship_final.name = ship_name + "_Final"
 	ship_final.position = Vector3(0, 0, 0)
 	ships_container.add_child(ship_final)
+	
+	var hull = ship_final.get_node_or_null("Hull/UnifiedHull") as MeshInstance3D
+	if hull:
+		hull_mesh_instance = hull
+		_apply_hull_wood_materials()
+	else:
+		hull_mesh_instance = null
+	wood_btn.text = "Tre: Wood%d" % current_wood_index
+	keel_btn.text = "Kjøl: Wood%d" % current_keel_wood_index
+	deck_btn.text = "Dekk: Wood%d" % current_deck_wood_index
 	
 	# Add terminology labels to the final ship
 	_add_ship_labels(ship_final, dims)
@@ -411,8 +498,9 @@ Mannskap: %d""" % [ship_name, length, beam, oar_pairs, total_crew]
 	# Update camera target to center ship
 	camera_target = Vector3(0, dims.beam * 0.5, 0)
 	
-	print("Created: %s (%d spant, %.1fm x %.1fm, %d årepar, %d mann)" % [
-		ship_name, current_rib_count, length, beam, oar_pairs, total_crew
+	var mast_str = "mast %.1f m" % mast_height_m if has_mast else "uten mast"
+	print("Created: %s | Skipstype: %s | %d spant | %.1f m x %.1f m | %d årepar | %d mann | %s" % [
+		ship_final.name, ship_name, current_rib_count, length, beam, oar_pairs, total_crew, mast_str
 	])
 
 
@@ -481,7 +569,7 @@ func _add_ship_labels(ship: Node3D, dims: Dictionary) -> void:
 	ship.add_child(port_label)
 	
 	# Mast label
-	var mast_height = dims.length * 0.4
+	var mast_height = dims.length * 0.48  # 20% taller
 	var deck_y = cd.keel_center.y + (cd.gunwale_y_center - cd.keel_center.y) * 0.6
 	var mast_label = _create_3d_label("MAST", label_scale * 0.8)
 	mast_label.position = Vector3(1.0, deck_y + mast_height * 0.5, 0)

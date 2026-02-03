@@ -499,11 +499,16 @@ func _spawn_all_ships_for_testing() -> void:
 	# Generate ships from 2 to 30 spant (ribs) - one per tile
 	# Uses historically accurate dimensions based on Oseberg and Gokstad
 	var ship_count = 0
-	for rib_count in range(2, 31):
+	for rib_count in range(5, 25):
 		# Calculate historically accurate dimensions
 		var dims = ShipGenerator.get_ship_dimensions(rib_count)
 		var length = dims.length
 		var beam = dims.beam
+		var oar_pairs = dims.get("oar_pairs", 0)
+		var rowers = dims.get("rowers", 0)
+		var deck_crew = dims.get("deck_crew", 0)
+		var total_crew = dims.get("total_crew", 0)
+		var strake_count = ShipDesignParams.calculate_strake_count(rib_count)
 		
 		# One ship per tile - tile X = ship_count, centered in tile
 		var x_tile = ship_count
@@ -530,8 +535,11 @@ func _spawn_all_ships_for_testing() -> void:
 		
 		ship_count += 1
 		
-		var has_mast = " [mast]" if rib_count >= 5 else ""
-		print("  %s: %d spant, %.1fm x %.1fm at tile (%d, %d)%s" % [ship_name, rib_count, length, beam, x_tile, y_tile, has_mast])
+		var mast_height_m = length * 0.48 if rib_count >= 5 else 0.0  # 20% taller
+		var mast_str = "mast %.1fm" % mast_height_m if rib_count >= 5 else "—"
+		print("  %s: %d spant, %d bordganger | %.1fm x %.1fm | %d årepar (%d roere, %d dekksmann, %d mann totalt) | %s | tile (%d, %d)" % [
+			ship_name, rib_count, strake_count, length, beam, oar_pairs, rowers, deck_crew, total_crew, mast_str, x_tile, y_tile
+		])
 	
 	print("Main: Spawned %d test ships (2-30 ribs)" % ship_count)
 

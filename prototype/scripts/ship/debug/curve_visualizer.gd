@@ -89,6 +89,9 @@ static func create_design_curves(design: ShipDesignParams, cd: ShipCurveData) ->
 	# === XYZ AXIS ===
 	_add_axis_indicator(curves, design.beam, cd.keel_center.y)
 	
+	# === DIMENSION ANNOTATIONS (byggetegning) ===
+	_add_dimension_annotations(curves, design, cd)
+	
 	return curves
 
 
@@ -212,6 +215,88 @@ static func _add_axis_indicator(curves: Node3D, beam: float, keel_y: float) -> v
 	curves.add_child(_draw_curve(axis_origin, axis_origin + Vector3(0, 0, axis_length * 0.33),
 		axis_origin + Vector3(0, 0, axis_length * 0.66), axis_origin + Vector3(0, 0, axis_length), Color.BLUE, 0.02))
 	curves.add_child(_create_labeled_point(axis_origin + Vector3(0, 0, axis_length), "Z", Color.BLUE, 0.04))
+
+
+## Dimension annotations like on a technical drawing (byggetegning)
+static func _add_dimension_annotations(curves: Node3D, design: ShipDesignParams, cd: ShipCurveData) -> void:
+	var dim_color = Color(0.85, 0.85, 0.9)
+	var offset_y = cd.keel_center.y - design.beam * 0.5  # Below keel
+	var half_beam = cd.half_beam_max
+	
+	# --- LENGDE (Length) ---
+	# Line from stern to bow below the ship, with end ticks
+	var stern_x = cd.stern_top.x
+	var bow_x = cd.bow_top.x
+	var len_mid_x = (stern_x + bow_x) * 0.5
+	
+	curves.add_child(_draw_dimension_line(
+		Vector3(stern_x, offset_y, 0), Vector3(bow_x, offset_y, 0), 0.02, dim_color))
+	curves.add_child(_draw_dimension_tick(Vector3(stern_x, offset_y, 0), Vector3(0, 1, 0), 0.15, dim_color))
+	curves.add_child(_draw_dimension_tick(Vector3(bow_x, offset_y, 0), Vector3(0, 1, 0), 0.15, dim_color))
+	curves.add_child(_create_dimension_label(
+		Vector3(len_mid_x, offset_y - 0.25, 0), "L = %s m" % _fmt(design.length), dim_color))
+	
+	# --- BREDDE (Beam) ---
+	# Line at midship (X=0) from port to starboard
+	var beam_y = cd.keel_center.y - design.beam * 0.35  # Slightly below keel
+	var port_z = half_beam
+	var starboard_z = -half_beam
+	
+	curves.add_child(_draw_dimension_line(
+		Vector3(0, beam_y, starboard_z), Vector3(0, beam_y, port_z), 0.02, dim_color))
+	curves.add_child(_draw_dimension_tick(Vector3(0, beam_y, starboard_z), Vector3(0, 0, 1), 0.15, dim_color))
+	curves.add_child(_draw_dimension_tick(Vector3(0, beam_y, port_z), Vector3(0, 0, -1), 0.15, dim_color))
+	curves.add_child(_create_dimension_label(
+		Vector3(0.4, beam_y, 0), "B = %s m" % _fmt(design.beam), dim_color))
+	
+	# --- HØYDE (Height: keel to gunwale at center) ---
+	# Vertical line at stern or bow side
+	var height_bottom = cd.keel_center.y
+	var height_top = cd.gunwale_center.y
+	var height_m = height_top - height_bottom
+	var h_x = stern_x + design.length * 0.12  # Slightly inboard from stern
+	var h_z = half_beam + 0.4  # Outside hull
+	
+	curves.add_child(_draw_dimension_line(
+		Vector3(h_x, height_bottom, h_z), Vector3(h_x, height_top, h_z), 0.02, dim_color))
+	curves.add_child(_draw_dimension_tick(Vector3(h_x, height_bottom, h_z), Vector3(0, 0, 1), 0.12, dim_color))
+	curves.add_child(_draw_dimension_tick(Vector3(h_x, height_top, h_z), Vector3(0, 0, 1), 0.12, dim_color))
+	curves.add_child(_create_dimension_label(
+		Vector3(h_x + 0.35, (height_bottom + height_top) * 0.5, h_z), "H = %s m" % _fmt(height_m), dim_color))
+
+
+static func _fmt(v: float) -> String:
+	if v >= 10.0:
+		return "%.1f" % v
+	elif v >= 1.0:
+		return "%.2f" % v
+	else:
+		return "%.2f" % v
+
+
+static func _draw_dimension_line(from_pos: Vector3, to_pos: Vector3, thickness: float, color: Color) -> MeshInstance3D:
+	var mid1 = from_pos.lerp(to_pos, 0.33)
+	var mid2 = from_pos.lerp(to_pos, 0.66)
+	return _draw_curve(from_pos, mid1, mid2, to_pos, color, thickness)
+
+
+static func _draw_dimension_tick(pos: Vector3, perpendicular: Vector3, length: float, color: Color) -> MeshInstance3D:
+	var end = pos + perpendicular * length
+	return _draw_curve(pos, pos.lerp(end, 0.5), end.lerp(pos, 0.5), end, color, 0.025)
+
+
+static func _create_dimension_label(pos: Vector3, text: String, color: Color) -> Node3D:
+	var root = Node3D.new()
+	root.position = pos
+	var label3d = Label3D.new()
+	label3d.text = text
+	label3d.font_size = 40
+	label3d.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label3d.modulate = color
+	label3d.outline_size = 8
+	label3d.outline_modulate = Color(0.1, 0.1, 0.15)
+	root.add_child(label3d)
+	return root
 
 
 static func _draw_curve(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, color: Color, thickness: float) -> MeshInstance3D:

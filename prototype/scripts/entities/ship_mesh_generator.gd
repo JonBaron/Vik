@@ -778,7 +778,7 @@ static func _create_mast(length: float, beam: float, rib_count: int) -> Node3D:
 	var half_l = length * 0.5
 	
 	# Mast height scales with ship size
-	var mast_height = length * 0.4 + rib_count * 0.1
+	var mast_height = length * 0.48 + rib_count * 0.1  # 20% taller base
 	var mast_radius = 0.03 + rib_count * 0.003
 	
 	# Position: center of ship (x = 0)
