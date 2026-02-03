@@ -226,11 +226,12 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 	
 	# ============================================
 	# PART 3: BORDGANGER (STRAKES) - planking using rib points
+	# Strakes extend from stern stem to bow stem
 	# ============================================
 	
 	var strake_count: int = max(2, int(rib_count / 3.0))
 	_add_strake_mesh_from_ribs(vertices, normals, uvs, indices, 
-		rib_points_starboard, rib_points_port, strake_count, rib_segments, beam)
+		rib_points_starboard, rib_points_port, strake_count, rib_segments, beam, cd)
 	
 	# ============================================
 	# CREATE MESH
@@ -252,7 +253,7 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 
 
 ## Add strake (bordgang) mesh - planking using rib outer points
-## Double-sided and placed exactly at rib surface
+## Double-sided and extends to stems at both ends
 static func _add_strake_mesh_from_ribs(
 	vertices: PackedVector3Array,
 	normals: PackedVector3Array,
@@ -262,7 +263,8 @@ static func _add_strake_mesh_from_ribs(
 	rib_points_port: Array,
 	strake_count: int,
 	rib_segments: int,
-	beam: float
+	beam: float,
+	cd: ShipCurveData
 ) -> void:
 	var plank_thickness = beam * 0.015  # Thin planks
 	var plank_offset = beam * 0.01      # Small offset outward from rib surface
@@ -283,14 +285,33 @@ static func _add_strake_mesh_from_ribs(
 		if seg_top >= seg_bottom:
 			continue
 		
+		# Height ratio for this strake (0=top/ripe, 1=bottom/keel)
+		var strake_height_t = float(strake_i + 0.5) / float(strake_count)
+		
 		# For each side
 		for side_idx in range(2):  # 0 = starboard, 1 = port
 			var rib_points = rib_points_starboard if side_idx == 0 else rib_points_port
 			var side_sign = -1.0 if side_idx == 0 else 1.0
 			
 			var start_idx = vertices.size()
+			var vertex_count = 0
 			
-			# Generate vertices: for each rib, sample the top and bottom of this strake
+			# === STERN STEM POINT ===
+			# Strakes should end at the stern stem
+			var stern_spine = cd.get_spine_point(0.0)  # t=0 is stern
+			var stern_gunwale = cd.get_gunwale_point(0.0)
+			var stern_top_y = lerp(stern_gunwale.y, stern_spine.y, strake_height_t)
+			var stern_bottom_y = lerp(stern_gunwale.y, stern_spine.y, strake_height_t + 1.0/float(strake_count))
+			var stern_pt_top = Vector3(stern_spine.x, stern_top_y, 0)
+			var stern_pt_bottom = Vector3(stern_spine.x, stern_bottom_y, 0)
+			
+			# Stern normal points backward
+			var stern_normal = Vector3(-1, 0, side_sign * 0.3).normalized()
+			_add_strake_vertex(vertices, normals, uvs, stern_pt_top, stern_pt_bottom, stern_normal,
+				plank_offset, plank_thickness, 0.0, strake_i, strake_count)
+			vertex_count += 1
+			
+			# === RIB POINTS ===
 			for rib_i in range(rib_count):
 				var rib_segs = rib_points[rib_i] as Array
 				if rib_segs.size() <= seg_bottom:
@@ -299,14 +320,8 @@ static func _add_strake_mesh_from_ribs(
 				var pt_top = rib_segs[seg_top] as Vector3
 				var pt_bottom = rib_segs[seg_bottom] as Vector3
 				
-				# Calculate outward normal from rib surface
-				# Normal points away from center (Z=0)
-				var normal = Vector3(0, 0, side_sign).normalized()
-				
-				# Better normal: perpendicular to hull surface
-				# Use points above/below to get tangent along rib
+				# Calculate outward normal
 				var tangent_rib = (pt_top - pt_bottom).normalized()
-				# Use neighboring ribs to get tangent along length
 				var tangent_length = Vector3(1, 0, 0)
 				if rib_i > 0 and rib_i < rib_count - 1:
 					var prev_rib = rib_points[rib_i - 1] as Array
@@ -314,40 +329,34 @@ static func _add_strake_mesh_from_ribs(
 					if prev_rib.size() > seg_top and next_rib.size() > seg_top:
 						tangent_length = ((next_rib[seg_top] as Vector3) - (prev_rib[seg_top] as Vector3)).normalized()
 				
-				# Normal = cross product of tangents
-				normal = tangent_rib.cross(tangent_length).normalized()
+				var normal = tangent_rib.cross(tangent_length).normalized()
 				if normal.z * side_sign < 0:
-					normal = -normal  # Ensure normal points outward
+					normal = -normal
 				
-				# Offset outward
-				var top_outer = pt_top + normal * (plank_offset + plank_thickness * 0.5)
-				var bottom_outer = pt_bottom + normal * (plank_offset + plank_thickness * 0.5)
-				var top_inner = pt_top + normal * (plank_offset - plank_thickness * 0.5)
-				var bottom_inner = pt_bottom + normal * (plank_offset - plank_thickness * 0.5)
-				
-				# 4 vertices per rib position
-				vertices.append(top_outer)
-				vertices.append(bottom_outer)
-				vertices.append(top_inner)
-				vertices.append(bottom_inner)
-				
-				normals.append(normal)
-				normals.append(normal)
-				normals.append(-normal)
-				normals.append(-normal)
-				
-				var u = float(rib_i) / float(rib_count - 1)
-				var v_top = float(strake_i) / float(strake_count)
-				var v_bottom = float(strake_i + 1) / float(strake_count)
-				uvs.append(Vector2(u, v_top))
-				uvs.append(Vector2(u, v_bottom))
-				uvs.append(Vector2(u, v_top))
-				uvs.append(Vector2(u, v_bottom))
+				var u = 0.1 + 0.8 * float(rib_i) / float(rib_count - 1)  # 0.1 to 0.9 for ribs
+				_add_strake_vertex(vertices, normals, uvs, pt_top, pt_bottom, normal,
+					plank_offset, plank_thickness, u, strake_i, strake_count)
+				vertex_count += 1
 			
-			# Create triangles connecting ribs
-			for rib_i in range(rib_count - 1):
-				var base = start_idx + rib_i * 4
-				var next_base = start_idx + (rib_i + 1) * 4
+			# === BOW STEM POINT ===
+			# Strakes should end at the bow stem
+			var bow_spine = cd.get_spine_point(1.0)  # t=1 is bow
+			var bow_gunwale = cd.get_gunwale_point(1.0)
+			var bow_top_y = lerp(bow_gunwale.y, bow_spine.y, strake_height_t)
+			var bow_bottom_y = lerp(bow_gunwale.y, bow_spine.y, strake_height_t + 1.0/float(strake_count))
+			var bow_pt_top = Vector3(bow_spine.x, bow_top_y, 0)
+			var bow_pt_bottom = Vector3(bow_spine.x, bow_bottom_y, 0)
+			
+			# Bow normal points forward
+			var bow_normal = Vector3(1, 0, side_sign * 0.3).normalized()
+			_add_strake_vertex(vertices, normals, uvs, bow_pt_top, bow_pt_bottom, bow_normal,
+				plank_offset, plank_thickness, 1.0, strake_i, strake_count)
+			vertex_count += 1
+			
+			# Create triangles connecting all points (stern + ribs + bow)
+			for i in range(vertex_count - 1):
+				var base = start_idx + i * 4
+				var next_base = start_idx + (i + 1) * 4
 				
 				# OUTER FACE
 				if side_idx == 0:  # Starboard
@@ -380,3 +389,40 @@ static func _add_strake_mesh_from_ribs(
 					indices.append(base + 2)
 					indices.append(next_base + 3)
 					indices.append(next_base + 2)
+
+
+## Helper to add 4 vertices for a strake point
+static func _add_strake_vertex(
+	vertices: PackedVector3Array,
+	normals: PackedVector3Array,
+	uvs: PackedVector2Array,
+	pt_top: Vector3,
+	pt_bottom: Vector3,
+	normal: Vector3,
+	plank_offset: float,
+	plank_thickness: float,
+	u: float,
+	strake_i: int,
+	strake_count: int
+) -> void:
+	var top_outer = pt_top + normal * (plank_offset + plank_thickness * 0.5)
+	var bottom_outer = pt_bottom + normal * (plank_offset + plank_thickness * 0.5)
+	var top_inner = pt_top + normal * (plank_offset - plank_thickness * 0.5)
+	var bottom_inner = pt_bottom + normal * (plank_offset - plank_thickness * 0.5)
+	
+	vertices.append(top_outer)
+	vertices.append(bottom_outer)
+	vertices.append(top_inner)
+	vertices.append(bottom_inner)
+	
+	normals.append(normal)
+	normals.append(normal)
+	normals.append(-normal)
+	normals.append(-normal)
+	
+	var v_top = float(strake_i) / float(strake_count)
+	var v_bottom = float(strake_i + 1) / float(strake_count)
+	uvs.append(Vector2(u, v_top))
+	uvs.append(Vector2(u, v_bottom))
+	uvs.append(Vector2(u, v_top))
+	uvs.append(Vector2(u, v_bottom))

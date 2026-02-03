@@ -53,8 +53,10 @@ var stem_height_bow: float
 var flat_keel_ratio: float  # How much of the keel is flat (0.0-1.0)
 
 # === RIB DISTRIBUTION ===
-var rib_start_t: float = 0.05
-var rib_end_t: float = 0.95
+# Ribs should be more evenly spaced, not too close to stems
+# t=0.0 is stern, t=1.0 is bow
+var rib_start_t: float = 0.12  # Start further from stern (was 0.05)
+var rib_end_t: float = 0.88    # End further from bow (was 0.95)
 
 
 ## Calculate all curve data from design parameters
