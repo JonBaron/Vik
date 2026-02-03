@@ -44,11 +44,8 @@ func _load_all_data() -> void:
 			for resource in resources_data.get(category, []):
 				resources[resource.id] = resource
 	
-	# Load ships.json
-	var ships_data = _load_json("ships.json")
-	if ships_data:
-		for ship in ships_data.get("ships", []):
-			ships[ship.id] = ship
+	# Ships are now generated procedurally by ShipDesignParams
+	# No ships.json needed - calibrated to Osebergskipet
 
 
 func _load_json(filename: String) -> Variant:

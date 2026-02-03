@@ -2,15 +2,20 @@ class_name ShipDesignParams
 extends RefCounted
 ## Ship design parameters - adjustable values for ship generation
 ##
-## Historical reference data:
-## - Oseberg (karv): 21.5m x 5.0m, bredde/lengde = 0.233
-## - Gokstad (karv): 23.8m x 5.2m, bredde/lengde = 0.218
-## - Skuldelev 2 (langskip): 29.4m x 3.8m, bredde/lengde = 0.129
+## CALIBRATION REFERENCE: Osebergskipet (ca. 820 e.Kr.)
+## - Lengde: 21.5m
+## - Bredde: 5.0m (ratio: 23.3%)
+## - 15 årepar
+## - Fullt utviklet seilføring
+## - Type: Karv
 ##
-## Generator target: Gjennomsnittlig vikingskip
-## - Karver er brede (~22%), langskip er smale (~13%)
-## - Gjennomsnitt: ~18% bredde/lengde ratio
-## - Spant (ribs) ≠ årepar (oar pairs)
+## Other historical references:
+## - Gokstad (karv): 23.8m x 5.2m, 16 årepar, ratio 21.8%
+## - Skuldelev 2 (langskip): 29.4m x 3.8m, 30 årepar, ratio 12.9%
+##
+## Generator calibration:
+## - Karver (allsidige skip): ~23% bredde/lengde ratio
+## - Spant (ribs) ≠ årepar (oar pairs) - ca 1 årepar per 1.4m lengde
 
 # Base dimensions
 var length: float = 10.0
@@ -52,79 +57,63 @@ func _init(params: Dictionary = {}):
 
 
 ## Calculate historically accurate length and beam from rib count (spant)
-## Based on average of Oseberg, Gokstad, and Skuldelev 2
-## Note: spant (ribs) ≠ årepar (oar pairs) - a ship has more ribs than oar positions
+## CALIBRATED TO OSEBERGSKIPET: 13 spant → 21.5m x 5.0m, 15 årepar
+## Note: spant (ribs) ≠ årepar (oar pairs)
 static func calculate_dimensions(p_rib_count: int) -> Dictionary:
-	# Historical data points:
-	# Oseberg (karv): 21.5m x 5.0m, 15 årepar (1.43m/årepar)
-	# Gokstad (karv): 23.8m x 5.2m, 16 årepar (1.49m/årepar)
-	# Skuldelev 2 (langskip): 29.4m x 3.8m, 30 årepar (0.98m/årepar)
-	# Roskilde 6 (skeide): 36m x 3.5m, 39 årepar (0.92m/årepar)
-	#
-	# Generator target: Average Viking ship
-	# - Small boats: wider ratio (~25%) for stability
-	# - Medium/large ships: ~18% (between karv and langskip)
-	
+	# ============================================
+	# LENGTH CALCULATION
+	# Calibration: Oseberg had ~13 visible ribs, 21.5m length
+	# Formula: length = 3.0 + rib_count * 1.42
+	# Check: 3.0 + 13 * 1.42 = 21.46m ≈ 21.5m ✓
+	# ============================================
 	var ship_length: float
 	var ship_beam: float
 	
-	if p_rib_count <= 5:
-		# Småbåter (færing, pram)
-		# 2 spant: ~4m, 5 spant: ~8m
-		# +10% length adjustment
-		ship_length = (2.5 + p_rib_count * 1.1) * 1.1
-		# Wider ratio for small boats (stability)
-		ship_beam = ship_length * 0.25
+	if p_rib_count <= 4:
+		# Småbåter (færing, pram): 3-7m
+		ship_length = 2.0 + p_rib_count * 1.25
+		# Wider ratio for small boats (stability): 25-28%
+		ship_beam = ship_length * 0.27
 	else:
-		# Medium to large ships
-		# Linear scaling: roughly 1.4m per spant
-		# 6 spant: ~10m, 15 spant: ~23m, 30 spant: ~44m
-		# +10% length adjustment
-		ship_length = (2.0 + p_rib_count * 1.4) * 1.1
-		# Average beam ratio ~18% (between karv 22% and langskip 13%)
-		ship_beam = ship_length * 0.18
+		# Medium to large ships (karv-type)
+		# Calibrated to Oseberg: 13 ribs = 21.5m
+		ship_length = 3.0 + p_rib_count * 1.42
+		# Karv ratio: 23.3% (Oseberg: 5.0/21.5 = 0.233)
+		ship_beam = ship_length * 0.233
 	
-	# Clamp to reasonable values
-	ship_length = clamp(ship_length, 3.0, 50.0)
+	# Clamp to reasonable historical values
+	ship_length = clamp(ship_length, 3.0, 40.0)
 	ship_beam = clamp(ship_beam, 1.0, 5.5)  # Max ~5.5m (Gokstad was 5.2m)
 	
 	# ============================================
-	# OAR PAIRS - calculated from ship length
-	# Historical: Oseberg 21.5m/15åp=1.43, Gokstad 23.8m/16åp=1.49
-	# Using ~1.5m per oar pair for karv-type ships
+	# OAR PAIRS - calibrated to Oseberg
+	# Oseberg: 21.5m / 15 årepar = 1.43m per årepar
+	# Formula: oar_pairs = length / 1.43
+	# Check: 21.5 / 1.43 = 15.0 ✓
 	# ============================================
 	var oar_pairs: int
-	if ship_length < 10:
-		# Small boats: 2-4 oar pairs, ~2.5m spacing
-		oar_pairs = max(2, int(ship_length / 2.5))
-	elif ship_length < 25:
-		# Medium ships (karv-type): ~1.5m per oar pair (matches Oseberg/Gokstad)
-		oar_pairs = int(ship_length / 1.5)
+	if ship_length < 8:
+		# Small boats: fewer oars, wider spacing
+		oar_pairs = max(2, int(ship_length / 2.0))
 	else:
-		# Large ships (langskip/skeide): ~1.2m per oar pair
-		oar_pairs = int(ship_length / 1.2)
+		# Medium/large ships: ~1.43m per oar pair (Oseberg calibration)
+		oar_pairs = int(ship_length / 1.43)
 	
 	oar_pairs = clamp(oar_pairs, 2, 40)
 	
 	# ============================================
-	# CREW - Linear scaling from smallest to largest
-	# 2 spant = 2 crew (minimum: 1 årepar, styrmann+jarl stand together)
-	# 30 spant = 100 crew
-	# Linear interpolation between these points
-	# ============================================
-	# Total crew = 2 + (p_rib_count - 2) * (100 - 2) / (30 - 2)
-	#            = 2 + (p_rib_count - 2) * 3.5
-	var total_crew: int = int(2 + (p_rib_count - 2) * 3.5)
-	total_crew = clamp(total_crew, 2, 150)
-	
+	# CREW - based on oar pairs + deck crew
+	# Rowers: 2 per oar pair (one per side)
 	# Officers: Styrmann + Jarl (always 2)
-	var officers = 2
-	
-	# Rowers: 1 per oar (2 sides = oar_pairs * 2)
+	# Deck crew: scales with ship size
+	# Oseberg estimate: 30-35 crew with 15 oar pairs
+	# ============================================
 	var rowers = oar_pairs * 2
-	
-	# Deck crew: remaining crew after rowers and officers
-	var deck_crew = max(0, total_crew - rowers - officers)
+	var officers = 2
+	# Deck crew: roughly 1 per 3 oar pairs for larger ships
+	var deck_crew = max(0, int(oar_pairs / 3.0))
+	var total_crew = rowers + officers + deck_crew
+	total_crew = clamp(total_crew, 2, 150)
 	
 	return {
 		"length": ship_length,

@@ -1,479 +1,102 @@
 {
   "$schema": "./schemas/ship_builder.schema.json",
-  "description": "Prosedural skipsbygger - dynamisk skipsgenerering basert på antall spant",
+  "description": "Prosedural skipsbygger - dynamisk skipsgenerering basert på antall spant. Kalibrert til Osebergskipet (820 e.Kr.)",
 
-  "ship_parameters": {
-    "min_ribs": 2,
-    "max_ribs": 30,
-    "description": "Spant (ribs) er den primære parameteren. Alt annet beregnes fra dette.",
-
-    "scaling": {
-      "length_base_meters": 2.0,
-      "length_per_rib_meters": 1.2,
-      "beam_base_meters": 0.8,
-      "beam_per_rib_meters": 0.15,
-      "beam_max_meters": 5.5,
-      "depth_base_meters": 0.3,
-      "depth_per_rib_meters": 0.08,
-      "depth_max_meters": 2.0,
-      "freeboard_ratio": 0.4,
-      "notes": "Lengde = base + (ribs * per_rib). Bredde og dybde har maks-verdier."
-    },
-
-    "crew_capacity": {
-      "per_rib": 2,
-      "with_sail_multiplier": 0.7,
-      "notes": "Enkel formel: 1 spant = 2 mannskap. 2 spant = 4 mann (pram), 30 spant = 60 krigere (langskip). Med seil trengs færre roere."
-    },
-
-    "cargo_capacity": {
-      "base_kg": 50,
-      "per_rib_kg": 80,
-      "notes": "Lastekapasitet i kg. Viktig for handel."
-    }
+  "calibration_reference": {
+    "ship": "Osebergskipet",
+    "year": "ca. 820 e.Kr.",
+    "length_m": 21.5,
+    "beam_m": 5.0,
+    "beam_length_ratio": 0.233,
+    "oar_pairs": 15,
+    "rib_count": 13,
+    "notes": "Elegant karv med fullt utviklet seilføring. Referanseskip for kalibrering."
   },
 
   "ship_categories": {
-    "description": "Historisk korrekte skipstyper fra folkevandringstid til høymiddelalder (400-1100 e.Kr)",
+    "description": "Historisk korrekte skipstyper fra vikingtiden (800-1100 e.Kr)",
     "categories": [
-      {
-        "id": "stokkebat",
-        "name": "Stokkebåt",
-        "name_en": "Logboat",
-        "name_norse": "Eikja",
-        "rib_range": [2, 2],
-        "crew_range": [4, 4],
-        "era": "400-1100",
-        "description": "Uthult trestokk. Den enkleste båten. For stille vann og korte avstander.",
-        "typical_use": ["fishing_lake", "river_crossing"],
-        "seaworthiness": 1,
-        "prestige": 0
-      },
       {
         "id": "pram",
         "name": "Pram",
-        "name_en": "Punt",
         "name_norse": "Prámr",
-        "rib_range": [3, 4],
-        "crew_range": [6, 8],
-        "era": "400-1100",
-        "description": "Flatbunnet robåt. For fiske i fjord og innsjø. Lite sjødyktig.",
-        "typical_use": ["fishing", "transport_local"],
+        "rib_range": [2, 4],
+        "description": "Flatbunnet robåt for fiske i fjord og innsjø.",
         "seaworthiness": 2,
         "prestige": 1
       },
       {
         "id": "faering",
         "name": "Færing",
-        "name_en": "Four-oared boat",
         "name_norse": "Ferja",
         "rib_range": [5, 6],
-        "crew_range": [10, 12],
-        "era": "400-1100",
         "description": "Fire årer. Smidig og kjapp. Budbringerbåt.",
-        "typical_use": ["fishing", "messenger", "coastal_short"],
         "seaworthiness": 3,
         "prestige": 2
       },
       {
         "id": "sexaering",
         "name": "Seksæring",
-        "name_en": "Six-oared boat",
         "name_norse": "Sexæringr",
         "rib_range": [7, 8],
-        "crew_range": [14, 16],
-        "era": "600-1100",
-        "description": "Seks årer. Kan ha lite seil. Kystfiske og korte handelsreiser.",
-        "typical_use": ["fishing_deep", "trade_coastal"],
+        "description": "Seks årer. Kan ha lite seil. Kystfiske.",
         "seaworthiness": 4,
         "prestige": 3
       },
       {
-        "id": "attring",
-        "name": "Åttring",
-        "name_en": "Eight-oared boat",
-        "name_norse": "Áttæringr",
-        "rib_range": [9, 10],
-        "crew_range": [18, 20],
-        "era": "600-1100",
-        "description": "Åtte årer. Større fiskebåt. Kan krysse åpent hav i godt vær.",
-        "typical_use": ["fishing_offshore", "trade_coastal", "exploration_short"],
-        "seaworthiness": 5,
-        "prestige": 4
-      },
-      {
-        "id": "tiaering",
-        "name": "Tiæring",
-        "name_en": "Ten-oared boat",
-        "name_norse": "Tíræringr",
-        "rib_range": [11, 12],
-        "crew_range": [22, 24],
-        "era": "700-1100",
-        "description": "Ti årer. Allsidig fartøy. Kan brukes til mindre raid.",
-        "typical_use": ["trade", "raid_small", "transport"],
-        "seaworthiness": 6,
-        "prestige": 5
-      },
-      {
         "id": "byrding",
         "name": "Byrding",
-        "name_en": "Cargo boat",
         "name_norse": "Byrðingr",
-        "rib_range": [13, 15],
-        "crew_range": [26, 30],
-        "era": "800-1100",
-        "description": "Liten fraktbåt. Bred og stabil. For lokal handel.",
-        "typical_use": ["trade_local", "transport_goods"],
+        "rib_range": [9, 11],
+        "description": "Liten fraktbåt. Bred og stabil.",
         "seaworthiness": 5,
         "prestige": 4
-      },
-      {
-        "id": "karfi",
-        "name": "Karfi",
-        "name_en": "Karfi",
-        "name_norse": "Karfi",
-        "rib_range": [14, 17],
-        "crew_range": [28, 34],
-        "era": "800-1100",
-        "description": "Lett, raskt skip. Populært for budbringere og spe­idere.",
-        "typical_use": ["messenger", "scout", "raid_quick"],
-        "seaworthiness": 7,
-        "prestige": 6
-      },
-      {
-        "id": "knarr",
-        "name": "Knarr",
-        "name_en": "Knarr",
-        "name_norse": "Knǫrr",
-        "rib_range": [16, 19],
-        "crew_range": [32, 38],
-        "era": "800-1100",
-        "description": "Det store handelsskipet. Bredt, dypt, mye last. Krysset Atlanteren.",
-        "typical_use": ["trade_long", "colonization", "transport_heavy"],
-        "seaworthiness": 9,
-        "prestige": 7,
-        "historical_note": "Skuldelev 1 var en knarr. Seilte til Island, Grønland, Vinland."
       },
       {
         "id": "karve",
         "name": "Karve",
-        "name_en": "Karve",
         "name_norse": "Karfi",
-        "rib_range": [18, 21],
-        "crew_range": [36, 42],
-        "era": "800-1100",
-        "description": "Allsidig skip. Både gods og krigere. Høvdingens skip.",
-        "typical_use": ["trade", "raid", "prestige_local"],
+        "rib_range": [12, 15],
+        "description": "Allsidig skip. Både gods og krigere. Høvdingens skip. Osebergskipet er en karve.",
         "seaworthiness": 8,
         "prestige": 8,
-        "historical_note": "Osebergskipet var trolig en karve."
+        "historical_note": "Osebergskipet (13 spant) er kalibreringsreferansen."
+      },
+      {
+        "id": "knarr",
+        "name": "Knarr",
+        "name_norse": "Knǫrr",
+        "rib_range": [14, 17],
+        "description": "Det store handelsskipet. Krysset Atlanteren.",
+        "seaworthiness": 9,
+        "prestige": 7
       },
       {
         "id": "snekkje",
         "name": "Snekkje",
-        "name_en": "Snekkja",
         "name_norse": "Snekkja",
-        "rib_range": [20, 24],
-        "crew_range": [40, 48],
-        "era": "900-1100",
-        "description": "Lett krigsskip. 20+ sesser. Rask, manøvrerbar. Standardskip i leidangen.",
-        "typical_use": ["warfare", "raid", "patrol"],
+        "rib_range": [16, 20],
+        "description": "Lett krigsskip. Standardskip i leidangen.",
         "seaworthiness": 8,
-        "prestige": 10,
-        "historical_note": "Skuldelev 5 var en snekkje med 26 årer."
+        "prestige": 10
       },
       {
         "id": "skeid",
         "name": "Skeid",
-        "name_en": "Skeid",
         "name_norse": "Skeið",
-        "rib_range": [24, 27],
-        "crew_range": [48, 54],
-        "era": "900-1100",
-        "description": "Stort krigsskip. 25+ sesser. Raskt og fryktinngytende.",
-        "typical_use": ["warfare_major", "raid_large", "prestige"],
+        "rib_range": [18, 22],
+        "description": "Stort krigsskip. Raskt og fryktinngytende.",
         "seaworthiness": 8,
-        "prestige": 12,
-        "historical_note": "Gokstadskipet (ca 890) hadde 32 årer."
+        "prestige": 12
       },
       {
         "id": "dreki",
         "name": "Dreki",
-        "name_en": "Dragon ship",
         "name_norse": "Dreki",
-        "rib_range": [27, 30],
-        "crew_range": [54, 60],
-        "era": "900-1100",
-        "description": "Dragehode-langskipet. Det største og mest prestisjefylte. Kongens skip.",
-        "typical_use": ["warfare_royal", "prestige_royal", "ceremony"],
+        "rib_range": [20, 25],
+        "description": "Dragehode-langskipet. Kongens skip.",
         "seaworthiness": 8,
-        "prestige": 15,
-        "historical_note": "Ormen Lange hadde 34 sesser (68 roere). Olav Tryggvasons flaggskip."
-      }
-    ]
-  },
-
-  "resource_requirements": {
-    "description": "Ressurskrav beregnes dynamisk per spant",
-    
-    "per_rib": {
-      "soft_wood_planks": 4,
-      "hard_wood_roots": 1,
-      "iron_nails": 25,
-      "tar": 0.5
-    },
-    
-    "fixed_base": {
-      "soft_wood_planks": 6,
-      "hard_wood_planks": 2,
-      "rope": 2,
-      "tar": 1
-    },
-
-    "optional_components": {
-      "sail": {
-        "enabled_from_ribs": 8,
-        "woven_cloth_per_m2": 1,
-        "sail_area_base_m2": 5,
-        "sail_area_per_rib_m2": 2,
-        "rope_additional": 4,
-        "description": "Seil krever spinning og veving. Gir stor mobilitet."
-      },
-      "oars": {
-        "count_formula": "ribs - 2",
-        "soft_wood_planks_per_oar": 0.5,
-        "description": "Antall årer = spant - 2"
-      },
-      "keel": {
-        "enabled_from_ribs": 10,
-        "hard_wood_planks": 4,
-        "description": "Kjøl gir bedre stabilitet og seiling."
-      },
-      "mast": {
-        "enabled_from_ribs": 8,
-        "hard_wood_log": 1,
-        "rope": 2,
-        "description": "Mast for seil. Krever sterk eik eller ask."
-      },
-      "rudder": {
-        "hard_wood_planks": 1,
-        "iron_nails": 10,
-        "description": "Styreåre. Alle skip har dette."
-      }
-    },
-
-    "wood_type_choice": {
-      "description": "Spilleren kan velge treslag for skrog",
-      "options": [
-        {
-          "id": "soft_wood",
-          "name": "Furu/Gran",
-          "durability_modifier": 0.8,
-          "cost_modifier": 1.0,
-          "build_time_modifier": 0.8,
-          "notes": "Billigere og raskere, men slites fortere."
-        },
-        {
-          "id": "hard_wood", 
-          "name": "Eik/Ask",
-          "durability_modifier": 1.5,
-          "cost_modifier": 1.8,
-          "build_time_modifier": 1.5,
-          "notes": "Dyrere og tar lengre tid, men varer mye lengre."
-        },
-        {
-          "id": "mixed",
-          "name": "Blandet",
-          "durability_modifier": 1.1,
-          "cost_modifier": 1.3,
-          "build_time_modifier": 1.2,
-          "notes": "Eik til kjøl og spant, furu til bordkledning."
-        }
-      ]
-    }
-  },
-
-  "ship_condition": {
-    "description": "Skip slites over tid og kan repareres eller brennes",
-    
-    "durability": {
-      "max_value": 100,
-      "decay_per_tick_at_sea": 0.5,
-      "decay_per_tick_in_port": 0.1,
-      "decay_per_tick_beached": 0.05,
-      "notes": "Slitasje akkumulerer over tid. Raskere til sjøs."
-    },
-
-    "condition_levels": [
-      {
-        "id": "pristine",
-        "durability_range": [90, 100],
-        "name": "Nytt",
-        "visual_effects": [],
-        "speed_modifier": 1.0,
-        "cargo_modifier": 1.0
-      },
-      {
-        "id": "good",
-        "durability_range": [70, 90],
-        "name": "God stand",
-        "visual_effects": ["minor_wear"],
-        "speed_modifier": 0.95,
-        "cargo_modifier": 1.0
-      },
-      {
-        "id": "worn",
-        "durability_range": [50, 70],
-        "name": "Slitt",
-        "visual_effects": ["faded_paint", "minor_barnacles", "worn_ropes"],
-        "speed_modifier": 0.85,
-        "cargo_modifier": 0.95
-      },
-      {
-        "id": "weathered",
-        "durability_range": [30, 50],
-        "name": "Værslitt",
-        "visual_effects": ["heavy_barnacles", "patched_sail", "cracked_planks"],
-        "speed_modifier": 0.7,
-        "cargo_modifier": 0.85
-      },
-      {
-        "id": "decrepit",
-        "durability_range": [10, 30],
-        "name": "Falleferdig",
-        "visual_effects": ["rotting_wood", "torn_sail", "missing_planks", "heavy_barnacles"],
-        "speed_modifier": 0.5,
-        "cargo_modifier": 0.6,
-        "risk_of_sinking": 0.1
-      },
-      {
-        "id": "wreck",
-        "durability_range": [0, 10],
-        "name": "Vrak",
-        "visual_effects": ["collapsed_mast", "holes_in_hull", "no_sail"],
-        "speed_modifier": 0.0,
-        "cargo_modifier": 0.0,
-        "can_sail": false,
-        "notes": "Kan ikke seile. Må repareres eller brennes."
-      }
-    ],
-
-    "repair": {
-      "description": "Reparasjon koster ressurser basert på skade",
-      "cost_per_durability_point": {
-        "soft_wood_planks": 0.1,
-        "iron_nails": 0.5,
-        "tar": 0.02,
-        "rope": 0.01
-      },
-      "time_per_durability_point_ticks": 0.1,
-      "requires_building": "shipyard"
-    }
-  },
-
-  "ship_funeral": {
-    "description": "Viking-begravelse! Brenn skipet for ære og prestisje.",
-    
-    "ship_burial": {
-      "id": "burial",
-      "name": "Skipsbegravelse",
-      "description": "Begrav skipet med en høvding. Gir varig prestisje.",
-      "prestige_base": 10,
-      "prestige_per_rib": 2,
-      "prestige_condition_modifier": {
-        "pristine": 1.5,
-        "good": 1.2,
-        "worn": 1.0,
-        "weathered": 0.8,
-        "decrepit": 0.5,
-        "wreck": 0.3
-      },
-      "additional_offerings": {
-        "weapons": { "prestige_bonus": 5 },
-        "jewelry": { "prestige_bonus": 10 },
-        "thralls": { "prestige_bonus": 15, "controversial": true },
-        "animals": { "prestige_bonus": 3 }
-      }
-    },
-
-    "ship_burning": {
-      "id": "burning",
-      "name": "Skipsbrenning",
-      "description": "Sett skipet i brann på havet. Spektakulært ritual.",
-      "prestige_base": 15,
-      "prestige_per_rib": 3,
-      "prestige_sail_bonus": 5,
-      "visual_effect": "ship_fire",
-      "duration_ticks": 3,
-      "notes": "Mer prestisje enn begravelse, men skipet er tapt for alltid."
-    },
-
-    "scuttling": {
-      "id": "scuttle",
-      "name": "Senking",
-      "description": "Senk skipet. Ingen prestisje, men rydder plass.",
-      "prestige": 0,
-      "recoverable_resources_percent": 10,
-      "notes": "For skip som ikke er verdt å reparere."
-    }
-  },
-
-  "build_time": {
-    "description": "Byggetid i game ticks",
-    "base_ticks": 10,
-    "per_rib_ticks": 5,
-    "sail_additional_ticks": 20,
-    "workers_reduce_time": true,
-    "max_workers": 8,
-    "notes": "Byggetid = (base + ribs*per_rib) / workers. Maks 8 arbeidere."
-  },
-
-  "3d_generation": {
-    "description": "Parametere for prosedural 3D-modell generering",
-    
-    "hull": {
-      "rib_spacing_meters": 0.6,
-      "plank_width_meters": 0.25,
-      "plank_overlap_meters": 0.03,
-      "stem_curve_factor": 0.8,
-      "stern_curve_factor": 0.6,
-      "notes": "Klinkbygd stil med overlappende planker."
-    },
-
-    "details": {
-      "dragon_head": {
-        "enabled_from_ribs": 20,
-        "prestige_bonus": 2
-      },
-      "shields_on_rail": {
-        "enabled_from_ribs": 15,
-        "count_formula": "ribs - 10"
-      },
-      "carved_stems": {
-        "enabled_from_ribs": 12
-      }
-    },
-
-    "lod_levels": [
-      {
-        "id": "distant",
-        "max_distance": 500,
-        "description": "Enkel silhuett for kart og distanse"
-      },
-      {
-        "id": "medium",
-        "max_distance": 100,
-        "description": "Grunnleggende form med tekstur"
-      },
-      {
-        "id": "detailed",
-        "max_distance": 30,
-        "description": "Full detalj med planker og tau"
-      },
-      {
-        "id": "inspection",
-        "max_distance": 5,
-        "description": "Nærbilde med slitasjedetaljer"
+        "prestige": 15
       }
     ]
   }
