@@ -476,7 +476,7 @@ static func _add_gunwale_mesh(
 			indices.append(b + 3)
 
 
-## Add stem posts (stavn) - vertical posts from gunwale (ripe) up, so stavnen peker over rekka.
+## Add stem posts (stavn) - from gunwale up; base = keel cross-section, tapers to tip, 30° out from center.
 static func _add_stem_posts_mesh(
 	vertices: PackedVector3Array,
 	normals: PackedVector3Array,
@@ -485,59 +485,61 @@ static func _add_stem_posts_mesh(
 	beam: float,
 	cd: ShipCurveData
 ) -> void:
-	var stem_height_above_ripe = beam * 0.45
-	var half_z = beam * 0.05
-
+	# Height 3x previous (0.09 -> 0.27), and base a bit larger
+	var stem_height_above_ripe = beam * 0.27
+	var size_scale = 1.2
+	var keel_thickness = beam * 0.04 * size_scale
+	var keel_height = beam * 0.08 * size_scale
+	var half_kt = keel_thickness * 0.5
+	var half_kh = keel_height * 0.5
+	# 30° away from center: tip offset in X = height * tan(30°)
+	var tip_offset_x = stem_height_above_ripe * tan(deg_to_rad(30.0))
+	# Small offset so stem post sits on the stem curve (not too far in or floating out)
+	var stem_place_offset = beam * 0.055
 	for end in range(2):  # 0 = stern, 1 = bow
 		var t = 0.0 if end == 0 else 1.0
 		var gp = cd.get_gunwale_point(t)
-		var x = gp.x
+		var sign_x = -1.0 if end == 0 else 1.0
+		var x = gp.x + sign_x * stem_place_offset
 		var y_bottom = gp.y
 		var y_top = y_bottom + stem_height_above_ripe
-		var sign_x = 1.0 if end == 0 else -1.0  # normal direction (stern: +X, bow: -X)
+		# x_back = base depth; back face toward center
+		var x_back = x - sign_x * keel_height
+		var x_tip = x + sign_x * tip_offset_x  # tip 30° away from center
 		var base_idx = vertices.size()
-		# 8 vertices: bottom -z, +z; top -z, +z (two layers); then same for "back" (slight X offset for thickness)
-		var thin_x = beam * 0.03
-		var x_back = x + sign_x * thin_x
-		# Bottom front (facing outward from ship center)
-		vertices.append(Vector3(x, y_bottom, -half_z))
-		vertices.append(Vector3(x, y_bottom, half_z))
-		vertices.append(Vector3(x, y_top, half_z))
-		vertices.append(Vector3(x, y_top, -half_z))
-		# Bottom back
-		vertices.append(Vector3(x_back, y_bottom, half_z))
-		vertices.append(Vector3(x_back, y_bottom, -half_z))
-		vertices.append(Vector3(x_back, y_top, -half_z))
-		vertices.append(Vector3(x_back, y_top, half_z))
-		var out_n = Vector3(-sign_x, 0, 0)
-		var in_n = Vector3(sign_x, 0, 0)
-		var n_up = Vector3(0, 1, 0)
-		var n_dn = Vector3(0, -1, 0)
-		var n_negz = Vector3(0, 0, -1)
-		var n_posz = Vector3(0, 0, 1)
-		normals.append(out_n); normals.append(out_n); normals.append(out_n); normals.append(out_n)
-		normals.append(in_n); normals.append(in_n); normals.append(in_n); normals.append(in_n)
-		for _i in range(8):
-			uvs.append(Vector2(0.5, 0.5))
-		# Faces: front=outward (0,1,2,3), back (4,5,6,7). CCW from outside.
-		# Front face: viewed from outside, CCW = 0,3,2,1
-		indices.append(base_idx + 0); indices.append(base_idx + 3); indices.append(base_idx + 2)
-		indices.append(base_idx + 0); indices.append(base_idx + 2); indices.append(base_idx + 1)
-		# Back face: 4,5,6,7 -> CCW from inside = 4,7,6,5
-		indices.append(base_idx + 4); indices.append(base_idx + 7); indices.append(base_idx + 6)
-		indices.append(base_idx + 4); indices.append(base_idx + 6); indices.append(base_idx + 5)
-		# Top
-		indices.append(base_idx + 3); indices.append(base_idx + 2); indices.append(base_idx + 6)
-		indices.append(base_idx + 3); indices.append(base_idx + 6); indices.append(base_idx + 7)
-		# Bottom
-		indices.append(base_idx + 0); indices.append(base_idx + 4); indices.append(base_idx + 5)
-		indices.append(base_idx + 0); indices.append(base_idx + 5); indices.append(base_idx + 1)
-		# Left (-Z)
-		indices.append(base_idx + 0); indices.append(base_idx + 3); indices.append(base_idx + 7)
-		indices.append(base_idx + 0); indices.append(base_idx + 7); indices.append(base_idx + 4)
-		# Right (+Z)
-		indices.append(base_idx + 1); indices.append(base_idx + 5); indices.append(base_idx + 6)
-		indices.append(base_idx + 1); indices.append(base_idx + 6); indices.append(base_idx + 2)
+		# 5 vertices: bottom quad (4) + tip (1). Base matches keel cross-section.
+		# 0=front -z, 1=front +z, 2=back +z, 3=back -z, 4=tip
+		vertices.append(Vector3(x, y_bottom, -half_kt))
+		vertices.append(Vector3(x, y_bottom, half_kt))
+		vertices.append(Vector3(x_back, y_bottom, half_kt))
+		vertices.append(Vector3(x_back, y_bottom, -half_kt))
+		vertices.append(Vector3(x_tip, y_top, 0.0))
+		# Normals: front -sign_x, right +Z, back +sign_x, left -Z, bottom -Y
+		var n_front = Vector3(-sign_x, 0, 0)
+		var n_back = Vector3(sign_x, 0, 0)
+		var n_right = Vector3(0, 0, 1)
+		var n_left = Vector3(0, 0, -1)
+		var n_bottom = Vector3(0, -1, 0)
+		# Per-vertex normals (smooth): 0,1 front; 2,3 back; bottom all 0,1,2,3; 4 gets average of sides
+		var n_tip = Vector3(-sign_x, 0.5, 0).normalized()
+		normals.append(n_front)
+		normals.append(n_front)
+		normals.append(n_back)
+		normals.append(n_back)
+		normals.append(n_tip)
+		uvs.append(Vector2(0, 0)); uvs.append(Vector2(1, 0)); uvs.append(Vector2(1, 1)); uvs.append(Vector2(0, 1))
+		uvs.append(Vector2(0.5, 0.5))
+		# Bottom (0,1,2,3) CCW from below
+		indices.append(base_idx + 0); indices.append(base_idx + 1); indices.append(base_idx + 2)
+		indices.append(base_idx + 0); indices.append(base_idx + 2); indices.append(base_idx + 3)
+		# Front (0,1,4) - CCW from outside
+		indices.append(base_idx + 0); indices.append(base_idx + 4); indices.append(base_idx + 1)
+		# Right (1,2,4)
+		indices.append(base_idx + 1); indices.append(base_idx + 2); indices.append(base_idx + 4)
+		# Back (2,3,4)
+		indices.append(base_idx + 2); indices.append(base_idx + 3); indices.append(base_idx + 4)
+		# Left (3,0,4)
+		indices.append(base_idx + 3); indices.append(base_idx + 0); indices.append(base_idx + 4)
 
 
 ## Add deck mesh. Flat deck at constant Y (same height as crew placement).
