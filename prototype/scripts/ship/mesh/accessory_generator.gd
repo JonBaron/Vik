@@ -8,7 +8,6 @@ static func create_oars(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	var oars = Node3D.new()
 	oars.name = "Oars"
 	
-	var half_b = cd.half_beam_max
 	var dims = ShipDesignParams.calculate_dimensions(design.rib_count)
 	var oar_pairs: int = dims["oar_pairs"]
 	

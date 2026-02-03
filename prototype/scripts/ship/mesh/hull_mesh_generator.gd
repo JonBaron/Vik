@@ -228,7 +228,7 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 	# PART 3: BORDGANGER (STRAKES) - planking using rib points
 	# ============================================
 	
-	var strake_count = max(2, rib_count / 3)
+	var strake_count: int = max(2, int(rib_count / 3.0))
 	_add_strake_mesh_from_ribs(vertices, normals, uvs, indices, 
 		rib_points_starboard, rib_points_port, strake_count, rib_segments, beam)
 	

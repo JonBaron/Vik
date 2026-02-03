@@ -83,7 +83,7 @@ static func create_design_curves(design: ShipDesignParams, cd: ShipCurveData) ->
 	_add_gunwale_curve(curves, cd, design)
 	
 	# === BORDGANGER (STRAKES) - Green curves between ripe and keel ===
-	var strake_count = max(2, rib_count / 3)  # spant/3 bordganger
+	var strake_count: int = max(2, int(rib_count / 3.0))  # spant/3 bordganger
 	_add_strake_curves(curves, cd, strake_count)
 	
 	# === XYZ AXIS ===
