@@ -65,28 +65,28 @@ static func calculate_dimensions(p_rib_count: int) -> Dictionary:
 	# - Small boats: wider ratio (~25%) for stability
 	# - Medium/large ships: ~18% (between karv and langskip)
 	
-	var length: float
-	var beam: float
+	var ship_length: float
+	var ship_beam: float
 	
 	if p_rib_count <= 5:
 		# Småbåter (færing, pram)
 		# 2 spant: ~4m, 5 spant: ~8m
 		# +10% length adjustment
-		length = (2.5 + p_rib_count * 1.1) * 1.1
+		ship_length = (2.5 + p_rib_count * 1.1) * 1.1
 		# Wider ratio for small boats (stability)
-		beam = length * 0.25
+		ship_beam = ship_length * 0.25
 	else:
 		# Medium to large ships
 		# Linear scaling: roughly 1.4m per spant
 		# 6 spant: ~10m, 15 spant: ~23m, 30 spant: ~44m
 		# +10% length adjustment
-		length = (2.0 + p_rib_count * 1.4) * 1.1
+		ship_length = (2.0 + p_rib_count * 1.4) * 1.1
 		# Average beam ratio ~18% (between karv 22% and langskip 13%)
-		beam = length * 0.18
+		ship_beam = ship_length * 0.18
 	
 	# Clamp to reasonable values
-	length = clamp(length, 3.0, 50.0)
-	beam = clamp(beam, 1.0, 5.5)  # Max ~5.5m (Gokstad was 5.2m)
+	ship_length = clamp(ship_length, 3.0, 50.0)
+	ship_beam = clamp(ship_beam, 1.0, 5.5)  # Max ~5.5m (Gokstad was 5.2m)
 	
 	# ============================================
 	# OAR PAIRS - calculated from ship length
@@ -94,15 +94,15 @@ static func calculate_dimensions(p_rib_count: int) -> Dictionary:
 	# Using ~1.5m per oar pair for karv-type ships
 	# ============================================
 	var oar_pairs: int
-	if length < 10:
+	if ship_length < 10:
 		# Small boats: 2-4 oar pairs, ~2.5m spacing
-		oar_pairs = max(2, int(length / 2.5))
-	elif length < 25:
+		oar_pairs = max(2, int(ship_length / 2.5))
+	elif ship_length < 25:
 		# Medium ships (karv-type): ~1.5m per oar pair (matches Oseberg/Gokstad)
-		oar_pairs = int(length / 1.5)
+		oar_pairs = int(ship_length / 1.5)
 	else:
 		# Large ships (langskip/skeide): ~1.2m per oar pair
-		oar_pairs = int(length / 1.2)
+		oar_pairs = int(ship_length / 1.2)
 	
 	oar_pairs = clamp(oar_pairs, 2, 40)
 	
@@ -127,8 +127,8 @@ static func calculate_dimensions(p_rib_count: int) -> Dictionary:
 	var deck_crew = max(0, total_crew - rowers - officers)
 	
 	return {
-		"length": length,
-		"beam": beam,
+		"length": ship_length,
+		"beam": ship_beam,
 		"rib_count": p_rib_count,
 		"oar_pairs": oar_pairs,
 		"rowers": rowers,
@@ -139,13 +139,13 @@ static func calculate_dimensions(p_rib_count: int) -> Dictionary:
 
 ## Calculate strake count based on ship size (rib count)
 static func calculate_strake_count(p_rib_count: int) -> int:
-	var strake_count: int
+	var result: int
 	if p_rib_count <= 3:
-		strake_count = max(2, p_rib_count)  # 2-3 strakes
+		result = max(2, p_rib_count)  # 2-3 strakes
 	elif p_rib_count <= 8:
-		strake_count = 2 + int((p_rib_count - 3) * 0.3)  # 2-4 strakes
+		result = 2 + int((p_rib_count - 3) * 0.3)  # 2-4 strakes
 	elif p_rib_count <= 15:
-		strake_count = 3 + int((p_rib_count - 8) * 0.25)  # 3-5 strakes
+		result = 3 + int((p_rib_count - 8) * 0.25)  # 3-5 strakes
 	else:
-		strake_count = 5 + int((p_rib_count - 15) * 0.2)  # 5-8 strakes
-	return clamp(strake_count, 2, 8)
+		result = 5 + int((p_rib_count - 15) * 0.2)  # 5-8 strakes
+	return clamp(result, 2, 8)
