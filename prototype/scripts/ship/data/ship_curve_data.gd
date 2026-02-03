@@ -184,9 +184,6 @@ static func calculate(design: ShipDesignParams) -> ShipCurveData:
 	data.width_stern = data.half_beam_max * 0.05  # Very narrow at stern
 	data.width_bow = data.half_beam_max * 0.05    # Very narrow at bow
 	
-	# Control points for flat section - same ratio as keel's flat_extend
-	var flat_width_extend = data.flat_keel_ratio * 0.45
-	
 	# Stern side: taper quickly then go flat
 	data.width_stern_ctrl1 = data.width_center  # At max width already (quarter-circle)
 	data.width_stern_ctrl2 = data.width_center  # Stay at max (flat section starts here)
