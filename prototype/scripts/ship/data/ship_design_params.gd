@@ -54,7 +54,7 @@ func _init(params: Dictionary = {}):
 ## Calculate historically accurate length and beam from rib count (spant)
 ## Based on average of Oseberg, Gokstad, and Skuldelev 2
 ## Note: spant (ribs) ≠ årepar (oar pairs) - a ship has more ribs than oar positions
-static func calculate_dimensions(rib_count: int) -> Dictionary:
+static func calculate_dimensions(p_rib_count: int) -> Dictionary:
 	# Historical data points:
 	# Oseberg (karv): 21.5m x 5.0m, 15 årepar (1.43m/årepar)
 	# Gokstad (karv): 23.8m x 5.2m, 16 årepar (1.49m/årepar)
@@ -68,11 +68,11 @@ static func calculate_dimensions(rib_count: int) -> Dictionary:
 	var length: float
 	var beam: float
 	
-	if rib_count <= 5:
+	if p_rib_count <= 5:
 		# Småbåter (færing, pram)
 		# 2 spant: ~4m, 5 spant: ~8m
 		# +10% length adjustment
-		length = (2.5 + rib_count * 1.1) * 1.1
+		length = (2.5 + p_rib_count * 1.1) * 1.1
 		# Wider ratio for small boats (stability)
 		beam = length * 0.25
 	else:
@@ -80,7 +80,7 @@ static func calculate_dimensions(rib_count: int) -> Dictionary:
 		# Linear scaling: roughly 1.4m per spant
 		# 6 spant: ~10m, 15 spant: ~23m, 30 spant: ~44m
 		# +10% length adjustment
-		length = (2.0 + rib_count * 1.4) * 1.1
+		length = (2.0 + p_rib_count * 1.4) * 1.1
 		# Average beam ratio ~18% (between karv 22% and langskip 13%)
 		beam = length * 0.18
 	
@@ -112,9 +112,9 @@ static func calculate_dimensions(rib_count: int) -> Dictionary:
 	# 30 spant = 100 crew
 	# Linear interpolation between these points
 	# ============================================
-	# Total crew = 2 + (rib_count - 2) * (100 - 2) / (30 - 2)
-	#            = 2 + (rib_count - 2) * 3.5
-	var total_crew: int = int(2 + (rib_count - 2) * 3.5)
+	# Total crew = 2 + (p_rib_count - 2) * (100 - 2) / (30 - 2)
+	#            = 2 + (p_rib_count - 2) * 3.5
+	var total_crew: int = int(2 + (p_rib_count - 2) * 3.5)
 	total_crew = clamp(total_crew, 2, 150)
 	
 	# Officers: Styrmann + Jarl (always 2)
@@ -129,7 +129,7 @@ static func calculate_dimensions(rib_count: int) -> Dictionary:
 	return {
 		"length": length,
 		"beam": beam,
-		"rib_count": rib_count,
+		"rib_count": p_rib_count,
 		"oar_pairs": oar_pairs,
 		"rowers": rowers,
 		"deck_crew": deck_crew,
@@ -138,14 +138,14 @@ static func calculate_dimensions(rib_count: int) -> Dictionary:
 
 
 ## Calculate strake count based on ship size (rib count)
-static func calculate_strake_count(rib_count: int) -> int:
+static func calculate_strake_count(p_rib_count: int) -> int:
 	var strake_count: int
-	if rib_count <= 3:
-		strake_count = max(2, rib_count)  # 2-3 strakes
-	elif rib_count <= 8:
-		strake_count = 2 + int((rib_count - 3) * 0.3)  # 2-4 strakes
-	elif rib_count <= 15:
-		strake_count = 3 + int((rib_count - 8) * 0.25)  # 3-5 strakes
+	if p_rib_count <= 3:
+		strake_count = max(2, p_rib_count)  # 2-3 strakes
+	elif p_rib_count <= 8:
+		strake_count = 2 + int((p_rib_count - 3) * 0.3)  # 2-4 strakes
+	elif p_rib_count <= 15:
+		strake_count = 3 + int((p_rib_count - 8) * 0.25)  # 3-5 strakes
 	else:
-		strake_count = 5 + int((rib_count - 15) * 0.2)  # 5-8 strakes
+		strake_count = 5 + int((p_rib_count - 15) * 0.2)  # 5-8 strakes
 	return clamp(strake_count, 2, 8)
