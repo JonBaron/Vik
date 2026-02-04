@@ -44,71 +44,80 @@ Det er ment å være krevende, rolig og ærlig.
 *Skipsmodeller bygget med Bezier-kurver. Wireframe viser skroggeometri, spant og bordganger.*
 
 ---
+# FJORD — Vikinglandsby-simulator
 
-## Grunnidé
-
-Du starter med nesten ingenting:
-- en liten pram
-- et par årer
-- en øks
-- en kone
-- to barn
-
-Du ankommer en vik.
-
-Du kan:
-- slå deg ned her  
-- eller seile videre og generere en ny vik  
-
-Når du går i land, finnes det:
-- ingen bygninger
-- ingen veier
-- ingen byer
-- bare skog, fjell, jord og hav
-
-Alt må bygges.  
-Alt tar tid.  
-Alt krever prioritering.
+> *Millom Bakkar og Berg ut med Havet*
+> *heve Nordmannen fenget sin Heim,*
+> *der han sjølv heve Tufterna gravet*
+> *og sett sjølv sine Hus uppaa deim.*
+>
+> *Han saag ut paa dei steinutte Strender;*
+> *det var ingen, som der hadde bygt.*
+> *«Lat oss rydja og byggja oss Grender,*
+> *og so eiga me Rudningen trygt.»*
+>
+> *Han saag ut paa det baarutte Havet;*
+> *der var ruskutt aa leggja ut paa;*
+> *men der leikade Fisk ned i Kavet,*
+> *og den Leiken den vilde han sjaa.*
+>
+> — Ivar Aasen, *Nordmannen* (1863)
 
 ---
 
-## Tid og rytme
+## Konsept
 
-- **1 dag i virkeligheten = 1 år i spillet**
-- Spillet lever videre mens du er borte
-- Du kan titte inn når du vil
+VIK er et turn based pill der du styrer en nordisk landsby i ca. år 700. Du spiller høvding leder du en liten bosettning. 
 
-Døgnet speiler året:
-- Natt = vinter (stille, lite skjer)
-- Morgen = vår (nye valg)
-- Dag = sommer (arbeid, reiser)
-- Kveld = høst (avregning, konsekvenser)
+Spill mekanismen er veledig lik Sid Meier Colonization fra 19994, men satt i vikingtid, når skipene fikk seil og virkelig ble havgående.
 
-Du styrer ikke detaljene.  
-Du **prioriterer**.
+Du ankommer fra det store havet med din lille knarr, til kysten av et ubebodd kystlandskap. Det er små øyer, skog, åser, myr, enger, fjell. Alt klar for å 
+slå seg ned. Du har 2 figurer i båten som represetere 2 familier. De kan gå i
+land. Du må velge et sted nær sjøen og bygge det første langhuset. Den ene figuren 
+vil etablere langhuset. I langhuset oppbevares alt av varer. Du kan plassere familie-figurene rundt langhuset i "utmarka", for å samle råvarer. Eller plasser 
+det må arbeidsstasjonene for å lage foredlede varer.
 
----
+Du kan navigere med skipet rundt i lokal miljøet for å bli bedre kjent, eller Du kan også sende en av figurene til å gå rundt på land for å oppdage det. Det kan skje gode eller dårlig hendelser men man går slik rundt.
 
-## Spilleren styrer bare retning
+Når man har noe overskudd kan man laste disse i skipene, sende dem ut i det store 
+havet, og dra til "Kaupangen". Det kan ta noen turns før man kommer ditt. Men, 
+da får spilleren anledning til å selge varer for sølv. Kjøpe varer for sølv. Og 
+kjøpe med seg flere folk hjem. Folkene kan ha profesjoner, eller vanlige, eller threller. De ulike folkene gir ulik bonus for varer. 
 
-Du kan ikke kontrollere utfallet direkte.
+Når man har ressurer nok, skal man bygge større og flere skip, slik at man kan laste mer, handle mer. 
 
-Du kan:
-- prioritere mat
-- prioritere hus
-- prioritere skip
-- prioritere seil
-- prioritere verktøy
+Det kan komme andre skip langs kysten. Seiler de forbi? Er det noen som søker ly?
+Eller er det herjere som kommer for å rane og brenne? Spilleren får et forvarsel,
+og må ta stilling og ta valg. Det er gambling, som kan gå bra eller dårlig. 
 
-Men:
-- naturen bestemmer været
-- sykdom og pest kan komme
-- avlinger kan slå feil
-- folk kan dø
-- naboer kan reagere
+## Kjerneprinsipper
 
-Spillet handler ikke om å vinne,  
-men om å **leve med konsekvensene av valgene dine**.
+### 1. Turn based stil
+- Spilleren setter arbeidere til oppgaver, og de fortsetter til nye ordre gis
+
+### 2. Historisk forankring
+- Basert på arkeologi og historiske kilder
+- Nord-Europa: Norge, Island, Finland, Baltikum, Newfoundland
+- Periode: 500–1000 e.Kr. (Vendeltid → Vikingtid)
+- Realistiske teknologier og ressurser
+
+### 3. Skipsbygging som hovedmål
+- Hele landsbyens økonomi fokuserer mot skipsbygging
+- Fra enkle robåter → knarr → langskip
+- Teknologitre: tretyper, jernnagler, seil (ull → spinneri → veving)
+- Skip åpner for multiplayer-funksjoner
+
+### 4. Ekspedisjoner og handel
+- Med skip kan du sende ekspedisjoner til fjerne steder
+- Handel på markeder.
+- Raids med risiko og belønning
+- Ingen direkte spiller-mot-spiller interaksjon
+
+## Game Turn
+
+En **game turn** representerer en tidsperiode (konfigurerbart):
+- I løpet av en tick: arbeidere samler ressurser, bygninger produserer, prosjekter fremskrider
+
 
 ---
 
@@ -168,40 +177,6 @@ Tap er smertefullt, men sjelden endelig.
 
 ---
 
-## Migrasjon er progresjon
-
-Du kan:
-- pakke sammen livet ditt
-- laste det skipene kan bære
-- forlate viken
-- og finne et nytt sted
-
-Dette er ikke en reset.
-Det er et nytt kapittel.
-
-Du tar med deg:
-- erfaring
-- skip
-- sølv
-- minner
-
-Du mister:
-- stedet
-- relasjonene
-- det som ikke fikk plass
-
----
-
-## Designprinsipper
-
-- Få valg, store konsekvenser  
-- Ingen hastverk  
-- Ingen optimal løsning  
-- Naturen er streng, men rettferdig  
-- Stillhet er et virkemiddel  
-- Tap er en del av livet, ikke slutten  
-
----
 
 ## Målet
 
@@ -221,23 +196,6 @@ Hvis spilleren etter mange år kan si:
 Dette er et spill om mennesker  
 som lever på kanten av det mulige,  
 og som bare kan dytte verden litt i riktig retning.
-
-Resten bestemmer naturen.
-
----
-
-## Struktur
-
-```
-FjordGame/
-├── Spec/              # Spilldesign og spesifikasjoner
-├── GameData/          # JSON-data for spillet (ressurser, bygninger, skip)
-└── prototype/         # Godot 4 prototype
-```
-
-## Kom i gang
-
-Se [Spec/README.md](Spec/README.md) for spilldesign og [prototype/README.md](prototype/README.md) for å kjøre prototypen.
 
 ## Lisens
 
