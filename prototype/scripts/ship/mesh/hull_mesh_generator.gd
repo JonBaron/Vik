@@ -168,9 +168,9 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 	_add_gunwale_mesh(vertices, normals, uvs, indices, rib_count, beam, cd)
 	
 	# ============================================
-	# PART 6: STAVN (stem posts) - extend above ripe at bow and stern
+	# PART 6: STAVN PYNT (stem point ornaments) - curved mesh following stem point curves
 	# ============================================
-	_add_stem_posts_mesh(vertices, normals, uvs, indices, beam, cd)
+	_add_stem_point_mesh(vertices, normals, uvs, indices, beam, cd)
 	
 	# Add surface 1 (hull)
 	var arr_h = []
@@ -476,8 +476,10 @@ static func _add_gunwale_mesh(
 			indices.append(b + 3)
 
 
-## Add stem posts (stavn) - from gunwale up; base = keel cross-section, tapers to tip, 30° out from center.
-static func _add_stem_posts_mesh(
+## Add stavn pynt (stem tip) - curve from stem top UP to decorative tip (+Y)
+## Base at stern_top/bow_top (gunwale), tip at stern_pynt_tip/bow_pynt_tip
+## Mesh: rectangular cross-sections along curve, tapered (thick base, thin tip)
+static func _add_stem_point_mesh(
 	vertices: PackedVector3Array,
 	normals: PackedVector3Array,
 	uvs: PackedVector2Array,
@@ -485,61 +487,122 @@ static func _add_stem_posts_mesh(
 	beam: float,
 	cd: ShipCurveData
 ) -> void:
-	# Height 3x previous (0.09 -> 0.27), and base a bit larger
-	var stem_height_above_ripe = beam * 0.27
-	var size_scale = 1.2
-	var keel_thickness = beam * 0.04 * size_scale
-	var keel_height = beam * 0.08 * size_scale
+	# Cross-section dimensions - match keel dimensions at start
+	var keel_thickness = beam * 0.04
+	var keel_height = beam * 0.08
 	var half_kt = keel_thickness * 0.5
 	var half_kh = keel_height * 0.5
-	# 30° away from center: tip offset in X = height * tan(30°)
-	var tip_offset_x = stem_height_above_ripe * tan(deg_to_rad(30.0))
-	# Small offset so stem post sits on the stem curve (not too far in or floating out)
-	var stem_place_offset = beam * 0.055
+	
+	# Number of segments along the curve (~1/4 of original for lighter mesh)
+	var curve_segments = 4
+	
 	for end in range(2):  # 0 = stern, 1 = bow
-		var t = 0.0 if end == 0 else 1.0
-		var gp = cd.get_gunwale_point(t)
-		var sign_x = -1.0 if end == 0 else 1.0
-		var x = gp.x + sign_x * stem_place_offset
-		var y_bottom = gp.y
-		var y_top = y_bottom + stem_height_above_ripe
-		# x_back = base depth; back face toward center
-		var x_back = x - sign_x * keel_height
-		var x_tip = x + sign_x * tip_offset_x  # tip 30° away from center
+		var is_bow = (end == 1)
+		# Stavn pynt: curve from stem top UP to tip (base at gunwale, tip in +Y)
+		var start_point: Vector3  # Base (at gunwale)
+		var end_point: Vector3    # Tip (above, +Y)
+		var ctrl1: Vector3
+		var ctrl2: Vector3
+		
+		if is_bow:
+			start_point = cd.bow_top
+			end_point = cd.bow_pynt_tip
+			ctrl1 = cd.bow_pynt_ctrl1
+			ctrl2 = cd.bow_pynt_ctrl2
+		else:
+			start_point = cd.stern_top
+			end_point = cd.stern_pynt_tip
+			ctrl1 = cd.stern_pynt_ctrl1
+			ctrl2 = cd.stern_pynt_ctrl2
+		
+		# Generate points along the Bezier curve (base t=0 → tip t=1, upward in Y)
+		var curve_points: Array[Vector3] = []
+		for i in range(curve_segments + 1):
+			var t = float(i) / float(curve_segments)
+			var pt = BezierUtils.point(start_point, ctrl1, ctrl2, end_point, t)
+			curve_points.append(pt)
+		
+		# Offset: base at stem (no gap), tip slightly forward so pynt matches stavn and sits right
+		var offset_dir = Vector3(1.0, 0.0, 0.0) if is_bow else Vector3(-1.0, 0.0, 0.0)
+		var stem_offset_max = beam * 0.04  # Tip offset; base = 0 so pynt meets stem seamlessly
+		var outward = offset_dir
+		
+		# Build mesh with rectangular cross-sections; tangent points UP (tip in +Y)
 		var base_idx = vertices.size()
-		# 5 vertices: bottom quad (4) + tip (1). Base matches keel cross-section.
-		# 0=front -z, 1=front +z, 2=back +z, 3=back -z, 4=tip
-		vertices.append(Vector3(x, y_bottom, -half_kt))
-		vertices.append(Vector3(x, y_bottom, half_kt))
-		vertices.append(Vector3(x_back, y_bottom, half_kt))
-		vertices.append(Vector3(x_back, y_bottom, -half_kt))
-		vertices.append(Vector3(x_tip, y_top, 0.0))
-		# Normals: front -sign_x, right +Z, back +sign_x, left -Z, bottom -Y
-		var n_front = Vector3(-sign_x, 0, 0)
-		var n_back = Vector3(sign_x, 0, 0)
-		var n_right = Vector3(0, 0, 1)
-		var n_left = Vector3(0, 0, -1)
-		var n_bottom = Vector3(0, -1, 0)
-		# Per-vertex normals (smooth): 0,1 front; 2,3 back; bottom all 0,1,2,3; 4 gets average of sides
-		var n_tip = Vector3(-sign_x, 0.5, 0).normalized()
-		normals.append(n_front)
-		normals.append(n_front)
-		normals.append(n_back)
-		normals.append(n_back)
-		normals.append(n_tip)
-		uvs.append(Vector2(0, 0)); uvs.append(Vector2(1, 0)); uvs.append(Vector2(1, 1)); uvs.append(Vector2(0, 1))
-		uvs.append(Vector2(0.5, 0.5))
-		# Bottom (0,1,2,3) CCW from below
-		indices.append(base_idx + 0); indices.append(base_idx + 1); indices.append(base_idx + 2)
-		indices.append(base_idx + 0); indices.append(base_idx + 2); indices.append(base_idx + 3)
-		# Front (0,1,4) - CCW from outside
-		indices.append(base_idx + 0); indices.append(base_idx + 4); indices.append(base_idx + 1)
-		# Right (1,2,4)
-		indices.append(base_idx + 1); indices.append(base_idx + 2); indices.append(base_idx + 4)
-		# Back (2,3,4)
-		indices.append(base_idx + 2); indices.append(base_idx + 3); indices.append(base_idx + 4)
-		# Left (3,0,4)
-		indices.append(base_idx + 3); indices.append(base_idx + 0); indices.append(base_idx + 4)
+		var prev_right = Vector3.ZERO
+		
+		for i in range(curve_points.size()):
+			var t_along = float(i) / float(max(1, curve_points.size() - 1))
+			# Ramp offset 0 at base (match stem) → max at tip (slight forward)
+			var offset_amount = stem_offset_max * t_along
+			var p = curve_points[i] + offset_dir * offset_amount
+			
+			var t = float(i) / float(max(1, curve_points.size() - 1))
+			var tangent = BezierUtils.tangent(start_point, ctrl1, ctrl2, end_point, t).normalized()
+			
+			if tangent.length_squared() < 0.0001:
+				tangent = Vector3(0, 1, 0)
+			# Cross-section: "up" = outward (face of stem); "right" = width (Z)
+			var up = outward - tangent * outward.dot(tangent)
+			if up.length_squared() < 0.0001:
+				up = Vector3(0, 1, 0) - tangent * Vector3(0, 1, 0).dot(tangent)
+			up = up.normalized()
+			if up.dot(outward) < 0:
+				up = -up
+			var right = tangent.cross(up).normalized()
+			if right.length_squared() < 0.0001:
+				right = Vector3(0, 0, 1)
+			if prev_right != Vector3.ZERO and right.dot(prev_right) < 0:
+				right = -right
+				up = -up
+			if up.dot(outward) < 0:
+				up = -up
+				right = -right
+			prev_right = right
+			
+			# Taper: thick at base (t=0), thin at tip (t=1)
+			var taper = 1.0 - t * 0.6
+			var local_kt = half_kt * taper
+			var local_kh = half_kh * taper
+			
+			# Rectangular cross-section: bottom = toward hull (-up), top = outward (+up)
+			vertices.append(p - right * local_kt - up * local_kh)  # Bottom-left
+			vertices.append(p + right * local_kt - up * local_kh)  # Bottom-right
+			vertices.append(p + right * local_kt + up * local_kh)  # Top-right
+			vertices.append(p - right * local_kt + up * local_kh)  # Top-left
+			
+			normals.append(-up)
+			normals.append(-up)
+			normals.append(up)
+			normals.append(up)
+			
+			# UVs
+			var u_val = t
+			uvs.append(Vector2(u_val, 0.0))    # Bottom-left
+			uvs.append(Vector2(u_val, 0.33))    # Bottom-right
+			uvs.append(Vector2(u_val, 0.66))    # Top-right
+			uvs.append(Vector2(u_val, 1.0))     # Top-left
+		
+		# Generate triangle indices (same structure as keel)
+		for i in range(curve_points.size() - 1):
+			var base = base_idx + i * 4
+			var next_base = base_idx + (i + 1) * 4
+			
+			# Bottom face (-up)
+			indices.append(base + 0); indices.append(base + 1); indices.append(next_base + 1)
+			indices.append(base + 0); indices.append(next_base + 1); indices.append(next_base + 0)
+			
+			# Right face (+right)
+			indices.append(base + 1); indices.append(base + 2); indices.append(next_base + 2)
+			indices.append(base + 1); indices.append(next_base + 2); indices.append(next_base + 1)
+			
+			# Top face (+up)
+			indices.append(base + 2); indices.append(base + 3); indices.append(next_base + 3)
+			indices.append(base + 2); indices.append(next_base + 3); indices.append(next_base + 2)
+			
+			# Left face (-right)
+			indices.append(base + 3); indices.append(base + 0); indices.append(next_base + 0)
+			indices.append(base + 3); indices.append(next_base + 0); indices.append(next_base + 3)
 
 
 ## Add deck mesh. Flat deck at constant Y (same height as crew placement).
