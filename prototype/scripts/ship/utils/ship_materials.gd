@@ -12,11 +12,12 @@ static func wood(color: Color) -> StandardMaterial3D:
 	return mat
 
 
-## Solid paint for top strake (øverste bordgang) - no texture, for color override in test scene
+## Solid paint for top strake (øverste bordgang) - no texture, matte and muted look
 static func top_strake_paint(color: Color) -> StandardMaterial3D:
 	var mat = StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = 0.75
+	var muted = color.darkened(0.12).lerp(Color(0.45, 0.45, 0.45), 0.15)  # Slightly darker and desaturated
+	mat.albedo_color = muted
+	mat.roughness = 0.95   # Very matte, minimal specular
 	mat.metallic = 0.0
 	return mat
 

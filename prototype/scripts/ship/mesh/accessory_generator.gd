@@ -266,17 +266,20 @@ static func create_crew(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	var rower_end_x = rower_center_x + rower_span * 0.5
 	var styrmann_x = stern_x + ship_length * 0.09   # 9% from stern (was 10%)
 	var jarl_x = bow_x - ship_length * 0.09         # 9% from bow
+	# Raise stern/bow figures 15% up toward gunwale (stand more visible at ends)
+	var raise_y = (gunwale_y - deck_y) * 0.15
+	var deck_y_raised = deck_y + raise_y
 	
 	# Styrmann (captain) at stern
 	var styrmann = _create_single_figure(figure_height, figure_width, head_radius)
 	styrmann.name = "Styrmann"
-	styrmann.position = Vector3(styrmann_x, deck_y, 0)
+	styrmann.position = Vector3(styrmann_x, deck_y_raised, 0)
 	crew.add_child(styrmann)
 	
 	# Jarl (chieftain) at bow
 	var jarl = _create_single_figure(figure_height * 1.05, figure_width * 1.1, head_radius * 1.1)
 	jarl.name = "Jarl"
-	jarl.position = Vector3(jarl_x, deck_y, 0)
+	jarl.position = Vector3(jarl_x, deck_y_raised, 0)
 	crew.add_child(jarl)
 	
 	# Rowers (t range compressed 10%: 0.14..0.86 so span = 72% of length)
@@ -286,15 +289,16 @@ static func create_crew(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 		var gunwale = cd.get_gunwale_at_t(t)
 		var x = spine_pt.x
 		var inboard_z = gunwale.z * 0.6
+		var rower_y = deck_y_raised if (i == 0 or i == oar_pairs - 1) else deck_y  # End positions raised 15%
 		
 		var starboard_rower = _create_single_figure(figure_height, figure_width, head_radius)
 		starboard_rower.name = "Rower_S_%d" % i
-		starboard_rower.position = Vector3(x, deck_y, -inboard_z)
+		starboard_rower.position = Vector3(x, rower_y, -inboard_z)
 		crew.add_child(starboard_rower)
 		
 		var port_rower = _create_single_figure(figure_height, figure_width, head_radius)
 		port_rower.name = "Rower_P_%d" % i
-		port_rower.position = Vector3(x, deck_y, inboard_z)
+		port_rower.position = Vector3(x, rower_y, inboard_z)
 		crew.add_child(port_rower)
 	
 	# Deck crew (center, uses compressed rower range)
@@ -308,6 +312,8 @@ static func create_crew(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 		for row_i in range(int(rows)):
 			var row_t = float(row_i + 0.5) / float(rows) if rows > 1 else 0.5
 			var row_x = lerp(crew_start_x, crew_end_x, row_t)
+			var at_end = (row_i == 0 or row_i == rows - 1)  # Furthest from mast
+			var deck_fig_y = deck_y_raised if at_end else deck_y
 			
 			for col_i in range(per_row):
 				if crew_idx >= deck_crew:
@@ -316,7 +322,7 @@ static func create_crew(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 				
 				var deck_fig = _create_single_figure(figure_height, figure_width, head_radius)
 				deck_fig.name = "DeckCrew_%d" % crew_idx
-				deck_fig.position = Vector3(row_x, deck_y, z_offset)
+				deck_fig.position = Vector3(row_x, deck_fig_y, z_offset)
 				crew.add_child(deck_fig)
 				crew_idx += 1
 	
