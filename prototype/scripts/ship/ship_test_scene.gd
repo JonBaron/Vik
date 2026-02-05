@@ -35,6 +35,23 @@ var current_keel_wood_index: int = 1
 var current_deck_wood_index: int = 5   # Default dekk Wood5
 const WOOD_COUNT: int = 15
 
+# Top strake (øverste bordgang) paint - 12 historical colors from reference palette
+var current_top_strake_color_index: int = 0  # 0..11
+const TOP_STRAKE_COLORS: Array[Color] = [
+	Color("#F5F5DC"),   # 1: lys beige / kremhvit
+	Color("#D4AF37"),   # 2: gul-oker / sennepsgul
+	Color("#C5672D"),   # 3: brent oransje / rustbrun
+	Color("#FF4500"),   # 4: lys oransje
+	Color("#FF0000"),   # 5: knallrød
+	Color("#8B0000"),   # 6: mørkerød / burgunder
+	Color("#362C2A"),   # 7: veldig mørk brun
+	Color("#228B22"),   # 8: mørkegrønn / skogsgrønn
+	Color("#36454F"),   # 9: mørkegrå / kullsvart
+	Color("#A9B7C0"),   # 10: lys blågrå
+	Color("#000000"),   # 11: svart
+	Color("#708090"),   # 12: middels grå / skifergrå
+]
+
 # UI elements
 var ui_container: Control
 var rib_label: Label
@@ -48,6 +65,7 @@ var crew_btn: Button
 var wood_btn: Button
 var keel_btn: Button
 var deck_btn: Button
+var top_strake_btn: Button
 
 # Ship generator - uses the new modular ship system
 const ShipGen = preload("res://scripts/ship/ship_generator.gd")
@@ -262,6 +280,15 @@ func _create_ui() -> void:
 	deck_btn.pressed.connect(_on_deck_cycle)
 	top_panel.add_child(deck_btn)
 	
+	# Top strake (øverste bordgang) paint color cycle
+	top_strake_btn = Button.new()
+	top_strake_btn.name = "TopStrakeBtn"
+	top_strake_btn.text = "Bordgang: 1"
+	top_strake_btn.custom_minimum_size = Vector2(110, 50)
+	top_strake_btn.focus_mode = Control.FOCUS_NONE
+	top_strake_btn.pressed.connect(_on_top_strake_color_cycle)
+	top_panel.add_child(top_strake_btn)
+	
 	# Info panel below
 	var info_panel = PanelContainer.new()
 	info_panel.name = "InfoPanel"
@@ -305,10 +332,11 @@ func _on_shield_toggle() -> void:
 func _apply_hull_wood_materials() -> void:
 	if not hull_mesh_instance:
 		return
-	# Surface 0 = keel, 1 = hull (skrog), 2 = deck
+	# Surface 0 = keel, 1 = hull (skrog), 2 = top strake (paint), 3 = deck
 	hull_mesh_instance.set_surface_override_material(0, ShipMaterials.keel_wood_variant(current_keel_wood_index))
 	hull_mesh_instance.set_surface_override_material(1, ShipMaterials.hull_planks_variant(current_wood_index))
-	hull_mesh_instance.set_surface_override_material(2, ShipMaterials.hull_planks_variant_deck(current_deck_wood_index))
+	hull_mesh_instance.set_surface_override_material(2, ShipMaterials.top_strake_paint(TOP_STRAKE_COLORS[current_top_strake_color_index]))
+	hull_mesh_instance.set_surface_override_material(3, ShipMaterials.hull_planks_variant_deck(current_deck_wood_index))
 
 
 func _on_wood_cycle() -> void:
@@ -326,6 +354,12 @@ func _on_keel_cycle() -> void:
 func _on_deck_cycle() -> void:
 	current_deck_wood_index = (current_deck_wood_index % WOOD_COUNT) + 1
 	deck_btn.text = "Dekk: Wood%d" % current_deck_wood_index
+	_apply_hull_wood_materials()
+
+
+func _on_top_strake_color_cycle() -> void:
+	current_top_strake_color_index = (current_top_strake_color_index + 1) % TOP_STRAKE_COLORS.size()
+	top_strake_btn.text = "Bordgang: %d" % (current_top_strake_color_index + 1)
 	_apply_hull_wood_materials()
 
 
@@ -483,6 +517,7 @@ Mast: %s""" % [
 	wood_btn.text = "Tre: Wood%d" % current_wood_index
 	keel_btn.text = "Kjøl: Wood%d" % current_keel_wood_index
 	deck_btn.text = "Dekk: Wood%d" % current_deck_wood_index
+	top_strake_btn.text = "Bordgang: %d" % (current_top_strake_color_index + 1)
 	
 	# Add terminology labels to the final ship (with curve parameters)
 	_add_ship_labels(ship_final, dims, design, cd)

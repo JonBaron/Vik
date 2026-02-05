@@ -5,8 +5,8 @@ extends RefCounted
 ## NEW ARCHITECTURE: Single continuous spine curve with ribs distributed along it
 
 
-## Create the hull mesh with 3 surfaces: 0=keel, 1=hull (ribs+strakes+gunwale), 2=deck
-## So keel and deck can have separate material overrides (e.g. cycle textures in test scene).
+## Create the hull mesh with 4 surfaces: 0=keel, 1=hull (ribs+strakes+gunwale), 2=top strake only, 3=deck
+## So keel, top strake (paint), and deck can have separate material overrides (e.g. cycle textures in test scene).
 static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> MeshInstance3D:
 	var mesh_instance = MeshInstance3D.new()
 	mesh_instance.name = "UnifiedHull"
@@ -156,10 +156,16 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 	# ============================================
 	# PART 3: BORDGANGER (STRAKES) - planking using rib points
 	# Strakes extend from stern stem to bow stem
+	# Top strake (level 0) is also copied to a separate surface for paint override
 	# ============================================
 	
+	var vert_ts = PackedVector3Array()
+	var norm_ts = PackedVector3Array()
+	var uv_ts = PackedVector2Array()
+	var idx_ts = PackedInt32Array()
 	var strake_count: int = max(2, int(rib_count / 3.0))
-	_add_strake_mesh_from_ribs(vertices, normals, uvs, indices, 
+	_add_strake_mesh_from_ribs(vertices, normals, uvs, indices,
+		vert_ts, norm_ts, uv_ts, idx_ts,
 		rib_points_starboard, rib_points_port, strake_count, rib_segments, beam, cd)
 	
 	# ============================================
@@ -181,7 +187,16 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 	arr_h[Mesh.ARRAY_INDEX] = indices
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr_h)
 	
-	# -------- SURFACE 2: DECK --------
+	# -------- SURFACE 2: TOP STRAKE ONLY (for paint color override) --------
+	var arr_ts = []
+	arr_ts.resize(Mesh.ARRAY_MAX)
+	arr_ts[Mesh.ARRAY_VERTEX] = vert_ts
+	arr_ts[Mesh.ARRAY_NORMAL] = norm_ts
+	arr_ts[Mesh.ARRAY_TEX_UV] = uv_ts
+	arr_ts[Mesh.ARRAY_INDEX] = idx_ts
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr_ts)
+	
+	# -------- SURFACE 3: DECK --------
 	var vert_d = PackedVector3Array()
 	var norm_d = PackedVector3Array()
 	var uv_d = PackedVector2Array()
@@ -201,6 +216,7 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 	mesh.surface_set_material(0, ShipMaterials.keel_wood())
 	mesh.surface_set_material(1, ShipMaterials.hull_planks())
 	mesh.surface_set_material(2, ShipMaterials.hull_planks())
+	mesh.surface_set_material(3, ShipMaterials.hull_planks())
 	
 	return mesh_instance
 
@@ -280,11 +296,16 @@ static func _build_spine_mesh(
 
 ## Add strake (bordgang) mesh - planking with SHARED vertices between strakes (edge-to-edge, no gaps).
 ## Grid: (strake_count+1) rows (ripe to keel) x n_stations cols (stern..bow). Adjacent strakes share the same row.
+## When level==strake_count-1 (top strake, highest Y, nearest gunwale/ripa), vertices are also copied into vert_ts for paint surface.
 static func _add_strake_mesh_from_ribs(
 	vertices: PackedVector3Array,
 	normals: PackedVector3Array,
 	uvs: PackedVector2Array,
 	indices: PackedInt32Array,
+	vert_ts: PackedVector3Array,
+	norm_ts: PackedVector3Array,
+	uv_ts: PackedVector2Array,
+	idx_ts: PackedInt32Array,
 	rib_points_starboard: Array,  # Array of Arrays: rib_points_starboard[rib_i][seg_i] = Vector3
 	rib_points_port: Array,
 	strake_count: int,
@@ -385,6 +406,47 @@ static func _add_strake_mesh_from_ribs(
 					indices.append(a)
 					indices.append(c)
 					indices.append(b)
+				# Copy top strake (highest Y, nearest ripa) into separate surface for paint override
+				if level == strake_count - 1:
+					var base_ts = vert_ts.size()
+					if side_idx == 0:  # Starboard: quad order a,b,c,d
+						vert_ts.append(vertices[a])
+						vert_ts.append(vertices[b])
+						vert_ts.append(vertices[c])
+						vert_ts.append(vertices[d])
+						norm_ts.append(normals[a])
+						norm_ts.append(normals[b])
+						norm_ts.append(normals[c])
+						norm_ts.append(normals[d])
+						uv_ts.append(uvs[a])
+						uv_ts.append(uvs[b])
+						uv_ts.append(uvs[c])
+						uv_ts.append(uvs[d])
+						idx_ts.append(base_ts + 0)
+						idx_ts.append(base_ts + 1)
+						idx_ts.append(base_ts + 2)
+						idx_ts.append(base_ts + 0)
+						idx_ts.append(base_ts + 2)
+						idx_ts.append(base_ts + 3)
+					else:  # Port: quad order a,d,c,b for same winding
+						vert_ts.append(vertices[a])
+						vert_ts.append(vertices[d])
+						vert_ts.append(vertices[c])
+						vert_ts.append(vertices[b])
+						norm_ts.append(normals[a])
+						norm_ts.append(normals[d])
+						norm_ts.append(normals[c])
+						norm_ts.append(normals[b])
+						uv_ts.append(uvs[a])
+						uv_ts.append(uvs[d])
+						uv_ts.append(uvs[c])
+						uv_ts.append(uvs[b])
+						idx_ts.append(base_ts + 0)
+						idx_ts.append(base_ts + 1)
+						idx_ts.append(base_ts + 2)
+						idx_ts.append(base_ts + 0)
+						idx_ts.append(base_ts + 2)
+						idx_ts.append(base_ts + 3)
 
 
 ## Add gunwale (ripa) mesh - solid rail along top of top strake on both sides.

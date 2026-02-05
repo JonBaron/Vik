@@ -12,6 +12,15 @@ static func wood(color: Color) -> StandardMaterial3D:
 	return mat
 
 
+## Solid paint for top strake (øverste bordgang) - no texture, for color override in test scene
+static func top_strake_paint(color: Color) -> StandardMaterial3D:
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.75
+	mat.metallic = 0.0
+	return mat
+
+
 ## Create a wood plank material with real texture
 ## darker: If true, creates a darker wood variant for internal structures
 static func wood_planks(base_color: Color, darker: bool = false) -> StandardMaterial3D:
