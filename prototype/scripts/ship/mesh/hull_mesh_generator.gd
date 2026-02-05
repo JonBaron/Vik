@@ -498,19 +498,19 @@ static func _add_stem_point_mesh(
 	
 	for end in range(2):  # 0 = stern, 1 = bow
 		var is_bow = (end == 1)
-		# Stavn pynt: curve from stem top UP to tip (base at gunwale, tip in +Y)
-		var start_point: Vector3  # Base (at gunwale)
-		var end_point: Vector3    # Tip (above, +Y)
+		# Stavn pynt: curve from base (just below gunwale, meets bordgang) UP to tip
+		var start_point: Vector3
+		var end_point: Vector3
 		var ctrl1: Vector3
 		var ctrl2: Vector3
 		
 		if is_bow:
-			start_point = cd.bow_top
+			start_point = cd.bow_pynt_base
 			end_point = cd.bow_pynt_tip
 			ctrl1 = cd.bow_pynt_ctrl1
 			ctrl2 = cd.bow_pynt_ctrl2
 		else:
-			start_point = cd.stern_top
+			start_point = cd.stern_pynt_base
 			end_point = cd.stern_pynt_tip
 			ctrl1 = cd.stern_pynt_ctrl1
 			ctrl2 = cd.stern_pynt_ctrl2

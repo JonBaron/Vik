@@ -135,6 +135,9 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	
 	var keel_y = cd.keel_center.y
 	var gunwale_y = cd.gunwale_y_center
+	# Slightly lower so rigging meets bordgang
+	var rigging_drop = design.beam * 0.03
+	var attach_y = gunwale_y - rigging_drop
 	var deck_height_ratio = 0.60
 	var deck_y = keel_y + (gunwale_y - keel_y) * deck_height_ratio
 	
@@ -168,14 +171,14 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	yard.material_override = wood_mat
 	mast_root.add_child(yard)
 	
-	# Forestay - to bow
+	# Forestay - to bow (attachment slightly down toward bordgang)
 	var bow_gunwale = cd.get_gunwale_at_t(0.95)
-	var bow_attachment = Vector3(cd.bow_top.x * 0.9, bow_gunwale.y * 0.9, 0)
+	var bow_attachment = Vector3(cd.bow_top.x * 0.9, bow_gunwale.y - rigging_drop, 0)
 	mast_root.add_child(_create_rope(mast_top, bow_attachment, rope_mat, 0.02))
 	
 	# Backstay - to stern
 	var stern_gunwale = cd.get_gunwale_at_t(0.05)
-	var stern_attachment = Vector3(cd.stern_top.x * 0.9, stern_gunwale.y * 0.9, 0)
+	var stern_attachment = Vector3(cd.stern_top.x * 0.9, stern_gunwale.y - rigging_drop, 0)
 	mast_root.add_child(_create_rope(mast_top, stern_attachment, rope_mat, 0.02))
 	
 	# Shrouds
@@ -184,10 +187,10 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 		var t = float(i) / float(shroud_count - 1) if shroud_count > 1 else 0.5
 		var x_offset = lerp(-design.length * 0.15, design.length * 0.15, t)
 		
-		var starboard_attach = Vector3(x_offset, gunwale_y, -cd.half_beam_max)
+		var starboard_attach = Vector3(x_offset, attach_y, -cd.half_beam_max)
 		mast_root.add_child(_create_rope(mast_top, starboard_attach, rope_mat, 0.015))
 		
-		var port_attach = Vector3(x_offset, gunwale_y, cd.half_beam_max)
+		var port_attach = Vector3(x_offset, attach_y, cd.half_beam_max)
 		mast_root.add_child(_create_rope(mast_top, port_attach, rope_mat, 0.015))
 	
 	# Yard lifts
