@@ -2,6 +2,13 @@ class_name ShipAccessoryGenerator
 extends RefCounted
 ## Generates ship accessories: oars, shields, mast, rigging, crew
 
+# Same palette as top strake (bordgang) paint - used for random crew outfit colors
+const CREW_OUTFIT_COLORS: Array[Color] = [
+	Color("#F5F5DC"), Color("#D4AF37"), Color("#C5672D"), Color("#FF4500"),
+	Color("#FF0000"), Color("#8B0000"), Color("#362C2A"), Color("#228B22"),
+	Color("#36454F"), Color("#A9B7C0"), Color("#000000"), Color("#708090"),
+]
+
 
 ## Create oars for the ship
 static func create_oars(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
@@ -271,13 +278,13 @@ static func create_crew(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	var deck_y_raised = deck_y + raise_y
 	
 	# Styrmann (captain) at stern
-	var styrmann = _create_single_figure(figure_height, figure_width, head_radius)
+	var styrmann = _create_single_figure(figure_height, figure_width, head_radius, _pick_random_outfit_color())
 	styrmann.name = "Styrmann"
 	styrmann.position = Vector3(styrmann_x, deck_y_raised, 0)
 	crew.add_child(styrmann)
 	
 	# Jarl (chieftain) at bow
-	var jarl = _create_single_figure(figure_height * 1.05, figure_width * 1.1, head_radius * 1.1)
+	var jarl = _create_single_figure(figure_height * 1.05, figure_width * 1.1, head_radius * 1.1, _pick_random_outfit_color())
 	jarl.name = "Jarl"
 	jarl.position = Vector3(jarl_x, deck_y_raised, 0)
 	crew.add_child(jarl)
@@ -291,12 +298,12 @@ static func create_crew(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 		var inboard_z = gunwale.z * 0.6
 		var rower_y = deck_y_raised if (i == 0 or i == oar_pairs - 1) else deck_y  # End positions raised 15%
 		
-		var starboard_rower = _create_single_figure(figure_height, figure_width, head_radius)
+		var starboard_rower = _create_single_figure(figure_height, figure_width, head_radius, _pick_random_outfit_color())
 		starboard_rower.name = "Rower_S_%d" % i
 		starboard_rower.position = Vector3(x, rower_y, -inboard_z)
 		crew.add_child(starboard_rower)
 		
-		var port_rower = _create_single_figure(figure_height, figure_width, head_radius)
+		var port_rower = _create_single_figure(figure_height, figure_width, head_radius, _pick_random_outfit_color())
 		port_rower.name = "Rower_P_%d" % i
 		port_rower.position = Vector3(x, rower_y, inboard_z)
 		crew.add_child(port_rower)
@@ -320,7 +327,7 @@ static func create_crew(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 					break
 				var z_offset = (col_i - 0.5) * 0.6
 				
-				var deck_fig = _create_single_figure(figure_height, figure_width, head_radius)
+				var deck_fig = _create_single_figure(figure_height, figure_width, head_radius, _pick_random_outfit_color())
 				deck_fig.name = "DeckCrew_%d" % crew_idx
 				deck_fig.position = Vector3(row_x, deck_fig_y, z_offset)
 				crew.add_child(deck_fig)
@@ -329,34 +336,53 @@ static func create_crew(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	return crew
 
 
-static func _create_single_figure(height: float, width: float, head_radius: float) -> Node3D:
+static func _pick_random_outfit_color() -> Color:
+	return CREW_OUTFIT_COLORS[randi() % CREW_OUTFIT_COLORS.size()]
+
+
+static func _create_single_figure(height: float, width: float, head_radius: float, body_color: Color) -> Node3D:
 	var figure = Node3D.new()
-	
+	var outfit = body_color.darkened(0.1).lerp(Color(0.45, 0.45, 0.45), 0.12)  # Matte, slightly muted
+
 	var body_height = height - head_radius * 2
-	var body = MeshInstance3D.new()
-	var body_mesh = CapsuleMesh.new()
-	body_mesh.height = body_height
-	body_mesh.radius = width * 0.5
-	body.mesh = body_mesh
-	body.position.y = body_height * 0.5
-	
-	var body_mat = StandardMaterial3D.new()
-	body_mat.albedo_color = Color(0.4, 0.35, 0.3)
-	body_mat.roughness = 0.8
-	body.material_override = body_mat
-	figure.add_child(body)
-	
+	# Torso (upper body) - slightly wider, ~45% of body height
+	var torso_height = body_height * 0.45
+	var torso_radius = width * 0.52
+	var torso = MeshInstance3D.new()
+	var torso_mesh = CapsuleMesh.new()
+	torso_mesh.height = torso_height
+	torso_mesh.radius = torso_radius
+	torso.mesh = torso_mesh
+	torso.position.y = body_height - torso_height * 0.5
+	var torso_mat = StandardMaterial3D.new()
+	torso_mat.albedo_color = outfit
+	torso_mat.roughness = 0.9
+	torso.material_override = torso_mat
+	figure.add_child(torso)
+
+	# Legs (lower body) - ~55% of body height, slightly narrower
+	var legs_height = body_height * 0.55
+	var legs_radius = width * 0.42
+	var legs = MeshInstance3D.new()
+	var legs_mesh = CapsuleMesh.new()
+	legs_mesh.height = legs_height
+	legs_mesh.radius = legs_radius
+	legs.mesh = legs_mesh
+	legs.position.y = legs_height * 0.5
+	legs.material_override = torso_mat
+	figure.add_child(legs)
+
 	var head = MeshInstance3D.new()
 	var head_mesh = SphereMesh.new()
 	head_mesh.radius = head_radius
 	head_mesh.height = head_radius * 2
 	head.mesh = head_mesh
 	head.position.y = body_height + head_radius
-	
+
 	var head_mat = StandardMaterial3D.new()
 	head_mat.albedo_color = Color(0.85, 0.75, 0.65)
 	head_mat.roughness = 0.7
 	head.material_override = head_mat
 	figure.add_child(head)
-	
+
 	return figure
