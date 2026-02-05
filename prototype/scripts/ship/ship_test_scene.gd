@@ -37,6 +37,8 @@ const WOOD_COUNT: int = 15
 
 # Top strake (øverste bordgang) paint - use palette from ShipMaterials (same as ships in landscape)
 var current_top_strake_color_index: int = 0  # 0..11
+# Stem ornament (stavn-pynt) paint - same palette, bow and stern same color
+var current_stem_ornament_color_index: int = 0  # 0..11
 
 # UI elements
 var ui_container: Control
@@ -52,6 +54,7 @@ var wood_btn: Button
 var keel_btn: Button
 var deck_btn: Button
 var top_strake_btn: Button
+var stem_ornament_btn: Button
 
 # Ship generator - uses the new modular ship system
 const ShipGen = preload("res://scripts/ship/ship_generator.gd")
@@ -275,6 +278,15 @@ func _create_ui() -> void:
 	top_strake_btn.pressed.connect(_on_top_strake_color_cycle)
 	top_panel.add_child(top_strake_btn)
 	
+	# Stem ornament (stavn-pynt, forut + akter samme farge) paint color cycle
+	stem_ornament_btn = Button.new()
+	stem_ornament_btn.name = "StemOrnamentBtn"
+	stem_ornament_btn.text = "Stavn: 1"
+	stem_ornament_btn.custom_minimum_size = Vector2(110, 50)
+	stem_ornament_btn.focus_mode = Control.FOCUS_NONE
+	stem_ornament_btn.pressed.connect(_on_stem_ornament_color_cycle)
+	top_panel.add_child(stem_ornament_btn)
+	
 	# Info panel below
 	var info_panel = PanelContainer.new()
 	info_panel.name = "InfoPanel"
@@ -318,11 +330,12 @@ func _on_shield_toggle() -> void:
 func _apply_hull_wood_materials() -> void:
 	if not hull_mesh_instance:
 		return
-	# Surface 0 = keel, 1 = hull (skrog), 2 = top strake (paint), 3 = deck
+	# Surface 0 = keel, 1 = hull (skrog), 2 = top strake (paint), 3 = deck, 4 = stem ornaments (stavn-pynt)
 	hull_mesh_instance.set_surface_override_material(0, ShipMaterials.keel_wood_variant(current_keel_wood_index))
 	hull_mesh_instance.set_surface_override_material(1, ShipMaterials.hull_planks_variant(current_wood_index))
 	hull_mesh_instance.set_surface_override_material(2, ShipMaterials.top_strake_paint(ShipMaterials.TOP_STRAKE_COLORS[current_top_strake_color_index]))
 	hull_mesh_instance.set_surface_override_material(3, ShipMaterials.hull_planks_variant_deck(current_deck_wood_index))
+	hull_mesh_instance.set_surface_override_material(4, ShipMaterials.top_strake_paint(ShipMaterials.TOP_STRAKE_COLORS[current_stem_ornament_color_index]))
 
 
 func _on_wood_cycle() -> void:
@@ -346,6 +359,12 @@ func _on_deck_cycle() -> void:
 func _on_top_strake_color_cycle() -> void:
 	current_top_strake_color_index = (current_top_strake_color_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
 	top_strake_btn.text = "Bordgang: %d" % (current_top_strake_color_index + 1)
+	_apply_hull_wood_materials()
+
+
+func _on_stem_ornament_color_cycle() -> void:
+	current_stem_ornament_color_index = (current_stem_ornament_color_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
+	stem_ornament_btn.text = "Stavn: %d" % (current_stem_ornament_color_index + 1)
 	_apply_hull_wood_materials()
 
 
@@ -503,6 +522,7 @@ Mast: %s""" % [
 	keel_btn.text = "Kjøl: Wood%d" % current_keel_wood_index
 	deck_btn.text = "Dekk: Wood%d" % current_deck_wood_index
 	top_strake_btn.text = "Bordgang: %d" % (current_top_strake_color_index + 1)
+	stem_ornament_btn.text = "Stavn: %d" % (current_stem_ornament_color_index + 1)
 	
 	# Add terminology labels to the final ship (with curve parameters)
 	_add_ship_labels(ship_final, dims, design, cd)

@@ -468,7 +468,10 @@ func _place_ship_on_water(ship_data: Dictionary) -> void:
 func _apply_random_top_strake_to_ship(ship_node: Node3D) -> void:
 	var hull = ship_node.get_node_or_null("Hull/UnifiedHull") as MeshInstance3D
 	if hull:
-		hull.set_surface_override_material(2, ShipMaterials.top_strake_paint(ShipMaterials.get_random_top_strake_color()))
+		var paint_color = ShipMaterials.get_random_top_strake_color()
+		var paint_mat = ShipMaterials.top_strake_paint(paint_color)
+		hull.set_surface_override_material(2, paint_mat)   # Top strake (bordgang)
+		hull.set_surface_override_material(4, paint_mat)    # Stem ornaments (stavn-pynt, forut + akter)
 
 
 func _find_water_tile() -> Vector2i:

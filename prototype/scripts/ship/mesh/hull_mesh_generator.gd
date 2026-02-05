@@ -5,7 +5,7 @@ extends RefCounted
 ## NEW ARCHITECTURE: Single continuous spine curve with ribs distributed along it
 
 
-## Create the hull mesh with 4 surfaces: 0=keel, 1=hull (ribs+strakes+gunwale), 2=top strake only, 3=deck
+## Create the hull mesh with 5 surfaces: 0=keel, 1=hull (ribs+strakes+gunwale), 2=top strake, 3=deck, 4=stem ornaments (bow+stern)
 ## So keel, top strake (paint), and deck can have separate material overrides (e.g. cycle textures in test scene).
 static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> MeshInstance3D:
 	var mesh_instance = MeshInstance3D.new()
@@ -174,11 +174,15 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 	_add_gunwale_mesh(vertices, normals, uvs, indices, rib_count, beam, cd)
 	
 	# ============================================
-	# PART 6: STAVN PYNT (stem point ornaments) - curved mesh following stem point curves
+	# PART 6: STAVN PYNT (stem point ornaments) - separate surface for paint override (bow + stern same color)
 	# ============================================
-	_add_stem_point_mesh(vertices, normals, uvs, indices, beam, cd)
+	var vert_sp = PackedVector3Array()
+	var norm_sp = PackedVector3Array()
+	var uv_sp = PackedVector2Array()
+	var idx_sp = PackedInt32Array()
+	_add_stem_point_mesh(vert_sp, norm_sp, uv_sp, idx_sp, beam, cd)
 	
-	# Add surface 1 (hull)
+	# Add surface 1 (hull, without stem ornaments)
 	var arr_h = []
 	arr_h.resize(Mesh.ARRAY_MAX)
 	arr_h[Mesh.ARRAY_VERTEX] = vertices
@@ -211,12 +215,22 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 	arr_d[Mesh.ARRAY_INDEX] = idx_d
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr_d)
 	
+	# -------- SURFACE 4: STAVN PYNT (stem ornaments, bow + stern) for paint override --------
+	var arr_sp = []
+	arr_sp.resize(Mesh.ARRAY_MAX)
+	arr_sp[Mesh.ARRAY_VERTEX] = vert_sp
+	arr_sp[Mesh.ARRAY_NORMAL] = norm_sp
+	arr_sp[Mesh.ARRAY_TEX_UV] = uv_sp
+	arr_sp[Mesh.ARRAY_INDEX] = idx_sp
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr_sp)
+	
 	mesh_instance.mesh = mesh
 	# Default materials (test scene can override per surface)
 	mesh.surface_set_material(0, ShipMaterials.keel_wood())
 	mesh.surface_set_material(1, ShipMaterials.hull_planks())
 	mesh.surface_set_material(2, ShipMaterials.hull_planks())
 	mesh.surface_set_material(3, ShipMaterials.hull_planks())
+	mesh.surface_set_material(4, ShipMaterials.hull_planks())
 	
 	return mesh_instance
 
