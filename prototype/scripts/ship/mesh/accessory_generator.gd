@@ -122,7 +122,7 @@ static func create_steering_oar(design: ShipDesignParams, cd: ShipCurveData) -> 
 	blade.mesh = blade_mesh
 	blade.material_override = wood_mat
 	blade.position.y = -shaft_length - blade_height * 0.5
-rope	blade.rotation.y = deg_to_rad(90)  # 90° around shaft (Y)
+	blade.rotation.y = deg_to_rad(90)  # 90° around shaft (Y)
 	root.add_child(blade)
 	return root
 

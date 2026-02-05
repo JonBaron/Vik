@@ -59,6 +59,10 @@ var stem_ornament_btn: Button
 # Ship generator - uses the new modular ship system
 const ShipGen = preload("res://scripts/ship/ship_generator.gd")
 
+# Standardized label font sizes (same across all labels)
+const LABEL_FONT_SIZE_UI: int = 18
+const LABEL_3D_SCALE: float = 0.2  # Uniform scale for all 3D labels (font_size = 160 * this)
+
 
 func _ready() -> void:
 	print("=== Ship Test Scene ===")
@@ -166,7 +170,7 @@ func _create_ui() -> void:
 	rib_label.custom_minimum_size = Vector2(120, 50)
 	rib_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rib_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	rib_label.add_theme_font_size_override("font_size", 24)
+	rib_label.add_theme_font_size_override("font_size", LABEL_FONT_SIZE_UI)
 	top_panel.add_child(rib_label)
 	
 	# Plus button
@@ -297,7 +301,7 @@ func _create_ui() -> void:
 	info_label = Label.new()
 	info_label.name = "InfoLabel"
 	info_label.text = ""
-	info_label.add_theme_font_size_override("font_size", 16)
+	info_label.add_theme_font_size_override("font_size", LABEL_FONT_SIZE_UI)
 	info_panel.add_child(info_label)
 	
 	# Help text at bottom
@@ -307,7 +311,7 @@ func _create_ui() -> void:
 	help_label.position = Vector2(20, 0)
 	help_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	help_label.position.y = -40
-	help_label.add_theme_font_size_override("font_size", 14)
+	help_label.add_theme_font_size_override("font_size", LABEL_FONT_SIZE_UI)
 	ui_container.add_child(help_label)
 
 
@@ -526,6 +530,8 @@ Mast: %s""" % [
 	
 	# Add terminology labels to the final ship (with curve parameters)
 	_add_ship_labels(ship_final, dims, design, cd)
+	# Reference label: ship type + view + location
+	_add_view_reference_label(ship_final, ship_name, "FINAL (mesh)", "Sentrum", length)
 	
 	# Update visibility for all toggleable elements
 	_update_shield_visibility()
@@ -545,11 +551,8 @@ Mast: %s""" % [
 	ship_bezier.visible = show_bezier
 	ships_container.add_child(ship_bezier)
 	
-	# Add label for bezier view
-	var bezier_label = _create_3d_label("[BEZIER KURVER]", length * 0.012)
-	bezier_label.position = Vector3(0, length * 0.25, 0)
-	ship_bezier.add_child(bezier_label)
-	
+	# Add labels for bezier view: view title + reference
+	_add_view_reference_label(ship_bezier, ship_name, "BEZIER KURVER", "Foran", length)
 	# Add curve parameter labels to bezier view
 	_add_bezier_parameter_labels(ship_bezier, design, cd)
 	
@@ -561,10 +564,8 @@ Mast: %s""" % [
 	_apply_wireframe_material(ship_wireframe)
 	ships_container.add_child(ship_wireframe)
 	
-	# Add label for wireframe view
-	var wireframe_label = _create_3d_label("[WIREFRAME]", length * 0.012)
-	wireframe_label.position = Vector3(0, length * 0.25, 0)
-	ship_wireframe.add_child(wireframe_label)
+	# Add labels for wireframe view: view title + reference
+	_add_view_reference_label(ship_wireframe, ship_name, "WIREFRAME", "Bak", length)
 	
 	# Update camera target to center ship
 	camera_target = Vector3(0, dims.beam * 0.5, 0)
@@ -606,9 +607,14 @@ func _get_ship_type_name(_ribs: int, length: float) -> String:
 		return "Drakeskip"
 
 
+func _add_view_reference_label(ship: Node3D, ship_type_name: String, view_title: String, location_name: String, length: float) -> void:
+	var ref_text = "%s\n%s\n%s" % [ship_type_name, view_title, location_name]
+	var ref_label = _create_3d_label(ref_text)
+	ref_label.position = Vector3(0, length * 0.28, 0)
+	ship.add_child(ref_label)
+
+
 func _add_ship_labels(ship: Node3D, dims: Dictionary, design: ShipDesignParams, cd: ShipCurveData) -> void:
-	var label_scale = dims.length * 0.012
-	
 	# Get curve parameters
 	var keel_ratio = design.keel_ratio
 	var keel_depth = cd.keel_depth
@@ -617,49 +623,69 @@ func _add_ship_labels(ship: Node3D, dims: Dictionary, design: ShipDesignParams, 
 	
 	# Baug (Bow) label with curve parameters
 	var bow_label_text = "BAUG\nratio:%.2f" % keel_ratio
-	var bow_label = _create_3d_label(bow_label_text, label_scale)
+	var bow_label = _create_3d_label(bow_label_text)
 	var bow_gunwale = cd.get_gunwale_at_t(0.9)
 	bow_label.position = Vector3(cd.bow_top.x * 0.7, bow_gunwale.y + 2.0, 0)
 	ship.add_child(bow_label)
 	
 	# Akter (Stern) label with curve parameters
 	var stern_label_text = "AKTER\nratio:%.2f" % keel_ratio
-	var stern_label = _create_3d_label(stern_label_text, label_scale)
+	var stern_label = _create_3d_label(stern_label_text)
 	var stern_gunwale = cd.get_gunwale_at_t(0.1)
 	stern_label.position = Vector3(cd.stern_top.x * 0.7, stern_gunwale.y + 2.0, 0)
 	ship.add_child(stern_label)
 	
 	# Styrbord (Starboard) label with keel depth
 	var starboard_label_text = "STYRBORD\nkjøldybde:%.2fm" % keel_depth
-	var starboard_label = _create_3d_label(starboard_label_text, label_scale)
+	var starboard_label = _create_3d_label(starboard_label_text)
 	starboard_label.position = Vector3(0, cd.gunwale_y_center + 1.0, cd.half_beam_max + 2.0)  # styrbord = +Z
 	ship.add_child(starboard_label)
 	
 	# Babord (Port) label with keel depth
 	var port_label_text = "BABORD\nkjøldybde:%.2fm" % keel_depth
-	var port_label = _create_3d_label(port_label_text, label_scale)
+	var port_label = _create_3d_label(port_label_text)
 	port_label.position = Vector3(0, cd.gunwale_y_center + 1.0, -cd.half_beam_max - 2.0)  # babord = -Z
 	ship.add_child(port_label)
 	
+	# Kjøl (Keel) reference – midtskips under
+	var keel_label = _create_3d_label("KJØL")
+	keel_label.position = cd.keel_center + Vector3(0, -1.2, 0)
+	ship.add_child(keel_label)
+	
+	# Dekk (Deck) reference – midtskips
+	var deck_y = cd.keel_center.y + (cd.gunwale_y_center - cd.keel_center.y) * 0.6
+	var deck_label = _create_3d_label("DEKK")
+	deck_label.position = Vector3(0, deck_y, dims.beam * 0.5)
+	ship.add_child(deck_label)
+	
 	# Mast label with stem height
 	var mast_height = dims.length * 0.48  # 20% taller
-	var deck_y = cd.keel_center.y + (cd.gunwale_y_center - cd.keel_center.y) * 0.6
+	var yard_height = deck_y + mast_height * 0.75
+	var yard_forward_offset = dims.beam * 0.45  # yard and sail lie forward of mast
 	var mast_label_text = "MAST\nstavn:%.2fm" % stem_height
-	var mast_label = _create_3d_label(mast_label_text, label_scale * 0.8)
+	var mast_label = _create_3d_label(mast_label_text)
 	mast_label.position = Vector3(1.0, deck_y + mast_height * 0.5, 0)
 	ship.add_child(mast_label)
 	
-	# Rå (Yard) label with flat extend
-	var yard_height = deck_y + mast_height * 0.75
+	# Rå (Yard) label with flat extend – yard is forward of mast
 	var ra_label_text = "RÅ\nflat:%.2f" % flat_extend
-	var ra_label = _create_3d_label(ra_label_text, label_scale * 0.8)
-	ra_label.position = Vector3(0, yard_height + 1.5, dims.beam * 0.8)
+	var ra_label = _create_3d_label(ra_label_text)
+	ra_label.position = Vector3(yard_forward_offset, yard_height + 1.5, dims.beam * 0.8)
 	ship.add_child(ra_label)
+	
+	# Seil (Sail) – at sail center (same X as yard, forward of mast)
+	var sail_height = mast_height * 0.55
+	var sail_label = _create_3d_label("SEIL")
+	sail_label.position = Vector3(yard_forward_offset, yard_height - sail_height * 0.5, dims.beam * 0.4)
+	ship.add_child(sail_label)
+	
+	# Rigg reference – near shrouds
+	var rigg_label = _create_3d_label("RIGG")
+	rigg_label.position = Vector3(0, deck_y + mast_height * 0.5, cd.half_beam_max + 1.0)
+	ship.add_child(rigg_label)
 
 
 func _add_bezier_parameter_labels(ship: Node3D, design: ShipDesignParams, cd: ShipCurveData) -> void:
-	var label_scale = cd.length * 0.010
-	
 	# Calculate Bezier control point vectors (direction and strength)
 	var stern_ctrl1_dir = cd.stern_ctrl1 - cd.stern_top
 	var stern_ctrl1_strength = stern_ctrl1_dir.length()
@@ -681,44 +707,44 @@ func _add_bezier_parameter_labels(ship: Node3D, design: ShipDesignParams, cd: Sh
 	
 	# Label at stern_top with stern_ctrl1 info
 	var stern_ctrl1_label_text = "Stern ctrl1\ndir(%.2f,%.2f)\nstyrke:%.2fm" % [stern_ctrl1_dir.x, stern_ctrl1_dir.y, stern_ctrl1_strength]
-	var stern_ctrl1_label = _create_3d_label(stern_ctrl1_label_text, label_scale * 0.6)
+	var stern_ctrl1_label = _create_3d_label(stern_ctrl1_label_text)
 	stern_ctrl1_label.position = cd.stern_top + Vector3(0, 1.0, 0)
 	ship.add_child(stern_ctrl1_label)
 	
 	# Label at keel_center with stern_ctrl2 and bow_ctrl1 info
 	var keel_label_text = "Keel\nratio:%.2f\ndybde:%.2fm" % [keel_ratio, keel_depth]
-	var keel_label = _create_3d_label(keel_label_text, label_scale * 0.7)
+	var keel_label = _create_3d_label(keel_label_text)
 	keel_label.position = cd.keel_center + Vector3(0, -1.0, 0)
 	ship.add_child(keel_label)
 	
 	var stern_ctrl2_label_text = "Stern ctrl2\ndir(%.2f,%.2f)\nstyrke:%.2fm" % [stern_ctrl2_dir.x, stern_ctrl2_dir.y, stern_ctrl2_strength]
-	var stern_ctrl2_label = _create_3d_label(stern_ctrl2_label_text, label_scale * 0.6)
+	var stern_ctrl2_label = _create_3d_label(stern_ctrl2_label_text)
 	stern_ctrl2_label.position = cd.stern_ctrl2 + Vector3(-1.0, 0, 0)
 	ship.add_child(stern_ctrl2_label)
 	
 	var bow_ctrl1_label_text = "Bow ctrl1\ndir(%.2f,%.2f)\nstyrke:%.2fm" % [bow_ctrl1_dir.x, bow_ctrl1_dir.y, bow_ctrl1_strength]
-	var bow_ctrl1_label = _create_3d_label(bow_ctrl1_label_text, label_scale * 0.6)
+	var bow_ctrl1_label = _create_3d_label(bow_ctrl1_label_text)
 	bow_ctrl1_label.position = cd.bow_ctrl1 + Vector3(1.0, 0, 0)
 	ship.add_child(bow_ctrl1_label)
 	
 	# Label at bow_top with bow_ctrl2 info
 	var bow_ctrl2_label_text = "Bow ctrl2\ndir(%.2f,%.2f)\nstyrke:%.2fm" % [bow_ctrl2_dir.x, bow_ctrl2_dir.y, bow_ctrl2_strength]
-	var bow_ctrl2_label = _create_3d_label(bow_ctrl2_label_text, label_scale * 0.6)
+	var bow_ctrl2_label = _create_3d_label(bow_ctrl2_label_text)
 	bow_ctrl2_label.position = cd.bow_top + Vector3(0, 1.0, 0)
 	ship.add_child(bow_ctrl2_label)
 	
 	# Label showing stem height and flat extend
 	var params_label_text = "Stavn:%.2fm\nFlat:%.2f" % [stem_height, flat_extend]
-	var params_label = _create_3d_label(params_label_text, label_scale * 0.7)
+	var params_label = _create_3d_label(params_label_text)
 	params_label.position = Vector3(0, cd.gunwale_y_center + 2.0, 0)
 	ship.add_child(params_label)
 
 
-func _create_3d_label(text: String, label_scale: float = 1.0) -> Label3D:
+func _create_3d_label(text: String, _label_scale: float = 1.0) -> Label3D:
 	var label = Label3D.new()
 	label.text = text
-	label.font_size = int(160 * label_scale)  # Very large font for readability
-	label.outline_size = int(16 * label_scale)
+	label.font_size = int(160 * LABEL_3D_SCALE)
+	label.outline_size = int(16 * LABEL_3D_SCALE)
 	label.modulate = Color(1, 1, 0.8)  # Slightly yellow/cream
 	label.outline_modulate = Color(0.1, 0.1, 0.1)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED

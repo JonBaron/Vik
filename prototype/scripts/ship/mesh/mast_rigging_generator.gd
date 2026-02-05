@@ -22,6 +22,8 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	
 	var mast_top = Vector3(0, deck_y + mast_height, 0)
 	var yard_height = deck_y + mast_height * 0.75
+	# Yard and sail lie forward of the mast (toward bow); bow is +X
+	var yard_forward_offset = design.beam * 0.45
 	
 	var wood_mat = ShipMaterials.oar_wood()
 	var rope_mat = ShipMaterials.rope()
@@ -37,7 +39,7 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	pole.material_override = wood_mat
 	mast_root.add_child(pole)
 	
-	# Yard (horizontal beam)
+	# Yard (horizontal beam) – forward of mast
 	var yard_length = design.beam * 1.5
 	var yard = MeshInstance3D.new()
 	var yard_mesh = CylinderMesh.new()
@@ -45,14 +47,14 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	yard_mesh.top_radius = mast_radius * 0.35
 	yard_mesh.bottom_radius = mast_radius * 0.35
 	yard.mesh = yard_mesh
-	yard.position = Vector3(0, yard_height, 0)
+	yard.position = Vector3(yard_forward_offset, yard_height, 0)
 	yard.rotation.x = deg_to_rad(90)
 	yard.material_override = wood_mat
 	mast_root.add_child(yard)
 	
-	# Sail (square sail hanging from yard)
+	# Sail – directly under the yard, same X offset
 	var sail_height = mast_height * 0.55
-	var sail_mesh_instance = _create_sail(yard_height, yard_length, sail_height)
+	var sail_mesh_instance = _create_sail(yard_height, yard_length, sail_height, yard_forward_offset)
 	mast_root.add_child(sail_mesh_instance)
 	
 	# Forestay - to bow (attachment slightly down toward bordgang)
@@ -77,9 +79,9 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 		var port_attach = Vector3(x_offset, attach_y, -cd.half_beam_max)  # babord = -Z
 		mast_root.add_child(_create_rope(mast_top, port_attach, rope_mat, 0.015))
 	
-	# Yard lifts
-	var yard_end_starboard = Vector3(0, yard_height, yard_length * 0.5)   # styrbord = +Z
-	var yard_end_port = Vector3(0, yard_height, -yard_length * 0.5)  # babord = -Z
+	# Yard lifts (yard ends are forward of mast with the yard)
+	var yard_end_starboard = Vector3(yard_forward_offset, yard_height, yard_length * 0.5)   # styrbord = +Z
+	var yard_end_port = Vector3(yard_forward_offset, yard_height, -yard_length * 0.5)  # babord = -Z
 	mast_root.add_child(_create_rope(mast_top, yard_end_starboard, rope_mat, 0.012))
 	mast_root.add_child(_create_rope(mast_top, yard_end_port, rope_mat, 0.012))
 	
@@ -93,17 +95,19 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	return mast_root
 
 
-static func _create_sail(yard_height: float, yard_length: float, sail_height: float) -> MeshInstance3D:
+static func _create_sail(yard_height: float, yard_length: float, sail_height: float, yard_forward_offset: float = 0.0) -> MeshInstance3D:
 	var sail = MeshInstance3D.new()
 	sail.name = "Sail"
 	var plane = PlaneMesh.new()
-	plane.size = Vector2(yard_length, sail_height)
+	# PlaneMesh default is XZ (horizontal, FACE_Y); size is (X, Z). We want yard along Z, height along Y.
+	# Use size (sail_height, yard_length) = (X, Z); then rotate 90° around Z so X -> Y → vertical YZ plane
+	plane.size = Vector2(sail_height, yard_length)
 	sail.mesh = plane
 	sail.material_override = ShipMaterials.sail()
-	# PlaneMesh is in XY by default; rotate -90 around Y so plane is vertical (YZ), sail hangs down
-	sail.rotation.y = deg_to_rad(-90)
-	# Center so top edge is at yard_height
-	sail.position = Vector3(0, yard_height - sail_height * 0.5, 0)
+	# Stand up horizontal plane to vertical (YZ): rotate 90° around Z
+	sail.rotation.z = deg_to_rad(90)
+	# Directly under yard: same X as yard, top edge at yard_height
+	sail.position = Vector3(yard_forward_offset, yard_height - sail_height * 0.5, 0)
 	return sail
 
 
