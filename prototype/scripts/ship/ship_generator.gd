@@ -62,7 +62,7 @@ static func create_ship(length: float, beam: float, rib_count: int,
 		# ship.add_child(shields)
 	
 	# Add mast and rigging (all ships)
-	var mast = ShipAccessoryGenerator.create_mast(design, cd)
+	var mast = MastRiggingGenerator.create_mast(design, cd)
 	ship.add_child(mast)
 	
 	# Steering oar (styrror) at stern starboard (all ships)
