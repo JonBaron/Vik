@@ -58,8 +58,8 @@ static func create_ship(length: float, beam: float, rib_count: int,
 		var oars = ShipAccessoryGenerator.create_oars(design, cd)
 		ship.add_child(oars)
 		
-		var shields = ShipAccessoryGenerator.create_shields(design, cd)
-		ship.add_child(shields)
+		# var shields = ShipAccessoryGenerator.create_shields(design, cd)
+		# ship.add_child(shields)
 	
 	# Add mast for larger ships
 	if rib_count >= 6:
