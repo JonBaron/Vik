@@ -56,8 +56,8 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 		var top_z = gunwale.z
 		
 		var rib_bottom = spine_pt + Vector3(0, half_kh, 0)  # Start just above keel
-		var rib_top_s = Vector3(spine_pt.x, top_y, -top_z)  # Starboard top
-		var rib_top_p = Vector3(spine_pt.x, top_y, top_z)   # Port top
+		var rib_top_s = Vector3(spine_pt.x, top_y, top_z)   # Starboard top (styrbord = +Z)
+		var rib_top_p = Vector3(spine_pt.x, top_y, -top_z)  # Port top (babord = -Z)
 		var rib_height = top_y - rib_bottom.y
 		
 		# Skip if rib would be too short or inverted
@@ -69,10 +69,10 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 		
 		# Bezier control points for rib curve (creates nice hull shape)
 		var bulge = 0.5  # How much the rib bulges outward
-		var rib_p1_s = rib_bottom + Vector3(0, rib_height * 0.4, -top_z * bulge)
-		var rib_p2_s = rib_top_s + Vector3(0, -rib_height * 0.2, -top_z * 0.1)
-		var rib_p1_p = rib_bottom + Vector3(0, rib_height * 0.4, top_z * bulge)
-		var rib_p2_p = rib_top_p + Vector3(0, -rib_height * 0.2, top_z * 0.1)
+		var rib_p1_s = rib_bottom + Vector3(0, rib_height * 0.4, top_z * bulge)
+		var rib_p2_s = rib_top_s + Vector3(0, -rib_height * 0.2, top_z * 0.1)
+		var rib_p1_p = rib_bottom + Vector3(0, rib_height * 0.4, -top_z * bulge)
+		var rib_p2_p = rib_top_p + Vector3(0, -rib_height * 0.2, -top_z * 0.1)
 		
 		# Generate rib vertices and collect outer points
 		var rib_start_idx = vertices.size()
@@ -104,18 +104,18 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 			vertices.append(pt_s - forward * half_rw + Vector3(0, half_rt, 0))
 			vertices.append(pt_s - forward * half_rw - Vector3(0, half_rt, 0))
 			
-			var outward_s = Vector3(0, 0, -1)
+			var outward_s = Vector3(0, 0, 1)   # styrbord = +Z, outward in +Z
 			for _j in range(4):
 				normals.append(outward_s)
 				uvs.append(Vector2(seg_t, float(rib_i) / float(rib_count)))
 			
-			# Port vertices (4 per segment)
+			# Port vertices (4 per segment) (babord = -Z)
 			vertices.append(pt_p + forward * half_rw - Vector3(0, half_rt, 0))
 			vertices.append(pt_p + forward * half_rw + Vector3(0, half_rt, 0))
 			vertices.append(pt_p - forward * half_rw + Vector3(0, half_rt, 0))
 			vertices.append(pt_p - forward * half_rw - Vector3(0, half_rt, 0))
 			
-			var outward_p = Vector3(0, 0, 1)
+			var outward_p = Vector3(0, 0, -1)  # babord = -Z, outward in -Z
 			for _j in range(4):
 				normals.append(outward_p)
 				uvs.append(Vector2(seg_t, float(rib_i) / float(rib_count)))
@@ -131,27 +131,27 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData) -> 
 			var curr_p = rib_start_idx + seg_i * 8 + 4
 			var next_p = rib_start_idx + (seg_i + 1) * 8 + 4
 			
-			# Starboard rib faces
+			# Starboard rib faces (winding reversed so front face is outward)
 			for face in range(4):
 				var f0 = face
 				var f1 = (face + 1) % 4
 				indices.append(curr_s + f0)
+				indices.append(next_s + f1)
 				indices.append(next_s + f0)
-				indices.append(next_s + f1)
 				indices.append(curr_s + f0)
-				indices.append(next_s + f1)
 				indices.append(curr_s + f1)
+				indices.append(next_s + f1)
 			
-			# Port rib faces
+			# Port rib faces (winding reversed so front face is outward)
 			for face in range(4):
 				var f0 = face
 				var f1 = (face + 1) % 4
 				indices.append(curr_p + f0)
+				indices.append(next_p + f1)
 				indices.append(curr_p + f1)
-				indices.append(next_p + f1)
 				indices.append(curr_p + f0)
-				indices.append(next_p + f1)
 				indices.append(next_p + f0)
+				indices.append(next_p + f1)
 	
 	# ============================================
 	# PART 3: BORDGANGER (STRAKES) - planking using rib points
@@ -337,9 +337,9 @@ static func _add_strake_mesh_from_ribs(
 	var n_levels = strake_count + 1  # 0 = ripe, strake_count = keel
 	var n_stations = 2 + rib_count   # stern + ribs + bow
 	
-	for side_idx in range(2):  # 0 = starboard, 1 = port
+	for side_idx in range(2):  # 0 = starboard (+Z), 1 = port (-Z)
 		var rib_points = rib_points_starboard if side_idx == 0 else rib_points_port
-		var side_sign = -1.0 if side_idx == 0 else 1.0
+		var side_sign = 1.0 if side_idx == 0 else -1.0
 		var side_start = vertices.size()
 		
 		# Build vertex grid: level 0..strake_count, station 0..n_stations-1
@@ -406,24 +406,26 @@ static func _add_strake_mesh_from_ribs(
 				var b = side_start + level * n_stations + (station + 1)
 				var c = side_start + (level + 1) * n_stations + (station + 1)
 				var d = side_start + (level + 1) * n_stations + station
+				# Winding reversed so front face is outward (visible from outside)
 				if side_idx == 0:  # Starboard
 					indices.append(a)
+					indices.append(c)
 					indices.append(b)
-					indices.append(c)
 					indices.append(a)
-					indices.append(c)
 					indices.append(d)
+					indices.append(c)
 				else:  # Port
 					indices.append(a)
+					indices.append(c)
 					indices.append(d)
-					indices.append(c)
 					indices.append(a)
-					indices.append(c)
 					indices.append(b)
+					indices.append(c)
 				# Copy top strake (highest Y, nearest ripa) into separate surface for paint override
+				# Copy top strake with reversed winding so paint faces outward (not inside hull)
 				if level == strake_count - 1:
 					var base_ts = vert_ts.size()
-					if side_idx == 0:  # Starboard: quad order a,b,c,d
+					if side_idx == 0:  # Starboard: quad a,b,c,d -> triangles (0,2,1),(0,3,2) = face outward
 						vert_ts.append(vertices[a])
 						vert_ts.append(vertices[b])
 						vert_ts.append(vertices[c])
@@ -437,12 +439,12 @@ static func _add_strake_mesh_from_ribs(
 						uv_ts.append(uvs[c])
 						uv_ts.append(uvs[d])
 						idx_ts.append(base_ts + 0)
+						idx_ts.append(base_ts + 2)
 						idx_ts.append(base_ts + 1)
-						idx_ts.append(base_ts + 2)
 						idx_ts.append(base_ts + 0)
-						idx_ts.append(base_ts + 2)
 						idx_ts.append(base_ts + 3)
-					else:  # Port: quad order a,d,c,b for same winding
+						idx_ts.append(base_ts + 2)
+					else:  # Port: quad a,d,c,b -> reversed winding for outward face
 						vert_ts.append(vertices[a])
 						vert_ts.append(vertices[d])
 						vert_ts.append(vertices[c])
@@ -456,11 +458,11 @@ static func _add_strake_mesh_from_ribs(
 						uv_ts.append(uvs[c])
 						uv_ts.append(uvs[b])
 						idx_ts.append(base_ts + 0)
+						idx_ts.append(base_ts + 2)
 						idx_ts.append(base_ts + 1)
-						idx_ts.append(base_ts + 2)
 						idx_ts.append(base_ts + 0)
-						idx_ts.append(base_ts + 2)
 						idx_ts.append(base_ts + 3)
+						idx_ts.append(base_ts + 2)
 
 
 ## Add gunwale (ripa) mesh - solid rail along top of top strake on both sides.
@@ -479,8 +481,8 @@ static func _add_gunwale_mesh(
 	var y_drop = ripa_height * 0.5        # Move ripa down by half its height
 	var n_stations = 2 + rib_count
 
-	for side in range(2):  # 0 = starboard, 1 = port
-		var sign_z = -1.0 if side == 0 else 1.0
+	for side in range(2):  # 0 = starboard (+Z), 1 = port (-Z)
+		var sign_z = 1.0 if side == 0 else -1.0
 		var base_idx = vertices.size()
 
 		for i in range(n_stations):
@@ -518,38 +520,38 @@ static func _add_gunwale_mesh(
 			uvs.append(Vector2(0.66, u))
 			uvs.append(Vector2(1.0, u))
 
-		# Quads between station i and i+1 (4 faces: inner, top, outer, bottom)
+		# Quads between station i and i+1 (4 faces: inner, top, outer, bottom) - winding outward
 		for i in range(n_stations - 1):
 			var a = base_idx + i * 4
 			var b = base_idx + (i + 1) * 4
 			# Inner face (facing center)
 			indices.append(a + 0)
+			indices.append(b + 1)
 			indices.append(a + 1)
-			indices.append(b + 1)
 			indices.append(a + 0)
-			indices.append(b + 1)
 			indices.append(b + 0)
+			indices.append(b + 1)
 			# Top face
 			indices.append(a + 1)
+			indices.append(b + 2)
 			indices.append(a + 2)
-			indices.append(b + 2)
 			indices.append(a + 1)
-			indices.append(b + 2)
 			indices.append(b + 1)
+			indices.append(b + 2)
 			# Outer face
 			indices.append(a + 2)
+			indices.append(b + 3)
 			indices.append(a + 3)
-			indices.append(b + 3)
 			indices.append(a + 2)
-			indices.append(b + 3)
 			indices.append(b + 2)
+			indices.append(b + 3)
 			# Bottom face
 			indices.append(a + 3)
+			indices.append(b + 0)
 			indices.append(a + 0)
-			indices.append(b + 0)
 			indices.append(a + 3)
-			indices.append(b + 0)
 			indices.append(b + 3)
+			indices.append(b + 0)
 
 
 ## Add stavn pynt (stem tip) - curve from stem top UP to decorative tip (+Y)

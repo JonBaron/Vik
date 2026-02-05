@@ -632,13 +632,13 @@ func _add_ship_labels(ship: Node3D, dims: Dictionary, design: ShipDesignParams, 
 	# Styrbord (Starboard) label with keel depth
 	var starboard_label_text = "STYRBORD\nkjøldybde:%.2fm" % keel_depth
 	var starboard_label = _create_3d_label(starboard_label_text, label_scale)
-	starboard_label.position = Vector3(0, cd.gunwale_y_center + 1.0, -cd.half_beam_max - 2.0)
+	starboard_label.position = Vector3(0, cd.gunwale_y_center + 1.0, cd.half_beam_max + 2.0)  # styrbord = +Z
 	ship.add_child(starboard_label)
 	
 	# Babord (Port) label with keel depth
 	var port_label_text = "BABORD\nkjøldybde:%.2fm" % keel_depth
 	var port_label = _create_3d_label(port_label_text, label_scale)
-	port_label.position = Vector3(0, cd.gunwale_y_center + 1.0, cd.half_beam_max + 2.0)
+	port_label.position = Vector3(0, cd.gunwale_y_center + 1.0, -cd.half_beam_max - 2.0)  # babord = -Z
 	ship.add_child(port_label)
 	
 	# Mast label with stem height

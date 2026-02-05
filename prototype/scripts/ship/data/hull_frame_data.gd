@@ -59,14 +59,14 @@ static func generate(design: ShipDesignParams, cd: ShipCurveData) -> HullFrameDa
 		# Generate breakpoints from keel to gunwale for each strake
 		# Using same Bezier curve as hull mesh generation
 		var rib_bottom = Vector3(x, spine_y, 0)
-		var rib_top_s = Vector3(x, top_y, -top_z)
-		var rib_top_p = Vector3(x, top_y, top_z)
+		var rib_top_s = Vector3(x, top_y, top_z)   # styrbord = +Z
+		var rib_top_p = Vector3(x, top_y, -top_z)  # babord = -Z
 		var rib_height = top_y - spine_y
 		
 		# Bezier control points for rib curve (same as hull mesh)
-		var rib_p1_s = rib_bottom + Vector3(0, rib_height * 0.5, -top_z * 0.5)
+		var rib_p1_s = rib_bottom + Vector3(0, rib_height * 0.5, top_z * 0.5)
 		var rib_p2_s = rib_top_s + Vector3(0, -rib_height * 0.3, 0)
-		var rib_p1_p = rib_bottom + Vector3(0, rib_height * 0.5, top_z * 0.5)
+		var rib_p1_p = rib_bottom + Vector3(0, rib_height * 0.5, -top_z * 0.5)
 		var rib_p2_p = rib_top_p + Vector3(0, -rib_height * 0.3, 0)
 		
 		for s in range(strake_count + 1):

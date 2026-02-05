@@ -55,27 +55,27 @@ static func create_design_curves(design: ShipDesignParams, cd: ShipCurveData) ->
 		var gunwale = cd.get_gunwale_at_t(rib_t)
 		
 		var rib_bottom = spine_pt + Vector3(0, design.beam * 0.05, 0)
-		var rib_top_s = Vector3(spine_pt.x, gunwale.y, -gunwale.z)
-		var rib_top_p = Vector3(spine_pt.x, gunwale.y, gunwale.z)
+		var rib_top_s = Vector3(spine_pt.x, gunwale.y, gunwale.z)   # styrbord = +Z
+		var rib_top_p = Vector3(spine_pt.x, gunwale.y, -gunwale.z)  # babord = -Z
 		var rib_height = gunwale.y - rib_bottom.y
 		
 		if rib_height < 0.1:
 			continue
 		
-		# Starboard rib curve
+		# Starboard rib curve (styrbord = +Z)
 		var bulge = 0.5
 		curves.add_child(_draw_curve(
 			rib_bottom,
-			rib_bottom + Vector3(0, rib_height * 0.4, -gunwale.z * bulge),
-			rib_top_s + Vector3(0, -rib_height * 0.2, -gunwale.z * 0.1),
+			rib_bottom + Vector3(0, rib_height * 0.4, gunwale.z * bulge),
+			rib_top_s + Vector3(0, -rib_height * 0.2, gunwale.z * 0.1),
 			rib_top_s,
 			Color.CYAN, 0.015))
 		
-		# Port rib curve
+		# Port rib curve (babord = -Z)
 		curves.add_child(_draw_curve(
 			rib_bottom,
-			rib_bottom + Vector3(0, rib_height * 0.4, gunwale.z * bulge),
-			rib_top_p + Vector3(0, -rib_height * 0.2, gunwale.z * 0.1),
+			rib_bottom + Vector3(0, rib_height * 0.4, -gunwale.z * bulge),
+			rib_top_p + Vector3(0, -rib_height * 0.2, -gunwale.z * 0.1),
 			rib_top_p,
 			Color.CYAN, 0.015))
 	
@@ -161,7 +161,7 @@ static func _add_strake_curves(curves: Node3D, cd: ShipCurveData, strake_count: 
 		var strake_t = float(strake_i) / float(strake_count)
 		var color = strake_colors[strake_i % strake_colors.size()]
 		
-		for side in [-1.0, 1.0]:  # Starboard and Port
+		for side in [1.0, -1.0]:  # Starboard (+Z), Port (-Z)
 			var points: Array[Vector3] = []
 			
 			for i in range(segments + 1):
@@ -199,7 +199,7 @@ static func _add_strake_curves(curves: Node3D, cd: ShipCurveData, strake_count: 
 		var label_y = lerp(cd.gunwale_center.y, center_keel.y, strake_t)
 		var label_z = center_ripe.z * (1.0 - strake_t * 0.8)
 		curves.add_child(_create_labeled_point(
-			Vector3(0, label_y, -label_z - 0.3),
+			Vector3(0, label_y, label_z + 0.3),  # styrbord = +Z
 			"BORDGANG_%d" % strake_i, color, 0.03))
 
 
@@ -269,10 +269,10 @@ static func _add_dimension_annotations(curves: Node3D, design: ShipDesignParams,
 		Vector3(len_mid_x, offset_y - 0.25, 0), "L = %s m" % _fmt(design.length), dim_color))
 	
 	# --- BREDDE (Beam) ---
-	# Line at midship (X=0) from port to starboard
+	# Line at midship (X=0) from port to starboard (styrbord = +Z, babord = -Z)
 	var beam_y = cd.keel_center.y - design.beam * 0.35  # Slightly below keel
-	var port_z = half_beam
-	var starboard_z = -half_beam
+	var port_z = -half_beam      # babord = -Z
+	var starboard_z = half_beam  # styrbord = +Z
 	
 	curves.add_child(_draw_dimension_line(
 		Vector3(0, beam_y, starboard_z), Vector3(0, beam_y, port_z), 0.02, dim_color))
