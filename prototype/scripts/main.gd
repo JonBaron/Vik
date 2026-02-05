@@ -432,6 +432,7 @@ func _place_ship_on_water(ship_data: Dictionary) -> void:
 		false   # curves_only - show 3D mesh
 	)
 	ship_node.name = ship_name
+	_apply_random_top_strake_to_ship(ship_node)
 	
 	# Calculate world position (center of tile, at water level)
 	var tile_size = world_grid.TILE_SIZE
@@ -461,8 +462,13 @@ func _place_ship_on_water(ship_data: Dictionary) -> void:
 	
 	var oar_pairs = max(1, rib_count - 1)
 	var oar_count = oar_pairs * 2
-	var has_mast = " med mast" if rib_count >= 5 else ""
-	print("Bygget skip '%s' (%s) med %d årer%s ved tile (%d, %d)" % [ship_name, ship_data.name, oar_count, has_mast, water_tile.x, water_tile.y])
+	print("Bygget skip '%s' (%s) med %d årer med mast ved tile (%d, %d)" % [ship_name, ship_data.name, oar_count, water_tile.x, water_tile.y])
+
+
+func _apply_random_top_strake_to_ship(ship_node: Node3D) -> void:
+	var hull = ship_node.get_node_or_null("Hull/UnifiedHull") as MeshInstance3D
+	if hull:
+		hull.set_surface_override_material(2, ShipMaterials.top_strake_paint(ShipMaterials.get_random_top_strake_color()))
 
 
 func _find_water_tile() -> Vector2i:
@@ -521,6 +527,7 @@ func _spawn_all_ships_for_testing() -> void:
 		# Create ship using ShipGenerator
 		var ship_node = ShipGenerator.create_ship(length, beam, rib_count, false, false)
 		ship_node.name = ship_name
+		_apply_random_top_strake_to_ship(ship_node)
 		
 		# Create motion node for bobbing
 		var motion_node = ShipMotion.new()
@@ -576,6 +583,7 @@ func _spawn_ship_at_tile(ship_def: Dictionary, tile_pos: Vector2i) -> void:
 	# Create the 3D ship using ShipGenerator
 	var ship_node = ShipGenerator.create_ship(length, beam, rib_count, false, false)
 	ship_node.name = "TestShip_" + ship_def.get("id", "unknown")
+	_apply_random_top_strake_to_ship(ship_node)
 	
 	# Calculate world position
 	var tile_size = world_grid.TILE_SIZE
@@ -596,8 +604,7 @@ func _spawn_ship_at_tile(ship_def: Dictionary, tile_pos: Vector2i) -> void:
 	add_child(motion_node)
 	
 	var oar_pairs = max(1, rib_count - 1)
-	var has_mast = " [mast]" if rib_count >= 5 else ""
-	print("  %s: %d spant, %d årer%s" % [ship_def.get("name", "?"), rib_count, oar_pairs * 2, has_mast])
+	print("  %s: %d spant, %d årer [mast]" % [ship_def.get("name", "?"), rib_count, oar_pairs * 2])
 
 
 # Game management

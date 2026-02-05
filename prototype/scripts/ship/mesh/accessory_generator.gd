@@ -2,12 +2,7 @@ class_name ShipAccessoryGenerator
 extends RefCounted
 ## Generates ship accessories: oars, shields, mast, rigging, crew
 
-# Same palette as top strake (bordgang) paint - used for random crew outfit colors
-const CREW_OUTFIT_COLORS: Array[Color] = [
-	Color("#F5F5DC"), Color("#D4AF37"), Color("#C5672D"), Color("#FF4500"),
-	Color("#FF0000"), Color("#8B0000"), Color("#362C2A"), Color("#228B22"),
-	Color("#36454F"), Color("#A9B7C0"), Color("#000000"), Color("#708090"),
-]
+# Crew outfit colors = same palette as top strake (ShipMaterials.TOP_STRAKE_COLORS)
 
 
 ## Create oars for the ship
@@ -337,7 +332,7 @@ static func create_crew(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 
 
 static func _pick_random_outfit_color() -> Color:
-	return CREW_OUTFIT_COLORS[randi() % CREW_OUTFIT_COLORS.size()]
+	return ShipMaterials.TOP_STRAKE_COLORS[randi() % ShipMaterials.TOP_STRAKE_COLORS.size()]
 
 
 static func _create_single_figure(height: float, width: float, head_radius: float, body_color: Color) -> Node3D:

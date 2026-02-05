@@ -35,22 +35,8 @@ var current_keel_wood_index: int = 1
 var current_deck_wood_index: int = 5   # Default dekk Wood5
 const WOOD_COUNT: int = 15
 
-# Top strake (øverste bordgang) paint - 12 historical colors from reference palette
+# Top strake (øverste bordgang) paint - use palette from ShipMaterials (same as ships in landscape)
 var current_top_strake_color_index: int = 0  # 0..11
-const TOP_STRAKE_COLORS: Array[Color] = [
-	Color("#F5F5DC"),   # 1: lys beige / kremhvit
-	Color("#D4AF37"),   # 2: gul-oker / sennepsgul
-	Color("#C5672D"),   # 3: brent oransje / rustbrun
-	Color("#FF4500"),   # 4: lys oransje
-	Color("#FF0000"),   # 5: knallrød
-	Color("#8B0000"),   # 6: mørkerød / burgunder
-	Color("#362C2A"),   # 7: veldig mørk brun
-	Color("#228B22"),   # 8: mørkegrønn / skogsgrønn
-	Color("#36454F"),   # 9: mørkegrå / kullsvart
-	Color("#A9B7C0"),   # 10: lys blågrå
-	Color("#000000"),   # 11: svart
-	Color("#708090"),   # 12: middels grå / skifergrå
-]
 
 # UI elements
 var ui_container: Control
@@ -335,7 +321,7 @@ func _apply_hull_wood_materials() -> void:
 	# Surface 0 = keel, 1 = hull (skrog), 2 = top strake (paint), 3 = deck
 	hull_mesh_instance.set_surface_override_material(0, ShipMaterials.keel_wood_variant(current_keel_wood_index))
 	hull_mesh_instance.set_surface_override_material(1, ShipMaterials.hull_planks_variant(current_wood_index))
-	hull_mesh_instance.set_surface_override_material(2, ShipMaterials.top_strake_paint(TOP_STRAKE_COLORS[current_top_strake_color_index]))
+	hull_mesh_instance.set_surface_override_material(2, ShipMaterials.top_strake_paint(ShipMaterials.TOP_STRAKE_COLORS[current_top_strake_color_index]))
 	hull_mesh_instance.set_surface_override_material(3, ShipMaterials.hull_planks_variant_deck(current_deck_wood_index))
 
 
@@ -358,7 +344,7 @@ func _on_deck_cycle() -> void:
 
 
 func _on_top_strake_color_cycle() -> void:
-	current_top_strake_color_index = (current_top_strake_color_index + 1) % TOP_STRAKE_COLORS.size()
+	current_top_strake_color_index = (current_top_strake_color_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
 	top_strake_btn.text = "Bordgang: %d" % (current_top_strake_color_index + 1)
 	_apply_hull_wood_materials()
 
