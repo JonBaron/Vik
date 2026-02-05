@@ -22,14 +22,15 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	
 	var mast_top = Vector3(0, deck_y + mast_height, 0)
 	var yard_height = deck_y + mast_height * 0.75
-	# Yard and sail lie forward of the mast (toward bow); bow is +X
-	var yard_forward_offset = design.beam * 0.45
+	# Yard and sail close to the mast but slightly forward (toward bow); bow is +X
+	var yard_forward_offset = design.beam * 0.12
 	
 	var wood_mat = ShipMaterials.oar_wood()
 	var rope_mat = ShipMaterials.rope()
 	
 	# Mast pole
 	var pole = MeshInstance3D.new()
+	pole.name = "MastPole"
 	var cylinder = CylinderMesh.new()
 	cylinder.height = mast_height
 	cylinder.top_radius = mast_radius * 0.6
@@ -39,9 +40,10 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	pole.material_override = wood_mat
 	mast_root.add_child(pole)
 	
-	# Yard (horizontal beam) – forward of mast
-	var yard_length = design.beam * 1.5
+	# Yard (horizontal beam) – forward of mast; 30% wider than base
+	var yard_length = design.beam * 1.5 * 1.3
 	var yard = MeshInstance3D.new()
+	yard.name = "Yard"
 	var yard_mesh = CylinderMesh.new()
 	yard_mesh.height = yard_length
 	yard_mesh.top_radius = mast_radius * 0.35

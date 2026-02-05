@@ -244,10 +244,10 @@ static func keel_wood_variant(wood_id: int, base_folder: String = "YogeTexturesV
 	return mat
 
 
-## Rope material
+## Rope material (black)
 static func rope() -> StandardMaterial3D:
 	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.45, 0.35, 0.25)
+	mat.albedo_color = Color(0.08, 0.08, 0.08)
 	mat.roughness = 0.9
 	mat.metallic = 0.0
 	return mat

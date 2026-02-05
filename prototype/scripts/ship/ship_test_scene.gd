@@ -335,11 +335,37 @@ func _apply_hull_wood_materials() -> void:
 	if not hull_mesh_instance:
 		return
 	# Surface 0 = keel, 1 = hull (skrog), 2 = top strake (paint), 3 = deck, 4 = stem ornaments (stavn-pynt)
+	var hull_mat = ShipMaterials.hull_planks_variant(current_wood_index)
 	hull_mesh_instance.set_surface_override_material(0, ShipMaterials.keel_wood_variant(current_keel_wood_index))
-	hull_mesh_instance.set_surface_override_material(1, ShipMaterials.hull_planks_variant(current_wood_index))
+	hull_mesh_instance.set_surface_override_material(1, hull_mat)
 	hull_mesh_instance.set_surface_override_material(2, ShipMaterials.top_strake_paint(ShipMaterials.TOP_STRAKE_COLORS[current_top_strake_color_index]))
 	hull_mesh_instance.set_surface_override_material(3, ShipMaterials.hull_planks_variant_deck(current_deck_wood_index))
 	hull_mesh_instance.set_surface_override_material(4, ShipMaterials.top_strake_paint(ShipMaterials.TOP_STRAKE_COLORS[current_stem_ornament_color_index]))
+	# Mast, yard, oars, steering oar use same texture as hull (skroget)
+	var ship_root = hull_mesh_instance.get_parent().get_parent()
+	_apply_hull_wood_to_accessories(ship_root, hull_mat)
+
+
+func _apply_hull_wood_to_accessories(ship_root: Node, hull_mat: Material) -> void:
+	# Mast and yard (same texture as hull)
+	var mast_rigging = ship_root.find_child("MastAndRigging", true, false)
+	if mast_rigging:
+		for child in mast_rigging.get_children():
+			if child is MeshInstance3D and child.name != "Rope" and child.name != "Sail":
+				(child as MeshInstance3D).material_override = hull_mat
+	# Oars (each oar has shaft and blade)
+	var oars = ship_root.find_child("Oars", true, false)
+	if oars:
+		for oar in oars.get_children():
+			for child in oar.get_children():
+				if child is MeshInstance3D:
+					(child as MeshInstance3D).material_override = hull_mat
+	# Steering oar (shaft and blade)
+	var steering_oar = ship_root.find_child("SteeringOar", true, false)
+	if steering_oar:
+		for child in steering_oar.get_children():
+			if child is MeshInstance3D:
+				(child as MeshInstance3D).material_override = hull_mat
 
 
 func _on_wood_cycle() -> void:
@@ -661,7 +687,7 @@ func _add_ship_labels(ship: Node3D, dims: Dictionary, design: ShipDesignParams, 
 	# Mast label with stem height
 	var mast_height = dims.length * 0.48  # 20% taller
 	var yard_height = deck_y + mast_height * 0.75
-	var yard_forward_offset = dims.beam * 0.45  # yard and sail lie forward of mast
+	var yard_forward_offset = dims.beam * 0.12  # yard and sail close to mast, slightly forward
 	var mast_label_text = "MAST\nstavn:%.2fm" % stem_height
 	var mast_label = _create_3d_label(mast_label_text)
 	mast_label.position = Vector3(1.0, deck_y + mast_height * 0.5, 0)
