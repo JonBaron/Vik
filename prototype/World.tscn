@@ -8,7 +8,6 @@
 [ext_resource type="Material" uid="uid://due1qpgfoidud" path="res://standard_shaders/green.tres" id="5_731fp"]
 [ext_resource type="Shader" uid="uid://cd01waniag8ip" path="res://shaders/bottom.gdshader" id="6_dtw72"]
 [ext_resource type="Material" uid="uid://khxhx4mnugb1" path="res://standard_shaders/yellow.tres" id="6_u1h6e"]
-[ext_resource type="PackedScene" uid="uid://durvbjhil7ec1" path="res://scenes/Pier.tscn" id="7_bj37i"]
 [ext_resource type="Texture2D" uid="uid://cmnmahdmhsq4h" path="res://assets/checker.png" id="8_56h6h"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_14kcx"]
@@ -219,9 +218,6 @@ transform = Transform3D(0.741616, -0.139773, 0.656101, -0.16291, 0.911247, 0.378
 mesh = SubResource("BoxMesh_x3ff0")
 skeleton = NodePath("../..")
 surface_material_override/0 = SubResource("StandardMaterial3D_rx107")
-
-[node name="Pier" parent="scenery" instance=ExtResource("7_bj37i")]
-transform = Transform3D(-1.99631, 0, 0.121435, 0, 2, 0, -0.121435, 0, -1.99631, -42.0222, 4.60747, -76.6392)
 
 [node name="boxes" type="Node3D" parent="scenery"]
 

@@ -54,10 +54,10 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	yard.material_override = wood_mat
 	mast_root.add_child(yard)
 	
-	# Sail – directly under the yard, same X offset
-	var sail_height = mast_height * 0.55
-	var sail_mesh_instance = _create_sail(yard_height, yard_length, sail_height, yard_forward_offset)
-	mast_root.add_child(sail_mesh_instance)
+	# Sail – directly under the yard, same X offset (commented out for now)
+	# var sail_height = mast_height * 0.55
+	# var sail_mesh_instance = _create_sail(yard_height, yard_length, sail_height, yard_forward_offset)
+	# mast_root.add_child(sail_mesh_instance)
 	
 	# Forestay - to bow (attachment slightly down toward bordgang)
 	var bow_gunwale = cd.get_gunwale_at_t(0.95)

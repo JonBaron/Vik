@@ -73,6 +73,16 @@ func _ready() -> void:
 	if save_game_btn:
 		save_game_btn.pressed.connect(save_game)
 	
+	# Connect ship test scene button
+	var ship_test_btn = $UI/ShipTestBtn as Button
+	if ship_test_btn:
+		ship_test_btn.pressed.connect(_open_ship_test_scene)
+	
+	# Connect random ship button
+	var random_ship_btn = $UI/RandomShipBtn as Button
+	if random_ship_btn:
+		random_ship_btn.pressed.connect(_spawn_random_ship)
+	
 	# Check for existing save game
 	if SaveSystem.save_exists():
 		_update_loading(20, "Laster lagret spill...")
@@ -133,9 +143,10 @@ func _on_terrain_generated() -> void:
 	await get_tree().process_frame
 	_place_starting_buildings()
 	
-	_update_loading(70, "Genererer skip...")
-	await get_tree().process_frame
-	_spawn_all_ships_for_testing()
+	# Skip automatic ship spawn – use "Tilfeldig skip" button instead
+	# _update_loading(70, "Genererer skip...")
+	# await get_tree().process_frame
+	# _spawn_all_ships_for_testing()
 	
 	_update_loading(85, "Forbereder ressurser...")
 	await get_tree().process_frame
@@ -321,8 +332,7 @@ func _input(event: InputEvent) -> void:
 				if ship_builder_instance:
 					close_ship_builder()
 			KEY_F5:
-				# Open ship test scene for Bezier curve editing
-				get_tree().change_scene_to_file("res://scenes/ship_test.tscn")
+				_open_ship_test_scene()
 
 
 func _handle_tile_click(tile_pos: Vector2i) -> void:
@@ -365,6 +375,42 @@ func _show_tile_info(pos: Vector2i) -> void:
 			building_info.text = "Kan bygge: %s" % [", ".join(allowed.slice(0, 3))]
 		else:
 			building_info.text = "Kan ikke bygge her"
+
+
+func _open_ship_test_scene() -> void:
+	get_tree().change_scene_to_file("res://scenes/ship_test.tscn")
+
+
+func _spawn_random_ship() -> void:
+	if not world_grid:
+		push_warning("Ingen verdensgrid – start et spill først.")
+		return
+	var occupied = _get_occupied_ship_tiles()
+	var water_tile = _find_water_tile(occupied)
+	if water_tile == Vector2i(-1, -1):
+		push_warning("Fant ingen vann-tile. Kan ikke plassere skip.")
+		return
+	# Random rib count (e.g. 5–18 spant)
+	var rib_count = randi_range(5, 18)
+	var dims = ShipGenerator.get_ship_dimensions(rib_count)
+	var length = dims.length
+	var beam = dims.beam
+	var ship_name = ShipNameGeneratorScript.get_unique_name()
+	var ship_node = ShipGenerator.create_ship(length, beam, rib_count, false, false)
+	ship_node.name = ship_name
+	_apply_random_top_strake_to_ship(ship_node)
+	var tile_size = world_grid.TILE_SIZE
+	var world_x = (water_tile.x + 0.5) * tile_size
+	var world_z = (water_tile.y + 0.5) * tile_size
+	var water_level = 0.1
+	var motion_node = ShipMotion.new()
+	motion_node.name = "Ship_" + ship_name
+	motion_node.set_ship_size(rib_count)
+	motion_node.position = Vector3(world_x, water_level, world_z)
+	motion_node.rotation.y = randf() * TAU
+	motion_node.add_child(ship_node)
+	add_child(motion_node)
+	print("Tilfeldig skip '%s' (%d spant, %.1fm) plassert på sjøen ved tile (%d, %d)" % [ship_name, rib_count, length, water_tile.x, water_tile.y])
 
 
 # Ship Builder functions
@@ -413,8 +459,9 @@ func _on_ship_built(ship_data: Dictionary) -> void:
 
 
 func _place_ship_on_water(ship_data: Dictionary) -> void:
-	# Find a deep sea tile for the ship
-	var water_tile = _find_water_tile()
+	# Find a deep sea tile for the ship (not already occupied)
+	var occupied = _get_occupied_ship_tiles()
+	var water_tile = _find_water_tile(occupied)
 	if water_tile == Vector2i(-1, -1):
 		push_warning("No water tile found to place ship!")
 		return
@@ -474,19 +521,33 @@ func _apply_random_top_strake_to_ship(ship_node: Node3D) -> void:
 		hull.set_surface_override_material(4, paint_mat)    # Stem ornaments (stavn-pynt, forut + akter)
 
 
-func _find_water_tile() -> Vector2i:
-	# Find a deep sea or shallow water tile
+func _get_occupied_ship_tiles() -> Array[Vector2i]:
+	# Tiles that already have a ship (so we don't place two on the same tile)
+	var tile_size = world_grid.TILE_SIZE
+	var occupied: Array[Vector2i] = []
+	for child in get_children():
+		if child.name.begins_with("Ship_"):
+			var pos = child.global_position
+			occupied.append(Vector2i(int(pos.x / tile_size), int(pos.z / tile_size)))
+	return occupied
+
+
+func _find_water_tile(excluded_tiles: Array[Vector2i] = []) -> Vector2i:
+	# Find a deep sea or shallow water tile, excluding tiles that already have a ship
 	var grid_size = world_grid.GRID_SIZE
 	var water_tiles: Array[Vector2i] = []
 	var deep_water_tiles: Array[Vector2i] = []
 	
 	for x in range(grid_size):
 		for y in range(grid_size):
-			var terrain = world_grid.get_terrain_at(Vector2i(x, y))
+			var tile = Vector2i(x, y)
+			if tile in excluded_tiles:
+				continue
+			var terrain = world_grid.get_terrain_at(tile)
 			if terrain == "deep_sea":
-				deep_water_tiles.append(Vector2i(x, y))
+				deep_water_tiles.append(tile)
 			elif terrain == "shallow_water" or terrain == "coastal_water":
-				water_tiles.append(Vector2i(x, y))
+				water_tiles.append(tile)
 	
 	# Prefer deep water, then any water
 	if deep_water_tiles.size() > 0:
