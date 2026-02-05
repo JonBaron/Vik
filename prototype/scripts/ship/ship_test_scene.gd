@@ -452,9 +452,8 @@ func _create_ships() -> void:
 	# Determine ship type name
 	var ship_name = _get_ship_type_name(current_rib_count, length)
 	
-	# Mast only on larger ships (same logic as ship_generator)
-	var has_mast = current_rib_count >= 6
-	var mast_height_m = length * 0.48 if has_mast else 0.0  # 20% taller
+	# All ships have mast and rigging
+	var mast_height_m = length * 0.48
 	
 	# Create design parameters and curve data to get curve parameters
 	var design = ShipDesignParams.new({
@@ -497,7 +496,7 @@ Mast: %s""" % [
 		beam,
 		oar_pairs,
 		total_crew,
-		"%.1f m" % mast_height_m if has_mast else "—"
+		"%.1f m" % mast_height_m
 	]
 	
 	var spacing_z = length * 0.8  # Space between views
@@ -564,7 +563,7 @@ Mast: %s""" % [
 	# Update camera target to center ship
 	camera_target = Vector3(0, dims.beam * 0.5, 0)
 	
-	var mast_str = "mast %.1f m" % mast_height_m if has_mast else "uten mast"
+	var mast_str = "mast %.1f m" % mast_height_m
 	print("Created: %s | Skipstype: %s | %d spant | %.1f m x %.1f m | %d årepar | %d mann | %s" % [
 		ship_final.name, ship_name, current_rib_count, length, beam, oar_pairs, total_crew, mast_str
 	])
