@@ -197,6 +197,10 @@ static func _add_strake_curves(curves: Node3D, cd: ShipCurveData, strake_count: 
 		var center_ripe = cd.get_gunwale_at_t(0.5)
 		var center_keel = cd.get_spine_point(0.5)
 		var label_y = lerp(cd.gunwale_center.y, center_keel.y, strake_t)
+		var label_z = center_ripe.z * (1.0 - strake_t * 0.8)
+		curves.add_child(_create_labeled_point(
+			Vector3(0, label_y, -label_z - 0.3),
+			"BORDGANG_%d" % strake_i, color, 0.03))
 
 
 ## Add stem point curves visualization
@@ -226,10 +230,6 @@ static func _add_stem_point_curves(curves: Node3D, cd: ShipCurveData, color: Col
 	curves.add_child(_create_handle_line(cd.stern_stem_point, cd.stern_stem_ctrl2, Color(1.0, 0.5, 1.0)))
 	curves.add_child(_create_handle_line(cd.bow_top, cd.bow_stem_ctrl1, Color(1.0, 0.5, 1.0)))
 	curves.add_child(_create_handle_line(cd.bow_stem_point, cd.bow_stem_ctrl2, Color(1.0, 0.5, 1.0)))
-		var label_z = center_ripe.z * (1.0 - strake_t * 0.8)
-		curves.add_child(_create_labeled_point(
-			Vector3(0, label_y, -label_z - 0.3),
-			"BORDGANG_%d" % strake_i, color, 0.03))
 
 
 static func _add_axis_indicator(curves: Node3D, beam: float, keel_y: float) -> void:
