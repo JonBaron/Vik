@@ -2,7 +2,7 @@ extends Node3D
 ## Main game controller
 
 # Preload scripts with class_name to ensure they're available
-const ShipNameGeneratorScript = preload("res://scripts/systems/ship_name_generator.gd")
+const ShipNameGeneratorScript = preload("res://scripts/ship/ship_name_generator.gd")
 
 var world_grid: WorldGrid
 var terrain_renderer: TerrainRenderer

@@ -1,0 +1,78 @@
+---
+description: Git workflow - commit locally after each iteration
+alwaysApply: true
+---
+
+# Git Workflow - Commit After Each Iteration
+
+## Rule
+
+**Always commit changes locally after completing each iteration or logical unit of work.**
+
+## When to Commit
+
+Commit after completing:
+- A feature implementation
+- A bug fix
+- A refactoring task
+- A set of related changes
+- Any logical unit of work that represents a complete step
+
+## Commit Message Format
+
+Use clear, descriptive commit messages in English:
+
+```
+Short summary (50 chars or less)
+
+Optional longer description explaining what and why.
+- Use bullet points for multiple changes
+- Reference related issues if applicable
+```
+
+## Examples
+
+### Good Commit Messages
+
+```
+Refactor ship files to ship/ directory
+
+- Move ship_name_generator.gd from systems/ to ship/
+- Move ship_test_scene.gd from test/ to ship/
+- Update all references to new paths
+```
+
+```
+Fix hull mesh generation for small ships
+
+Resolves issue where ships with <5 ribs had incorrect hull shape.
+```
+
+### Bad Commit Messages
+
+```
+fix
+```
+
+```
+changes
+```
+
+```
+wip
+```
+
+## Workflow
+
+1. Complete the task/iteration
+2. Review changes
+3. Stage relevant files (`git add`)
+4. Commit with descriptive message
+5. Continue with next iteration
+
+## Notes
+
+- Commits are **local only** - no push required unless explicitly requested
+- Keep commits focused and atomic when possible
+- Don't commit broken/incomplete code
+- Each commit should represent a working state
