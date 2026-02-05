@@ -30,6 +30,18 @@ var gunwale_stern_ctrl2: Vector3
 var gunwale_bow_ctrl1: Vector3
 var gunwale_bow_ctrl2: Vector3
 
+# === STEM POINT CURVE (from stem top down to stem point, ~1/3 of ship height) ===
+var stern_stem_point: Vector3  # Bottom of stern stem curve (~1/3 height from stern_top)
+var bow_stem_point: Vector3    # Bottom of bow stem curve (~1/3 height from bow_top)
+
+# Control points for stern stem curve (stern_top → stern_stem_point)
+var stern_stem_ctrl1: Vector3  # Controls curve leaving stern_top
+var stern_stem_ctrl2: Vector3  # Controls curve arriving at stern_stem_point
+
+# Control points for bow stem curve (bow_top → bow_stem_point)
+var bow_stem_ctrl1: Vector3    # Controls curve leaving bow_top
+var bow_stem_ctrl2: Vector3    # Controls curve arriving at bow_stem_point
+
 var half_beam_max: float    # Half of max beam width
 
 # === Z-WIDTH CURVE (beam width along the ship) ===
@@ -194,6 +206,55 @@ static func calculate(design: ShipDesignParams) -> ShipCurveData:
 	data.width_bow_ctrl1 = data.width_center    # Stay at max (flat section ends here)
 	data.width_bow_ctrl2 = data.width_center    # At max width still (quarter-circle)
 	
+	# === STEM POINT CURVE (from stem top down to stem point, ~1/3 of ship height) ===
+	# Calculate ship height (from keel_center to stem_top)
+	var ship_height_stern = data.stern_top.y - data.keel_center.y
+	var ship_height_bow = data.bow_top.y - data.keel_center.y
+	
+	# Stem points are ~1/3 of height down from stem tops
+	var stem_point_height_ratio = 1.0 / 3.0
+	var stern_stem_y = data.stern_top.y - ship_height_stern * stem_point_height_ratio
+	var bow_stem_y = data.bow_top.y - ship_height_bow * stem_point_height_ratio
+	
+	# Stem points are at same X as stem tops, but lower Y
+	data.stern_stem_point = Vector3(
+		data.stern_top.x,
+		stern_stem_y,
+		0
+	)
+	data.bow_stem_point = Vector3(
+		data.bow_top.x,
+		bow_stem_y,
+		0
+	)
+	
+	# Control points for stern stem curve (stern_top → stern_stem_point)
+	# Create a smooth curve downward, slightly curved inward
+	var stern_stem_height = data.stern_top.y - stern_stem_y
+	data.stern_stem_ctrl1 = Vector3(
+		data.stern_top.x * 0.98,  # Slightly inward
+		data.stern_top.y - stern_stem_height * 0.3,  # 30% down
+		0
+	)
+	data.stern_stem_ctrl2 = Vector3(
+		data.stern_stem_point.x * 0.98,  # Slightly inward
+		data.stern_stem_point.y + stern_stem_height * 0.2,  # 20% up from bottom
+		0
+	)
+	
+	# Control points for bow stem curve (bow_top → bow_stem_point)
+	var bow_stem_height = data.bow_top.y - bow_stem_y
+	data.bow_stem_ctrl1 = Vector3(
+		data.bow_top.x * 0.98,  # Slightly inward
+		data.bow_top.y - bow_stem_height * 0.3,  # 30% down
+		0
+	)
+	data.bow_stem_ctrl2 = Vector3(
+		data.bow_stem_point.x * 0.98,  # Slightly inward
+		data.bow_stem_point.y + bow_stem_height * 0.2,  # 20% up from bottom
+		0
+	)
+	
 	return data
 
 
@@ -231,6 +292,18 @@ func get_gunwale_point(t: float) -> Vector3:
 	else:
 		var seg_t = (t - 0.5) * 2.0
 		return BezierUtils.point(gunwale_center, gunwale_bow_ctrl1, gunwale_bow_ctrl2, gunwale_bow, seg_t)
+
+
+## Get a point on the stern stem curve at parameter t (0.0 = stern_top, 1.0 = stern_stem_point)
+func get_stern_stem_point(t: float) -> Vector3:
+	t = clamp(t, 0.0, 1.0)
+	return BezierUtils.point(stern_top, stern_stem_ctrl1, stern_stem_ctrl2, stern_stem_point, t)
+
+
+## Get a point on the bow stem curve at parameter t (0.0 = bow_top, 1.0 = bow_stem_point)
+func get_bow_stem_point(t: float) -> Vector3:
+	t = clamp(t, 0.0, 1.0)
+	return BezierUtils.point(bow_top, bow_stem_ctrl1, bow_stem_ctrl2, bow_stem_point, t)
 
 
 ## Get gunwale position at parameter t (legacy compatible)

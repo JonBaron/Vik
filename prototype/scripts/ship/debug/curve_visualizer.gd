@@ -82,6 +82,9 @@ static func create_design_curves(design: ShipDesignParams, cd: ShipCurveData) ->
 	# === RIPE (WHITE) ===
 	_add_gunwale_curve(curves, cd, design)
 	
+	# === STEM POINT CURVES (MAGENTA) - From stem top down to stem point ===
+	_add_stem_point_curves(curves, cd, Color.MAGENTA, 0.03)
+	
 	# === BORDGANGER (STRAKES) - Green curves between ripe and keel ===
 	var strake_count: int = max(2, int(rib_count / 3.0))  # spant/3 bordganger
 	_add_strake_curves(curves, cd, strake_count)
@@ -194,6 +197,35 @@ static func _add_strake_curves(curves: Node3D, cd: ShipCurveData, strake_count: 
 		var center_ripe = cd.get_gunwale_at_t(0.5)
 		var center_keel = cd.get_spine_point(0.5)
 		var label_y = lerp(cd.gunwale_center.y, center_keel.y, strake_t)
+
+
+## Add stem point curves visualization
+static func _add_stem_point_curves(curves: Node3D, cd: ShipCurveData, color: Color, thickness: float) -> void:
+	# Stern stem curve (from stern_top to stern_stem_point)
+	curves.add_child(_draw_curve(
+		cd.stern_top, cd.stern_stem_ctrl1, cd.stern_stem_ctrl2, cd.stern_stem_point,
+		color, thickness))
+	
+	# Bow stem curve (from bow_top to bow_stem_point)
+	curves.add_child(_draw_curve(
+		cd.bow_top, cd.bow_stem_ctrl1, cd.bow_stem_ctrl2, cd.bow_stem_point,
+		color, thickness))
+	
+	# Add labeled points for stem points
+	curves.add_child(_create_labeled_point(cd.stern_stem_point, "AKTER_STAVN_PYNT", Color.MAGENTA, 0.06))
+	curves.add_child(_create_labeled_point(cd.bow_stem_point, "FORUT_STAVN_PYNT", Color.MAGENTA, 0.06))
+	
+	# Add control point labels
+	curves.add_child(_create_labeled_point(cd.stern_stem_ctrl1, "AKTER_STEM_C1", Color(1.0, 0.5, 1.0), 0.04))
+	curves.add_child(_create_labeled_point(cd.stern_stem_ctrl2, "AKTER_STEM_C2", Color(1.0, 0.5, 1.0), 0.04))
+	curves.add_child(_create_labeled_point(cd.bow_stem_ctrl1, "FORUT_STEM_C1", Color(1.0, 0.5, 1.0), 0.04))
+	curves.add_child(_create_labeled_point(cd.bow_stem_ctrl2, "FORUT_STEM_C2", Color(1.0, 0.5, 1.0), 0.04))
+	
+	# Add tangent handles
+	curves.add_child(_create_handle_line(cd.stern_top, cd.stern_stem_ctrl1, Color(1.0, 0.5, 1.0)))
+	curves.add_child(_create_handle_line(cd.stern_stem_point, cd.stern_stem_ctrl2, Color(1.0, 0.5, 1.0)))
+	curves.add_child(_create_handle_line(cd.bow_top, cd.bow_stem_ctrl1, Color(1.0, 0.5, 1.0)))
+	curves.add_child(_create_handle_line(cd.bow_stem_point, cd.bow_stem_ctrl2, Color(1.0, 0.5, 1.0)))
 		var label_z = center_ripe.z * (1.0 - strake_t * 0.8)
 		curves.add_child(_create_labeled_point(
 			Vector3(0, label_y, -label_z - 0.3),
