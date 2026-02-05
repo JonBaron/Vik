@@ -4,6 +4,10 @@ extends RefCounted
 
 # Crew outfit colors = same palette as top strake (ShipMaterials.TOP_STRAKE_COLORS)
 
+# Skin tone for crew heads (slight random variation per figure)
+const SKIN_BASE: Color = Color(0.82, 0.68, 0.55)  # Natural skin tone
+const SKIN_VARIATION: float = 0.06  # Random ± variation for variety
+
 
 ## Create oars for the ship
 static func create_oars(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
@@ -374,8 +378,12 @@ static func _create_single_figure(height: float, width: float, head_radius: floa
 	head.mesh = head_mesh
 	head.position.y = body_height + head_radius
 
+	# Skin color (hudfarge) with slight random variation per figure
+	var skin_r = clampf(SKIN_BASE.r + (randf() - 0.5) * 2.0 * SKIN_VARIATION, 0.0, 1.0)
+	var skin_g = clampf(SKIN_BASE.g + (randf() - 0.5) * 2.0 * SKIN_VARIATION, 0.0, 1.0)
+	var skin_b = clampf(SKIN_BASE.b + (randf() - 0.5) * 2.0 * SKIN_VARIATION, 0.0, 1.0)
 	var head_mat = StandardMaterial3D.new()
-	head_mat.albedo_color = Color(0.85, 0.75, 0.65)
+	head_mat.albedo_color = Color(skin_r, skin_g, skin_b)
 	head_mat.roughness = 0.7
 	head.material_override = head_mat
 	figure.add_child(head)
