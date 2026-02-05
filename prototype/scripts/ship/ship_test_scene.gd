@@ -422,6 +422,34 @@ func _create_ships() -> void:
 	var has_mast = current_rib_count >= 6
 	var mast_height_m = length * 0.48 if has_mast else 0.0  # 20% taller
 	
+	# Create design parameters and curve data to get curve parameters
+	var design = ShipDesignParams.new({
+		"length": length,
+		"beam": beam,
+		"rib_count": current_rib_count
+	})
+	var cd = ShipCurveData.calculate(design)
+	
+	# Get basic curve parameters
+	var keel_ratio = design.keel_ratio
+	var keel_depth_ratio = design.keel_depth_ratio
+	var keel_depth = cd.keel_depth
+	var stem_height = cd.stem_height_stern  # or bow, they are the same
+	var flat_extend = cd.flat_keel_ratio * 0.65  # from ship_curve_data.gd line 112
+	
+	# Calculate Bezier control point vectors (direction and strength)
+	var stern_ctrl1_dir = cd.stern_ctrl1 - cd.stern_top  # Direction from stern_top to ctrl1
+	var stern_ctrl1_strength = stern_ctrl1_dir.length()  # Strength (distance)
+	
+	var stern_ctrl2_dir = cd.stern_ctrl2 - cd.keel_center  # Direction from keel_center to ctrl2
+	var stern_ctrl2_strength = stern_ctrl2_dir.length()  # Strength (distance)
+	
+	var bow_ctrl1_dir = cd.bow_ctrl1 - cd.keel_center  # Direction from keel_center to ctrl1
+	var bow_ctrl1_strength = bow_ctrl1_dir.length()  # Strength (distance)
+	
+	var bow_ctrl2_dir = cd.bow_ctrl2 - cd.bow_top  # Direction from bow_top to ctrl2
+	var bow_ctrl2_strength = bow_ctrl2_dir.length()  # Strength (distance)
+	
 	# Update UI
 	rib_label.text = str(current_rib_count) + " spant"
 	info_label.text = """Skipstype: %s
@@ -429,13 +457,34 @@ Lengde: %.1f m
 Bredde: %.1f m
 Årepar: %d
 Mannskap: %d
-Mast: %s""" % [
+Mast: %s
+
+Kurveparametere:
+Kjøl-ratio: %.2f
+Kjøldybde: %.2f m (%.0f%% av bredde)
+Stavnhøyde: %.2f m
+Flat extend: %.2f
+
+Bezier kontrollpunkter (retning/styrke):
+Stern ctrl1: dir(%.2f, %.2f) styrke %.2f m
+Stern ctrl2: dir(%.2f, %.2f) styrke %.2f m
+Bow ctrl1: dir(%.2f, %.2f) styrke %.2f m
+Bow ctrl2: dir(%.2f, %.2f) styrke %.2f m""" % [
 		ship_name,
 		length,
 		beam,
 		oar_pairs,
 		total_crew,
-		"%.1f m" % mast_height_m if has_mast else "—"
+		"%.1f m" % mast_height_m if has_mast else "—",
+		keel_ratio,
+		keel_depth,
+		keel_depth_ratio * 100,
+		stem_height,
+		flat_extend,
+		stern_ctrl1_dir.x, stern_ctrl1_dir.y, stern_ctrl1_strength,
+		stern_ctrl2_dir.x, stern_ctrl2_dir.y, stern_ctrl2_strength,
+		bow_ctrl1_dir.x, bow_ctrl1_dir.y, bow_ctrl1_strength,
+		bow_ctrl2_dir.x, bow_ctrl2_dir.y, bow_ctrl2_strength
 	]
 	
 	var spacing_z = length * 0.8  # Space between views
