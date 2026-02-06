@@ -5,6 +5,7 @@ var progress_bar: ProgressBar
 var status_label: Label
 var new_game_btn: Button
 var ship_test_btn: Button
+var figure_test_btn: Button
 var progress_container: Control
 var title_label: Label
 
@@ -29,6 +30,7 @@ func _ready() -> void:
 	_setup_title()
 	_setup_new_game_button()
 	_setup_ship_test_button()
+	_setup_figure_test_button()
 
 
 func _load_image_texture(path: String) -> ImageTexture:
@@ -152,21 +154,62 @@ func _setup_ship_test_button() -> void:
 	
 	ship_test_btn.pressed.connect(_on_ship_test_pressed)
 	get_parent().add_child.call_deferred(ship_test_btn)
-	# Position top-right after tree is ready
-	ship_test_btn.ready.connect(_position_ship_test_button, CONNECT_ONE_SHOT)
+	ship_test_btn.ready.connect(_position_test_buttons, CONNECT_ONE_SHOT)
 
 
-func _position_ship_test_button() -> void:
+func _setup_figure_test_button() -> void:
+	figure_test_btn = Button.new()
+	figure_test_btn.name = "FigureTestButton"
+	figure_test_btn.text = "Figurtest"
+	figure_test_btn.custom_minimum_size = Vector2(160, 45)
+
+	figure_test_btn.add_theme_font_size_override("font_size", 20)
+	figure_test_btn.add_theme_color_override("font_color", Color(0.95, 0.90, 0.75))
+
+	var style_normal = StyleBoxFlat.new()
+	style_normal.bg_color = Color(0.35, 0.25, 0.15, 0.9)
+	style_normal.border_color = Color(0.7, 0.55, 0.35)
+	style_normal.set_border_width_all(2)
+	style_normal.set_corner_radius_all(6)
+	style_normal.content_margin_left = 14
+	style_normal.content_margin_right = 14
+	style_normal.content_margin_top = 8
+	style_normal.content_margin_bottom = 8
+	figure_test_btn.add_theme_stylebox_override("normal", style_normal)
+
+	var style_hover = style_normal.duplicate()
+	style_hover.bg_color = Color(0.45, 0.35, 0.20, 0.95)
+	figure_test_btn.add_theme_stylebox_override("hover", style_hover)
+
+	figure_test_btn.pressed.connect(_on_figure_test_pressed)
+	get_parent().add_child.call_deferred(figure_test_btn)
+	figure_test_btn.ready.connect(_position_test_buttons, CONNECT_ONE_SHOT)
+
+
+func _position_test_buttons() -> void:
+	var viewport_size = get_viewport().get_visible_rect().size
+	var margin = 20
+	var gap = 10
 	if ship_test_btn:
-		var viewport_size = get_viewport().get_visible_rect().size
 		ship_test_btn.position = Vector2(
-			viewport_size.x - ship_test_btn.custom_minimum_size.x - 20,
-			20
+			viewport_size.x - ship_test_btn.custom_minimum_size.x - margin,
+			margin
 		)
+	if figure_test_btn:
+		var fig_x: float
+		if ship_test_btn:
+			fig_x = viewport_size.x - ship_test_btn.custom_minimum_size.x - margin - figure_test_btn.custom_minimum_size.x - gap
+		else:
+			fig_x = viewport_size.x - figure_test_btn.custom_minimum_size.x - margin - 170 - gap
+		figure_test_btn.position = Vector2(fig_x, margin)
 
 
 func _on_ship_test_pressed() -> void:
 	get_tree().change_scene_to_file("res://scenes/ship_test.tscn")
+
+
+func _on_figure_test_pressed() -> void:
+	get_tree().change_scene_to_file("res://scenes/figure_test.tscn")
 
 
 func set_progress(percent: float, status: String = "") -> void:
@@ -219,6 +262,8 @@ func fade_out(duration: float = 0.5) -> void:
 		tween.tween_property(new_game_btn, "modulate:a", 0.0, duration)
 	if ship_test_btn:
 		tween.tween_property(ship_test_btn, "modulate:a", 0.0, duration)
+	if figure_test_btn:
+		tween.tween_property(figure_test_btn, "modulate:a", 0.0, duration)
 	
 	await get_tree().create_timer(duration).timeout
 	loading_complete.emit()
