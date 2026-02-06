@@ -122,11 +122,7 @@ func _create_terrain_mesh() -> MeshInstance3D:
 	for x in range(grid_size):
 		for y in range(grid_size):
 			var terrain_type = world_grid.get_terrain_at(Vector2i(x, y))
-			
-			# Skip deep water tiles for terrain mesh
-			if terrain_type in ["deep_sea"]:
-				continue
-			
+		
 			# Color based on terrain type
 			# Use alpha channel to encode terrain info for shader:
 			# Alpha = 1.0 for bog/wetland tiles, 0.0 for others
