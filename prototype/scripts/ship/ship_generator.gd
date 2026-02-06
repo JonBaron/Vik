@@ -69,9 +69,8 @@ static func create_ship(length: float, beam: float, rib_count: int,
 	var steering_oar = ShipAccessoryGenerator.create_steering_oar(design, cd)
 	ship.add_child(steering_oar)
 	
-	# Add crew reference figures
-	var crew = ShipAccessoryGenerator.create_crew(design, cd)
-	ship.add_child(crew)
+	# Place crew (game-wide people system; figures added after ship is built)
+	ShipCrewPlacer.place_crew_on_ship(ship, design, cd)
 	
 	return ship
 
