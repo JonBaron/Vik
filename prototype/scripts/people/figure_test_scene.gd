@@ -174,4 +174,5 @@ func _process(delta: float) -> void:
 		camera_target += forward * move_dir.z * camera_speed * delta
 		camera_target += right * move_dir.x * camera_speed * delta
 		camera_target.y += move_dir.y * camera_speed * delta
-		_update_camera()
+
+	_update_camera()
