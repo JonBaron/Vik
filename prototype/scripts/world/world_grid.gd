@@ -6,7 +6,7 @@ extends Node
 signal terrain_generated()
 signal building_added(position: Vector2i, building_id: String)
 
-const GRID_SIZE: int = 32
+const GRID_SIZE: int = 64
 const TILE_SIZE: float = 32.0  # meters - each tile is 32x32m, total map 1024x1024m (~1km x 1km)
 
 # 2D array of terrain type IDs
@@ -52,7 +52,7 @@ func generate_world(seed_value: int = 0) -> void:
 	
 	_setup_noise()
 	_generate_terrain()
-	_ensure_southern_ocean()  # Force ocean on southern edge
+	_ensure_ocean_ring()  # Force ocean around entire island (all edges)
 	_carve_fjords()
 	_place_starting_area()
 	_validate_map()
@@ -87,8 +87,11 @@ func _setup_noise() -> void:
 
 
 func _generate_terrain() -> void:
-	# Vestland-style terrain: dramatic steep slopes from fjord to mountain
-	# Bratt stigning fra sjø til høyfjell
+	# Island terrain: land in center, ocean on all sides
+	# Radial falloff from center with noise for organic coastline
+	var center_x = (GRID_SIZE - 1) / 2.0
+	var center_y = (GRID_SIZE - 1) / 2.0
+	var max_dist = sqrt(center_x * center_x + center_y * center_y)  # to corner
 	
 	for x in range(GRID_SIZE):
 		for y in range(GRID_SIZE):
@@ -96,47 +99,29 @@ func _generate_terrain() -> void:
 			var moisture = moisture_noise.get_noise_2d(x, y)
 			var forest = forest_noise.get_noise_2d(x, y)
 			
-			# North-south gradient: y=0 is NORTH (high), y=127 is SOUTH (sea)
-			# Vestland-style: steep gradient, dramatic terrain
-			var ns_gradient = 1.0 - (float(y) / float(GRID_SIZE))  # 1.0 at north, 0.0 at south
+			# Distance from center (0 at center, 1 at corners)
+			var dx = x - center_x
+			var dy = y - center_y
+			var dist = sqrt(dx * dx + dy * dy)
+			var normalized_dist = dist / max_dist
 			
-			# Steep Vestland terrain:
-			# - Strong gradient (0.9) for dramatic slope
-			# - Less noise influence (0.4) so terrain follows the slope
-			# - Offset (-0.15) to push coastline further south
-			var elevation = (ns_gradient * 0.9) + (noise_elevation * 0.4) - 0.15
+			# Island falloff: land in center, sea at edges
+			# Scale 1.25 so coast appears ~80% of the way from center to edge
+			var island_base = 1.0 - (normalized_dist * 1.25)
+			# Add noise for organic coastline and terrain variation
+			var elevation = island_base * 0.95 + (noise_elevation * 0.45) - 0.1
 			
 			terrain[x][y] = _determine_terrain_type(elevation, moisture, forest)
 
 
-func _ensure_southern_ocean() -> void:
-	# Force ocean/sea on southern edge with decreasing probability northward
-	# Y=31 (southernmost): 100% deep sea
-	# Y=30: 90% chance, Y=29: 80% chance, etc.
-	
+func _ensure_ocean_ring() -> void:
+	# Force deep sea along all four edges so the island is surrounded by ocean
+	var margin = 2  # tiles from edge that are forced to ocean
 	for x in range(GRID_SIZE):
 		for y in range(GRID_SIZE):
-			# Calculate distance from southern edge (Y = GRID_SIZE - 1 is south)
-			var distance_from_south = GRID_SIZE - 1 - y
-			
-			if distance_from_south == 0:
-				# Y=31 (southernmost row): always deep sea
+			var at_edge = x < margin or x >= GRID_SIZE - margin or y < margin or y >= GRID_SIZE - margin
+			if at_edge:
 				terrain[x][y] = "deep_sea"
-			elif distance_from_south <= 10:
-				# Y=30 to Y=21: decreasing chance of sea
-				# distance=1 -> 90% chance, distance=2 -> 80%, etc.
-				var sea_chance = 1.0 - (distance_from_south * 0.1)
-				
-				if randf() < sea_chance:
-					# Make it sea - deeper at south, shallower at north
-					if distance_from_south <= 2:
-						terrain[x][y] = "deep_sea"
-					elif distance_from_south <= 4:
-						terrain[x][y] = "coast"
-					else:
-						# Might become shallow water or coast
-						if randf() < 0.5:
-							terrain[x][y] = "coast"
 
 
 func _determine_terrain_type(elevation: float, moisture: float, forest: float) -> String:
@@ -199,53 +184,45 @@ func _determine_terrain_type(elevation: float, moisture: float, forest: float) -
 
 
 func _carve_fjords() -> void:
-	# Carve fjords from south (sea) going north (into land)
-	# With 32x32 grid, fewer and shorter fjords
+	# Carve fjords from coast inward toward island center
 	var num_fjords = randi_range(1, 2)
 	
 	for i in range(num_fjords):
-		# Find a coast tile in the southern half
-		var start = _find_south_coast_tile()
+		var start = _find_coast_tile()
 		if start == Vector2i(-1, -1):
 			continue
 		
-		# Direction is primarily northward (negative Y) with some variation
-		var direction = Vector2i(0, -1)  # North
+		# Direction inland (toward grid center)
+		var direction = _get_inland_direction(start)
 		
-		# Carve fjord - scaled for 32x32 grid
-		var length = randi_range(6, 12)  # 6-12 tiles deep into land
-		var width = 1  # 1 tile wide (40m)
+		var length = randi_range(6, 12)
+		var width = 1
 		
 		_carve_fjord_path(start, direction, length, width)
 
 
-func _find_south_coast_tile() -> Vector2i:
-	# Find coast tiles in southern part of map
+func _find_coast_tile() -> Vector2i:
+	# Find any coast tile on the island (coast can be on any side)
 	var coast_tiles: Array[Vector2i] = []
-	var south_start = int(GRID_SIZE * 0.6)  # Start from 60% down
-	
-	for x in range(2, GRID_SIZE - 2):  # Avoid edges (scaled for 32x32)
-		for y in range(south_start, GRID_SIZE - 1):
+	for x in range(margin_for_coast(), GRID_SIZE - margin_for_coast()):
+		for y in range(margin_for_coast(), GRID_SIZE - margin_for_coast()):
 			if terrain[x][y] == "coast":
 				coast_tiles.append(Vector2i(x, y))
-	
-	if coast_tiles.is_empty():
-		# Fallback: find any coast tile
-		for x in range(GRID_SIZE):
-			for y in range(GRID_SIZE):
-				if terrain[x][y] == "coast":
-					coast_tiles.append(Vector2i(x, y))
-	
 	if coast_tiles.is_empty():
 		return Vector2i(-1, -1)
-	
 	return coast_tiles[randi() % coast_tiles.size()]
 
 
+func margin_for_coast() -> int:
+	return 3  # avoid ocean ring when searching for coast
+
+
 func _get_inland_direction(pos: Vector2i) -> Vector2i:
-	# Primary direction is north (into land from southern sea)
-	# But check which direction has most land
-	var directions = [Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, -1)]  # N, NE, NW
+	# On an island: direction with most land = toward center
+	var directions = [
+		Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0),
+		Vector2i(1, -1), Vector2i(-1, -1), Vector2i(1, 1), Vector2i(-1, 1)
+	]
 	var best_dir = directions[0]
 	var best_score = 0
 	

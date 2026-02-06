@@ -418,28 +418,23 @@ func _place_foliage() -> void:
 			if foliage_list.is_empty() or density <= 0:
 				continue
 			
-			# Determine number of trees for this tile based on terrain
-			# 32x32m tile = ~0.1 hektar. Scale down from 100m reference
+			# Determine number of trees for this tile (halved for load performance)
+			# 32x32m tile = ~0.1 hektar
 			var trees_per_tile: int = 0
 			if terrain_type in ["hard_wood_forest", "soft_wood_forest", "mixed_forest"]:
-				# Forest tiles get 10-20 trees per 32x32m
-				trees_per_tile = randi_range(10, 20)
+				# Forest: 5-10 trees per tile (was 10-20)
+				trees_per_tile = randi_range(5, 10)
 			elif terrain_type in ["meadow", "clearing"]:
-				# Open areas get scattered trees
-				trees_per_tile = randi_range(1, 4)
-			elif terrain_type == "farmland":
-				# Farmland has very few trees
 				trees_per_tile = randi_range(0, 2)
+			elif terrain_type == "farmland":
+				trees_per_tile = randi_range(0, 1)
 			elif terrain_type == "bog":
-				# Sparse stunted trees in bogs
-				trees_per_tile = randi_range(2, 6)
+				trees_per_tile = randi_range(1, 3)
 			elif terrain_type == "mountain":
-				# Some trees at lower mountain elevations
-				trees_per_tile = randi_range(0, 3)
+				trees_per_tile = randi_range(0, 2)
 			else:
-				# Default: use density
 				if randf() < density:
-					trees_per_tile = randi_range(1, 3)
+					trees_per_tile = randi_range(0, 2)
 			
 			# Filter foliage list to only include trees for forest tiles
 			var tree_types: Array = ["oak_tree", "ash_tree", "birch_tree", "pine_tree", "spruce_tree"]
