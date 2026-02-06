@@ -20,7 +20,6 @@ const GRID_SPACING: float = 1.8
 # Same proportions as ship_crew_placer
 const FIGURE_HEIGHT: float = 1.72
 const FIGURE_WIDTH: float = 0.4
-const HEAD_RADIUS: float = 0.12
 
 const LABEL_FONT_SIZE_UI: int = 18
 
@@ -85,7 +84,7 @@ func _setup_lighting() -> void:
 func _create_figures() -> void:
 	var colors: Array[Color] = ShipMaterials.TOP_STRAKE_COLORS
 	for i in range(colors.size()):
-		var fig = FigureGenerator.create_figure(FIGURE_HEIGHT, FIGURE_WIDTH, HEAD_RADIUS, colors[i])
+		var fig = FigureGenerator.create_figure(FIGURE_HEIGHT, FIGURE_WIDTH, colors[i])
 		fig.name = "Figure_%d" % (i + 1)
 		var col = i % GRID_COLS
 		var row = i / GRID_COLS

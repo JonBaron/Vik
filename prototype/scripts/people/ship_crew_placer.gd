@@ -11,7 +11,6 @@ static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipC
 
 	var figure_height = 1.72
 	var figure_width = 0.4
-	var head_radius = 0.12
 
 	var keel_y = cd.keel_center.y
 	var gunwale_y = cd.gunwale_y_center
@@ -39,15 +38,17 @@ static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipC
 	var deck_y_raised = deck_y + raise_y
 
 	# Styrmann (captain) at stern
-	var styrmann = FigureGenerator.create_figure(figure_height, figure_width, head_radius, _pick_random_outfit_color())
+	var styrmann = FigureGenerator.create_figure(figure_height, figure_width, _pick_random_outfit_color())
 	styrmann.name = "Styrmann"
 	styrmann.position = Vector3(styrmann_x, deck_y_raised, 0)
+	styrmann.rotation.y = deg_to_rad(90.0)
 	crew.add_child(styrmann)
 
 	# Jarl (chieftain) at bow
-	var jarl = FigureGenerator.create_figure(figure_height * 1.05, figure_width * 1.1, head_radius * 1.1, _pick_random_outfit_color())
+	var jarl = FigureGenerator.create_figure(figure_height * 1.05, figure_width * 1.1, _pick_random_outfit_color())
 	jarl.name = "Jarl"
 	jarl.position = Vector3(jarl_x, deck_y_raised, 0)
+	jarl.rotation.y = deg_to_rad(90.0)
 	crew.add_child(jarl)
 
 	# Rowers (t range compressed 10% more toward mast: 0.19..0.81)
@@ -59,14 +60,16 @@ static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipC
 		var inboard_z = gunwale.z * 0.6
 		var rower_y = deck_y_raised if (i == 0 or i == oar_pairs - 1) else deck_y  # End positions raised 15%
 
-		var starboard_rower = FigureGenerator.create_figure(figure_height, figure_width, head_radius, _pick_random_outfit_color())
+		var starboard_rower = FigureGenerator.create_figure(figure_height, figure_width, _pick_random_outfit_color())
 		starboard_rower.name = "Rower_S_%d" % i
 		starboard_rower.position = Vector3(x, rower_y, inboard_z)   # styrbord = +Z
+		starboard_rower.rotation.y = deg_to_rad(90.0)
 		crew.add_child(starboard_rower)
 
-		var port_rower = FigureGenerator.create_figure(figure_height, figure_width, head_radius, _pick_random_outfit_color())
+		var port_rower = FigureGenerator.create_figure(figure_height, figure_width, _pick_random_outfit_color())
 		port_rower.name = "Rower_P_%d" % i
 		port_rower.position = Vector3(x, rower_y, -inboard_z)  # babord = -Z
+		port_rower.rotation.y = deg_to_rad(90.0)
 		crew.add_child(port_rower)
 
 	# Deck crew (center, uses compressed rower range)
@@ -88,9 +91,10 @@ static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipC
 					break
 				var z_offset = (col_i - 0.5) * 0.6
 
-				var deck_fig = FigureGenerator.create_figure(figure_height, figure_width, head_radius, _pick_random_outfit_color())
+				var deck_fig = FigureGenerator.create_figure(figure_height, figure_width, _pick_random_outfit_color())
 				deck_fig.name = "DeckCrew_%d" % crew_idx
 				deck_fig.position = Vector3(row_x, deck_fig_y, z_offset)
+				deck_fig.rotation.y = deg_to_rad(90.0)
 				crew.add_child(deck_fig)
 				crew_idx += 1
 

@@ -5,7 +5,7 @@ extends RefCounted
 # Top strake (bordgang) paint palette - same 12 historical colors for ships in world and test scene
 const TOP_STRAKE_COLORS: Array[Color] = [
 	Color("#F5F5DC"), Color("#D4AF37"), Color("#C5672D"), Color("#FF4500"),
-	Color("#FF0000"), Color("#8B0000"), Color("#362C2A"), Color("#228B22"),
+	Color("ea0000ff"), Color("#8B0000"), Color("#362C2A"), Color("186718ff"),
 	Color("#36454F"), Color("#A9B7C0"), Color("#000000"), Color("#708090"),
 ]
 
