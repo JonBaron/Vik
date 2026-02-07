@@ -1,0 +1,103 @@
+Create image:
+
+Splash Screen UI – Agent Prompt (v1.0)
+
+Purpose
+Generate a playable splash / main menu screen for a Viking Age strategy game.
+
+Target resolution
+1920×1080 (16:9)
+
+Style & mood
+
+High-resolution 2D game UI
+Painterly but clean
+Realistic Viking Age atmosphere (circa year 700)
+No pixel art
+No exaggerated fantasy elements
+
+Lighting is calm and natural.
+Mood is quiet, early morning or late afternoon.
+
+Background
+
+Single static background image.
+
+Environment:
+
+Nordic coastline or fjord
+
+Calm sea
+
+Distant hills or forest
+
+Subtle clouds or light mist
+
+No characters in focus.
+No ships in motion.
+Background must not distract from UI elements.
+
+No logos.
+No text embedded in the background image.
+
+Foreground UI elements
+
+Centered or slightly lower-center aligned UI panel.
+
+Buttons
+
+Three interactive elements:
+
+New Game
+
+Load Game
+
+Loading progress bar (inactive by default)
+
+Buttons:
+
+Simple wooden or carved-wood style
+
+Flat, readable shapes
+
+No decorative text effects
+
+Clear hover / active affordance implied by shape only
+
+Text:
+
+Simple serif or runic-inspired readable font
+
+White or light neutral tone
+
+No glow, no shadow effects
+
+Progress bar
+
+Horizontal bar below buttons
+
+Wooden frame or iron-banded wood
+
+Empty by default
+
+No percentage text
+
+No animation required in static state
+
+Interaction rules
+
+No tooltips
+
+No floating UI elements
+
+No icons beyond buttons
+
+No numbers shown
+
+UI must feel functional, not cinematic
+
+Narrative state
+
+Quiet.
+Anticipatory.
+A world waiting to begin.
