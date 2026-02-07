@@ -14,9 +14,7 @@ func _ready() -> void:
 
 
 func _setup_background() -> void:
-	var bg_texture = _load_image_texture("res://assets/ui/loading_screen.jpg")
-	if not bg_texture:
-		bg_texture = _load_image_texture("res://assets/ui/loading_screen.png")
+	var bg_texture = _load_image_texture("res://assets/ui/loading_screen.png")
 	if bg_texture:
 		var tex_rect = TextureRect.new()
 		tex_rect.name = "Background"
