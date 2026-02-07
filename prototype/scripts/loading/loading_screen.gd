@@ -13,9 +13,7 @@ signal loading_complete
 
 func _ready() -> void:
 	if not texture:
-		var bg_texture = _load_image_texture("res://assets/ui/loading_screen.jpg")
-		if not bg_texture:
-			bg_texture = _load_image_texture("res://assets/ui/loading_screen.png")
+		var bg_texture = _load_image_texture("res://assets/ui/loading_screen.png")
 		if bg_texture:
 			texture = bg_texture
 		else:
