@@ -24,6 +24,7 @@ var ship_builder_instance: Control = null
 # Langhus overlay
 var langhus_scene = preload("res://scenes/langhus.tscn")
 var langhus_instance: Control = null
+var _loading_screen_hidden_for_langhus: bool = false
 
 # Loading screen
 var loading_screen_scene = preload("res://scenes/loading_screen.tscn")
@@ -108,6 +109,9 @@ func _ready() -> void:
 func _show_loading_screen() -> void:
 	loading_screen = loading_screen_scene.instantiate()
 	add_child(loading_screen)
+	var loading_script_node = loading_screen.get_node_or_null("LoadingScreen")
+	if loading_script_node and loading_script_node.has_signal("langhus_requested"):
+		loading_script_node.langhus_requested.connect(open_langhus)
 
 
 var _loading_start_time: int = 0
@@ -313,6 +317,11 @@ func _update_tile_hover() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	# When loading screen is visible (e.g. "New Game" prompt), do not handle input here
+	# so that loading screen buttons receive clicks and key events.
+	if loading_screen and is_instance_valid(loading_screen):
+		return
+	
 	# Handle tile clicking
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if current_hover_tile != Vector2i(-1, -1) and not ship_builder_instance:
@@ -465,6 +474,10 @@ func open_langhus() -> void:
 	var close_btn = langhus_instance.get_node_or_null("CenterContainer/Artboard/CloseButton")
 	if close_btn and not close_btn.pressed.is_connected(close_langhus):
 		close_btn.pressed.connect(close_langhus)
+	# If we're on the loading screen, hide it so the Langhus overlay is visible
+	if loading_screen and is_instance_valid(loading_screen) and loading_screen.visible:
+		loading_screen.visible = false
+		_loading_screen_hidden_for_langhus = true
 	langhus_instance.visible = true
 	print("Langhus opened")
 
@@ -472,6 +485,9 @@ func open_langhus() -> void:
 func close_langhus() -> void:
 	if langhus_instance:
 		langhus_instance.visible = false
+		if _loading_screen_hidden_for_langhus and loading_screen and is_instance_valid(loading_screen):
+			loading_screen.visible = true
+			_loading_screen_hidden_for_langhus = false
 		print("Langhus closed")
 
 

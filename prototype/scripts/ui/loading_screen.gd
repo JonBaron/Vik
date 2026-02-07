@@ -6,11 +6,13 @@ var status_label: Label
 var new_game_btn: Button
 var ship_test_btn: Button
 var figure_test_btn: Button
+var langhus_btn: Button
 var progress_container: Control
 var title_label: Label
 
 signal loading_complete
 signal new_game_requested
+signal langhus_requested
 
 
 func _ready() -> void:
@@ -30,6 +32,7 @@ func _ready() -> void:
 	_setup_new_game_button()
 	_setup_ship_test_button()
 	_setup_figure_test_button()
+	_setup_langhus_button()
 
 
 func _load_image_texture(path: String) -> ImageTexture:
@@ -204,6 +207,31 @@ func _setup_figure_test_button() -> void:
 	figure_test_btn.ready.connect(_position_test_buttons, CONNECT_ONE_SHOT)
 
 
+func _setup_langhus_button() -> void:
+	langhus_btn = Button.new()
+	langhus_btn.name = "LanghusButton"
+	langhus_btn.text = "Langhus"
+	langhus_btn.custom_minimum_size = Vector2(160, 45)
+	langhus_btn.add_theme_font_size_override("font_size", 20)
+	langhus_btn.add_theme_color_override("font_color", Color(0.95, 0.90, 0.75))
+	var style_normal = StyleBoxFlat.new()
+	style_normal.bg_color = Color(0.35, 0.25, 0.15, 0.9)
+	style_normal.border_color = Color(0.7, 0.55, 0.35)
+	style_normal.set_border_width_all(2)
+	style_normal.set_corner_radius_all(6)
+	style_normal.content_margin_left = 14
+	style_normal.content_margin_right = 14
+	style_normal.content_margin_top = 8
+	style_normal.content_margin_bottom = 8
+	langhus_btn.add_theme_stylebox_override("normal", style_normal)
+	var style_hover = style_normal.duplicate()
+	style_hover.bg_color = Color(0.45, 0.35, 0.20, 0.95)
+	langhus_btn.add_theme_stylebox_override("hover", style_hover)
+	langhus_btn.pressed.connect(_on_langhus_pressed)
+	get_parent().add_child.call_deferred(langhus_btn)
+	langhus_btn.ready.connect(_position_test_buttons, CONNECT_ONE_SHOT)
+
+
 func _position_test_buttons() -> void:
 	var viewport_size = get_viewport().get_visible_rect().size
 	var margin = 20
@@ -220,6 +248,13 @@ func _position_test_buttons() -> void:
 		else:
 			fig_x = viewport_size.x - figure_test_btn.custom_minimum_size.x - margin - 170 - gap
 		figure_test_btn.position = Vector2(fig_x, margin)
+	if langhus_btn:
+		var lang_x: float
+		if figure_test_btn:
+			lang_x = figure_test_btn.position.x - langhus_btn.custom_minimum_size.x - gap
+		else:
+			lang_x = viewport_size.x - langhus_btn.custom_minimum_size.x - margin - 340 - gap
+		langhus_btn.position = Vector2(lang_x, margin)
 
 
 func _on_ship_test_pressed() -> void:
@@ -228,6 +263,10 @@ func _on_ship_test_pressed() -> void:
 
 func _on_figure_test_pressed() -> void:
 	get_tree().change_scene_to_file("res://scenes/figure_test.tscn")
+
+
+func _on_langhus_pressed() -> void:
+	langhus_requested.emit()
 
 
 func set_progress(percent: float, status: String = "") -> void:
@@ -282,6 +321,8 @@ func fade_out(duration: float = 0.5) -> void:
 		tween.tween_property(ship_test_btn, "modulate:a", 0.0, duration)
 	if figure_test_btn:
 		tween.tween_property(figure_test_btn, "modulate:a", 0.0, duration)
+	if langhus_btn:
+		tween.tween_property(langhus_btn, "modulate:a", 0.0, duration)
 	
 	await get_tree().create_timer(duration).timeout
 	loading_complete.emit()
