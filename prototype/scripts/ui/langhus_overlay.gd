@@ -9,9 +9,9 @@ var _figure_to_point: Dictionary = {}
 # State: point_id (String) -> figure_id (int). IDLE can have multiple; we store first or use array later.
 var _point_to_figure: Dictionary = {}
 
-@onready var _artboard: Control = $CenterContainer/MainPanel/Content/Artboard
-@onready var _drop_points_container: Control = $CenterContainer/MainPanel/Content/Artboard/DropPoints
-@onready var _figures_layer: Control = $CenterContainer/MainPanel/Content/Artboard/FiguresLayer
+@onready var _artboard: Control = $CenterContainer/MainPanel/Content/ArtboardCenter/Artboard
+@onready var _drop_points_container: Control = $CenterContainer/MainPanel/Content/ArtboardCenter/Artboard/DropPoints
+@onready var _figures_layer: Control = $CenterContainer/MainPanel/Content/ArtboardCenter/Artboard/FiguresLayer
 
 
 func _ready() -> void:

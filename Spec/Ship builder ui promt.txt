@@ -12,7 +12,7 @@ Style & quality
 
 High-resolution 2D strategy game UI
 Painterly but clean
-Realistic Viking Age setting (circa year 700–800)
+Realistic Viking Age setting (circa year 700)
 No pixel art
 No isometric grid
 
@@ -24,47 +24,24 @@ Overall layout
 
 The screen is divided into three clear functional zones:
 
-Ship configuration area (left)
+Zone A: Ship configuration area (left)
 
 Main configuration:
-* Size:  + and - button, number of rooms in ship. 
-rooms is the room between the spants/ribs.
-Size = Cargo size = size of ship.
-it can be 1 to 12 rooms 
-
+* Size:  + and - button.
 * Sail on/off
-* Cycle color of top boards.
-* Cycle color of for and aft head decoration.
-
+* One bottum to cycle color of top boards.
+* One bottom cycle color of for and aft head decoration.
 * Input field to name the ship. 
 
+No text or labels.
+
+Zone B: Middle main area:
 
 Ship project preview, no ship is visible in the UI. The ship will be projected by the games 3D view of the ship. 
 
-Empty resource requirements panel (right). It will be populated in game. 
+Neutral background, ship construction erea on the shoreline or beach, tools, planks, parts. No ship under constructuon.
 
-
-Camera is fixed.
-No parallax.
-No cinematic framing.
-
-Zone A – Ship configuration (left)
-
-Zone B – Ship project preview (center)
-
-Large visual focus area.
-
-Displays:
-
-Neutral background, shoreline
-
-No workers present.
-No animation required.
-No construction progress shown.
-
-This area is purely illustrative.
-
-Zone C – Resource requirements (right)
+Zone C: Resource requirements (right)
 
 Clear, structured panel. It will show what is required to build the selected ship.
 

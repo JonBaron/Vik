@@ -66,7 +66,7 @@ func _setup_progress() -> void:
 func _setup_title() -> void:
 	title_label = Label.new()
 	title_label.name = "TitleLabel"
-	title_label.text = "FJORDS & SHIPS"
+	title_label.text = "VIK"
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title_label.add_theme_font_size_override("font_size", 86)

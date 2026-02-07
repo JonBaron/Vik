@@ -4,7 +4,7 @@
 [ext_resource type="Script" path="res://scripts/ui/ship_builder.gd" id="2_shipbuilder"]
 [ext_resource type="Script" path="res://scripts/ui/ship_preview_2d.gd" id="3_preview"]
 
-[node name="ShipBuilder" type="Control" parent="." instance=ExtResource("1_base")]
+[node name="ShipBuilder" type="Control" instance=ExtResource("1_base")]
 script = ExtResource("2_shipbuilder")
 
 [node name="RibSelector" type="HBoxContainer" parent="CenterContainer/MainPanel"]
