@@ -11,7 +11,7 @@ signal building_removed(position: Vector2i)
 
 # Game time (turn-based: one turn = one season)
 var tick_count: int = 0
-var season: int = 0  # 0=winter, 1=spring, 2=summer, 3=autumn
+var season: int = 1  # 0=winter, 1=spring, 2=summer, 3=autumn; game starts in spring
 var is_paused: bool = false
 var tick_speed: float = 1.0  # Unused in turn-based mode
 
