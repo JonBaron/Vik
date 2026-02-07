@@ -131,6 +131,17 @@ offset_bottom = 500.0
 theme_override_font_sizes/font_size = 18
 text = "Tilfeldig skip på sjøen"
 
+[node name="LanghusBtn" type="Button" parent="UI" unique_id=1982765384]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -200.0
+offset_top = 510.0
+offset_right = -10.0
+offset_bottom = 560.0
+theme_override_font_sizes/font_size = 18
+text = "Langhus (L)"
+
 [node name="InfoPanel" type="PanelContainer" parent="UI" unique_id=1598989285]
 anchors_preset = 3
 anchor_left = 1.0

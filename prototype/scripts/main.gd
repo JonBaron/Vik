@@ -21,6 +21,10 @@ var current_hover_tile: Vector2i = Vector2i(-1, -1)
 var ship_builder_scene = preload("res://scenes/ship_builder.tscn")
 var ship_builder_instance: Control = null
 
+# Langhus overlay
+var langhus_scene = preload("res://scenes/langhus.tscn")
+var langhus_instance: Control = null
+
 # Loading screen
 var loading_screen_scene = preload("res://scenes/loading_screen.tscn")
 var loading_screen: CanvasLayer = null
@@ -82,6 +86,11 @@ func _ready() -> void:
 	var random_ship_btn = $UI/RandomShipBtn as Button
 	if random_ship_btn:
 		random_ship_btn.pressed.connect(_spawn_random_ship)
+	
+	# Connect Langhus button
+	var langhus_btn = $UI/LanghusBtn as Button
+	if langhus_btn:
+		langhus_btn.pressed.connect(open_langhus)
 	
 	# Check for existing save game
 	if SaveSystem.save_exists():
@@ -324,10 +333,17 @@ func _input(event: InputEvent) -> void:
 				if event.ctrl_pressed:
 					save_game()
 			KEY_ESCAPE:
-				if ship_builder_instance:
+				if langhus_instance and langhus_instance.visible:
+					close_langhus()
+				elif ship_builder_instance:
 					close_ship_builder()
 			KEY_F5:
 				_open_ship_test_scene()
+			KEY_L:
+				if langhus_instance:
+					close_langhus()
+				else:
+					open_langhus()
 
 
 func _handle_tile_click(tile_pos: Vector2i) -> void:
@@ -429,6 +445,34 @@ func open_ship_builder() -> void:
 	
 	$UI.add_child(ship_builder_instance)
 	print("Ship builder opened")
+
+
+func open_langhus() -> void:
+	if not langhus_instance:
+		langhus_instance = langhus_scene.instantiate()
+		langhus_instance.set_anchors_preset(Control.PRESET_FULL_RECT)
+		langhus_instance.anchor_left = 0.1
+		langhus_instance.anchor_top = 0.1
+		langhus_instance.anchor_right = 0.9
+		langhus_instance.anchor_bottom = 0.9
+		langhus_instance.offset_left = 0.0
+		langhus_instance.offset_top = 0.0
+		langhus_instance.offset_right = 0.0
+		langhus_instance.offset_bottom = 0.0
+		langhus_instance.grow_horizontal = Control.GROW_DIRECTION_BOTH
+		langhus_instance.grow_vertical = Control.GROW_DIRECTION_BOTH
+		$UI.add_child(langhus_instance)
+	var close_btn = langhus_instance.get_node_or_null("CenterContainer/Artboard/CloseButton")
+	if close_btn and not close_btn.pressed.is_connected(close_langhus):
+		close_btn.pressed.connect(close_langhus)
+	langhus_instance.visible = true
+	print("Langhus opened")
+
+
+func close_langhus() -> void:
+	if langhus_instance:
+		langhus_instance.visible = false
+		print("Langhus closed")
 
 
 func close_ship_builder() -> void:
