@@ -1,22 +1,21 @@
-extends Control
+extends "res://scripts/ui/game_modal_overlay.gd"
 ## Ship Builder UI - Prosedural skipsbygger
 
 signal ship_built(ship_data: Dictionary)
 
-# UI References - absolute positioning layout
+# UI References - absolute positioning layout (RibSelector under MainPanel; rest under Content)
 @onready var main_panel: Control = $CenterContainer/MainPanel
 @onready var rib_count_label: Label = $CenterContainer/MainPanel/RibSelector/RibCount
 @onready var decrease_btn: Button = $CenterContainer/MainPanel/RibSelector/DecreaseBtn
 @onready var increase_btn: Button = $CenterContainer/MainPanel/RibSelector/IncreaseBtn
-@onready var ship_name_label: Label = $CenterContainer/MainPanel/ShipInfo/ShipName
-@onready var ship_stats_label: Label = $CenterContainer/MainPanel/ShipInfo/ShipStats
+@onready var ship_name_label: Label = $CenterContainer/MainPanel/Content/ShipInfo/ShipName
+@onready var ship_stats_label: Label = $CenterContainer/MainPanel/Content/ShipInfo/ShipStats
 # Temporarily removed to debug blue rectangle
-#@onready var resource_list: VBoxContainer = $CenterContainer/MainPanel/ResourceList
+#@onready var resource_list: VBoxContainer = $CenterContainer/MainPanel/Content/ResourceList
 var resource_list: VBoxContainer = null
-@onready var build_btn: Button = $CenterContainer/MainPanel/BuildButton
+@onready var build_btn: Button = $CenterContainer/MainPanel/Content/BuildButton
 # 2D ship preview
-@onready var ship_preview_2d: Control = $CenterContainer/MainPanel/ShipPreview2D
-@onready var close_btn: Button = $CenterContainer/MainPanel/CloseButton
+@onready var ship_preview_2d: Control = $CenterContainer/MainPanel/Content/ShipPreview2D
 
 # Ship parameters
 var current_ribs: int = 5

@@ -361,12 +361,7 @@ func open_ship_builder() -> void:
 		return
 	ship_builder_instance = ship_builder_scene.instantiate()
 	ship_builder_instance.ship_built.connect(_on_ship_built)
-	var close_btn = ship_builder_instance.get_node_or_null("CenterContainer/MainPanel/CloseButton")
-	if close_btn:
-		close_btn.pressed.connect(close_ship_builder)
-	var overlay = ship_builder_instance.get_node_or_null("ModalOverlay")
-	if overlay:
-		overlay.gui_input.connect(_on_modal_overlay_input)
+	ship_builder_instance.closed.connect(close_ship_builder)
 	$UI.add_child(ship_builder_instance)
 	print("Ship builder opened")
 
@@ -377,13 +372,8 @@ func open_langhus() -> void:
 		langhus_instance.set_anchors_preset(Control.PRESET_FULL_RECT)
 		langhus_instance.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		langhus_instance.grow_vertical = Control.GROW_DIRECTION_BOTH
+		langhus_instance.closed.connect(close_langhus)
 		$UI.add_child(langhus_instance)
-	var close_btn = langhus_instance.get_node_or_null("CenterContainer/Artboard/CloseButton")
-	if close_btn and not close_btn.pressed.is_connected(close_langhus):
-		close_btn.pressed.connect(close_langhus)
-	var overlay = langhus_instance.get_node_or_null("ModalOverlay")
-	if overlay and not overlay.gui_input.is_connected(_on_langhus_modal_overlay_input):
-		overlay.gui_input.connect(_on_langhus_modal_overlay_input)
 	if loading_screen and is_instance_valid(loading_screen) and loading_screen.visible:
 		loading_screen.visible = false
 		_loading_screen_hidden_for_langhus = true
@@ -411,16 +401,6 @@ func close_ship_builder() -> void:
 		if en_turn_btn:
 			en_turn_btn.grab_focus()
 		print("Ship builder closed")
-
-
-func _on_modal_overlay_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		close_ship_builder()
-
-
-func _on_langhus_modal_overlay_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		close_langhus()
 
 
 func _on_ship_built(ship_data: Dictionary) -> void:

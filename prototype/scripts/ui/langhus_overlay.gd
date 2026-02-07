@@ -1,4 +1,4 @@
-extends Control
+extends "res://scripts/ui/game_modal_overlay.gd"
 ## Langhus 2D UI overlay. Editor-driven drop points; 4 draggable figure sprites; state figure_id <-> point_id.
 
 const LANGHUS_FIGURE_SCENE := preload("res://scenes/ui/langhus_figure.tscn")
@@ -9,25 +9,24 @@ var _figure_to_point: Dictionary = {}
 # State: point_id (String) -> figure_id (int). IDLE can have multiple; we store first or use array later.
 var _point_to_figure: Dictionary = {}
 
-@onready var _artboard: Control = $CenterContainer/Artboard
-@onready var _drop_points_container: Control = $CenterContainer/Artboard/DropPoints
-@onready var _figures_layer: Control = $CenterContainer/Artboard/FiguresLayer
-@onready var _close_button: Button = $CenterContainer/Artboard/CloseButton
+@onready var _artboard: Control = $CenterContainer/MainPanel/Content/Artboard
+@onready var _drop_points_container: Control = $CenterContainer/MainPanel/Content/Artboard/DropPoints
+@onready var _figures_layer: Control = $CenterContainer/MainPanel/Content/Artboard/FiguresLayer
 
 
 func _ready() -> void:
 	_setup_drop_point_callbacks()
-	_close_button.pressed.connect(_on_close_pressed)
 	_spawn_figures()
 	_update_figure_positions_from_state()
 	call_deferred("_scale_artboard_to_fit")
 
 
-## Max fraction of view size the artboard may use (0.0-1.0). Keeps overlay and world visible like ship builder.
+## Max fraction of content area the artboard may use (0.0-1.0). Keeps overlay and world visible like ship builder.
 const MAX_ARTBOARD_VIEW_FRACTION := 0.78
 
 func _scale_artboard_to_fit() -> void:
-	var view_size: Vector2 = size
+	var content: Control = _artboard.get_parent_control()
+	var view_size: Vector2 = content.size
 	if view_size.x <= 0 or view_size.y <= 0:
 		return
 	var min_sz: Vector2 = _artboard.custom_minimum_size
@@ -128,12 +127,3 @@ func _get_figure_by_id(figure_id: int) -> Control:
 		if fig.has_method("get_figure_id") and fig.get_figure_id() == figure_id:
 			return fig
 	return null
-
-
-func _on_close_pressed() -> void:
-	visible = false
-
-
-func _input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel"):
-		visible = false
