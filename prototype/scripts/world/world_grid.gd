@@ -6,7 +6,7 @@ extends Node
 signal terrain_generated()
 signal building_added(position: Vector2i, building_id: String)
 
-const GRID_SIZE: int = 64
+const GRID_SIZE: int = 42
 const TILE_SIZE: float = 32.0  # meters - each tile is 32x32m, total map 1024x1024m (~1km x 1km)
 
 # 2D array of terrain type IDs
@@ -22,6 +22,7 @@ var heightmap: Array[Array] = []
 var elevation_noise: FastNoiseLite
 var moisture_noise: FastNoiseLite
 var forest_noise: FastNoiseLite
+var coastline_noise: FastNoiseLite  # High-freq for jagged coast (bays, headlands)
 
 # Random seed
 var world_seed: int = 0
@@ -54,6 +55,7 @@ func generate_world(seed_value: int = 0) -> void:
 	_generate_terrain()
 	_ensure_ocean_ring()  # Force ocean around entire island (all edges)
 	_carve_fjords()
+	_carve_small_inlets()  # Extra bays/inlets for "opprevet" skjærgård
 	_place_starting_area()
 	_validate_map()
 	_calculate_heightmap()
@@ -68,14 +70,14 @@ func _setup_noise() -> void:
 	elevation_noise = FastNoiseLite.new()
 	elevation_noise.seed = world_seed
 	elevation_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	elevation_noise.frequency = 0.02
+	elevation_noise.frequency = 0.03
 	elevation_noise.fractal_octaves = 4
 	
 	# Moisture noise
 	moisture_noise = FastNoiseLite.new()
 	moisture_noise.seed = world_seed + 1
 	moisture_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	moisture_noise.frequency = 0.03
+	moisture_noise.frequency = 0.04
 	moisture_noise.fractal_octaves = 3
 	
 	# Forest density noise
@@ -84,6 +86,13 @@ func _setup_noise() -> void:
 	forest_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
 	forest_noise.frequency = 0.05
 	forest_noise.fractal_octaves = 2
+	
+	# Coastline noise: higher frequency for jagged, fragmented coast (skjærgård)
+	coastline_noise = FastNoiseLite.new()
+	coastline_noise.seed = world_seed + 3
+	coastline_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	coastline_noise.frequency = 0.09
+	coastline_noise.fractal_octaves = 2
 
 
 func _generate_terrain() -> void:
@@ -105,11 +114,14 @@ func _generate_terrain() -> void:
 			var dist = sqrt(dx * dx + dy * dy)
 			var normalized_dist = dist / max_dist
 			
-			# Island falloff: land in center, sea at edges
-			# Scale 1.25 so coast appears ~80% of the way from center to edge
-			var island_base = 1.0 - (normalized_dist * 1.25)
-			# Add noise for organic coastline and terrain variation
-			var elevation = island_base * 0.95 + (noise_elevation * 0.45) - 0.1
+			# Island falloff: land in center, sea at edges (~10% more water/sjø)
+			var island_base = 1.0 - (normalized_dist * 1.38)
+			# Coast band jitter: strongest near the coast for jagged, "opprevet" coastline
+			var coast_band = 1.0 - abs(normalized_dist - 0.65) * 3.5
+			coast_band = clampf(coast_band, 0.0, 1.0)
+			var coast_jitter = coastline_noise.get_noise_2d(x * 1.2, y * 1.2) * 0.38 * coast_band
+			# Base elevation + terrain noise + coastline fragmentation
+			var elevation = island_base * 0.95 + (noise_elevation * 0.45) - 0.1 + coast_jitter
 			
 			terrain[x][y] = _determine_terrain_type(elevation, moisture, forest)
 
@@ -184,18 +196,16 @@ func _determine_terrain_type(elevation: float, moisture: float, forest: float) -
 
 
 func _carve_fjords() -> void:
-	# Carve fjords from coast inward toward island center
-	var num_fjords = randi_range(1, 2)
+	# Carve fjords from coast inward for fragmented, skjærgård-like landscape
+	var num_fjords = randi_range(3, 5)
 	
 	for i in range(num_fjords):
 		var start = _find_coast_tile()
 		if start == Vector2i(-1, -1):
 			continue
 		
-		# Direction inland (toward grid center)
 		var direction = _get_inland_direction(start)
-		
-		var length = randi_range(6, 12)
+		var length = randi_range(8, 14)
 		var width = 1
 		
 		_carve_fjord_path(start, direction, length, width)
@@ -243,28 +253,54 @@ func _carve_fjord_path(start: Vector2i, direction: Vector2i, length: int, _width
 	var pos = start
 	
 	for i in range(length):
-		# Add slight meandering (less frequent for smaller grid)
-		if randf() < 0.25:
-			pos.x += randi() % 3 - 1  # -1, 0, or 1
-		
-		# Move in primary direction (north)
+		# Meandering for natural fjord shape
+		if randf() < 0.32:
+			pos.x += randi() % 3 - 1
 		pos += direction
 		
-		# Stop if we hit mountains or edge
 		if not _is_valid_pos(pos):
 			break
 		if terrain[pos.x][pos.y] == "mountain":
 			break
 		
-		# Carve single-tile fjord with shores on sides
 		terrain[pos.x][pos.y] = "coast"
 		
-		# Add fjord_shore on sides
 		if _is_valid_pos(Vector2i(pos.x - 1, pos.y)) and terrain[pos.x - 1][pos.y] != "coast":
 			if terrain[pos.x - 1][pos.y] not in ["deep_sea", "mountain"]:
 				terrain[pos.x - 1][pos.y] = "fjord_shore"
 		if _is_valid_pos(Vector2i(pos.x + 1, pos.y)) and terrain[pos.x + 1][pos.y] != "coast":
 			if terrain[pos.x + 1][pos.y] not in ["deep_sea", "mountain"]:
+				terrain[pos.x + 1][pos.y] = "fjord_shore"
+
+
+func _carve_small_inlets() -> void:
+	# Carve short bays/inlets from coast for more "opprevet" coastline
+	var num_inlets = randi_range(5, 9)
+	var used_starts: Dictionary = {}  # avoid stacking inlets on same spot
+	
+	for i in range(num_inlets):
+		var start = _find_coast_tile()
+		if start == Vector2i(-1, -1):
+			break
+		var key = start.x * GRID_SIZE + start.y
+		if key in used_starts:
+			continue
+		used_starts[key] = true
+		
+		var direction = _get_inland_direction(start)
+		var length = randi_range(2, 5)
+		
+		var pos = start
+		for step in range(length):
+			pos += direction
+			if not _is_valid_pos(pos) or terrain[pos.x][pos.y] == "mountain":
+				break
+			if terrain[pos.x][pos.y] in ["deep_sea", "coast"]:
+				continue
+			terrain[pos.x][pos.y] = "coast"
+			if _is_valid_pos(Vector2i(pos.x - 1, pos.y)) and terrain[pos.x - 1][pos.y] not in ["deep_sea", "mountain", "coast"]:
+				terrain[pos.x - 1][pos.y] = "fjord_shore"
+			if _is_valid_pos(Vector2i(pos.x + 1, pos.y)) and terrain[pos.x + 1][pos.y] not in ["deep_sea", "mountain", "coast"]:
 				terrain[pos.x + 1][pos.y] = "fjord_shore"
 
 
@@ -391,6 +427,10 @@ func _calculate_heightmap() -> void:
 			
 			# Use elevation noise for variation within range
 			var t = (elevation_noise.get_noise_2d(x * 2, y * 2) + 1.0) / 2.0
+			# Mountains: extra noise for more varied heights (different scale = more variation between tiles)
+			if terrain_type == "mountain":
+				var t2 = (elevation_noise.get_noise_2d(x * 4.0 + 100, y * 4.0) + 1.0) / 2.0
+				t = (t + t2) / 2.0  # Combine for varied but coherent heights
 			heightmap[x][y] = lerp(height_range.x, height_range.y, t)
 
 
@@ -417,12 +457,7 @@ func _smooth_heightmap() -> void:
 					smoothed[x][y] = current_height
 					continue
 				
-				# Don't smooth mountains and hills - keep them dramatic
-				if current_terrain in ["mountain", "hills"]:
-					smoothed[x][y] = current_height
-					continue
-				
-				# Gather neighbor heights
+				# Gather neighbor heights (including mountains - they get smoothed for gradual slopes)
 				var total = current_height
 				var count = 1
 				var max_neighbor_diff: float = 0.0
@@ -448,12 +483,14 @@ func _smooth_heightmap() -> void:
 				# Calculate smoothed height
 				var avg_height = total / count
 				
-				# Very gentle smoothing - only for extreme spikes
-				var blend_factor = 0.0  # No smoothing by default
-				if max_neighbor_diff > 80:
-					blend_factor = 0.15  # Light smoothing only for extreme spikes
-				if max_neighbor_diff > 120:
-					blend_factor = 0.25  # A bit more for really extreme cases
+				# Mountains/hills: always blend for gradual slopes and varied heights
+				var blend_factor = 0.0
+				if current_terrain in ["mountain", "hills"]:
+					blend_factor = 0.35
+				elif max_neighbor_diff > 80:
+					blend_factor = 0.15
+				elif max_neighbor_diff > 120:
+					blend_factor = 0.25
 				
 				smoothed[x][y] = lerp(current_height, avg_height, blend_factor)
 		

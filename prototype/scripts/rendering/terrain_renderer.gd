@@ -178,7 +178,7 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("bog_height", 18.0)    # Bog zone 5-18m (flat areas)
 		shader_mat.set_shader_parameter("grass_height", 25.0)  # Grass up to 25m
 		shader_mat.set_shader_parameter("forest_height", 80.0) # Forest up to 80m
-		shader_mat.set_shader_parameter("rock_height", 200.0)  # Rock up to 200m, snow above
+		shader_mat.set_shader_parameter("rock_height", 115.0)  # Rock band; snow above (mountains ~65-130m)
 		
 		shader_mat.set_shader_parameter("detail_scale", 0.08)
 		shader_mat.set_shader_parameter("detail_strength", 0.25)
@@ -209,35 +209,8 @@ func _get_smooth_height(x: int, y: int) -> float:
 	y = clamp(y, 0, grid_size - 1)
 	
 	var base_height = world_grid.get_height_at(Vector2i(x, y))
-	var terrain_type = world_grid.get_terrain_at(Vector2i(x, y))
 	
-	# Don't smooth mountains as aggressively - they should stay tall
-	if terrain_type == "mountain":
-		# Only smooth slightly with similar terrain
-		var mtn_total = base_height
-		var mtn_count = 1
-		
-		for dx in [-1, 0, 1]:
-			for dy in [-1, 0, 1]:
-				if dx == 0 and dy == 0:
-					continue
-				var nx = x + dx
-				var ny = y + dy
-				if nx >= 0 and nx < grid_size and ny >= 0 and ny < grid_size:
-					var neighbor_terrain = world_grid.get_terrain_at(Vector2i(nx, ny))
-					var neighbor_height = world_grid.get_height_at(Vector2i(nx, ny))
-					# Only average with other elevated terrain
-					if neighbor_terrain in ["mountain", "soft_wood_forest"]:
-						mtn_total += neighbor_height
-						mtn_count += 1
-					else:
-						# Use this tile's height instead to prevent pulling down
-						mtn_total += base_height * 0.8
-						mtn_count += 1
-		
-		return lerp(base_height, mtn_total / mtn_count, 0.2)  # Less smoothing for mountains
-	
-	# For edges of the map, extend the terrain outward
+	# For edges of the map, no smoothing
 	if x == 0 or x == grid_size - 1 or y == 0 or y == grid_size - 1:
 		return base_height  # No smoothing at edges
 	
