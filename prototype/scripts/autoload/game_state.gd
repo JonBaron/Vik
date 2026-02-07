@@ -19,6 +19,10 @@ var resources: Dictionary = {}
 # World reference (set by WorldGrid)
 var world_grid = null
 
+# Flow: set by start screen before switching to loading, read by World in _ready()
+# "new_game" | "load_game" | ""
+var pending_action: String = ""
+
 
 func _ready() -> void:
 	# Initialize starting resources

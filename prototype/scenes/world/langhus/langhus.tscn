@@ -4,7 +4,7 @@
 [ext_resource type="Texture2D" uid="uid://q326ml1yaapb" path="res://assets/ui/viking_settlement_ui_empty_slots.png" id="2_bg"]
 [ext_resource type="PackedScene" path="res://scenes/ui/langhus_drop_point.tscn" id="3_drop"]
 
-[node name="Langhus" type="Control" unique_id=322482030]
+[node name="Langhus" type="Control"]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -17,7 +17,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_overlay")
 
-[node name="CenterContainer" type="CenterContainer" parent="." unique_id=1002856824]
+[node name="CenterContainer" type="CenterContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -25,13 +25,13 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="Artboard" type="Control" parent="CenterContainer" unique_id=1278059638]
+[node name="Artboard" type="Control" parent="CenterContainer"]
 custom_minimum_size = Vector2(2048, 1117)
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
 
-[node name="Background" type="TextureRect" parent="CenterContainer/Artboard" unique_id=381617777]
+[node name="Background" type="TextureRect" parent="CenterContainer/Artboard"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -42,7 +42,7 @@ texture = ExtResource("2_bg")
 expand_mode = 1
 stretch_mode = 6
 
-[node name="DropPoints" type="Control" parent="CenterContainer/Artboard" unique_id=494255740]
+[node name="DropPoints" type="Control" parent="CenterContainer/Artboard"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -51,7 +51,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="IdleSlot" parent="CenterContainer/Artboard/DropPoints" unique_id=187152346 instance=ExtResource("3_drop")]
+[node name="IdleSlot" parent="CenterContainer/Artboard/DropPoints" instance=ExtResource("3_drop")]
 custom_minimum_size = Vector2(279, 214)
 layout_mode = 0
 anchors_preset = 0
@@ -61,7 +61,7 @@ offset_right = 1633.0
 offset_bottom = 932.5
 id = "IDLE"
 
-[node name="Slot1" parent="CenterContainer/Artboard/DropPoints" unique_id=1957558916 instance=ExtResource("3_drop")]
+[node name="Slot1" parent="CenterContainer/Artboard/DropPoints" instance=ExtResource("3_drop")]
 layout_mode = 0
 anchors_preset = 0
 offset_left = 400.0
@@ -70,7 +70,7 @@ offset_right = 440.0
 offset_bottom = 450.0
 id = "SLOT_1"
 
-[node name="Slot2" parent="CenterContainer/Artboard/DropPoints" unique_id=1416173242 instance=ExtResource("3_drop")]
+[node name="Slot2" parent="CenterContainer/Artboard/DropPoints" instance=ExtResource("3_drop")]
 layout_mode = 0
 anchors_preset = 0
 offset_left = 600.0
@@ -79,7 +79,7 @@ offset_right = 640.0
 offset_bottom = 450.0
 id = "SLOT_2"
 
-[node name="FiguresLayer" type="Control" parent="CenterContainer/Artboard" unique_id=1975287225]
+[node name="FiguresLayer" type="Control" parent="CenterContainer/Artboard"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -88,7 +88,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="CloseButton" type="Button" parent="CenterContainer/Artboard" unique_id=138503559]
+[node name="CloseButton" type="Button" parent="CenterContainer/Artboard"]
 layout_mode = 0
 offset_left = 1990.0
 offset_top = 20.0

@@ -1,12 +1,12 @@
-[gd_scene format=3 uid="uid://2yymg2axahqj"]
+[gd_scene format=3]
 
 [ext_resource type="Texture2D" uid="uid://bn1taa1f737ka" path="res://assets/ui/loading_screen.jpg" id="loading_bg"]
-[ext_resource type="Script" uid="uid://bh6rw4fxx4siw" path="res://scripts/ui/loading_screen.gd" id="loading_screen_script"]
+[ext_resource type="Script" path="res://scripts/loading/loading_screen.gd" id="loading_screen_script"]
 
-[node name="LoadingScreenLayer" type="CanvasLayer" unique_id=588384358]
+[node name="LoadingScreenLayer" type="CanvasLayer"]
 layer = 100
 
-[node name="LoadingScreen" type="TextureRect" parent="." unique_id=1840978995]
+[node name="LoadingScreen" type="TextureRect" parent="."]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -17,7 +17,7 @@ expand_mode = 1
 stretch_mode = 6
 script = ExtResource("loading_screen_script")
 
-[node name="ProgressContainer" type="Control" parent="." unique_id=2113943075]
+[node name="ProgressContainer" type="Control" parent="."]
 layout_mode = 3
 anchor_left = 0.05
 anchor_top = 0.92
@@ -30,7 +30,7 @@ offset_bottom = 15.0
 grow_horizontal = 2
 grow_vertical = 0
 
-[node name="StatusLabel" type="Label" parent="ProgressContainer" unique_id=1551322345]
+[node name="StatusLabel" type="Label" parent="ProgressContainer"]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
@@ -47,7 +47,7 @@ text = "Loading..."
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="ProgressBar" type="ProgressBar" parent="ProgressContainer" unique_id=843482336]
+[node name="ProgressBar" type="ProgressBar" parent="ProgressContainer"]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0

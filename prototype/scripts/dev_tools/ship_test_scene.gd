@@ -853,7 +853,7 @@ func _input(event: InputEvent) -> void:
 			KEY_W when event.ctrl_pressed:
 				_on_wireframe_toggle()
 			KEY_ESCAPE, KEY_F5:
-				get_tree().change_scene_to_file("res://scenes/main.tscn")
+				get_tree().change_scene_to_file("res://scenes/start_screen/start_screen.tscn")
 			KEY_SPACE:
 				_take_screenshot()
 	

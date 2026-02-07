@@ -1,4 +1,5 @@
 extends Node3D
+## Legacy dev scene: FPS display, water, scenery. Archived in dev_tools.
 
 @onready var CurrentFPS = $CurrentFPS
 

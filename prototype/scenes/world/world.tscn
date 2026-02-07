@@ -1,0 +1,145 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/world/world_grid.gd" id="1_world"]
+[ext_resource type="Script" path="res://scripts/rendering/terrain_renderer.gd" id="2_terrain"]
+[ext_resource type="Script" path="res://scripts/rendering/camera_controller.gd" id="3_camera"]
+[ext_resource type="Script" path="res://scripts/systems/tick_engine.gd" id="4_tick"]
+[ext_resource type="Script" path="res://scripts/world/world.gd" id="5_main"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+sky_top_color = Color(0.4, 0.6, 0.9, 1)
+sky_horizon_color = Color(0.7, 0.8, 0.9, 1)
+ground_bottom_color = Color(0.3, 0.4, 0.3, 1)
+ground_horizon_color = Color(0.5, 0.6, 0.5, 1)
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 2
+ambient_light_color = Color(0.6, 0.65, 0.7, 1)
+ambient_light_energy = 0.5
+tonemap_mode = 2
+ssao_enabled = true
+ssil_enabled = true
+glow_enabled = true
+
+[node name="World" type="Node3D"]
+script = ExtResource("5_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_main")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 200, 300, 200)
+shadow_enabled = true
+shadow_opacity = 0.7
+directional_shadow_max_distance = 1000.0
+
+[node name="WorldGrid" type="Node" parent="."]
+script = ExtResource("1_world")
+
+[node name="TerrainRenderer" type="Node3D" parent="."]
+script = ExtResource("2_terrain")
+
+[node name="CameraController" type="Node3D" parent="."]
+script = ExtResource("3_camera")
+
+[node name="TickEngine" type="Node" parent="."]
+script = ExtResource("4_tick")
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="ResourcePanel" type="PanelContainer" parent="UI"]
+offset_left = 10.0
+offset_top = 10.0
+offset_right = 300.0
+offset_bottom = 200.0
+
+[node name="VBoxContainer" type="VBoxContainer" parent="UI/ResourcePanel"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="UI/ResourcePanel/VBoxContainer"]
+layout_mode = 2
+text = "FJORD - Ressurser"
+horizontal_alignment = 1
+
+[node name="HSeparator" type="HSeparator" parent="UI/ResourcePanel/VBoxContainer"]
+layout_mode = 2
+
+[node name="TickLabel" type="Label" parent="UI/ResourcePanel/VBoxContainer"]
+layout_mode = 2
+text = "Tick: 0"
+
+[node name="ResourceList" type="VBoxContainer" parent="UI/ResourcePanel/VBoxContainer"]
+layout_mode = 2
+
+[node name="ShipBuilderBtn" type="Button" parent="UI"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -200.0
+offset_top = 210.0
+offset_right = -10.0
+offset_bottom = 260.0
+theme_override_font_sizes/font_size = 18
+text = "Skipsbygger (B)"
+
+[node name="NewGameBtn" type="Button" parent="UI"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -200.0
+offset_top = 270.0
+offset_right = -10.0
+offset_bottom = 320.0
+theme_override_font_sizes/font_size = 18
+text = "Nytt Spill (N)"
+
+[node name="SaveGameBtn" type="Button" parent="UI"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -200.0
+offset_top = 330.0
+offset_right = -10.0
+offset_bottom = 380.0
+theme_override_font_sizes/font_size = 18
+text = "Lagre Spill (S)"
+
+[node name="LanghusBtn" type="Button" parent="UI"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -200.0
+offset_top = 390.0
+offset_right = -10.0
+offset_bottom = 440.0
+theme_override_font_sizes/font_size = 18
+text = "Langhus (L)"
+
+[node name="InfoPanel" type="PanelContainer" parent="UI"]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -300.0
+offset_top = -150.0
+offset_right = -10.0
+offset_bottom = -10.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="UI/InfoPanel"]
+layout_mode = 2
+
+[node name="TileInfo" type="Label" parent="UI/InfoPanel/VBoxContainer"]
+layout_mode = 2
+text = "Klikk på en tile for info"
+
+[node name="BuildingInfo" type="Label" parent="UI/InfoPanel/VBoxContainer"]
+layout_mode = 2
