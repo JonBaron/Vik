@@ -375,20 +375,15 @@ func open_langhus() -> void:
 	if not langhus_instance:
 		langhus_instance = langhus_scene.instantiate()
 		langhus_instance.set_anchors_preset(Control.PRESET_FULL_RECT)
-		langhus_instance.anchor_left = 0.1
-		langhus_instance.anchor_top = 0.1
-		langhus_instance.anchor_right = 0.9
-		langhus_instance.anchor_bottom = 0.9
-		langhus_instance.offset_left = 0.0
-		langhus_instance.offset_top = 0.0
-		langhus_instance.offset_right = 0.0
-		langhus_instance.offset_bottom = 0.0
 		langhus_instance.grow_horizontal = Control.GROW_DIRECTION_BOTH
 		langhus_instance.grow_vertical = Control.GROW_DIRECTION_BOTH
 		$UI.add_child(langhus_instance)
 	var close_btn = langhus_instance.get_node_or_null("CenterContainer/Artboard/CloseButton")
 	if close_btn and not close_btn.pressed.is_connected(close_langhus):
 		close_btn.pressed.connect(close_langhus)
+	var overlay = langhus_instance.get_node_or_null("ModalOverlay")
+	if overlay and not overlay.gui_input.is_connected(_on_langhus_modal_overlay_input):
+		overlay.gui_input.connect(_on_langhus_modal_overlay_input)
 	if loading_screen and is_instance_valid(loading_screen) and loading_screen.visible:
 		loading_screen.visible = false
 		_loading_screen_hidden_for_langhus = true
@@ -421,6 +416,11 @@ func close_ship_builder() -> void:
 func _on_modal_overlay_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		close_ship_builder()
+
+
+func _on_langhus_modal_overlay_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		close_langhus()
 
 
 func _on_ship_built(ship_data: Dictionary) -> void:
@@ -509,6 +509,8 @@ func _find_water_tile(excluded_tiles: Array[Vector2i] = []) -> Vector2i:
 
 func new_game() -> void:
 	print("World: Starting new game...")
+	GameState.tick_count = 0
+	GameState.season = 1  # Start in spring (Vår)
 	_show_loading_screen()
 	await get_tree().process_frame
 	_update_loading(10, "Starter nytt spill...")

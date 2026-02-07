@@ -23,6 +23,9 @@ func _ready() -> void:
 	call_deferred("_scale_artboard_to_fit")
 
 
+## Max fraction of view size the artboard may use (0.0-1.0). Keeps overlay and world visible like ship builder.
+const MAX_ARTBOARD_VIEW_FRACTION := 0.78
+
 func _scale_artboard_to_fit() -> void:
 	var view_size: Vector2 = size
 	if view_size.x <= 0 or view_size.y <= 0:
@@ -30,7 +33,8 @@ func _scale_artboard_to_fit() -> void:
 	var min_sz: Vector2 = _artboard.custom_minimum_size
 	var scale_x: float = view_size.x / min_sz.x
 	var scale_y: float = view_size.y / min_sz.y
-	var s: float = minf(scale_x, scale_y)
+	var fit_scale: float = minf(scale_x, scale_y)
+	var s: float = fit_scale * MAX_ARTBOARD_VIEW_FRACTION
 	_artboard.scale = Vector2(s, s)
 
 
