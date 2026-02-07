@@ -65,6 +65,7 @@ static func load_game() -> Dictionary:
 static func _serialize_game_state() -> Dictionary:
 	return {
 		"tick_count": GameState.tick_count,
+		"season": GameState.season,
 		"resources": GameState.resources.duplicate()
 	}
 
@@ -112,6 +113,7 @@ static func apply_game_state(data: Dictionary) -> void:
 	if data.has("game_state"):
 		var gs = data.game_state
 		GameState.tick_count = gs.get("tick_count", 0)
+		GameState.season = gs.get("season", 0)
 		GameState.resources = gs.get("resources", {})
 
 

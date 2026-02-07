@@ -2,16 +2,18 @@ extends Node
 ## Autoload: Global game state management
 
 signal tick_processed(tick_number: int)
+signal turn_advanced(tick_count: int, season: int)
 signal resources_changed(resource_id: String, amount: int)
 @warning_ignore("unused_signal")  # Used by terrain_renderer when implemented
 signal building_placed(position: Vector2i, building_id: String)
 @warning_ignore("unused_signal")  # Used by terrain_renderer when implemented
 signal building_removed(position: Vector2i)
 
-# Game time
+# Game time (turn-based: one turn = one season)
 var tick_count: int = 0
+var season: int = 0  # 0=winter, 1=spring, 2=summer, 3=autumn
 var is_paused: bool = false
-var tick_speed: float = 1.0  # 1.0 = 1 tick per second
+var tick_speed: float = 1.0  # Unused in turn-based mode
 
 # Resources storage
 var resources: Dictionary = {}
@@ -81,6 +83,14 @@ func spend_resources(requirements: Dictionary) -> bool:
 	for resource_id in requirements:
 		remove_resource(resource_id, requirements[resource_id])
 	return true
+
+
+func advance_turn() -> void:
+	if is_paused:
+		return
+	season = (season + 1) % 4  # winter -> spring -> summer -> autumn -> winter
+	process_tick()
+	turn_advanced.emit(tick_count, season)
 
 
 func process_tick() -> void:

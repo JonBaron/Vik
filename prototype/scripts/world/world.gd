@@ -48,9 +48,13 @@ func _ready() -> void:
 		return
 
 	GameState.tick_processed.connect(_on_tick_processed)
+	GameState.turn_advanced.connect(_on_turn_advanced)
 	GameState.resources_changed.connect(_on_resources_changed)
 	world_grid.terrain_generated.connect(_on_terrain_generated)
 
+	var en_turn_btn = $UI/EnTurnBtn as Button
+	if en_turn_btn:
+		en_turn_btn.pressed.connect(_advance_turn)
 	var ship_btn = $UI/ShipBuilderBtn as Button
 	if ship_btn:
 		ship_btn.pressed.connect(open_ship_builder)
@@ -122,9 +126,14 @@ func _on_terrain_generated() -> void:
 	await get_tree().process_frame
 	_setup_resource_display()
 	_create_tile_marker()
+	terrain_renderer.apply_season(GameState.season, false)
+	_update_tick_label()
 	_update_loading(95, "Ferdig!")
 	await get_tree().create_timer(0.3).timeout
 	_hide_loading_screen()
+	var en_turn_btn = $UI/EnTurnBtn as Button
+	if en_turn_btn:
+		en_turn_btn.grab_focus()
 	print("World: Ready!")
 
 
@@ -175,11 +184,35 @@ func _setup_resource_display() -> void:
 
 
 func _on_tick_processed(tick_number: int) -> void:
-	if tick_label:
-		tick_label.text = "Tick: %d (x%.1f)" % [tick_number, GameState.tick_speed]
-		if GameState.is_paused:
-			tick_label.text += " [PAUSED]"
+	_update_tick_label()
 	_update_resource_display()
+
+
+func _on_turn_advanced(_tick_count: int, _season: int) -> void:
+	_update_tick_label()
+	if terrain_renderer and terrain_renderer.terrain_mesh_instance:
+		terrain_renderer.apply_season(GameState.season, true)
+
+
+func _advance_turn() -> void:
+	if loading_screen and is_instance_valid(loading_screen):
+		return
+	if ship_builder_instance:
+		return
+	if langhus_instance and langhus_instance.visible:
+		return
+	GameState.advance_turn()
+
+
+func _update_tick_label() -> void:
+	if not tick_label:
+		return
+	var season_names: Array[String] = ["Vinter", "Vår", "Sommer", "Høst"]
+	var season_name: String = season_names[clampi(GameState.season, 0, 3)]
+	var year: int = GameState.tick_count / 4 + 1
+	tick_label.text = "%s, år %d (turn %d)" % [season_name, year, GameState.tick_count]
+	if GameState.is_paused:
+		tick_label.text += " [PAUSED]"
 
 
 func _on_resources_changed(resource_id: String, amount: int) -> void:
@@ -256,6 +289,14 @@ func _input(event: InputEvent) -> void:
 			_handle_tile_click(current_hover_tile)
 	if event is InputEventKey and event.pressed:
 		match event.keycode:
+			KEY_ENTER:
+				_advance_turn()
+				get_viewport().set_input_as_handled()
+				return
+			KEY_KP_ENTER:
+				_advance_turn()
+				get_viewport().set_input_as_handled()
+				return
 			KEY_B:
 				if ship_builder_instance:
 					close_ship_builder()
@@ -361,6 +402,9 @@ func close_langhus() -> void:
 		if _loading_screen_hidden_for_langhus and loading_screen and is_instance_valid(loading_screen):
 			loading_screen.visible = true
 			_loading_screen_hidden_for_langhus = false
+		var en_turn_btn = $UI/EnTurnBtn as Button
+		if en_turn_btn:
+			en_turn_btn.grab_focus()
 		print("Langhus closed")
 
 
@@ -368,6 +412,9 @@ func close_ship_builder() -> void:
 	if ship_builder_instance:
 		ship_builder_instance.queue_free()
 		ship_builder_instance = null
+		var en_turn_btn = $UI/EnTurnBtn as Button
+		if en_turn_btn:
+			en_turn_btn.grab_focus()
 		print("Ship builder closed")
 
 

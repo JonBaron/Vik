@@ -1,10 +1,10 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://chacamrnm3cnu"]
 
-[ext_resource type="Script" path="res://scripts/world/world_grid.gd" id="1_world"]
-[ext_resource type="Script" path="res://scripts/rendering/terrain_renderer.gd" id="2_terrain"]
-[ext_resource type="Script" path="res://scripts/rendering/camera_controller.gd" id="3_camera"]
-[ext_resource type="Script" path="res://scripts/systems/tick_engine.gd" id="4_tick"]
-[ext_resource type="Script" path="res://scripts/world/world.gd" id="5_main"]
+[ext_resource type="Script" uid="uid://bjt4omguu1g4e" path="res://scripts/world/world_grid.gd" id="1_world"]
+[ext_resource type="Script" uid="uid://c8nb7xi6mv2na" path="res://scripts/rendering/terrain_renderer.gd" id="2_terrain"]
+[ext_resource type="Script" uid="uid://3kkhljuh5voj" path="res://scripts/rendering/camera_controller.gd" id="3_camera"]
+[ext_resource type="Script" uid="uid://c81ok46ag2055" path="res://scripts/systems/tick_engine.gd" id="4_tick"]
+[ext_resource type="Script" uid="uid://be7lfaf42xeow" path="res://scripts/world/world.gd" id="5_main"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
 sky_top_color = Color(0.4, 0.6, 0.9, 1)
@@ -26,57 +26,58 @@ ssao_enabled = true
 ssil_enabled = true
 glow_enabled = true
 
-[node name="World" type="Node3D"]
+[node name="World" type="Node3D" unique_id=2082550762]
 script = ExtResource("5_main")
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1424788092]
 environment = SubResource("Environment_main")
 
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=935239836]
 transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 200, 300, 200)
 shadow_enabled = true
 shadow_opacity = 0.7
 directional_shadow_max_distance = 1000.0
 
-[node name="WorldGrid" type="Node" parent="."]
+[node name="WorldGrid" type="Node" parent="." unique_id=1585281021]
 script = ExtResource("1_world")
 
-[node name="TerrainRenderer" type="Node3D" parent="."]
+[node name="TerrainRenderer" type="Node3D" parent="." unique_id=204520450]
 script = ExtResource("2_terrain")
 
-[node name="CameraController" type="Node3D" parent="."]
+[node name="CameraController" type="Node3D" parent="." unique_id=1039734623]
 script = ExtResource("3_camera")
 
-[node name="TickEngine" type="Node" parent="."]
+[node name="TickEngine" type="Node" parent="." unique_id=1568098295]
 script = ExtResource("4_tick")
 
-[node name="UI" type="CanvasLayer" parent="."]
+[node name="UI" type="CanvasLayer" parent="." unique_id=1083928294]
 
-[node name="ResourcePanel" type="PanelContainer" parent="UI"]
+[node name="ResourcePanel" type="PanelContainer" parent="UI" unique_id=887091388]
 offset_left = 10.0
 offset_top = 10.0
 offset_right = 300.0
 offset_bottom = 200.0
 
-[node name="VBoxContainer" type="VBoxContainer" parent="UI/ResourcePanel"]
+[node name="VBoxContainer" type="VBoxContainer" parent="UI/ResourcePanel" unique_id=1671966953]
 layout_mode = 2
 
-[node name="Title" type="Label" parent="UI/ResourcePanel/VBoxContainer"]
+[node name="Title" type="Label" parent="UI/ResourcePanel/VBoxContainer" unique_id=805655909]
 layout_mode = 2
 text = "FJORD - Ressurser"
 horizontal_alignment = 1
 
-[node name="HSeparator" type="HSeparator" parent="UI/ResourcePanel/VBoxContainer"]
+[node name="HSeparator" type="HSeparator" parent="UI/ResourcePanel/VBoxContainer" unique_id=2138410878]
 layout_mode = 2
 
-[node name="TickLabel" type="Label" parent="UI/ResourcePanel/VBoxContainer"]
+[node name="TickLabel" type="Label" parent="UI/ResourcePanel/VBoxContainer" unique_id=476232845]
 layout_mode = 2
 text = "Tick: 0"
 
-[node name="ResourceList" type="VBoxContainer" parent="UI/ResourcePanel/VBoxContainer"]
+[node name="ResourceList" type="VBoxContainer" parent="UI/ResourcePanel/VBoxContainer" unique_id=310240295]
 layout_mode = 2
 
-[node name="ShipBuilderBtn" type="Button" parent="UI"]
+[node name="ShipBuilderBtn" type="Button" parent="UI" unique_id=655796575]
+focus_mode = 0
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
@@ -87,7 +88,8 @@ offset_bottom = 260.0
 theme_override_font_sizes/font_size = 18
 text = "Skipsbygger (B)"
 
-[node name="NewGameBtn" type="Button" parent="UI"]
+[node name="NewGameBtn" type="Button" parent="UI" unique_id=1752356307]
+focus_mode = 0
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
@@ -98,7 +100,8 @@ offset_bottom = 320.0
 theme_override_font_sizes/font_size = 18
 text = "Nytt Spill (N)"
 
-[node name="SaveGameBtn" type="Button" parent="UI"]
+[node name="SaveGameBtn" type="Button" parent="UI" unique_id=429151760]
+focus_mode = 0
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
@@ -109,7 +112,8 @@ offset_bottom = 380.0
 theme_override_font_sizes/font_size = 18
 text = "Lagre Spill (S)"
 
-[node name="LanghusBtn" type="Button" parent="UI"]
+[node name="LanghusBtn" type="Button" parent="UI" unique_id=1079522201]
+focus_mode = 0
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
@@ -120,26 +124,42 @@ offset_bottom = 440.0
 theme_override_font_sizes/font_size = 18
 text = "Langhus (L)"
 
-[node name="InfoPanel" type="PanelContainer" parent="UI"]
+[node name="EnTurnBtn" type="Button" parent="UI" unique_id=981139511]
+custom_minimum_size = Vector2(0, 28)
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -300.0
-offset_top = -150.0
+offset_left = -200.0
+offset_top = -60.0
 offset_right = -10.0
+offset_bottom = -10.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_font_sizes/font_size = 18
+text = "En turn (ENTER)"
+
+[node name="InfoPanel" type="PanelContainer" parent="UI" unique_id=961546587]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -1901.0
+offset_top = -150.0
+offset_right = -1611.0
 offset_bottom = -10.0
 grow_horizontal = 0
 grow_vertical = 0
 mouse_filter = 2
 
-[node name="VBoxContainer" type="VBoxContainer" parent="UI/InfoPanel"]
+[node name="VBoxContainer" type="VBoxContainer" parent="UI/InfoPanel" unique_id=1403647168]
 layout_mode = 2
 
-[node name="TileInfo" type="Label" parent="UI/InfoPanel/VBoxContainer"]
+[node name="TileInfo" type="Label" parent="UI/InfoPanel/VBoxContainer" unique_id=1440117745]
 layout_mode = 2
 text = "Klikk på en tile for info"
 
-[node name="BuildingInfo" type="Label" parent="UI/InfoPanel/VBoxContainer"]
+[node name="BuildingInfo" type="Label" parent="UI/InfoPanel/VBoxContainer" unique_id=214544209]
 layout_mode = 2

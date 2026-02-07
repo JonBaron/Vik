@@ -10,11 +10,14 @@ var world_grid: WorldGrid
 var terrain_mesh_instance: MeshInstance3D
 var water_mesh_instance: MeshInstance3D
 
-# Foliage container
+# Foliage container and lists for season updates
 var foliage_container: Node3D
+var deciduous_foliage: Array[MeshInstance3D] = []
+var coniferous_foliage: Array[MeshInstance3D] = []
 
 # Constants
 const WATER_LEVEL: float = 0.0
+const SEASON_TRANSITION_DURATION: float = 2.0
 
 
 func _ready() -> void:
@@ -46,7 +49,8 @@ func clear_terrain() -> void:
 		water_mesh_instance.queue_free()
 		water_mesh_instance = null
 	
-	# Clear foliage
+	deciduous_foliage.clear()
+	coniferous_foliage.clear()
 	for child in foliage_container.get_children():
 		child.queue_free()
 
@@ -74,7 +78,9 @@ func generate_terrain(progress_callback: Callable = Callable()) -> void:
 		water_mesh_instance.queue_free()
 		water_mesh_instance = null
 	
-	# Clear foliage
+	# Clear foliage and season tracking
+	deciduous_foliage.clear()
+	coniferous_foliage.clear()
 	for child in foliage_container.get_children():
 		child.queue_free()
 	
@@ -108,6 +114,251 @@ func generate_terrain(progress_callback: Callable = Callable()) -> void:
 	
 	var total_time = (Time.get_ticks_msec() - start_time) / 1000.0
 	print("TerrainRenderer: Complete in %.2fs with %d foliage objects" % [total_time, foliage_container.get_child_count()])
+
+
+## Apply season visuals; animate over SEASON_TRANSITION_DURATION if animate is true (e.g. on advance_turn).
+## When called right after terrain generation, use animate = false for instant apply.
+func apply_season(season_index: int, animate: bool = true) -> void:
+	season_index = clampi(season_index, 0, 3)
+	if not terrain_mesh_instance or not water_mesh_instance:
+		return
+	var terrain_mat = terrain_mesh_instance.material_override as ShaderMaterial
+	var water_mat = water_mesh_instance.material_override as ShaderMaterial
+	if not terrain_mat or not terrain_mat.shader:
+		return
+	var target_terrain = _get_terrain_season_colors(season_index)
+	var target_water = _get_water_season_colors(season_index)
+	var target_deciduous_colors = _get_deciduous_season_colors(season_index)
+	var target_coniferous_colors = _get_coniferous_season_colors(season_index)
+	if not animate:
+		_set_terrain_colors(terrain_mat, target_terrain)
+		if water_mat and water_mat.shader:
+			_set_water_colors(water_mat, target_water)
+		for i in range(deciduous_foliage.size()):
+			if i < target_deciduous_colors.size() and deciduous_foliage[i].material_override is StandardMaterial3D:
+				(deciduous_foliage[i].material_override as StandardMaterial3D).albedo_color = target_deciduous_colors[i]
+		for i in range(coniferous_foliage.size()):
+			if i < target_coniferous_colors.size() and coniferous_foliage[i].material_override is StandardMaterial3D:
+				(coniferous_foliage[i].material_override as StandardMaterial3D).albedo_color = target_coniferous_colors[i]
+		return
+	# Animated transition: read current, then tween
+	var start_terrain: Dictionary = {}
+	if terrain_mat:
+		start_terrain = _get_current_terrain_colors(terrain_mat)
+	var start_water: Dictionary = {}
+	if water_mat and water_mat.shader:
+		start_water = _get_current_water_colors(water_mat)
+	var start_deciduous: Array[Color] = []
+	for i in range(deciduous_foliage.size()):
+		if deciduous_foliage[i].material_override is StandardMaterial3D:
+			start_deciduous.append((deciduous_foliage[i].material_override as StandardMaterial3D).albedo_color)
+		else:
+			start_deciduous.append(target_deciduous_colors[i] if i < target_deciduous_colors.size() else Color(0.18, 0.32, 0.18))
+	var start_coniferous: Array[Color] = []
+	for i in range(coniferous_foliage.size()):
+		if coniferous_foliage[i].material_override is StandardMaterial3D:
+			start_coniferous.append((coniferous_foliage[i].material_override as StandardMaterial3D).albedo_color)
+		else:
+			start_coniferous.append(target_coniferous_colors[i] if i < target_coniferous_colors.size() else Color(0.12, 0.24, 0.14))
+	var tween = create_tween()
+	tween.set_parallel(true)
+	tween.tween_method(func(t: float) -> void:
+		var st = _lerp_terrain_colors(start_terrain, target_terrain, t)
+		_set_terrain_colors(terrain_mat, st)
+		if water_mat and water_mat.shader and not start_water.is_empty():
+			var sw = _lerp_water_colors(start_water, target_water, t)
+			_set_water_colors(water_mat, sw)
+		for i in range(deciduous_foliage.size()):
+			if i < start_deciduous.size() and i < target_deciduous_colors.size() and deciduous_foliage[i].material_override is StandardMaterial3D:
+				(deciduous_foliage[i].material_override as StandardMaterial3D).albedo_color = start_deciduous[i].lerp(target_deciduous_colors[i], t)
+		for i in range(coniferous_foliage.size()):
+			if i < start_coniferous.size() and i < target_coniferous_colors.size() and coniferous_foliage[i].material_override is StandardMaterial3D:
+				(coniferous_foliage[i].material_override as StandardMaterial3D).albedo_color = start_coniferous[i].lerp(target_coniferous_colors[i], t)
+	, 0.0, 1.0, SEASON_TRANSITION_DURATION)
+
+
+func _get_terrain_season_colors(season_index: int) -> Dictionary:
+	# winter=0, spring=1, summer=2, autumn=3
+	match season_index:
+		0:  # winter
+			return {
+				"beach_color": Color(0.6, 0.58, 0.52),
+				"bog_color": Color(0.35, 0.35, 0.4),
+				"grass_color": Color(0.9, 0.92, 0.95),
+				"forest_color": Color(0.85, 0.88, 0.9),
+				"rock_color": Color(0.5, 0.5, 0.52),
+				"snow_color": Color(0.95, 0.97, 1.0)
+			}
+		1:  # spring
+			return {
+				"beach_color": Color(0.72, 0.68, 0.52),
+				"bog_color": Color(0.45, 0.4, 0.3),
+				"grass_color": Color(0.4, 0.55, 0.28),
+				"forest_color": Color(0.25, 0.4, 0.22),
+				"rock_color": Color(0.38, 0.36, 0.33),
+				"snow_color": Color(0.92, 0.95, 0.98)
+			}
+		2:  # summer
+			return {
+				"beach_color": Color(0.76, 0.70, 0.50),
+				"bog_color": Color(0.50, 0.42, 0.28),
+				"grass_color": Color(0.28, 0.42, 0.20),
+				"forest_color": Color(0.15, 0.30, 0.12),
+				"rock_color": Color(0.38, 0.36, 0.33),
+				"snow_color": Color(0.95, 0.97, 1.0)
+			}
+		3:  # autumn
+			return {
+				"beach_color": Color(0.6, 0.55, 0.45),
+				"bog_color": Color(0.42, 0.38, 0.28),
+				"grass_color": Color(0.55, 0.48, 0.22),
+				"forest_color": Color(0.55, 0.35, 0.15),
+				"rock_color": Color(0.4, 0.38, 0.35),
+				"snow_color": Color(0.92, 0.93, 0.95)
+			}
+		_:
+			return _get_terrain_season_colors(2)
+
+
+func _get_water_season_colors(season_index: int) -> Dictionary:
+	match season_index:
+		0:  # winter - dark, dangerous
+			return {
+				"deep_color": Color(0.02, 0.04, 0.1, 0.9),
+				"mid_color": Color(0.03, 0.06, 0.12, 0.88),
+				"shallow_color": Color(0.05, 0.1, 0.18, 0.82),
+				"foam_color": Color(0.6, 0.7, 0.8, 0.9)
+			}
+		1:  # spring
+			return {
+				"deep_color": Color(0.05, 0.14, 0.28, 0.86),
+				"mid_color": Color(0.12, 0.3, 0.42, 0.81),
+				"shallow_color": Color(0.2, 0.4, 0.52, 0.76),
+				"foam_color": Color(0.8, 0.88, 0.95, 0.93)
+			}
+		2:  # summer - azure, friendly
+			return {
+				"deep_color": Color(0.1, 0.25, 0.45, 0.85),
+				"mid_color": Color(0.2, 0.45, 0.6, 0.8),
+				"shallow_color": Color(0.35, 0.6, 0.75, 0.75),
+				"foam_color": Color(0.9, 0.95, 1.0, 0.95)
+			}
+		3:  # autumn
+			return {
+				"deep_color": Color(0.06, 0.18, 0.35, 0.87),
+				"mid_color": Color(0.14, 0.32, 0.48, 0.81),
+				"shallow_color": Color(0.22, 0.45, 0.58, 0.76),
+				"foam_color": Color(0.78, 0.9, 0.96, 0.94)
+			}
+		_:
+			return _get_water_season_colors(2)
+
+
+# Autumn palette for deciduous trees - varied yellows, oranges, reds, browns
+const _AUTUMN_DECIDUOUS_PALETTE: Array[Color] = [
+	Color(0.75, 0.45, 0.12),   # orange
+	Color(0.85, 0.55, 0.08),   # golden yellow
+	Color(0.65, 0.28, 0.15),   # rust / dark orange
+	Color(0.72, 0.35, 0.18),   # red-orange
+	Color(0.55, 0.32, 0.18),   # brown
+	Color(0.82, 0.48, 0.22),   # light orange
+	Color(0.58, 0.25, 0.12),   # dark red-brown
+	Color(0.78, 0.52, 0.15),   # amber
+]
+
+# Slight variation for coniferous in autumn (darker, browner greens)
+const _AUTUMN_CONIFEROUS_PALETTE: Array[Color] = [
+	Color(0.22, 0.28, 0.20),
+	Color(0.26, 0.30, 0.22),
+	Color(0.20, 0.26, 0.18),
+	Color(0.28, 0.32, 0.24),
+]
+
+
+func _get_deciduous_season_colors(season_index: int) -> Array[Color]:
+	var single: Color
+	match season_index:
+		0: single = Color(0.88, 0.9, 0.92)   # winter
+		1: single = Color(0.4, 0.6, 0.35)    # spring
+		2: single = Color(0.18, 0.32, 0.18)  # summer
+		3:  # autumn - use varied palette per tree
+			var out: Array[Color] = []
+			for i in range(deciduous_foliage.size()):
+				out.append(_AUTUMN_DECIDUOUS_PALETTE[i % _AUTUMN_DECIDUOUS_PALETTE.size()])
+			return out
+		_: single = Color(0.18, 0.32, 0.18)
+	var out: Array[Color] = []
+	for _i in range(deciduous_foliage.size()):
+		out.append(single)
+	return out
+
+
+func _get_coniferous_season_colors(season_index: int) -> Array[Color]:
+	var single: Color
+	match season_index:
+		0: single = Color(0.85, 0.9, 0.92)   # winter
+		1: single = Color(0.2, 0.38, 0.22)   # spring
+		2: single = Color(0.12, 0.24, 0.14)  # summer
+		3:  # autumn - slight variation
+			var out: Array[Color] = []
+			for i in range(coniferous_foliage.size()):
+				out.append(_AUTUMN_CONIFEROUS_PALETTE[i % _AUTUMN_CONIFEROUS_PALETTE.size()])
+			return out
+		_: single = Color(0.12, 0.24, 0.14)
+	var out: Array[Color] = []
+	for _i in range(coniferous_foliage.size()):
+		out.append(single)
+	return out
+
+
+func _get_current_terrain_colors(mat: ShaderMaterial) -> Dictionary:
+	return {
+		"beach_color": mat.get_shader_parameter("beach_color"),
+		"bog_color": mat.get_shader_parameter("bog_color"),
+		"grass_color": mat.get_shader_parameter("grass_color"),
+		"forest_color": mat.get_shader_parameter("forest_color"),
+		"rock_color": mat.get_shader_parameter("rock_color"),
+		"snow_color": mat.get_shader_parameter("snow_color")
+	}
+
+
+func _get_current_water_colors(mat: ShaderMaterial) -> Dictionary:
+	return {
+		"deep_color": mat.get_shader_parameter("deep_color"),
+		"mid_color": mat.get_shader_parameter("mid_color"),
+		"shallow_color": mat.get_shader_parameter("shallow_color"),
+		"foam_color": mat.get_shader_parameter("foam_color")
+	}
+
+
+func _lerp_terrain_colors(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
+	return {
+		"beach_color": (a.beach_color as Color).lerp(b.beach_color as Color, t),
+		"bog_color": (a.bog_color as Color).lerp(b.bog_color as Color, t),
+		"grass_color": (a.grass_color as Color).lerp(b.grass_color as Color, t),
+		"forest_color": (a.forest_color as Color).lerp(b.forest_color as Color, t),
+		"rock_color": (a.rock_color as Color).lerp(b.rock_color as Color, t),
+		"snow_color": (a.snow_color as Color).lerp(b.snow_color as Color, t)
+	}
+
+
+func _lerp_water_colors(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
+	return {
+		"deep_color": (a.deep_color as Color).lerp(b.deep_color as Color, t),
+		"mid_color": (a.mid_color as Color).lerp(b.mid_color as Color, t),
+		"shallow_color": (a.shallow_color as Color).lerp(b.shallow_color as Color, t),
+		"foam_color": (a.foam_color as Color).lerp(b.foam_color as Color, t)
+	}
+
+
+func _set_terrain_colors(mat: ShaderMaterial, colors: Dictionary) -> void:
+	for key in colors:
+		mat.set_shader_parameter(key, colors[key])
+
+
+func _set_water_colors(mat: ShaderMaterial, colors: Dictionary) -> void:
+	for key in colors:
+		mat.set_shader_parameter(key, colors[key])
 
 
 func _create_terrain_mesh() -> MeshInstance3D:
@@ -466,6 +717,11 @@ func _place_foliage() -> void:
 				var foliage_obj = _create_placeholder_foliage(foliage_type, pos, size_scale)
 				if foliage_obj:
 					foliage_container.add_child(foliage_obj)
+					if foliage_obj is MeshInstance3D:
+						if foliage_type in ["oak_tree", "ash_tree", "birch_tree"]:
+							deciduous_foliage.append(foliage_obj as MeshInstance3D)
+						elif foliage_type in ["pine_tree", "spruce_tree"]:
+							coniferous_foliage.append(foliage_obj as MeshInstance3D)
 					placed += 1
 	
 	# Debug: count forest tiles

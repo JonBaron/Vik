@@ -5,7 +5,7 @@ extends Node
 signal tick_processed(tick_number: int)
 
 @export var tick_interval: float = 1.0  # Seconds per tick
-@export var auto_start: bool = true
+@export var auto_start: bool = false  # Turn-based: no automatic ticks; advance via "En turn" / ENTER
 
 var timer: Timer
 var is_running: bool = false
