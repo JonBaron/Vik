@@ -1,41 +1,58 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://2yymg2axahqj"]
 
-[ext_resource type="Script" path="res://scripts/ui/loading_screen.gd" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://bn1taa1f737ka" path="res://assets/ui/loading_screen.jpg" id="loading_bg"]
+[ext_resource type="Script" uid="uid://bh6rw4fxx4siw" path="res://scripts/ui/loading_screen.gd" id="loading_screen_script"]
 
-[node name="LoadingScreen" type="CanvasLayer"]
+[node name="LoadingScreenLayer" type="CanvasLayer" unique_id=588384358]
 layer = 100
 
-[node name="Background" type="TextureRect" parent="."]
+[node name="LoadingScreen" type="TextureRect" parent="." unique_id=1840978995]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+texture = ExtResource("loading_bg")
 expand_mode = 1
 stretch_mode = 6
-script = ExtResource("1_script")
+script = ExtResource("loading_screen_script")
 
-[node name="ProgressContainer" type="VBoxContainer" parent="."]
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
-anchor_bottom = 1.0
-offset_left = -150.0
-offset_top = -120.0
-offset_right = 150.0
-offset_bottom = -40.0
+[node name="ProgressContainer" type="Control" parent="." unique_id=2113943075]
+layout_mode = 3
+anchor_left = 0.05
+anchor_top = 0.92
+anchor_right = 0.439
+anchor_bottom = 0.92
+offset_left = 494.0
+offset_top = -48.0
+offset_right = 494.0
+offset_bottom = 15.0
 grow_horizontal = 2
 grow_vertical = 0
-alignment = 1
 
-[node name="ProgressBar" type="ProgressBar" parent="ProgressContainer"]
-custom_minimum_size = Vector2(300, 30)
-layout_mode = 2
-value = 50.0
-show_percentage = true
-
-[node name="StatusLabel" type="Label" parent="ProgressContainer"]
-layout_mode = 2
-horizontal_alignment = 1
+[node name="StatusLabel" type="Label" parent="ProgressContainer" unique_id=1551322345]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -37.5
+offset_top = -12.0
+offset_right = 37.5
+offset_bottom = 12.0
+grow_horizontal = 2
+grow_vertical = 2
 text = "Loading..."
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ProgressBar" type="ProgressBar" parent="ProgressContainer" unique_id=843482336]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+value = 50.0
+show_percentage = false

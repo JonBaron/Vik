@@ -112,7 +112,7 @@ func _update_loading(percent: float, status: String) -> void:
 	print("[Loading %.2fs] %d%% - %s" % [elapsed_sec, int(percent), status])
 	
 	if loading_screen:
-		var bg = loading_screen.get_node_or_null("Background")
+		var bg = loading_screen.get_node_or_null("LoadingScreen")
 		if bg and bg.has_method("set_progress"):
 			bg.set_progress(percent, status)
 
@@ -123,7 +123,7 @@ func _hide_loading_screen() -> void:
 	_loading_start_time = 0  # Reset for next loading
 	
 	if loading_screen:
-		var bg = loading_screen.get_node_or_null("Background")
+		var bg = loading_screen.get_node_or_null("LoadingScreen")
 		if bg and bg.has_method("fade_out"):
 			bg.fade_out(0.5)
 		else:
@@ -135,20 +135,15 @@ func _on_terrain_generated() -> void:
 	_update_loading(40, "Bygger landskap...")
 	print("Main: Terrain generated, creating 3D mesh...")
 	
-	# Allow UI to update
+	# Allow UI to update; pass progress callback for detailed loading text
 	await get_tree().process_frame
-	terrain_renderer.generate_terrain()
+	terrain_renderer.generate_terrain(Callable(self, "_update_loading"))
 	
 	_update_loading(55, "Plasserer bygninger...")
 	await get_tree().process_frame
 	_place_starting_buildings()
 	
-	# Skip automatic ship spawn – use "Tilfeldig skip" button instead
-	# _update_loading(70, "Genererer skip...")
-	# await get_tree().process_frame
-	# _spawn_all_ships_for_testing()
-	
-	_update_loading(85, "Forbereder ressurser...")
+	_update_loading(85, "Oppdaterer ressursliste...")
 	await get_tree().process_frame
 	_setup_resource_display()
 	_create_tile_marker()
@@ -731,7 +726,7 @@ func _load_saved_game() -> void:
 func _show_new_game_prompt() -> void:
 	# Update loading screen to show "New Game" button instead of progress
 	if loading_screen:
-		var bg = loading_screen.get_node_or_null("Background")
+		var bg = loading_screen.get_node_or_null("LoadingScreen")
 		if bg and bg.has_method("show_new_game_prompt"):
 			# Connect signal for when user clicks "New Game"
 			if bg.has_signal("new_game_requested"):
@@ -744,7 +739,7 @@ func _show_new_game_prompt() -> void:
 
 func _on_new_game_from_loading() -> void:
 	# Called when user clicks "New Game" from loading screen
-	_update_loading(20, "Genererer verden...")
+	_update_loading(20, "Genererer verden (terreng, fjorder, øy)...")
 	print("Main: Starting world generation...")
 	await get_tree().process_frame
 	world_grid.generate_world()

@@ -14,17 +14,16 @@ signal new_game_requested
 
 
 func _ready() -> void:
-	# Load background image using runtime image loading
-	# Try JPG first, then PNG
-	var bg_texture = _load_image_texture("res://assets/ui/loading_screen.jpg")
-	if not bg_texture:
-		bg_texture = _load_image_texture("res://assets/ui/loading_screen.png")
-	if bg_texture:
-		texture = bg_texture
-	else:
-		# Fallback: dark background
-		print("LoadingScreen: Using fallback dark background")
-		modulate = Color(0.1, 0.1, 0.15)
+	# Use scene-assigned texture if present (also shown in 2D editor); otherwise load at runtime
+	if not texture:
+		var bg_texture = _load_image_texture("res://assets/ui/loading_screen.jpg")
+		if not bg_texture:
+			bg_texture = _load_image_texture("res://assets/ui/loading_screen.png")
+		if bg_texture:
+			texture = bg_texture
+		else:
+			print("LoadingScreen: Using fallback dark background")
+			modulate = Color(0.1, 0.1, 0.15)
 	
 	_setup_progress()
 	_setup_title()
@@ -50,6 +49,25 @@ func _setup_progress() -> void:
 	progress_container = get_parent().get_node_or_null("ProgressContainer")
 	progress_bar = get_parent().get_node_or_null("ProgressContainer/ProgressBar")
 	status_label = get_parent().get_node_or_null("ProgressContainer/StatusLabel")
+	# Bar fills the dark panel; show message in label, not percent on bar
+	if progress_bar:
+		progress_bar.show_percentage = false
+		# Style: dark track, visible fill (golden/amber to match frame)
+		var bg = StyleBoxFlat.new()
+		bg.bg_color = Color(0.12, 0.10, 0.08)
+		bg.set_corner_radius_all(4)
+		bg.content_margin_left = 2
+		bg.content_margin_right = 2
+		bg.content_margin_top = 2
+		bg.content_margin_bottom = 2
+		progress_bar.add_theme_stylebox_override("background", bg)
+		var fill = StyleBoxFlat.new()
+		fill.bg_color = Color(1.0, 0.45, 0.15)  # Flame orange
+		fill.set_corner_radius_all(4)
+		progress_bar.add_theme_stylebox_override("fill", fill)
+	if status_label:
+		status_label.add_theme_font_size_override("font_size", 18)
+		status_label.add_theme_color_override("font_color", Color(0.9, 0.85, 0.75))
 	set_progress(0, "Starter...")
 
 
