@@ -906,6 +906,12 @@ static func _create_stem(length: float, beam: float, rib_count: int, is_bow: boo
 	return stem
 
 
+## Create oar wake splashes for use with ShipGenerator (new pipeline).
+## Returns a Node3D with WakeSplash children at each oar position.
+static func create_oar_wakes_for_ship(length: float, beam: float, rib_count: int) -> Node3D:
+	return _create_oar_wakes(length, beam, rib_count)
+
+
 ## Create small white splash circles where oars hit water
 static func _create_oar_wakes(length: float, beam: float, rib_count: int) -> Node3D:
 	var wakes_root = Node3D.new()

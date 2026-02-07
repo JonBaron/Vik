@@ -69,6 +69,10 @@ static func create_ship(length: float, beam: float, rib_count: int,
 	var steering_oar = ShipAccessoryGenerator.create_steering_oar(design, cd)
 	ship.add_child(steering_oar)
 	
+	# Oar wake splashes where oars meet water (reused from ShipMeshGenerator)
+	var oar_wakes = ShipMeshGenerator.create_oar_wakes_for_ship(design.length, design.beam, design.rib_count)
+	ship.add_child(oar_wakes)
+	
 	# Place crew (game-wide people system; figures added after ship is built)
 	ShipCrewPlacer.place_crew_on_ship(ship, design, cd)
 	
