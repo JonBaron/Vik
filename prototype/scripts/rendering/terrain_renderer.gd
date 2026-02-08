@@ -14,6 +14,7 @@ var water_mesh_instance: MeshInstance3D
 var foliage_container: Node3D
 var deciduous_foliage: Array[MeshInstance3D] = []
 var coniferous_foliage: Array[MeshInstance3D] = []
+var farmland_crops: Array[MeshInstance3D] = []
 
 # Height offset so mesh mean matches tile mean (computed once per terrain generation)
 var _height_offset: float = 0.0
@@ -59,6 +60,7 @@ func clear_terrain() -> void:
 	
 	deciduous_foliage.clear()
 	coniferous_foliage.clear()
+	farmland_crops.clear()
 	for child in foliage_container.get_children():
 		child.queue_free()
 
@@ -89,6 +91,7 @@ func generate_terrain(progress_callback: Callable = Callable()) -> void:
 	# Clear foliage and season tracking
 	deciduous_foliage.clear()
 	coniferous_foliage.clear()
+	farmland_crops.clear()
 	for child in foliage_container.get_children():
 		child.queue_free()
 	
@@ -141,6 +144,7 @@ func apply_season(season_index: int, animate: bool = true) -> void:
 	var target_water = _get_water_season_colors(season_index)
 	var target_deciduous_colors = _get_deciduous_season_colors(season_index)
 	var target_coniferous_colors = _get_coniferous_season_colors(season_index)
+	var target_crop_color = _get_farmland_crop_season_color(season_index)
 	if not animate:
 		_set_terrain_colors(terrain_mat, target_terrain)
 		if water_mat and water_mat.shader:
@@ -151,6 +155,9 @@ func apply_season(season_index: int, animate: bool = true) -> void:
 		for i in range(coniferous_foliage.size()):
 			if i < target_coniferous_colors.size() and coniferous_foliage[i].material_override is StandardMaterial3D:
 				(coniferous_foliage[i].material_override as StandardMaterial3D).albedo_color = target_coniferous_colors[i]
+		for crop in farmland_crops:
+			if crop.material_override is StandardMaterial3D:
+				(crop.material_override as StandardMaterial3D).albedo_color = target_crop_color
 		return
 	# Animated transition: read current, then tween
 	var start_terrain: Dictionary = {}
@@ -171,6 +178,12 @@ func apply_season(season_index: int, animate: bool = true) -> void:
 			start_coniferous.append((coniferous_foliage[i].material_override as StandardMaterial3D).albedo_color)
 		else:
 			start_coniferous.append(target_coniferous_colors[i] if i < target_coniferous_colors.size() else Color(0.12, 0.24, 0.14))
+	var start_crop_colors: Array[Color] = []
+	for crop in farmland_crops:
+		if crop.material_override is StandardMaterial3D:
+			start_crop_colors.append((crop.material_override as StandardMaterial3D).albedo_color)
+		else:
+			start_crop_colors.append(target_crop_color)
 	var tween = create_tween()
 	tween.set_parallel(true)
 	tween.tween_method(func(t: float) -> void:
@@ -185,6 +198,9 @@ func apply_season(season_index: int, animate: bool = true) -> void:
 		for i in range(coniferous_foliage.size()):
 			if i < start_coniferous.size() and i < target_coniferous_colors.size() and coniferous_foliage[i].material_override is StandardMaterial3D:
 				(coniferous_foliage[i].material_override as StandardMaterial3D).albedo_color = start_coniferous[i].lerp(target_coniferous_colors[i], t)
+		for i in range(farmland_crops.size()):
+			if i < start_crop_colors.size() and farmland_crops[i].material_override is StandardMaterial3D:
+				(farmland_crops[i].material_override as StandardMaterial3D).albedo_color = start_crop_colors[i].lerp(target_crop_color, t)
 	, 0.0, 1.0, SEASON_TRANSITION_DURATION)
 
 
@@ -198,7 +214,8 @@ func _get_terrain_season_colors(season_index: int) -> Dictionary:
 				"grass_color": Color(0.9, 0.92, 0.95),
 				"forest_color": Color(0.85, 0.88, 0.9),
 				"rock_color": Color(0.5, 0.5, 0.52),
-				"snow_color": Color(0.95, 0.97, 1.0)
+				"snow_color": Color(0.95, 0.97, 1.0),
+				"farmland_color": Color(0.40, 0.35, 0.28)  # Jord/stubb
 			}
 		1:  # spring
 			return {
@@ -207,7 +224,8 @@ func _get_terrain_season_colors(season_index: int) -> Dictionary:
 				"grass_color": Color(0.4, 0.55, 0.28),
 				"forest_color": Color(0.25, 0.4, 0.22),
 				"rock_color": Color(0.38, 0.36, 0.33),
-				"snow_color": Color(0.92, 0.95, 0.98)
+				"snow_color": Color(0.92, 0.95, 0.98),
+				"farmland_color": Color(0.45, 0.35, 0.25)  # Brunaktig opppløyed jord
 			}
 		2:  # summer
 			return {
@@ -216,7 +234,8 @@ func _get_terrain_season_colors(season_index: int) -> Dictionary:
 				"grass_color": Color(0.28, 0.42, 0.20),
 				"forest_color": Color(0.15, 0.30, 0.12),
 				"rock_color": Color(0.38, 0.36, 0.33),
-				"snow_color": Color(0.95, 0.97, 1.0)
+				"snow_color": Color(0.95, 0.97, 1.0),
+				"farmland_color": Color(0.35, 0.50, 0.22)  # Spirende korn
 			}
 		3:  # autumn
 			return {
@@ -225,7 +244,8 @@ func _get_terrain_season_colors(season_index: int) -> Dictionary:
 				"grass_color": Color(0.55, 0.48, 0.22),
 				"forest_color": Color(0.55, 0.35, 0.15),
 				"rock_color": Color(0.4, 0.38, 0.35),
-				"snow_color": Color(0.92, 0.93, 0.95)
+				"snow_color": Color(0.92, 0.93, 0.95),
+				"farmland_color": Color(0.72, 0.62, 0.22)  # Gulnet korn klar til høsting
 			}
 		_:
 			return _get_terrain_season_colors(2)
@@ -322,6 +342,15 @@ func _get_coniferous_season_colors(season_index: int) -> Array[Color]:
 	return out
 
 
+func _get_farmland_crop_season_color(season_index: int) -> Color:
+	match season_index:
+		0: return Color(0.38, 0.34, 0.30)   # winter: stubb/grå
+		1: return Color(0.42, 0.32, 0.24)   # spring: jord/mørkebrun
+		2: return Color(0.28, 0.48, 0.18)   # summer: spirende korn (grønn)
+		3: return Color(0.78, 0.65, 0.20)   # autumn: gulnet korn
+		_: return Color(0.35, 0.50, 0.22)
+
+
 func _get_current_terrain_colors(mat: ShaderMaterial) -> Dictionary:
 	return {
 		"beach_color": mat.get_shader_parameter("beach_color"),
@@ -329,7 +358,8 @@ func _get_current_terrain_colors(mat: ShaderMaterial) -> Dictionary:
 		"grass_color": mat.get_shader_parameter("grass_color"),
 		"forest_color": mat.get_shader_parameter("forest_color"),
 		"rock_color": mat.get_shader_parameter("rock_color"),
-		"snow_color": mat.get_shader_parameter("snow_color")
+		"snow_color": mat.get_shader_parameter("snow_color"),
+		"farmland_color": mat.get_shader_parameter("farmland_color")
 	}
 
 
@@ -349,7 +379,8 @@ func _lerp_terrain_colors(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
 		"grass_color": (a.grass_color as Color).lerp(b.grass_color as Color, t),
 		"forest_color": (a.forest_color as Color).lerp(b.forest_color as Color, t),
 		"rock_color": (a.rock_color as Color).lerp(b.rock_color as Color, t),
-		"snow_color": (a.snow_color as Color).lerp(b.snow_color as Color, t)
+		"snow_color": (a.snow_color as Color).lerp(b.snow_color as Color, t),
+		"farmland_color": (a.farmland_color as Color).lerp(b.farmland_color as Color, t)
 	}
 
 
@@ -423,9 +454,10 @@ func _create_terrain_mesh() -> MeshInstance3D:
 					var p01 = Vector3(wx0, h01, wy1)
 					var p11 = Vector3(wx1, h11, wy1)
 					
+					var is_farmland = terrain_type == Tiles.Farmland.Id
 					# Add two triangles for this sub-quad
-					_add_triangle(surface_tool, p00, p10, p11, color)
-					_add_triangle(surface_tool, p00, p11, p01, color)
+					_add_triangle(surface_tool, p00, p10, p11, color, is_farmland)
+					_add_triangle(surface_tool, p00, p11, p01, color, is_farmland)
 	
 	surface_tool.generate_normals()
 	
@@ -445,6 +477,7 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("forest_color", Color(0.15, 0.30, 0.12))
 		shader_mat.set_shader_parameter("rock_color", Color(0.38, 0.36, 0.33))
 		shader_mat.set_shader_parameter("snow_color", Color(0.95, 0.97, 1.0))
+		shader_mat.set_shader_parameter("farmland_color", Color(0.45, 0.35, 0.25))  # Vår/plowed default
 		
 		shader_mat.set_shader_parameter("beach_height", 5.0)   # Sand up to 5m
 		shader_mat.set_shader_parameter("bog_height", 18.0)    # Bog zone 5-18m (flat areas)
@@ -572,11 +605,15 @@ func _compute_height_offset() -> float:
 	return tile_mean - mesh_mean
 
 
-func _add_triangle(st: SurfaceTool, p1: Vector3, p2: Vector3, p3: Vector3, color: Color) -> void:
+func _add_triangle(st: SurfaceTool, p1: Vector3, p2: Vector3, p3: Vector3, color: Color, is_farmland: bool = false) -> void:
+	var uv2 = Vector2(1.0, 0.0) if is_farmland else Vector2(0.0, 0.0)
+	st.set_uv2(uv2)
 	st.set_color(color)
 	st.add_vertex(p1)
+	st.set_uv2(uv2)
 	st.set_color(color)
 	st.add_vertex(p2)
+	st.set_uv2(uv2)
 	st.set_color(color)
 	st.add_vertex(p3)
 
@@ -785,6 +822,27 @@ func _place_foliage() -> void:
 						elif foliage_type in ["pine_tree", "spruce_tree"]:
 							coniferous_foliage.append(foliage_obj as MeshInstance3D)
 					placed += 1
+			
+			# Farmland: place 2-5 simple crop meshes (grain stalks) for visibility
+			if terrain_type == Tiles.Farmland.Id:
+				var crops_count = randi_range(2, 5)
+				var margin = tile_size * 0.05
+				for _c in range(crops_count):
+					var local_x = randf_range(margin, tile_size - margin)
+					var local_z = randf_range(margin, tile_size - margin)
+					var world_x = x * tile_size + local_x
+					var world_z = y * tile_size + local_z
+					var height = _get_terrain_surface_height_at(world_x, world_z)
+					if is_inf(height) and height < 0:
+						height = _get_interpolated_height(world_x, world_z, grid_size, tile_size)
+					if height < WATER_LEVEL + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
+						continue
+					var pos = Vector3(world_x, height, world_z)
+					var crop_mesh = _create_crop_mesh(pos)
+					if crop_mesh:
+						foliage_container.add_child(crop_mesh)
+						farmland_crops.append(crop_mesh)
+						placed += 1
 	
 	# Debug: count forest tiles
 	var forest_counts = {Tiles.SoftWoodForest.Id: 0, Tiles.HardWoodForest.Id: 0}
@@ -795,6 +853,21 @@ func _place_foliage() -> void:
 				forest_counts[t] += 1
 	print("TerrainRenderer: Forest tiles - barskog: %d, eikeskog: %d" % [forest_counts[Tiles.SoftWoodForest.Id], forest_counts[Tiles.HardWoodForest.Id]])
 	print("TerrainRenderer: Placed %d foliage objects" % placed)
+
+
+func _create_crop_mesh(pos: Vector3) -> MeshInstance3D:
+	# Simple grain/crop representation: thin box (stalk cluster), season color set in apply_season
+	var mesh_instance = MeshInstance3D.new()
+	mesh_instance.position = pos
+	mesh_instance.rotation.y = randf() * TAU
+	var box = BoxMesh.new()
+	box.size = Vector3(2.0, 1.2, 0.4)  # Small stalk cluster
+	mesh_instance.mesh = box
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = _get_farmland_crop_season_color(2)  # Default summer green; apply_season will set
+	mat.roughness = 0.9
+	mesh_instance.material_override = mat
+	return mesh_instance
 
 
 func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale: float = 1.0) -> Node3D:

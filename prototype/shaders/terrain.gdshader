@@ -8,6 +8,7 @@ uniform vec4 grass_color : source_color = vec4(0.25, 0.40, 0.18, 1.0);
 uniform vec4 forest_color : source_color = vec4(0.15, 0.28, 0.12, 1.0);
 uniform vec4 rock_color : source_color = vec4(0.35, 0.33, 0.30, 1.0);
 uniform vec4 snow_color : source_color = vec4(0.95, 0.97, 1.0, 1.0);
+uniform vec4 farmland_color : source_color = vec4(0.45, 0.35, 0.25, 1.0);  // Season-driven: plowed soil / crop
 
 // Height thresholds (world Y coordinates)
 uniform float beach_height : hint_range(-10.0, 50.0) = 5.0;
@@ -28,11 +29,13 @@ uniform float base_roughness : hint_range(0.0, 1.0) = 0.85;
 varying vec3 world_pos;
 varying vec3 world_normal;
 varying float is_bog_tile;  // From vertex color alpha: 1.0 = bog, 0.0 = not bog
+varying float is_farmland;  // From UV2.x: 1.0 = farmland tile
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	is_bog_tile = COLOR.a;  // Read tile type from vertex color alpha
+	is_farmland = (UV2.x > 0.5) ? 1.0 : 0.0;
 }
 
 // Simple noise function for detail variation
@@ -124,20 +127,28 @@ void fragment() {
 		terrain_color = mix(terrain_color, rock_color.rgb, rock_blend * 0.7);
 	}
 	
-	// Add detail variation
-	float detail = fbm(world_pos.xz * detail_scale * 5.0);
-	terrain_color *= 0.85 + detail * detail_strength;
+	// Farmland override: use season-driven color (plowed soil / crop)
+	if (is_farmland > 0.5) {
+		float farm_noise = fbm(world_pos.xz * 0.08);
+		terrain_color = farmland_color.rgb * (0.92 + farm_noise * 0.16);
+	}
 	
-	// Subtle color variation
-	float color_variation = fbm(world_pos.xz * 0.02);
-	terrain_color = mix(terrain_color, terrain_color * 1.1, color_variation * 0.2);
+	// Add detail variation (skip for farmland to keep soil look)
+	if (is_farmland <= 0.5) {
+		float detail = fbm(world_pos.xz * detail_scale * 5.0);
+		terrain_color *= 0.85 + detail * detail_strength;
+		float color_variation = fbm(world_pos.xz * 0.02);
+		terrain_color = mix(terrain_color, terrain_color * 1.1, color_variation * 0.2);
+	}
 	
 	ALBEDO = terrain_color;
 	
-	// Bog is rougher/matte, rocky slopes slightly shinier
+	// Bog is rougher/matte; farmland matte (soil); rocky slopes slightly shinier
 	float roughness_value = base_roughness;
 	if (is_bog_zone) {
 		roughness_value = 0.95;  // Very matte bog
+	} else if (is_farmland > 0.5) {
+		roughness_value = 0.92;  // Matte soil
 	} else {
 		roughness_value = base_roughness - slope * 0.2;
 	}
