@@ -539,8 +539,6 @@ func _get_terrain_color(terrain_type: String) -> Color:
 			return Color(0.15, 0.26, 0.30)  # Litt lysere fjord
 		Tiles.Beach.Id:
 			return Color(0.52, 0.50, 0.44)  # Gråbrun stein/sand
-		Tiles.FjordShore.Id:
-			return Color(0.38, 0.42, 0.36)  # Grønngrå strandsone
 		Tiles.HardWoodForest.Id:
 			return Color(0.22, 0.34, 0.22)  # Løvskog - litt lysere grønn
 		Tiles.SoftWoodForest.Id:

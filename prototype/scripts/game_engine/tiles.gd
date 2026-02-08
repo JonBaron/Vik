@@ -8,7 +8,6 @@ static var Coast: TileType
 
 # Shore
 static var Beach: TileType
-static var FjordShore: TileType
 
 # Forest
 static var HardWoodForest: TileType
@@ -48,14 +47,6 @@ static func _static_init() -> void:
 		[], ["shipyard", "fishing_hut", "dock"],
 		"sand",
 		"Sandstrand ved vannet. Perfekt for skipsbygging og landing."
-	)
-	FjordShore = TileType.new(
-		"fjord_shore", "Fjordbredd", "Fjord Shore", "shore",
-		0.0, 5.0, true, true,
-		[], ["shipyard", "fishing_hut", "dock", "boathouse"],
-		"rock_grass",
-		"Bratt fjordside med dypt vann nær land. Ideelt for skip.",
-		[], 0.0, true
 	)
 	HardWoodForest = TileType.new(
 		"hard_wood_forest", "Eikeskog", "Oak Forest", "forest",
@@ -113,7 +104,7 @@ static func _static_init() -> void:
 		["stumps", "grass_tufts"], 0.1
 	)
 	_all.clear()
-	for t in [DeepSea, Coast, Beach, FjordShore, HardWoodForest, SoftWoodForest, Bog, Meadow, Farmland, Mountain, Clearing]:
+	for t in [DeepSea, Coast, Beach, HardWoodForest, SoftWoodForest, Bog, Meadow, Farmland, Mountain, Clearing]:
 		_all.append(t)
 	for t in _all:
 		_by_id[t.Id] = t

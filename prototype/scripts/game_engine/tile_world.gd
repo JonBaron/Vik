@@ -265,10 +265,7 @@ func _carve_fjord_path(start: Vector2i, direction: Vector2i, length: int, _width
 		if _is_in_start_5x5(pos.x, pos.y):
 			continue
 		terrain[pos.x][pos.y] = Tiles.Coast.Id
-		for d in [Vector2i(-1, 0), Vector2i(1, 0)]:
-			var n = pos + d
-			if _is_valid_pos(n) and terrain[n.x][n.y] != Tiles.Coast.Id and terrain[n.x][n.y] not in [Tiles.DeepSea.Id, Tiles.Mountain.Id]:
-				terrain[n.x][n.y] = Tiles.FjordShore.Id
+		# Neighbors keep their terrain type = sharp transition coast vs land
 
 
 func _carve_small_inlets() -> void:
@@ -293,10 +290,7 @@ func _carve_small_inlets() -> void:
 			if _is_in_start_5x5(pos.x, pos.y):
 				continue
 			terrain[pos.x][pos.y] = Tiles.Coast.Id
-			for d in [Vector2i(-1, 0), Vector2i(1, 0)]:
-				var n = pos + d
-				if _is_valid_pos(n) and terrain[n.x][n.y] not in [Tiles.DeepSea.Id, Tiles.Mountain.Id, Tiles.Coast.Id]:
-					terrain[n.x][n.y] = Tiles.FjordShore.Id
+			# Neighbors keep their terrain type = sharp transition coast vs land
 
 
 func _validate_map() -> bool:

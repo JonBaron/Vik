@@ -5,11 +5,11 @@ class_name StartingAreaTiles
 const SIZE: int = 5
 
 # 5x5 terrain type IDs: [row 0..4][col 0..4]. Center (2,2) is the main clearing.
-# Vestland start: clearing in middle, meadow/fjord_shore/beach around, one coast for water access.
+# Vestland start: clearing in middle, meadow/clearing around; sharp transition to coast where water is.
 static func get_tiles_5x5() -> Array:
 	return [
 		[Tiles.SoftWoodForest.Id, Tiles.SoftWoodForest.Id, Tiles.SoftWoodForest.Id, Tiles.Meadow.Id, Tiles.Meadow.Id],
-		[Tiles.SoftWoodForest.Id, Tiles.Clearing.Id, Tiles.FjordShore.Id, Tiles.Clearing.Id, Tiles.Meadow.Id],
+		[Tiles.SoftWoodForest.Id, Tiles.Clearing.Id, Tiles.Clearing.Id, Tiles.Clearing.Id, Tiles.Meadow.Id],
 		[Tiles.SoftWoodForest.Id, Tiles.Clearing.Id, Tiles.Clearing.Id, Tiles.Clearing.Id, Tiles.Meadow.Id],
 		[Tiles.Meadow.Id, Tiles.Clearing.Id, Tiles.Clearing.Id, Tiles.Clearing.Id, Tiles.Meadow.Id],
 		[Tiles.Meadow.Id, Tiles.Meadow.Id, Tiles.Meadow.Id, Tiles.Meadow.Id, Tiles.Meadow.Id],
