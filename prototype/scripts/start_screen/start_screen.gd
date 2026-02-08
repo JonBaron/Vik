@@ -87,8 +87,8 @@ func _set_loading_visible(loading: bool) -> void:
 
 
 func _on_new_game() -> void:
-	# Grid size for new game (this iteration: fixed 32, no UI to change it)
-	GameSession.pending_new_game_grid_size = 32
+	# Grid size for new game
+	GameSession.pending_new_game_grid_size = 24
 	GameState.pending_action = "new_game"
 	_set_loading_visible(true)
 	await get_tree().process_frame

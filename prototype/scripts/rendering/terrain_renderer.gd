@@ -282,10 +282,10 @@ func _get_deciduous_season_colors(season_index: int) -> Array[Color]:
 		1: single = Color(0.4, 0.6, 0.35)    # spring
 		2: single = Color(0.18, 0.32, 0.18)  # summer
 		3:  # autumn - use varied palette per tree
-			var out: Array[Color] = []
+			var autumn_colors: Array[Color] = []
 			for i in range(deciduous_foliage.size()):
-				out.append(_AUTUMN_DECIDUOUS_PALETTE[i % _AUTUMN_DECIDUOUS_PALETTE.size()])
-			return out
+				autumn_colors.append(_AUTUMN_DECIDUOUS_PALETTE[i % _AUTUMN_DECIDUOUS_PALETTE.size()])
+			return autumn_colors
 		_: single = Color(0.18, 0.32, 0.18)
 	var out: Array[Color] = []
 	for _i in range(deciduous_foliage.size()):

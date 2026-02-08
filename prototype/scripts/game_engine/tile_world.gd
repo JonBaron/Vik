@@ -1,8 +1,6 @@
 class_name WorldGrid
 extends Node
 ## Tile world (GameEngine): logical grid for terrain.
-
-const StartingAreaTiles = preload("res://scripts/game_engine/starting_area_tiles.gd")
 ## Variable grid_size; fixed 5x5 start area at center; rest generated randomly.
 
 signal terrain_generated()
@@ -52,7 +50,7 @@ func _initialize_grid() -> void:
 			terrain[x].append(Tiles.Meadow.Id)
 			heightmap[x].append(5.0)
 	# 5x5 start area centered
-	var half = s / 2
+	var half: int = s / 2
 	_start_5x5_origin_x = half - 2
 	_start_5x5_origin_y = half - 2
 

@@ -1,6 +1,5 @@
 extends Node
-class_name GameSession
-## GameEngine domain model: holds tile world, players, and game session state.
+## GameEngine domain model (autoload "GameSession"): holds tile world, players, and game session state.
 ## View layer reads from here; NewGame and SaveSystem read/write this state.
 
 # Tile world (WorldGrid) - created when World scene loads, added as child

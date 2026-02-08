@@ -61,13 +61,13 @@ func _ready() -> void:
 	var en_turn_btn = $UI/EnTurnBtn as Button
 	if en_turn_btn:
 		en_turn_btn.pressed.connect(_advance_turn)
-	var new_game_btn = $UI/NewGameBtn as Button
+	var new_game_btn = get_node_or_null("UI/NewGameBtn") as Button
 	if new_game_btn:
 		new_game_btn.pressed.connect(new_game)
-	var save_game_btn = $UI/SaveGameBtn as Button
+	var save_game_btn = get_node_or_null("UI/SaveGameBtn") as Button
 	if save_game_btn:
 		save_game_btn.pressed.connect(save_game)
-	var langhus_btn = $UI/LanghusBtn as Button
+	var langhus_btn = get_node_or_null("UI/LanghusBtn") as Button
 	if langhus_btn:
 		langhus_btn.pressed.connect(open_langhus)
 
@@ -155,7 +155,7 @@ func _setup_resource_display() -> void:
 		resource_labels[resource_id] = label
 
 
-func _on_tick_processed(tick_number: int) -> void:
+func _on_tick_processed(_tick_number: int) -> void:
 	_update_tick_label()
 	_update_resource_display()
 
@@ -234,7 +234,7 @@ func _create_langhus_marker() -> void:
 	langhus_marker = node
 	var smoke = smoke_scene.instantiate() as Node3D
 	smoke.name = "LanghusSmoke"
-	smoke.position = Vector3(center_x, height + 3.0, center_z)
+	smoke.position = Vector3(center_x, height + 13.0, center_z)
 	add_child(smoke)
 
 

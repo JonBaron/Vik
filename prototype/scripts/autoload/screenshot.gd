@@ -7,7 +7,7 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.keycode == KEY_F12:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_SPACE:
 		take_screenshot()
 
 
