@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://scripts/Camera3D.gd" id="1_oowxb"]
 [ext_resource type="Script" path="res://scripts/dev_tools/old_world.gd" id="1_rau4y"]
-[ext_resource type="Shader" uid="uid://c3d638behmwd8" path="res://shaders/water.gdshader" id="2_6nog1"]
+[ext_resource type="Shader" uid="uid://dncydo4wsvwt5" path="res://shaders/water.gdshader" id="2_6nog1"]
 [ext_resource type="Material" uid="uid://w0521xyotujb" path="res://standard_shaders/pink.tres" id="4_3d1xh"]
 [ext_resource type="Script" uid="uid://dmwcfjvaeebvu" path="res://FogVolume.gd" id="4_lu0ui"]
 [ext_resource type="Material" uid="uid://due1qpgfoidud" path="res://standard_shaders/green.tres" id="5_731fp"]

@@ -22,7 +22,7 @@ var langhus_scene = preload("res://scenes/world/langhus/langhus.tscn")
 var langhus_instance: Control = null
 var _loading_screen_hidden_for_langhus: bool = false
 
-var loading_screen_scene = preload("res://scenes/loading/loading_screen.tscn")
+var loading_overlay_scene = preload("res://scenes/start_screen/loading_overlay.tscn")
 var loading_screen: CanvasLayer = null
 
 var ships: Array[Dictionary] = []
@@ -83,7 +83,7 @@ func _ready() -> void:
 
 
 func _show_loading_screen() -> void:
-	loading_screen = loading_screen_scene.instantiate()
+	loading_screen = loading_overlay_scene.instantiate()
 	add_child(loading_screen)
 
 
@@ -96,7 +96,7 @@ func _update_loading(percent: float, status: String) -> void:
 	var elapsed_sec = elapsed_ms / 1000.0
 	print("[Loading %.2fs] %d%% - %s" % [elapsed_sec, int(percent), status])
 	if loading_screen:
-		var bg = loading_screen.get_node_or_null("LoadingScreen")
+		var bg = loading_screen.get_node_or_null("LoadingOverlay")
 		if bg and bg.has_method("set_progress"):
 			bg.set_progress(percent, status)
 
@@ -106,7 +106,7 @@ func _hide_loading_screen() -> void:
 	print("[Loading %.2fs] Complete!" % total_time)
 	_loading_start_time = 0
 	if loading_screen:
-		var bg = loading_screen.get_node_or_null("LoadingScreen")
+		var bg = loading_screen.get_node_or_null("LoadingOverlay")
 		if bg and bg.has_method("fade_out"):
 			bg.fade_out(0.5)
 		else:
@@ -367,23 +367,21 @@ func open_ship_builder() -> void:
 
 
 func open_langhus() -> void:
-	if not langhus_instance:
-		langhus_instance = langhus_scene.instantiate()
-		langhus_instance.set_anchors_preset(Control.PRESET_FULL_RECT)
-		langhus_instance.grow_horizontal = Control.GROW_DIRECTION_BOTH
-		langhus_instance.grow_vertical = Control.GROW_DIRECTION_BOTH
-		langhus_instance.closed.connect(close_langhus)
-		$UI.add_child(langhus_instance)
+	if langhus_instance:
+		return
+	langhus_instance = langhus_scene.instantiate()
+	langhus_instance.closed.connect(close_langhus)
+	$UI.add_child(langhus_instance)
 	if loading_screen and is_instance_valid(loading_screen) and loading_screen.visible:
 		loading_screen.visible = false
 		_loading_screen_hidden_for_langhus = true
-	langhus_instance.visible = true
 	print("Langhus opened")
 
 
 func close_langhus() -> void:
 	if langhus_instance:
-		langhus_instance.visible = false
+		langhus_instance.queue_free()
+		langhus_instance = null
 		if _loading_screen_hidden_for_langhus and loading_screen and is_instance_valid(loading_screen):
 			loading_screen.visible = true
 			_loading_screen_hidden_for_langhus = false

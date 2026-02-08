@@ -1,12 +1,120 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://d18wrqkqtnhoy"]
 
-[ext_resource type="Script" path="res://scripts/start_screen/start_screen.gd" id="1_script"]
+[ext_resource type="Texture2D" uid="uid://bpvs1kf7o54an" path="res://assets/ui/loading_screen.png" id="loading_bg"]
+[ext_resource type="Script" uid="uid://dhvdqiseiknct" path="res://scripts/start_screen/start_screen.gd" id="start_script"]
 
-[node name="StartScreen" type="Control"]
+[node name="StartScreen" type="Control" unique_id=446430910]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-script = ExtResource("1_script")
+script = ExtResource("start_script")
+
+[node name="Background" type="TextureRect" parent="." unique_id=1970016144]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("loading_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="TitleLabel" type="Label" parent="." unique_id=153719349]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 80.0
+offset_bottom = 180.0
+grow_horizontal = 2
+text = "VIK"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="MenuButtons" type="Control" parent="." unique_id=500543220]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 200.0
+offset_bottom = -200.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="NewGameBtn" type="Button" parent="MenuButtons" unique_id=448050788]
+layout_mode = 0
+offset_left = 781.0
+offset_top = 501.0
+offset_right = 1001.0
+offset_bottom = 556.0
+scale = Vector2(1.6056365, 1.1630602)
+text = "Nytt spill"
+
+[node name="LoadGameBtn" type="Button" parent="MenuButtons" unique_id=44662839]
+layout_mode = 0
+offset_left = 784.0
+offset_top = 596.0
+offset_right = 1133.0
+offset_bottom = 658.0
+text = "Last spill"
+
+[node name="ShipTestBtn" type="Button" parent="MenuButtons" unique_id=290880147]
+layout_mode = 0
+offset_left = 1745.0
+offset_top = 761.0
+offset_right = 1905.0
+offset_bottom = 806.0
+text = "Skipstest"
+
+[node name="FigureTestBtn" type="Button" parent="MenuButtons" unique_id=173286621]
+layout_mode = 0
+offset_left = 1744.0
+offset_top = 816.0
+offset_right = 1904.0
+offset_bottom = 861.0
+text = "Figurtest"
+
+[node name="ProgressContainer" type="Control" parent="." unique_id=516176487]
+layout_mode = 1
+anchor_left = 0.05
+anchor_top = 0.82
+anchor_right = 0.95
+anchor_bottom = 0.92
+offset_left = 643.0
+offset_top = 23.400024
+offset_right = 643.0
+offset_bottom = 23.399963
+grow_horizontal = 2
+grow_vertical = 0
+scale = Vector2(0.25485682, 0.45124188)
+
+[node name="ProgressBar" type="ProgressBar" parent="ProgressContainer" unique_id=1819749229]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+show_percentage = false
+
+[node name="StatusLabel" type="Label" parent="ProgressContainer" unique_id=597317893]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -773.7533
+offset_top = -42.91944
+offset_right = -573.75336
+offset_bottom = -18.919441
+grow_horizontal = 2
+grow_vertical = 2
+scale = Vector2(7.9579477, 3.0794163)
+text = "
+"
+horizontal_alignment = 1
+vertical_alignment = 1
