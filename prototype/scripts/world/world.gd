@@ -11,10 +11,11 @@ var building_info: Label
 var resource_labels: Dictionary = {}
 
 var tile_marker: MeshInstance3D
-var langhus_marker: MeshInstance3D
+var langhus_marker: Node3D
 var current_hover_tile: Vector2i = Vector2i(-1, -1)
 
 var langhus_scene = preload("res://scenes/world/langhus/langhus.tscn")
+var longhouse_scene = preload("res://assets/models/buildings/longhouse/scene.gltf") as PackedScene
 var langhus_instance: Control = null
 var _loading_screen_hidden_for_langhus: bool = false
 
@@ -221,16 +222,12 @@ func _create_langhus_marker() -> void:
 	var center_x = (center.x + 0.5) * tile_size
 	var center_z = (center.y + 0.5) * tile_size
 	var height = world_grid.get_height_at(center) + 0.5
-	var box = BoxMesh.new()
-	box.size = Vector3(tile_size * 0.5, tile_size * 0.4, tile_size * 0.5)
-	langhus_marker = MeshInstance3D.new()
-	langhus_marker.name = "LanghusMarker"
-	langhus_marker.mesh = box
-	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.45, 0.28, 0.15)
-	langhus_marker.material_override = mat
-	langhus_marker.position = Vector3(center_x, height + box.size.y / 2.0, center_z)
-	add_child(langhus_marker)
+	var node = longhouse_scene.instantiate() as Node3D
+	node.name = "LanghusMarker"
+	node.position = Vector3(center_x, height, center_z)
+	node.scale = Vector3.ONE * (tile_size / 30.0)
+	add_child(node)
+	langhus_marker = node
 
 
 func _process(_delta: float) -> void:
