@@ -321,7 +321,8 @@ func _calculate_heightmap() -> void:
 	for x in range(grid_size):
 		for y in range(grid_size):
 			var terrain_type = terrain[x][y]
-			var height_range = GameData.get_terrain_height_range(terrain_type)
+			var tile_type = Tiles.get_by_id(terrain_type)
+			var height_range = Vector2(tile_type.HeightMin, tile_type.HeightMax) if tile_type else Vector2(0, 10)
 			var t = (elevation_noise.get_noise_2d(x * 2, y * 2) + 1.0) / 2.0
 			if terrain_type == Tiles.Mountain.Id:
 				var t2 = (elevation_noise.get_noise_2d(x * 4.0 + 100, y * 4.0) + 1.0) / 2.0

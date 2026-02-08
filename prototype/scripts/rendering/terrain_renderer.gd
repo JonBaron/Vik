@@ -644,10 +644,11 @@ func _place_foliage() -> void:
 		for y in range(grid_size):
 			
 			var terrain_type = world_grid.get_terrain_at(Vector2i(x, y))
-			var terrain_data = GameData.get_terrain(terrain_type)
-			
-			var foliage_list = terrain_data.get("foliage", [])
-			var density = terrain_data.get("foliage_density", 0.0)
+			var tile_type = Tiles.get_by_id(terrain_type)
+			if not tile_type:
+				continue
+			var foliage_list = tile_type.Foliage
+			var density = tile_type.FoliageDensity
 			
 			if foliage_list.is_empty() or density <= 0:
 				continue

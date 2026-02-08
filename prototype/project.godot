@@ -22,7 +22,6 @@ config/icon="res://icon.svg"
 
 [autoload]
 
-GameData="*res://scripts/autoload/game_data.gd"
 GameState="*res://scripts/autoload/game_state.gd"
 GameSession="*res://scripts/game_engine/game_session.gd"
 Screenshot="*res://scripts/autoload/screenshot.gd"
