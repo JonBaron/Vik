@@ -1,8 +1,7 @@
 extends Node
 ## Autoload: Loads all JSON game data at startup
 
-# Loaded data dictionaries
-var terrain_types: Dictionary = {}
+# Loaded data (terrain from Tiles domain, no duplicate cache)
 var terrain_config: Dictionary = {}
 var resources: Dictionary = {}
 var ships: Dictionary = {}
@@ -10,29 +9,6 @@ var generation_config: Dictionary = {}
 
 # Path to GameData folder (relative to project root)
 const DATA_PATH = "res://data/"
-
-
-func _ready() -> void:
-	_load_all_data()
-	print("GameData: Loaded %d terrain types, %d resources" % [
-		terrain_types.size(),
-		resources.size()
-	])
-
-
-func _load_all_data() -> void:
-	# Terrain types from domain model (Tiles), not from JSON
-	for t in Tiles.get_all():
-		terrain_types[t.Id] = t.to_dict()
-	# Load resources.json
-	var resources_data = _load_json("resources.json")
-	if resources_data:
-		for category in ["raw_materials", "refined_materials", "components"]:
-			for resource in resources_data.get(category, []):
-				resources[resource.id] = resource
-	
-	# Ships are now generated procedurally by ShipDesignParams
-	# No ships.json needed - calibrated to Osebergskipet
 
 
 func _load_json(filename: String) -> Variant:
@@ -59,7 +35,8 @@ func _load_json(filename: String) -> Variant:
 
 # Helper functions to get data
 func get_terrain(terrain_id: String) -> Dictionary:
-	return terrain_types.get(terrain_id, {})
+	var t = Tiles.get_by_id(terrain_id)
+	return t.to_dict() if t else {}
 
 
 func get_resource(resource_id: String) -> Dictionary:
