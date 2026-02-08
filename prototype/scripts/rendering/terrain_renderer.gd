@@ -18,7 +18,7 @@ var coniferous_foliage: Array[MeshInstance3D] = []
 # Constants
 const WATER_LEVEL: float = 0.0
 const FOLIAGE_MIN_HEIGHT_ABOVE_WATER: float = 0.5  # Do not place foliage where terrain surface is below this above water
-const TERRAIN_BLEND_MARGIN: float = 0.25  # Normalized 0-1: blend with neighbors only within this distance from tile edge; inner zone stays undisturbed
+const TERRAIN_BLEND_MARGIN: float = 0.15  # Normalized 0-1: only this band near tile edge blends with smoothed height; inner zone uses raw heights (aligned steps)
 const SEASON_TRANSITION_DURATION: float = 2.0
 
 
@@ -518,21 +518,28 @@ func _get_interpolated_height(world_x: float, world_z: float, grid_size: int, ti
 	var fx = tile_x - float(ix)
 	var fy = tile_y - float(iy)
 	
-	# Bilinear height (blends with neighbors at tile boundaries)
+	# Raw bilinear: tile corners without neighbor smoothing — matches at boundaries (shared corners), gives natural steps
+	var r00 = world_grid.get_height_at(Vector2i(ix, iy))
+	var r10 = world_grid.get_height_at(Vector2i(min(ix + 1, grid_size - 1), iy))
+	var r01 = world_grid.get_height_at(Vector2i(ix, min(iy + 1, grid_size - 1)))
+	var r11 = world_grid.get_height_at(Vector2i(min(ix + 1, grid_size - 1), min(iy + 1, grid_size - 1)))
+	var r0 = lerp(r00, r10, fx)
+	var r1 = lerp(r01, r11, fx)
+	var h_bilinear_raw = lerp(r0, r1, fy)
+	
+	# Smoothed bilinear: softens steps at tile edges
 	var h00 = _get_smooth_height(ix, iy)
 	var h10 = _get_smooth_height(min(ix + 1, grid_size - 1), iy)
 	var h01 = _get_smooth_height(ix, min(iy + 1, grid_size - 1))
 	var h11 = _get_smooth_height(min(ix + 1, grid_size - 1), min(iy + 1, grid_size - 1))
 	var h0 = lerp(h00, h10, fx)
 	var h1 = lerp(h01, h11, fx)
-	var h_bilinear = lerp(h0, h1, fy)
+	var h_bilinear_smooth = lerp(h0, h1, fy)
 	
-	# Edge-only blending: use tile's own height in inner zone, blend only near tile edges
+	# Edge-only: use raw (aligned steps) in inner zone; blend in smoothed only near tile edges so steps are softer, not pulled down
 	var edge_dist = minf(minf(fx, 1.0 - fx), minf(fy, 1.0 - fy))
-	var blend = _smoothstep(0.0, TERRAIN_BLEND_MARGIN, edge_dist)
-	var alpha = 1.0 - blend
-	var h_inner = world_grid.get_height_at(Vector2i(ix, iy))
-	return (1.0 - alpha) * h_inner + alpha * h_bilinear
+	var alpha = 1.0 - _smoothstep(0.0, TERRAIN_BLEND_MARGIN, edge_dist)  # 1 at edge, 0 in center
+	return (1.0 - alpha) * h_bilinear_raw + alpha * h_bilinear_smooth
 
 
 func _add_triangle(st: SurfaceTool, p1: Vector3, p2: Vector3, p3: Vector3, color: Color) -> void:
