@@ -545,8 +545,6 @@ func _get_terrain_color(terrain_type: String) -> Color:
 			return Color(0.22, 0.34, 0.22)  # Løvskog - litt lysere grønn
 		Tiles.SoftWoodForest.Id:
 			return Color(0.18, 0.28, 0.20)  # Barskog - mørk blågrønn
-		Tiles.MixedForest.Id:
-			return Color(0.20, 0.32, 0.22)  # Blandingsskog
 		Tiles.Bog.Id:
 			return Color(0.38, 0.40, 0.32)  # Myr - gulgrønn/brun
 		Tiles.Meadow.Id:
@@ -652,7 +650,7 @@ func _place_foliage() -> void:
 			# Determine number of trees for this tile (halved for load performance)
 			# 32x32m tile = ~0.1 hektar
 			var trees_per_tile: int = 0
-			if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id, Tiles.MixedForest.Id]:
+			if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id]:
 				# Forest: 5-10 trees per tile (was 10-20)
 				trees_per_tile = randi_range(5, 10)
 			elif terrain_type in [Tiles.Meadow.Id, Tiles.Clearing.Id]:
@@ -671,7 +669,7 @@ func _place_foliage() -> void:
 			var tree_types: Array = ["oak_tree", "ash_tree", "birch_tree", "pine_tree", "spruce_tree"]
 			var filtered_list: Array = []
 			
-			if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id, Tiles.MixedForest.Id]:
+			if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id]:
 				# For forests, only place actual trees
 				for f in foliage_list:
 					var f_str = str(f)
@@ -684,8 +682,6 @@ func _place_foliage() -> void:
 							filtered_list = ["pine_tree", "spruce_tree"]
 						Tiles.HardWoodForest.Id:
 							filtered_list = ["oak_tree", "ash_tree"]
-						Tiles.MixedForest.Id:
-							filtered_list = ["pine_tree", "oak_tree", "birch_tree"]
 						_:
 							filtered_list = ["pine_tree"]
 			else:
@@ -722,13 +718,13 @@ func _place_foliage() -> void:
 					placed += 1
 	
 	# Debug: count forest tiles
-	var forest_counts = {Tiles.SoftWoodForest.Id: 0, Tiles.HardWoodForest.Id: 0, Tiles.MixedForest.Id: 0}
+	var forest_counts = {Tiles.SoftWoodForest.Id: 0, Tiles.HardWoodForest.Id: 0}
 	for fx in range(grid_size):
 		for fy in range(grid_size):
 			var t = world_grid.get_terrain_at(Vector2i(fx, fy))
 			if t in forest_counts:
 				forest_counts[t] += 1
-	print("TerrainRenderer: Forest tiles - barskog: %d, eikeskog: %d, blanding: %d" % [forest_counts[Tiles.SoftWoodForest.Id], forest_counts[Tiles.HardWoodForest.Id], forest_counts[Tiles.MixedForest.Id]])
+	print("TerrainRenderer: Forest tiles - barskog: %d, eikeskog: %d" % [forest_counts[Tiles.SoftWoodForest.Id], forest_counts[Tiles.HardWoodForest.Id]])
 	print("TerrainRenderer: Placed %d foliage objects" % placed)
 
 

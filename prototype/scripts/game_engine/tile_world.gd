@@ -169,7 +169,7 @@ func _determine_terrain_type(elevation: float, moisture: float, forest: float) -
 		if moisture > 0.5:
 			return Tiles.Bog.Id
 		elif forest > -0.3:
-			return Tiles.MixedForest.Id
+			return Tiles.SoftWoodForest.Id
 		else:
 			return Tiles.Meadow.Id
 	elif elevation < 0.35:
@@ -178,12 +178,12 @@ func _determine_terrain_type(elevation: float, moisture: float, forest: float) -
 		elif forest > 0.2:
 			return Tiles.HardWoodForest.Id
 		elif forest > -0.4:
-			return Tiles.MixedForest.Id
+			return Tiles.SoftWoodForest.Id
 		else:
 			return Tiles.Farmland.Id
 	elif elevation < 0.55:
 		if forest > 0.0:
-			return Tiles.MixedForest.Id
+			return Tiles.SoftWoodForest.Id
 		elif forest > -0.5:
 			return Tiles.SoftWoodForest.Id
 		elif moisture < -0.3:

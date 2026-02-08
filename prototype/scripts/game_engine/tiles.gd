@@ -13,7 +13,6 @@ static var FjordShore: TileType
 # Forest
 static var HardWoodForest: TileType
 static var SoftWoodForest: TileType
-static var MixedForest: TileType
 
 # Open / wetland / elevated
 static var Bog: TileType
@@ -74,14 +73,6 @@ static func _static_init() -> void:
 		"Skog med furu og gran. Gir tømmer til brensel, tjære og generell konstruksjon.",
 		["pine_tree", "spruce_tree"], 0.8
 	)
-	MixedForest = TileType.new(
-		"mixed_forest", "Blandingsskog", "Mixed Forest", "forest",
-		10.0, 70.0, true, true,
-		["soft_wood_log", "hard_wood_log"], ["forest_camp", "foraging_ground", "tar_kiln", "charcoal_kiln"],
-		"grass_forest",
-		"Skog med både bartre og løvtre.",
-		["oak_tree", "pine_tree", "birch_tree"], 0.6
-	)
 	Bog = TileType.new(
 		"bog", "Myr", "Bog", "wetland",
 		1.0, 8.0, true, true,
@@ -122,7 +113,7 @@ static func _static_init() -> void:
 		["stumps", "grass_tufts"], 0.1
 	)
 	_all.clear()
-	for t in [DeepSea, Coast, Beach, FjordShore, HardWoodForest, SoftWoodForest, MixedForest, Bog, Meadow, Farmland, Mountain, Clearing]:
+	for t in [DeepSea, Coast, Beach, FjordShore, HardWoodForest, SoftWoodForest, Bog, Meadow, Farmland, Mountain, Clearing]:
 		_all.append(t)
 	for t in _all:
 		_by_id[t.Id] = t
