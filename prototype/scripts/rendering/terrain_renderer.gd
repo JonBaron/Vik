@@ -23,6 +23,9 @@ const WATER_LEVEL: float = 0.0
 const FOLIAGE_MIN_HEIGHT_ABOVE_WATER: float = 0.5  # Do not place foliage where terrain surface is below this above water
 const TERRAIN_BLEND_MARGIN: float = 0.15  # Normalized 0-1: only this band near tile edge blends with smoothed height; inner zone uses raw heights (aligned steps)
 const SEASON_TRANSITION_DURATION: float = 2.0
+# Raycast onto terrain mesh for foliage placement (above max terrain height, below water)
+const FOLIAGE_RAY_ORIGIN_HEIGHT: float = 200.0
+const FOLIAGE_RAY_END_HEIGHT: float = -50.0
 
 
 func _ready() -> void:
@@ -672,6 +675,18 @@ func _create_water_mesh() -> MeshInstance3D:
 	return mesh_instance
 
 
+## Returns terrain mesh surface height at (world_x, world_z) by raycasting down; returns -INF if no hit (fallback to interpolated height).
+func _get_terrain_surface_height_at(world_x: float, world_z: float) -> float:
+	var space_state = get_world_3d().direct_space_state
+	var from = Vector3(world_x, FOLIAGE_RAY_ORIGIN_HEIGHT, world_z)
+	var to = Vector3(world_x, FOLIAGE_RAY_END_HEIGHT, world_z)
+	var query = PhysicsRayQueryParameters3D.create(from, to)
+	var result = space_state.intersect_ray(query)
+	if result and result.has("position"):
+		return (result.position as Vector3).y
+	return -INF
+
+
 func _place_foliage() -> void:
 	# Place trees and objects for each tile
 	# Each tile is 32x32m (~0.1 hektar) - reference: vestlandsk kystlandskap
@@ -747,8 +762,10 @@ func _place_foliage() -> void:
 				var world_x = x * tile_size + local_x
 				var world_z = y * tile_size + local_z
 				
-				# Get interpolated height at this position (matches actual terrain mesh surface)
-				var height = _get_interpolated_height(world_x, world_z, grid_size, tile_size)
+				# Place on actual terrain mesh surface (raycast) so vegetation does not float
+				var height = _get_terrain_surface_height_at(world_x, world_z)
+				if is_inf(height) and height < 0:
+					height = _get_interpolated_height(world_x, world_z, grid_size, tile_size)
 				# Skip if terrain surface is at or below water level (smooth mesh can dip into water near coast)
 				if height < WATER_LEVEL + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
 					continue
