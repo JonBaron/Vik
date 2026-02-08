@@ -16,6 +16,7 @@ var current_hover_tile: Vector2i = Vector2i(-1, -1)
 
 var langhus_scene = preload("res://scenes/world/langhus/langhus.tscn")
 var longhouse_scene = preload("res://assets/models/buildings/longhouse/scene.gltf") as PackedScene
+var smoke_scene = preload("res://Smoke_Project/Smoke_Scene.tscn")
 var langhus_instance: Control = null
 var _loading_screen_hidden_for_langhus: bool = false
 
@@ -217,6 +218,9 @@ func _create_langhus_marker() -> void:
 	var old = get_node_or_null("LanghusMarker")
 	if old:
 		old.queue_free()
+	var old_smoke = get_node_or_null("LanghusSmoke")
+	if old_smoke:
+		old_smoke.queue_free()
 	var center = world_grid.get_start_center_tile()
 	var tile_size = world_grid.TILE_SIZE
 	var center_x = (center.x + 0.5) * tile_size
@@ -228,6 +232,10 @@ func _create_langhus_marker() -> void:
 	node.scale = Vector3.ONE * (tile_size / 30.0)
 	add_child(node)
 	langhus_marker = node
+	var smoke = smoke_scene.instantiate() as Node3D
+	smoke.name = "LanghusSmoke"
+	smoke.position = Vector3(center_x, height + 3.0, center_z)
+	add_child(smoke)
 
 
 func _process(_delta: float) -> void:
