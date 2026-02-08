@@ -4,6 +4,8 @@ extends Node
 signal tick_processed(tick_number: int)
 signal turn_advanced(tick_count: int, season: int)
 signal resources_changed(resource_id: String, amount: int)
+signal request_ship_spawn
+signal unit_moved(unit: Dictionary, new_tile_pos: Vector2i)
 
 # Game time (turn-based: one turn = one season)
 var tick_count: int = 0
@@ -16,6 +18,9 @@ var resources: Dictionary = {}
 
 # World reference (set by WorldGrid)
 var world_grid = null
+
+# AI players: one per spawned ship; each has id and units list. Unit: { "node": Node3D, "tile_pos": Vector2i }
+var ai_players: Array = []
 
 # Flow: set by start screen before switching to loading, read by World in _ready()
 # "new_game" | "load_game" | ""
@@ -86,7 +91,55 @@ func advance_turn() -> void:
 		return
 	season = (season + 1) % 4  # winter -> spring -> summer -> autumn -> winter
 	process_tick()
+	# 10% chance: request a ship spawn at edge deep_sea (World handles spawn and register_ai_player_with_unit)
+	if randf() < 0.20:
+		request_ship_spawn.emit()
+	_process_ai_turn()
 	turn_advanced.emit(tick_count, season)
+
+
+func register_ai_player_with_unit(unit_node: Node, tile_pos: Vector2i) -> void:
+	var unit = {"node": unit_node, "tile_pos": tile_pos}
+	var ai_id = "ai_ship_%d" % ai_players.size()
+	ai_players.append({"id": ai_id, "units": [unit]})
+
+
+func clear_ai_players() -> void:
+	ai_players.clear()
+
+
+func get_occupied_tile_positions() -> Array:
+	var out: Array = []
+	for ai in ai_players:
+		for unit in ai.units:
+			if unit.get("node") and is_instance_valid(unit.node):
+				out.append(unit.tile_pos)
+	return out
+
+
+func _process_ai_turn() -> void:
+	if not world_grid:
+		return
+	var occupied = get_occupied_tile_positions()
+	for ai in ai_players:
+		for unit in ai.units:
+			if not unit.get("node") or not is_instance_valid(unit.node):
+				continue
+			var pos: Vector2i = unit.tile_pos
+			var adjacent = world_grid.get_adjacent_water_tiles(pos)
+			# Only allow moving to tiles not occupied by any ship
+			var free_adjacent: Array = []
+			for p in adjacent:
+				if p not in occupied:
+					free_adjacent.append(p)
+			if free_adjacent.is_empty():
+				continue
+			var old_pos = unit.tile_pos
+			var new_pos = free_adjacent[randi() % free_adjacent.size()]
+			occupied.erase(old_pos)
+			unit.tile_pos = new_pos
+			occupied.append(new_pos)
+			unit_moved.emit(unit, new_pos)
 
 
 func process_tick() -> void:

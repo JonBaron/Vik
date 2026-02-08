@@ -56,6 +56,8 @@ func _ready() -> void:
 	GameState.tick_processed.connect(_on_tick_processed)
 	GameState.turn_advanced.connect(_on_turn_advanced)
 	GameState.resources_changed.connect(_on_resources_changed)
+	GameState.request_ship_spawn.connect(_on_request_ship_spawn)
+	GameState.unit_moved.connect(_on_unit_moved)
 	world_grid.terrain_generated.connect(_on_terrain_generated)
 
 	var en_turn_btn = $UI/EnTurnBtn as Button
@@ -397,7 +399,44 @@ func _load_saved_game() -> void:
 	world_grid.terrain_generated.emit()
 
 
+## Only call when starting a new game. AI ships that have spawned persist for the rest of the session.
 func _clear_ships() -> void:
+	GameState.clear_ai_players()
 	for child in get_children():
 		if child.name.begins_with("Ship_"):
 			child.queue_free()
+
+
+func _on_request_ship_spawn() -> void:
+	if not world_grid:
+		return
+	var occupied = GameState.get_occupied_tile_positions()
+	var tile_pos = world_grid.get_random_edge_deep_sea_tile(occupied)
+	if tile_pos.x < 0 or tile_pos.y < 0:
+		return
+	var rib_count = randi_range(4, 8)
+	var ship = ShipGenerator.create_ship_from_rib_count(rib_count)
+	ship.name = "Ship_%d_%d" % [tile_pos.x, tile_pos.y]
+	_position_ship_at_tile(ship, tile_pos)
+	add_child(ship)
+	GameState.register_ai_player_with_unit(ship, tile_pos)
+	print("World: Spawned AI ship at (%d, %d)" % [tile_pos.x, tile_pos.y])
+
+
+func _on_unit_moved(unit: Dictionary, new_tile_pos: Vector2i) -> void:
+	var node = unit.get("node")
+	if not node or not is_instance_valid(node):
+		return
+	node.position = _tile_to_world_position(new_tile_pos)
+
+
+func _tile_to_world_position(tile_pos: Vector2i) -> Vector3:
+	var tile_size = world_grid.TILE_SIZE
+	var center_x = (tile_pos.x + 0.5) * tile_size
+	var center_z = (tile_pos.y + 0.5) * tile_size
+	var y = 0.0  # Water surface
+	return Vector3(center_x, y, center_z)
+
+
+func _position_ship_at_tile(ship_node: Node3D, tile_pos: Vector2i) -> void:
+	ship_node.position = _tile_to_world_position(tile_pos)

@@ -9,8 +9,8 @@ const SIZE: int = 5
 static func get_tiles_5x5() -> Array:
 	return [
 		[Tiles.SoftWoodForest.Id, Tiles.SoftWoodForest.Id, Tiles.SoftWoodForest.Id, Tiles.Meadow.Id, Tiles.Meadow.Id],
-		[Tiles.SoftWoodForest.Id, Tiles.Clearing.Id, Tiles.Clearing.Id, Tiles.Clearing.Id, Tiles.Meadow.Id],
-		[Tiles.SoftWoodForest.Id, Tiles.Clearing.Id, Tiles.Clearing.Id, Tiles.Clearing.Id, Tiles.Meadow.Id],
-		[Tiles.Meadow.Id, Tiles.Clearing.Id, Tiles.Clearing.Id, Tiles.Clearing.Id, Tiles.Meadow.Id],
+		[Tiles.SoftWoodForest.Id, Tiles.Farmland.Id, Tiles.Farmland.Id, Tiles.Farmland.Id, Tiles.Meadow.Id],
+		[Tiles.Farmland.Id, Tiles.Farmland.Id, Tiles.Clearing.Id, Tiles.Clearing.Id, Tiles.Meadow.Id],
+		[Tiles.Farmland.Id, Tiles.Farmland.Id, Tiles.Clearing.Id, Tiles.Clearing.Id, Tiles.Meadow.Id],
 		[Tiles.Meadow.Id, Tiles.Meadow.Id, Tiles.Meadow.Id, Tiles.Meadow.Id, Tiles.Meadow.Id],
 	]

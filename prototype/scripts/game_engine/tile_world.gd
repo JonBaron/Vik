@@ -492,13 +492,16 @@ func set_height_at(pos: Vector2i, height: float) -> void:
 
 
 ## Returns a random deep_sea tile at the map edge (for spawning AI ships).
-func get_random_edge_deep_sea_tile() -> Vector2i:
+## Pass exclude to avoid tiles already occupied by another ship.
+func get_random_edge_deep_sea_tile(exclude: Array = []) -> Vector2i:
 	var candidates: Array[Vector2i] = []
 	for x in range(grid_size):
 		for y in range(grid_size):
 			var at_edge = x == 0 or x == grid_size - 1 or y == 0 or y == grid_size - 1
 			if at_edge and terrain[x][y] == Tiles.DeepSea.Id:
-				candidates.append(Vector2i(x, y))
+				var p = Vector2i(x, y)
+				if p not in exclude:
+					candidates.append(p)
 	if candidates.is_empty():
 		return Vector2i(-1, -1)
 	return candidates[randi() % candidates.size()]

@@ -4,7 +4,6 @@ extends Node
 
 # Tile world (WorldGrid) - created when World scene loads, added as child
 var tile_world: Node = null
-var _tick_engine: Node = null
 
 # Players: 1 human + optional AI. Each entry: { "id": string, "is_human": bool, ... }
 var players: Array = []
@@ -29,15 +28,6 @@ func clear_tile_world() -> void:
 	if tile_world and is_instance_valid(tile_world):
 		tile_world.queue_free()
 	tile_world = null
-
-
-func _ready() -> void:
-	# TickEngine lives in GameEngine (this node)
-	var tick_script = load("res://scripts/game_engine/tick_engine.gd") as GDScript
-	_tick_engine = Node.new()
-	_tick_engine.name = "TickEngine"
-	_tick_engine.set_script(tick_script)
-	add_child(_tick_engine)
 
 
 ## Start a new game: set grid size on tile world, generate world, initialize players.
