@@ -18,6 +18,7 @@ var coniferous_foliage: Array[MeshInstance3D] = []
 # Constants
 const WATER_LEVEL: float = 0.0
 const FOLIAGE_MIN_HEIGHT_ABOVE_WATER: float = 0.5  # Do not place foliage where terrain surface is below this above water
+const TERRAIN_BLEND_MARGIN: float = 0.25  # Normalized 0-1: blend with neighbors only within this distance from tile edge; inner zone stays undisturbed
 const SEASON_TRANSITION_DURATION: float = 2.0
 
 
@@ -463,6 +464,13 @@ func _create_terrain_mesh() -> MeshInstance3D:
 	return mesh_instance
 
 
+func _smoothstep(edge0: float, edge1: float, x: float) -> float:
+	if edge0 >= edge1:
+		return 1.0 if x >= edge1 else 0.0
+	var t = clampf((x - edge0) / (edge1 - edge0), 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)
+
+
 func _get_smooth_height(x: int, y: int) -> float:
 	var grid_size = world_grid.grid_size
 	
@@ -506,20 +514,25 @@ func _get_interpolated_height(world_x: float, world_z: float, grid_size: int, ti
 	ix = clamp(ix, 0, grid_size - 1)
 	iy = clamp(iy, 0, grid_size - 1)
 	
-	# Get fractional parts for interpolation
+	# Get fractional parts for interpolation (0..1 within tile)
 	var fx = tile_x - float(ix)
 	var fy = tile_y - float(iy)
 	
-	# Get heights at the four corners of this tile
+	# Bilinear height (blends with neighbors at tile boundaries)
 	var h00 = _get_smooth_height(ix, iy)
 	var h10 = _get_smooth_height(min(ix + 1, grid_size - 1), iy)
 	var h01 = _get_smooth_height(ix, min(iy + 1, grid_size - 1))
 	var h11 = _get_smooth_height(min(ix + 1, grid_size - 1), min(iy + 1, grid_size - 1))
-	
-	# Bilinear interpolation
 	var h0 = lerp(h00, h10, fx)
 	var h1 = lerp(h01, h11, fx)
-	return lerp(h0, h1, fy)
+	var h_bilinear = lerp(h0, h1, fy)
+	
+	# Edge-only blending: use tile's own height in inner zone, blend only near tile edges
+	var edge_dist = minf(minf(fx, 1.0 - fx), minf(fy, 1.0 - fy))
+	var blend = _smoothstep(0.0, TERRAIN_BLEND_MARGIN, edge_dist)
+	var alpha = 1.0 - blend
+	var h_inner = world_grid.get_height_at(Vector2i(ix, iy))
+	return (1.0 - alpha) * h_inner + alpha * h_bilinear
 
 
 func _add_triangle(st: SurfaceTool, p1: Vector3, p2: Vector3, p3: Vector3, color: Color) -> void:
