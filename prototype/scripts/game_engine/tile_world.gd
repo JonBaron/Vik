@@ -181,7 +181,7 @@ func _determine_terrain_type(elevation: float, moisture: float, forest: float) -
 		elif forest > -0.4:
 			return Tiles.SoftWoodForest.Id
 		else:
-			return Tiles.Farmland.Id
+			return Tiles.Meadow.Id  # Farmland only in starting area (starting_area_tiles.gd)
 	elif elevation < 0.55:
 		if forest > 0.0:
 			return Tiles.SoftWoodForest.Id
@@ -489,3 +489,27 @@ func get_height_at(pos: Vector2i) -> float:
 func set_height_at(pos: Vector2i, height: float) -> void:
 	if _is_valid_pos(pos):
 		heightmap[pos.x][pos.y] = height
+
+
+## Returns a random deep_sea tile at the map edge (for spawning AI ships).
+func get_random_edge_deep_sea_tile() -> Vector2i:
+	var candidates: Array[Vector2i] = []
+	for x in range(grid_size):
+		for y in range(grid_size):
+			var at_edge = x == 0 or x == grid_size - 1 or y == 0 or y == grid_size - 1
+			if at_edge and terrain[x][y] == Tiles.DeepSea.Id:
+				candidates.append(Vector2i(x, y))
+	if candidates.is_empty():
+		return Vector2i(-1, -1)
+	return candidates[randi() % candidates.size()]
+
+
+## Returns adjacent tiles that are navigable water (deep_sea or coast).
+func get_adjacent_water_tiles(pos: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var dirs = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]
+	for d in dirs:
+		var n = pos + d
+		if _is_valid_pos(n) and terrain[n.x][n.y] in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
+			out.append(n)
+	return out
