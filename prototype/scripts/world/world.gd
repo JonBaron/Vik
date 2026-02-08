@@ -26,18 +26,28 @@ func _ready() -> void:
 	await get_tree().process_frame
 	_update_loading(10, "Initialiserer...")
 
-	world_grid = $WorldGrid as WorldGrid
 	terrain_renderer = $TerrainRenderer as TerrainRenderer
 	tick_label = $UI/ResourcePanel/VBoxContainer/TickLabel
 	resource_list = $UI/ResourcePanel/VBoxContainer/ResourceList
 	tile_info = $UI/InfoPanel/VBoxContainer/TileInfo
 	building_info = $UI/InfoPanel/VBoxContainer/BuildingInfo
 
-	if not world_grid:
-		push_error("World: WorldGrid not found!")
-		return
 	if not terrain_renderer:
 		push_error("World: TerrainRenderer not found!")
+		return
+
+	# Tile world lives in GameEngine (GameSession); create and register
+	GameSession.clear_tile_world()
+	var tile_world_script = load("res://scripts/game_engine/tile_world.gd") as GDScript
+	var tw = Node.new()
+	tw.name = "TileWorld"
+	tw.set_script(tile_world_script)
+	GameSession.add_child(tw)
+	world_grid = GameSession.get_tile_world() as WorldGrid
+	terrain_renderer.world_grid = world_grid
+
+	if not world_grid:
+		push_error("World: Tile world (GameEngine) not ready!")
 		return
 
 	GameState.tick_processed.connect(_on_tick_processed)
@@ -69,7 +79,7 @@ func _ready() -> void:
 		_update_loading(20, "Genererer verden...")
 		print("World: Starting world generation...")
 		await get_tree().process_frame
-		world_grid.generate_world()
+		GameSession.start_new_game(world_grid)
 
 
 func _show_loading_screen() -> void:
@@ -128,7 +138,7 @@ func _on_terrain_generated() -> void:
 
 
 func _place_starting_buildings() -> void:
-	var grid_size = world_grid.GRID_SIZE
+	var grid_size = world_grid.grid_size
 	var placed_forest = false
 	var placed_bog = false
 	var placed_meadow = false
@@ -252,7 +262,7 @@ func _update_tile_hover() -> void:
 		var tile_x = int(hit_pos.x / world_grid.TILE_SIZE)
 		var tile_y = int(hit_pos.z / world_grid.TILE_SIZE)
 		var tile_pos = Vector2i(tile_x, tile_y)
-		if tile_x >= 0 and tile_x < world_grid.GRID_SIZE and tile_y >= 0 and tile_y < world_grid.GRID_SIZE:
+		if tile_x >= 0 and tile_x < world_grid.grid_size and tile_y >= 0 and tile_y < world_grid.grid_size:
 			current_hover_tile = tile_pos
 			var tile_size = world_grid.TILE_SIZE
 			var center_x = (tile_x + 0.5) * tile_size
@@ -372,7 +382,7 @@ func new_game() -> void:
 	_clear_ships()
 	_update_loading(30, "Genererer verden...")
 	await get_tree().process_frame
-	world_grid.generate_world()
+	GameSession.start_new_game(world_grid)
 
 
 func save_game() -> void:
@@ -387,7 +397,7 @@ func _load_saved_game() -> void:
 	var save_data = SaveSystem.load_game()
 	if save_data.is_empty():
 		push_warning("World: No save data, generating new world")
-		world_grid.generate_world()
+		GameSession.start_new_game(world_grid)
 		return
 	_update_loading(30, "Gjenoppretter verden...")
 	await get_tree().process_frame

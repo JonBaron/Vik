@@ -71,7 +71,7 @@ static func _serialize_game_state() -> Dictionary:
 
 
 static func _serialize_world(world_grid: WorldGrid) -> Dictionary:
-	var grid_size = world_grid.GRID_SIZE
+	var grid_size = world_grid.grid_size
 	var terrain_data: Array = []
 	var height_data: Array = []
 	var building_data: Array = []
@@ -89,8 +89,8 @@ static func _serialize_world(world_grid: WorldGrid) -> Dictionary:
 			var building = world_grid.get_building_at(pos)
 			if building:
 				building_row.append({
-					"type": building.type,
-					"level": building.level
+					"id": building.get("id", ""),
+					"workers": building.get("workers", 1)
 				})
 			else:
 				building_row.append(null)
@@ -124,10 +124,10 @@ static func apply_world_data(world_grid: WorldGrid, data: Dictionary) -> void:
 	var world = data.world
 	var grid_size = world.get("grid_size", 32)
 	
-	# Set the seed
+	# Initialize grid to saved size first (GameEngine state)
+	world_grid.set_grid_size(grid_size)
 	world_grid.world_seed = world.get("seed", 0)
 	
-	# Apply terrain data
 	var terrain_data = world.get("terrain", [])
 	var height_data = world.get("heights", [])
 	var building_data = world.get("buildings", [])
@@ -136,16 +136,15 @@ static func apply_world_data(world_grid: WorldGrid, data: Dictionary) -> void:
 		for y in range(min(grid_size, terrain_data[x].size())):
 			var pos = Vector2i(x, y)
 			
-			# Set terrain
 			if x < terrain_data.size() and y < terrain_data[x].size():
 				world_grid.set_terrain_at(pos, terrain_data[x][y])
 			
-			# Set height
 			if x < height_data.size() and y < height_data[x].size():
 				world_grid.set_height_at(pos, height_data[x][y])
 			
-			# Set building
 			if x < building_data.size() and y < building_data[x].size():
 				var bd = building_data[x][y]
 				if bd != null and bd is Dictionary:
-					world_grid.place_building(pos, bd.get("type", ""), bd.get("level", 1))
+					var bid = bd.get("id", bd.get("type", ""))
+					var workers = bd.get("workers", bd.get("level", 1))
+					world_grid.restore_building(pos, bid, workers)

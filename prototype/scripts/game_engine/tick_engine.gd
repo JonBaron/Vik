@@ -1,6 +1,6 @@
 class_name TickEngine
 extends Node
-## Processes game ticks at configurable intervals
+## Processes game ticks at configurable intervals (GameEngine).
 
 signal tick_processed(tick_number: int)
 
@@ -29,7 +29,7 @@ func _setup_timer() -> void:
 func _on_timer_timeout() -> void:
 	if GameState.is_paused:
 		return
-	
+
 	GameState.process_tick()
 	tick_processed.emit(GameState.tick_count)
 
@@ -48,7 +48,7 @@ func set_speed(multiplier: float) -> void:
 	multiplier = clamp(multiplier, 0.1, 10.0)
 	timer.wait_time = tick_interval / multiplier
 	GameState.tick_speed = multiplier
-	
+
 	if is_running:
 		timer.start()  # Restart with new interval
 
@@ -56,7 +56,7 @@ func set_speed(multiplier: float) -> void:
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("toggle_pause"):
 		GameState.toggle_pause()
-	
+
 	# Number keys for speed
 	if event is InputEventKey and event.pressed:
 		match event.keycode:

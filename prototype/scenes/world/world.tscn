@@ -1,9 +1,8 @@
 [gd_scene format=3 uid="uid://chacamrnm3cnu"]
 
-[ext_resource type="Script" uid="uid://bjt4omguu1g4e" path="res://scripts/world/world_grid.gd" id="1_world"]
 [ext_resource type="Script" uid="uid://c8nb7xi6mv2na" path="res://scripts/rendering/terrain_renderer.gd" id="2_terrain"]
 [ext_resource type="Script" uid="uid://3kkhljuh5voj" path="res://scripts/rendering/camera_controller.gd" id="3_camera"]
-[ext_resource type="Script" uid="uid://c81ok46ag2055" path="res://scripts/systems/tick_engine.gd" id="4_tick"]
+[ext_resource type="Script" uid="uid://dvwentityview" path="res://scripts/view/world_entity_view.gd" id="4_entity"]
 [ext_resource type="Script" uid="uid://be7lfaf42xeow" path="res://scripts/world/world.gd" id="5_main"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
@@ -38,17 +37,14 @@ shadow_enabled = true
 shadow_opacity = 0.7
 directional_shadow_max_distance = 1000.0
 
-[node name="WorldGrid" type="Node" parent="." unique_id=1585281021]
-script = ExtResource("1_world")
-
 [node name="TerrainRenderer" type="Node3D" parent="." unique_id=204520450]
 script = ExtResource("2_terrain")
 
 [node name="CameraController" type="Node3D" parent="." unique_id=1039734623]
 script = ExtResource("3_camera")
 
-[node name="TickEngine" type="Node" parent="." unique_id=1568098295]
-script = ExtResource("4_tick")
+[node name="WorldEntityView" type="Node3D" parent="."]
+script = ExtResource("4_entity")
 
 [node name="UI" type="CanvasLayer" parent="." unique_id=1083928294]
 

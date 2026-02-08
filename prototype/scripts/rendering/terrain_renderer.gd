@@ -368,7 +368,7 @@ func _create_terrain_mesh() -> MeshInstance3D:
 	var surface_tool = SurfaceTool.new()
 	surface_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	
-	var grid_size = world_grid.GRID_SIZE
+	var grid_size = world_grid.grid_size
 	var tile_size = world_grid.TILE_SIZE
 	
 	# Subdivisions per tile - 4x4 for 100m tiles gives 25m resolution
@@ -463,7 +463,7 @@ func _create_terrain_mesh() -> MeshInstance3D:
 
 
 func _get_smooth_height(x: int, y: int) -> float:
-	var grid_size = world_grid.GRID_SIZE
+	var grid_size = world_grid.grid_size
 	
 	# Clamp to valid range
 	x = clamp(x, 0, grid_size - 1)
@@ -569,7 +569,7 @@ func _create_water_mesh() -> MeshInstance3D:
 	var mesh_instance = MeshInstance3D.new()
 	mesh_instance.name = "WaterMesh"
 	
-	var grid_size = world_grid.GRID_SIZE
+	var grid_size = world_grid.grid_size
 	var tile_size = world_grid.TILE_SIZE
 	var world_size = grid_size * tile_size
 	
@@ -636,7 +636,7 @@ func _create_water_mesh() -> MeshInstance3D:
 func _place_foliage() -> void:
 	# Place trees and objects for each tile
 	# Each tile is 32x32m (~0.1 hektar) - reference: vestlandsk kystlandskap
-	var grid_size = world_grid.GRID_SIZE
+	var grid_size = world_grid.grid_size
 	var tile_size = world_grid.TILE_SIZE
 	var placed = 0
 	
