@@ -379,7 +379,7 @@ func _is_valid_pos(pos: Vector2i) -> bool:
 func _is_water(pos: Vector2i) -> bool:
 	if not _is_valid_pos(pos):
 		return false
-	return terrain[pos.x][pos.y] in [Tiles.DeepSea.Id, Tiles.Coast.Id, Tiles.River.Id]
+	return terrain[pos.x][pos.y] in [Tiles.DeepSea.Id, Tiles.Coast.Id]
 
 
 func get_terrain_at(pos: Vector2i) -> String:

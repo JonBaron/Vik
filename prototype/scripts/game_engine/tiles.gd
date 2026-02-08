@@ -5,12 +5,10 @@ class_name Tiles
 # Water
 static var DeepSea: TileType
 static var Coast: TileType
-static var River: TileType
 
 # Shore
 static var Beach: TileType
 static var FjordShore: TileType
-static var RiverBank: TileType
 
 # Forest
 static var HardWoodForest: TileType
@@ -115,20 +113,6 @@ static func _static_init() -> void:
 		"Bratte vestlandsfjell. Kan ikke bygges på eller krysses.",
 		["rocks", "snow_patches"], 0.2
 	)
-	River = TileType.new(
-		"river", "Elv", "River", "water",
-		-3.0, 0.0, false, false,
-		["fish"], [],
-		"water_river",
-		"Ferskvannselv med fisk."
-	)
-	RiverBank = TileType.new(
-		"river_bank", "Elvebredd", "River Bank", "shore",
-		0.0, 5.0, true, true,
-		[], ["fishing_hut", "mill", "dock"],
-		"grass_riverbank",
-		"Land langs elven. Tilgang til ferskvann og fiske."
-	)
 	Clearing = TileType.new(
 		"clearing", "Lysning", "Clearing", "open",
 		5.0, 30.0, true, true,
@@ -138,7 +122,7 @@ static func _static_init() -> void:
 		["stumps", "grass_tufts"], 0.1
 	)
 	_all.clear()
-	for t in [DeepSea, Coast, Beach, FjordShore, HardWoodForest, SoftWoodForest, MixedForest, Bog, Meadow, Farmland, Mountain, River, RiverBank, Clearing]:
+	for t in [DeepSea, Coast, Beach, FjordShore, HardWoodForest, SoftWoodForest, MixedForest, Bog, Meadow, Farmland, Mountain, Clearing]:
 		_all.append(t)
 	for t in _all:
 		_by_id[t.Id] = t
