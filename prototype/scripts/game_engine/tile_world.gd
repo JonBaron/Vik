@@ -77,6 +77,7 @@ func generate_world(seed_value: int = 0) -> void:
 	_ensure_ocean_ring()
 	_carve_fjords()
 	_carve_small_inlets()
+	_ensure_fjord_to_start_area()
 	_apply_starting_area_5x5()
 	_validate_map()
 	_calculate_heightmap()
@@ -291,6 +292,98 @@ func _carve_small_inlets() -> void:
 				continue
 			terrain[pos.x][pos.y] = Tiles.Coast.Id
 			# Neighbors keep their terrain type = sharp transition coast vs land
+
+
+## Ensure at least one water path (deep_sea/coast) from map edge to a side of the 5x5 start area.
+func _ensure_fjord_to_start_area() -> void:
+	var boundary = _get_start_area_boundary_tiles()
+	for pos in boundary:
+		if terrain[pos.x][pos.y] in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
+			return  # Already have water adjacent to start area
+	var ocean = _get_ocean_edge_tiles()
+	if ocean.is_empty():
+		return
+	# Pick boundary tile closest to map edge (shortest BFS to ocean)
+	var best_boundary = boundary[0]
+	var best_dist = grid_size * 2
+	for b in boundary:
+		var path = _find_path_to_water(b, ocean)
+		if path.is_empty():
+			continue
+		if path.size() < best_dist:
+			best_dist = path.size()
+			best_boundary = b
+	var path = _find_path_to_water(best_boundary, ocean)
+	if path.is_empty():
+		push_warning("TileWorld: Could not find path from start area to ocean")
+		return
+	for pos in path:
+		if _is_in_start_5x5(pos.x, pos.y):
+			continue
+		if terrain[pos.x][pos.y] == Tiles.Mountain.Id:
+			continue
+		terrain[pos.x][pos.y] = Tiles.Coast.Id
+	print("TileWorld: Carved guaranteed fjord to start area (%d tiles)" % path.size())
+
+
+func _get_start_area_boundary_tiles() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var ox = _start_5x5_origin_x
+	var oy = _start_5x5_origin_y
+	# Tiles just outside the 5x5 (adjacent to it)
+	for i in range(5):
+		if ox - 1 >= 0:
+			out.append(Vector2i(ox - 1, oy + i))
+		if ox + 5 < grid_size:
+			out.append(Vector2i(ox + 5, oy + i))
+	for j in range(5):
+		if oy - 1 >= 0:
+			out.append(Vector2i(ox + j, oy - 1))
+		if oy + 5 < grid_size:
+			out.append(Vector2i(ox + j, oy + 5))
+	return out
+
+
+func _get_ocean_edge_tiles() -> Array[Vector2i]:
+	var m = margin_for_coast()
+	var out: Array[Vector2i] = []
+	for x in range(grid_size):
+		for y in range(grid_size):
+			var at_edge = x < m or x >= grid_size - m or y < m or y >= grid_size - m
+			if at_edge and terrain[x][y] in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
+				out.append(Vector2i(x, y))
+	return out
+
+
+## BFS from start to any tile in water_tiles; avoid mountain and 5x5 interior. Returns path (including start, excluding water_tiles).
+func _find_path_to_water(from: Vector2i, water_tiles: Array) -> Array:
+	if terrain[from.x][from.y] in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
+		return [from]
+	var queue: Array = [[from]]
+	var seen: Dictionary = {}
+	seen[from.x * grid_size + from.y] = true
+	var dirs = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]
+	while queue.size() > 0:
+		var path: Array = queue.pop_front()
+		var pos: Vector2i = path[-1]
+		for d in dirs:
+			var n = pos + d
+			if not _is_valid_pos(n):
+				continue
+			var key = n.x * grid_size + n.y
+			if key in seen:
+				continue
+			if terrain[n.x][n.y] == Tiles.Mountain.Id:
+				continue
+			if _is_in_start_5x5(n.x, n.y):
+				continue
+			seen[key] = true
+			var new_path: Array = path.duplicate()
+			new_path.append(n)
+			if terrain[n.x][n.y] in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
+				return new_path
+			queue.append(new_path)
+	return []
 
 
 func _validate_map() -> bool:
