@@ -23,12 +23,13 @@ func _ready() -> void:
 
 
 func _load_all_data() -> void:
-	# Load terrain.json
+	# Terrain types from domain model (Tiles), not from JSON
+	for t in Tiles.get_all():
+		terrain_types[t.Id] = t.to_dict()
+	# Load terrain.json for config only (rendering, procedural_generation, etc.)
 	var terrain_data = _load_json("terrain.json")
 	if terrain_data:
 		terrain_config = terrain_data
-		for terrain in terrain_data.get("terrain_types", []):
-			terrain_types[terrain.id] = terrain
 		generation_config = terrain_data.get("procedural_generation", {})
 	
 	# Load buildings.json

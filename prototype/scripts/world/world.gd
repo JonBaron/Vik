@@ -11,6 +11,7 @@ var building_info: Label
 var resource_labels: Dictionary = {}
 
 var tile_marker: MeshInstance3D
+var langhus_marker: MeshInstance3D
 var current_hover_tile: Vector2i = Vector2i(-1, -1)
 
 var langhus_scene = preload("res://scenes/world/langhus/langhus.tscn")
@@ -126,6 +127,7 @@ func _on_terrain_generated() -> void:
 	await get_tree().process_frame
 	_setup_resource_display()
 	_create_tile_marker()
+	_create_langhus_marker()
 	terrain_renderer.apply_season(GameState.season, false)
 	_update_tick_label()
 	_update_loading(95, "Ferdig!")
@@ -149,17 +151,17 @@ func _place_starting_buildings() -> void:
 			var terrain = world_grid.get_terrain_at(Vector2i(x, y))
 			var pos = Vector2i(x, y)
 			match terrain:
-				"hard_wood_forest", "soft_wood_forest", "mixed_forest":
+				Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id, Tiles.MixedForest.Id:
 					if not placed_forest:
 						if world_grid.place_building(pos, "forest_camp", 2):
 							print("World: Placed forest_camp at (%d, %d)" % [x, y])
 							placed_forest = true
-				"bog":
+				Tiles.Bog.Id:
 					if not placed_bog:
 						if world_grid.place_building(pos, "bog_iron_pit", 1):
 							print("World: Placed bog_iron_pit at (%d, %d)" % [x, y])
 							placed_bog = true
-				"meadow":
+				Tiles.Meadow.Id:
 					if not placed_meadow:
 						if world_grid.place_building(pos, "sheep_pasture", 1):
 							print("World: Placed sheep_pasture at (%d, %d)" % [x, y])
@@ -242,6 +244,27 @@ func _create_tile_marker() -> void:
 	add_child(tile_marker)
 
 
+func _create_langhus_marker() -> void:
+	var old = get_node_or_null("LanghusMarker")
+	if old:
+		old.queue_free()
+	var center = world_grid.get_start_center_tile()
+	var tile_size = world_grid.TILE_SIZE
+	var center_x = (center.x + 0.5) * tile_size
+	var center_z = (center.y + 0.5) * tile_size
+	var height = world_grid.get_height_at(center) + 0.5
+	var box = BoxMesh.new()
+	box.size = Vector3(tile_size * 0.5, tile_size * 0.4, tile_size * 0.5)
+	langhus_marker = MeshInstance3D.new()
+	langhus_marker.name = "LanghusMarker"
+	langhus_marker.mesh = box
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.45, 0.28, 0.15)
+	langhus_marker.material_override = mat
+	langhus_marker.position = Vector3(center_x, height + box.size.y / 2.0, center_z)
+	add_child(langhus_marker)
+
+
 func _process(_delta: float) -> void:
 	if tile_marker:
 		_update_tile_hover()
@@ -311,6 +334,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _handle_tile_click(tile_pos: Vector2i) -> void:
+	if tile_pos == world_grid.get_start_center_tile():
+		open_langhus()
+		return
 	if tile_marker:
 		var mat = tile_marker.material_override as StandardMaterial3D
 		if mat:
@@ -324,11 +350,12 @@ func _show_tile_info(pos: Vector2i) -> void:
 	if not tile_info or not building_info:
 		return
 	var terrain = world_grid.get_terrain_at(pos)
-	var terrain_data = GameData.get_terrain(terrain)
+	var tile_type = Tiles.get_by_id(terrain)
 	var height = world_grid.get_height_at(pos)
+	var name_str = tile_type.Name if tile_type else terrain
 	tile_info.text = "Tile (%d, %d)\nTerreng: %s\nHøyde: %.1fm" % [
 		pos.x, pos.y,
-		terrain_data.get("name", terrain),
+		name_str,
 		height
 	]
 	var building = world_grid.get_building_at(pos)

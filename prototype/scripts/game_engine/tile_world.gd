@@ -54,7 +54,7 @@ func _initialize_grid() -> void:
 		terrain.append([])
 		heightmap.append([])
 		for y in range(s):
-			terrain[x].append("meadow")
+			terrain[x].append(Tiles.Meadow.Id)
 			heightmap[x].append(5.0)
 	# 5x5 start area centered
 	var half = s / 2
@@ -66,6 +66,11 @@ func _is_in_start_5x5(x: int, y: int) -> bool:
 	var ox = _start_5x5_origin_x
 	var oy = _start_5x5_origin_y
 	return x >= ox and x < ox + 5 and y >= oy and y < oy + 5
+
+
+## Grid position of the center tile of the 5x5 start area (the Langhus tile).
+func get_start_center_tile() -> Vector2i:
+	return Vector2i(_start_5x5_origin_x + 2, _start_5x5_origin_y + 2)
 
 
 func generate_world(seed_value: int = 0) -> void:
@@ -157,55 +162,55 @@ func _ensure_ocean_ring() -> void:
 		for y in range(grid_size):
 			var at_edge = x < margin or x >= grid_size - margin or y < margin or y >= grid_size - margin
 			if at_edge:
-				terrain[x][y] = "deep_sea"
+				terrain[x][y] = Tiles.DeepSea.Id
 
 
 func _determine_terrain_type(elevation: float, moisture: float, forest: float) -> String:
 	if elevation < -0.1:
-		return "deep_sea"
+		return Tiles.DeepSea.Id
 	elif elevation < 0.05:
-		return "coast"
+		return Tiles.Coast.Id
 	elif elevation < 0.1:
-		return "beach"
+		return Tiles.Beach.Id
 	elif elevation < 0.2:
 		if moisture > 0.5:
-			return "bog"
+			return Tiles.Bog.Id
 		elif forest > -0.3:
-			return "mixed_forest"
+			return Tiles.MixedForest.Id
 		else:
-			return "meadow"
+			return Tiles.Meadow.Id
 	elif elevation < 0.35:
 		if moisture > 0.4:
-			return "bog"
+			return Tiles.Bog.Id
 		elif forest > 0.2:
-			return "hard_wood_forest"
+			return Tiles.HardWoodForest.Id
 		elif forest > -0.4:
-			return "mixed_forest"
+			return Tiles.MixedForest.Id
 		else:
-			return "farmland"
+			return Tiles.Farmland.Id
 	elif elevation < 0.55:
 		if forest > 0.0:
-			return "mixed_forest"
+			return Tiles.MixedForest.Id
 		elif forest > -0.5:
-			return "soft_wood_forest"
+			return Tiles.SoftWoodForest.Id
 		elif moisture < -0.3:
-			return "meadow"
+			return Tiles.Meadow.Id
 		else:
-			return "clearing"
+			return Tiles.Clearing.Id
 	elif elevation < 0.75:
 		if forest > -0.3:
-			return "soft_wood_forest"
+			return Tiles.SoftWoodForest.Id
 		else:
-			return "meadow"
+			return Tiles.Meadow.Id
 	elif elevation < 0.95:
 		if forest > -0.2:
-			return "soft_wood_forest"
+			return Tiles.SoftWoodForest.Id
 		elif moisture > 0.3:
-			return "bog"
+			return Tiles.Bog.Id
 		else:
-			return "meadow"
+			return Tiles.Meadow.Id
 	else:
-		return "mountain"
+		return Tiles.Mountain.Id
 
 
 func _carve_fjords() -> void:
@@ -224,7 +229,7 @@ func _find_coast_tile() -> Vector2i:
 	var m = margin_for_coast()
 	for x in range(m, grid_size - m):
 		for y in range(m, grid_size - m):
-			if terrain[x][y] == "coast":
+			if terrain[x][y] == Tiles.Coast.Id:
 				coast_tiles.append(Vector2i(x, y))
 	if coast_tiles.is_empty():
 		return Vector2i(-1, -1)
@@ -262,15 +267,15 @@ func _carve_fjord_path(start: Vector2i, direction: Vector2i, length: int, _width
 		pos += direction
 		if not _is_valid_pos(pos):
 			break
-		if terrain[pos.x][pos.y] == "mountain":
+		if terrain[pos.x][pos.y] == Tiles.Mountain.Id:
 			break
 		if _is_in_start_5x5(pos.x, pos.y):
 			continue
-		terrain[pos.x][pos.y] = "coast"
+		terrain[pos.x][pos.y] = Tiles.Coast.Id
 		for d in [Vector2i(-1, 0), Vector2i(1, 0)]:
 			var n = pos + d
-			if _is_valid_pos(n) and terrain[n.x][n.y] != "coast" and terrain[n.x][n.y] not in ["deep_sea", "mountain"]:
-				terrain[n.x][n.y] = "fjord_shore"
+			if _is_valid_pos(n) and terrain[n.x][n.y] != Tiles.Coast.Id and terrain[n.x][n.y] not in [Tiles.DeepSea.Id, Tiles.Mountain.Id]:
+				terrain[n.x][n.y] = Tiles.FjordShore.Id
 
 
 func _carve_small_inlets() -> void:
@@ -288,17 +293,17 @@ func _carve_small_inlets() -> void:
 		var pos = start
 		for step in range(randi_range(2, 5)):
 			pos += direction
-			if not _is_valid_pos(pos) or terrain[pos.x][pos.y] == "mountain":
+			if not _is_valid_pos(pos) or terrain[pos.x][pos.y] == Tiles.Mountain.Id:
 				break
-			if terrain[pos.x][pos.y] in ["deep_sea", "coast"]:
+			if terrain[pos.x][pos.y] in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
 				continue
 			if _is_in_start_5x5(pos.x, pos.y):
 				continue
-			terrain[pos.x][pos.y] = "coast"
+			terrain[pos.x][pos.y] = Tiles.Coast.Id
 			for d in [Vector2i(-1, 0), Vector2i(1, 0)]:
 				var n = pos + d
-				if _is_valid_pos(n) and terrain[n.x][n.y] not in ["deep_sea", "mountain", "coast"]:
-					terrain[n.x][n.y] = "fjord_shore"
+				if _is_valid_pos(n) and terrain[n.x][n.y] not in [Tiles.DeepSea.Id, Tiles.Mountain.Id, Tiles.Coast.Id]:
+					terrain[n.x][n.y] = Tiles.FjordShore.Id
 
 
 func _validate_map() -> bool:
@@ -308,7 +313,7 @@ func _validate_map() -> bool:
 			var t = terrain[x][y]
 			counts[t] = counts.get(t, 0) + 1
 	var valid = true
-	var requirements = {"hard_wood_forest": 3, "soft_wood_forest": 3, "bog": 2, "meadow": 2, "beach": 1}
+	var requirements = {Tiles.HardWoodForest.Id: 3, Tiles.SoftWoodForest.Id: 3, Tiles.Bog.Id: 2, Tiles.Meadow.Id: 2, Tiles.Beach.Id: 1}
 	for terrain_type in requirements:
 		if counts.get(terrain_type, 0) < requirements[terrain_type]:
 			push_warning("TileWorld: Not enough %s tiles" % terrain_type)
@@ -323,7 +328,7 @@ func _calculate_heightmap() -> void:
 			var terrain_type = terrain[x][y]
 			var height_range = GameData.get_terrain_height_range(terrain_type)
 			var t = (elevation_noise.get_noise_2d(x * 2, y * 2) + 1.0) / 2.0
-			if terrain_type == "mountain":
+			if terrain_type == Tiles.Mountain.Id:
 				var t2 = (elevation_noise.get_noise_2d(x * 4.0 + 100, y * 4.0) + 1.0) / 2.0
 				t = (t + t2) / 2.0
 			heightmap[x][y] = lerp(height_range.x, height_range.y, t)
@@ -339,7 +344,7 @@ func _smooth_heightmap() -> void:
 		for y in range(grid_size):
 			var current_height = heightmap[x][y]
 			var current_terrain = terrain[x][y]
-			if current_terrain in ["deep_sea", "coast"]:
+			if current_terrain in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
 				smoothed[x][y] = current_height
 				continue
 			var total = current_height
@@ -354,14 +359,14 @@ func _smooth_heightmap() -> void:
 					if nx >= 0 and nx < grid_size and ny >= 0 and ny < grid_size:
 						var neighbor_height = heightmap[nx][ny]
 						var neighbor_terrain = terrain[nx][ny]
-						if neighbor_terrain in ["deep_sea", "coast"]:
+						if neighbor_terrain in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
 							continue
 						total += neighbor_height
 						count += 1
 						max_neighbor_diff = max(max_neighbor_diff, abs(current_height - neighbor_height))
 			var avg_height = total / count
 			var blend_factor = 0.0
-			if current_terrain in ["mountain", "hills"]:
+			if current_terrain in [Tiles.Mountain.Id, "hills"]:
 				blend_factor = 0.35
 			elif max_neighbor_diff > 80:
 				blend_factor = 0.15
@@ -380,7 +385,7 @@ func _is_valid_pos(pos: Vector2i) -> bool:
 func _is_water(pos: Vector2i) -> bool:
 	if not _is_valid_pos(pos):
 		return false
-	return terrain[pos.x][pos.y] in ["deep_sea", "coast", "river"]
+	return terrain[pos.x][pos.y] in [Tiles.DeepSea.Id, Tiles.Coast.Id, Tiles.River.Id]
 
 
 func get_terrain_at(pos: Vector2i) -> String:

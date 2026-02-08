@@ -8,9 +8,9 @@ const SIZE: int = 5
 # Vestland start: clearing in middle, meadow/fjord_shore/beach around, one coast for water access.
 static func get_tiles_5x5() -> Array:
 	return [
-		["meadow", "meadow", "fjord_shore", "meadow", "meadow"],
-		["meadow", "clearing", "clearing", "clearing", "meadow"],
-		["fjord_shore", "clearing", "clearing", "clearing", "coast"],
-		["meadow", "clearing", "clearing", "clearing", "meadow"],
-		["meadow", "meadow", "fjord_shore", "meadow", "meadow"],
+		[Tiles.Meadow.Id, Tiles.FjordShore.Id, Tiles.FjordShore.Id, Tiles.Meadow.Id, Tiles.Meadow.Id],
+		[Tiles.Meadow.Id, Tiles.Clearing.Id, Tiles.FjordShore.Id, Tiles.Clearing.Id, Tiles.Meadow.Id],
+		[Tiles.FjordShore.Id, Tiles.Clearing.Id, Tiles.Clearing.Id, Tiles.Clearing.Id, Tiles.Coast.Id],
+		[Tiles.Meadow.Id, Tiles.Clearing.Id, Tiles.Clearing.Id, Tiles.Clearing.Id, Tiles.Meadow.Id],
+		[Tiles.Meadow.Id, Tiles.Meadow.Id, Tiles.Meadow.Id, Tiles.Meadow.Id, Tiles.Meadow.Id],
 	]

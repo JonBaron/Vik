@@ -388,7 +388,7 @@ func _create_terrain_mesh() -> MeshInstance3D:
 			# Use alpha channel to encode terrain info for shader:
 			# Alpha = 1.0 for bog/wetland tiles, 0.0 for others
 			var color = _get_terrain_color(terrain_type)
-			var is_bog_tile = terrain_type in ["wetland", "bog", "marsh", "myr"]
+			var is_bog_tile = terrain_type == Tiles.Bog.Id
 			color.a = 1.0 if is_bog_tile else 0.0
 			
 			# Create subdivided mesh within this tile
@@ -533,33 +533,33 @@ func _add_triangle(st: SurfaceTool, p1: Vector3, p2: Vector3, p3: Vector3, color
 func _get_terrain_color(terrain_type: String) -> Color:
 	# Colors based on Vestland aerial photo reference
 	match terrain_type:
-		"deep_sea":
+		Tiles.DeepSea.Id:
 			return Color(0.12, 0.22, 0.28)  # Mørk blågrønn fjord
-		"coast":
+		Tiles.Coast.Id:
 			return Color(0.15, 0.26, 0.30)  # Litt lysere fjord
-		"beach":
+		Tiles.Beach.Id:
 			return Color(0.52, 0.50, 0.44)  # Gråbrun stein/sand
-		"fjord_shore":
+		Tiles.FjordShore.Id:
 			return Color(0.38, 0.42, 0.36)  # Grønngrå strandsone
-		"hard_wood_forest":
+		Tiles.HardWoodForest.Id:
 			return Color(0.22, 0.34, 0.22)  # Løvskog - litt lysere grønn
-		"soft_wood_forest":
+		Tiles.SoftWoodForest.Id:
 			return Color(0.18, 0.28, 0.20)  # Barskog - mørk blågrønn
-		"mixed_forest":
+		Tiles.MixedForest.Id:
 			return Color(0.20, 0.32, 0.22)  # Blandingsskog
-		"bog":
+		Tiles.Bog.Id:
 			return Color(0.38, 0.40, 0.32)  # Myr - gulgrønn/brun
-		"meadow":
+		Tiles.Meadow.Id:
 			return Color(0.42, 0.52, 0.32)  # Eng - frisk grønn
-		"farmland":
+		Tiles.Farmland.Id:
 			return Color(0.48, 0.54, 0.36)  # Jorde - lysegrønn/gulgrønn
-		"mountain":
+		Tiles.Mountain.Id:
 			return Color(0.48, 0.48, 0.46)  # Fjell - grå
-		"river":
+		Tiles.River.Id:
 			return Color(0.18, 0.28, 0.32)  # Elv - mørk blå
-		"river_bank":
+		Tiles.RiverBank.Id:
 			return Color(0.35, 0.40, 0.32)  # Elvebredde
-		"clearing":
+		Tiles.Clearing.Id:
 			return Color(0.45, 0.50, 0.35)  # Lysning - lys grønn
 		_:
 			return Color(0.40, 0.42, 0.38)  # Nøytral grønngrå
@@ -655,16 +655,16 @@ func _place_foliage() -> void:
 			# Determine number of trees for this tile (halved for load performance)
 			# 32x32m tile = ~0.1 hektar
 			var trees_per_tile: int = 0
-			if terrain_type in ["hard_wood_forest", "soft_wood_forest", "mixed_forest"]:
+			if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id, Tiles.MixedForest.Id]:
 				# Forest: 5-10 trees per tile (was 10-20)
 				trees_per_tile = randi_range(5, 10)
-			elif terrain_type in ["meadow", "clearing"]:
+			elif terrain_type in [Tiles.Meadow.Id, Tiles.Clearing.Id]:
 				trees_per_tile = randi_range(0, 2)
-			elif terrain_type == "farmland":
+			elif terrain_type == Tiles.Farmland.Id:
 				trees_per_tile = randi_range(0, 1)
-			elif terrain_type == "bog":
+			elif terrain_type == Tiles.Bog.Id:
 				trees_per_tile = randi_range(1, 3)
-			elif terrain_type == "mountain":
+			elif terrain_type == Tiles.Mountain.Id:
 				trees_per_tile = randi_range(0, 2)
 			else:
 				if randf() < density:
@@ -674,7 +674,7 @@ func _place_foliage() -> void:
 			var tree_types: Array = ["oak_tree", "ash_tree", "birch_tree", "pine_tree", "spruce_tree"]
 			var filtered_list: Array = []
 			
-			if terrain_type in ["hard_wood_forest", "soft_wood_forest", "mixed_forest"]:
+			if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id, Tiles.MixedForest.Id]:
 				# For forests, only place actual trees
 				for f in foliage_list:
 					var f_str = str(f)
@@ -683,11 +683,11 @@ func _place_foliage() -> void:
 				if filtered_list.is_empty():
 					# Fallback based on forest type - use defaults
 					match terrain_type:
-						"soft_wood_forest":
+						Tiles.SoftWoodForest.Id:
 							filtered_list = ["pine_tree", "spruce_tree"]
-						"hard_wood_forest":
+						Tiles.HardWoodForest.Id:
 							filtered_list = ["oak_tree", "ash_tree"]
-						"mixed_forest":
+						Tiles.MixedForest.Id:
 							filtered_list = ["pine_tree", "oak_tree", "birch_tree"]
 						_:
 							filtered_list = ["pine_tree"]
@@ -725,13 +725,13 @@ func _place_foliage() -> void:
 					placed += 1
 	
 	# Debug: count forest tiles
-	var forest_counts = {"soft_wood_forest": 0, "hard_wood_forest": 0, "mixed_forest": 0}
+	var forest_counts = {Tiles.SoftWoodForest.Id: 0, Tiles.HardWoodForest.Id: 0, Tiles.MixedForest.Id: 0}
 	for fx in range(grid_size):
 		for fy in range(grid_size):
 			var t = world_grid.get_terrain_at(Vector2i(fx, fy))
 			if t in forest_counts:
 				forest_counts[t] += 1
-	print("TerrainRenderer: Forest tiles - barskog: %d, eikeskog: %d, blanding: %d" % [forest_counts["soft_wood_forest"], forest_counts["hard_wood_forest"], forest_counts["mixed_forest"]])
+	print("TerrainRenderer: Forest tiles - barskog: %d, eikeskog: %d, blanding: %d" % [forest_counts[Tiles.SoftWoodForest.Id], forest_counts[Tiles.HardWoodForest.Id], forest_counts[Tiles.MixedForest.Id]])
 	print("TerrainRenderer: Placed %d foliage objects" % placed)
 
 
