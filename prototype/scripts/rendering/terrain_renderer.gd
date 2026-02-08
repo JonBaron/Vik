@@ -17,6 +17,7 @@ var coniferous_foliage: Array[MeshInstance3D] = []
 
 # Constants
 const WATER_LEVEL: float = 0.0
+const FOLIAGE_MIN_HEIGHT_ABOVE_WATER: float = 0.5  # Do not place foliage where terrain surface is below this above water
 const SEASON_TRANSITION_DURATION: float = 2.0
 
 
@@ -700,8 +701,11 @@ func _place_foliage() -> void:
 				var world_x = x * tile_size + local_x
 				var world_z = y * tile_size + local_z
 				
-				# Get interpolated height at this position
+				# Get interpolated height at this position (matches actual terrain mesh surface)
 				var height = _get_interpolated_height(world_x, world_z, grid_size, tile_size)
+				# Skip if terrain surface is at or below water level (smooth mesh can dip into water near coast)
+				if height < WATER_LEVEL + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
+					continue
 				
 				var pos = Vector3(world_x, height, world_z)
 				
