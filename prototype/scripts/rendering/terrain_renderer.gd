@@ -15,6 +15,9 @@ var foliage_container: Node3D
 var deciduous_foliage: Array[MeshInstance3D] = []
 var coniferous_foliage: Array[MeshInstance3D] = []
 
+# Height offset so mesh mean matches tile mean (computed once per terrain generation)
+var _height_offset: float = 0.0
+
 # Constants
 const WATER_LEVEL: float = 0.0
 const FOLIAGE_MIN_HEIGHT_ABOVE_WATER: float = 0.5  # Do not place foliage where terrain surface is below this above water
@@ -91,6 +94,8 @@ func generate_terrain(progress_callback: Callable = Callable()) -> void:
 	
 	if progress_callback.is_valid():
 		progress_callback.call(42, "Bygger terrengmesh...")
+	# Preserve mean height: offset so mesh average matches tile grid average
+	_height_offset = _compute_height_offset()
 	# Generate terrain mesh
 	var t1 = Time.get_ticks_msec()
 	terrain_mesh_instance = _create_terrain_mesh()
@@ -501,7 +506,7 @@ func _get_smooth_height(x: int, y: int) -> float:
 	return lerp(base_height, smooth_total / smooth_count, 0.4)
 
 
-func _get_interpolated_height(world_x: float, world_z: float, grid_size: int, tile_size: float) -> float:
+func _get_interpolated_height_raw(world_x: float, world_z: float, grid_size: int, tile_size: float) -> float:
 	# Convert world coordinates to tile coordinates
 	var tile_x = world_x / tile_size
 	var tile_y = world_z / tile_size
@@ -540,6 +545,27 @@ func _get_interpolated_height(world_x: float, world_z: float, grid_size: int, ti
 	var edge_dist = minf(minf(fx, 1.0 - fx), minf(fy, 1.0 - fy))
 	var alpha = 1.0 - _smoothstep(0.0, TERRAIN_BLEND_MARGIN, edge_dist)  # 1 at edge, 0 in center
 	return (1.0 - alpha) * h_bilinear_raw + alpha * h_bilinear_smooth
+
+
+func _get_interpolated_height(world_x: float, world_z: float, grid_size: int, tile_size: float) -> float:
+	return _get_interpolated_height_raw(world_x, world_z, grid_size, tile_size) + _height_offset
+
+
+func _compute_height_offset() -> float:
+	var grid_size = world_grid.grid_size
+	var tile_size = world_grid.TILE_SIZE
+	var n = float(grid_size * grid_size)
+	var tile_sum: float = 0.0
+	var mesh_sum: float = 0.0
+	for ix in range(grid_size):
+		for iy in range(grid_size):
+			tile_sum += world_grid.get_height_at(Vector2i(ix, iy))
+			var world_x = (ix + 0.5) * tile_size
+			var world_z = (iy + 0.5) * tile_size
+			mesh_sum += _get_interpolated_height_raw(world_x, world_z, grid_size, tile_size)
+	var tile_mean = tile_sum / n
+	var mesh_mean = mesh_sum / n
+	return tile_mean - mesh_mean
 
 
 func _add_triangle(st: SurfaceTool, p1: Vector3, p2: Vector3, p3: Vector3, color: Color) -> void:
