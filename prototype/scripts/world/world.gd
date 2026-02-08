@@ -1,8 +1,6 @@
 extends Node3D
 ## World game controller: 3D game world, tick engine, in-game UI.
 
-const ShipNameGeneratorScript = preload("res://scripts/ship/ship_name_generator.gd")
-
 var world_grid: WorldGrid
 var terrain_renderer: TerrainRenderer
 var tick_label: Label
@@ -15,17 +13,12 @@ var resource_labels: Dictionary = {}
 var tile_marker: MeshInstance3D
 var current_hover_tile: Vector2i = Vector2i(-1, -1)
 
-var ship_builder_scene = preload("res://scenes/world/ship_builder/ship_builder.tscn")
-var ship_builder_instance: Control = null
-
 var langhus_scene = preload("res://scenes/world/langhus/langhus.tscn")
 var langhus_instance: Control = null
 var _loading_screen_hidden_for_langhus: bool = false
 
 var loading_overlay_scene = preload("res://scenes/start_screen/loading_overlay.tscn")
 var loading_screen: CanvasLayer = null
-
-var ships: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -55,9 +48,6 @@ func _ready() -> void:
 	var en_turn_btn = $UI/EnTurnBtn as Button
 	if en_turn_btn:
 		en_turn_btn.pressed.connect(_advance_turn)
-	var ship_btn = $UI/ShipBuilderBtn as Button
-	if ship_btn:
-		ship_btn.pressed.connect(open_ship_builder)
 	var new_game_btn = $UI/NewGameBtn as Button
 	if new_game_btn:
 		new_game_btn.pressed.connect(new_game)
@@ -197,8 +187,6 @@ func _on_turn_advanced(_tick_count: int, _season: int) -> void:
 func _advance_turn() -> void:
 	if loading_screen and is_instance_valid(loading_screen):
 		return
-	if ship_builder_instance:
-		return
 	if langhus_instance and langhus_instance.visible:
 		return
 	GameState.advance_turn()
@@ -285,7 +273,7 @@ func _input(event: InputEvent) -> void:
 	if loading_screen and is_instance_valid(loading_screen):
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if current_hover_tile != Vector2i(-1, -1) and not ship_builder_instance:
+		if current_hover_tile != Vector2i(-1, -1):
 			_handle_tile_click(current_hover_tile)
 	if event is InputEventKey and event.pressed:
 		match event.keycode:
@@ -297,22 +285,14 @@ func _input(event: InputEvent) -> void:
 				_advance_turn()
 				get_viewport().set_input_as_handled()
 				return
-			KEY_B:
-				if ship_builder_instance:
-					close_ship_builder()
-				else:
-					open_ship_builder()
 			KEY_N:
-				if not ship_builder_instance:
-					new_game()
+				new_game()
 			KEY_S:
 				if event.ctrl_pressed:
 					save_game()
 			KEY_ESCAPE:
 				if langhus_instance and langhus_instance.visible:
 					close_langhus()
-				elif ship_builder_instance:
-					close_ship_builder()
 			KEY_L:
 				if langhus_instance:
 					close_langhus()
@@ -356,16 +336,6 @@ func _show_tile_info(pos: Vector2i) -> void:
 			building_info.text = "Kan ikke bygge her"
 
 
-func open_ship_builder() -> void:
-	if ship_builder_instance:
-		return
-	ship_builder_instance = ship_builder_scene.instantiate()
-	ship_builder_instance.ship_built.connect(_on_ship_built)
-	ship_builder_instance.closed.connect(close_ship_builder)
-	$UI.add_child(ship_builder_instance)
-	print("Ship builder opened")
-
-
 func open_langhus() -> void:
 	if langhus_instance:
 		return
@@ -391,100 +361,6 @@ func close_langhus() -> void:
 		print("Langhus closed")
 
 
-func close_ship_builder() -> void:
-	if ship_builder_instance:
-		ship_builder_instance.queue_free()
-		ship_builder_instance = null
-		var en_turn_btn = $UI/EnTurnBtn as Button
-		if en_turn_btn:
-			en_turn_btn.grab_focus()
-		print("Ship builder closed")
-
-
-func _on_ship_built(ship_data: Dictionary) -> void:
-	ships.append(ship_data)
-	print("New ship added: %s" % ship_data.name)
-	_place_ship_on_water(ship_data)
-	close_ship_builder()
-
-
-func _place_ship_on_water(ship_data: Dictionary) -> void:
-	var occupied = _get_occupied_ship_tiles()
-	var water_tile = _find_water_tile(occupied)
-	if water_tile == Vector2i(-1, -1):
-		push_warning("No water tile found to place ship!")
-		return
-	var ship_name = ShipNameGeneratorScript.get_unique_name()
-	var rib_count = ship_data.get("ribs", 5)
-	var ship_node = ShipGenerator.create_ship(
-		ship_data.length,
-		ship_data.beam,
-		rib_count,
-		false,
-		false
-	)
-	ship_node.name = ship_name
-	_apply_random_top_strake_to_ship(ship_node)
-	var tile_size = world_grid.TILE_SIZE
-	var world_x = (water_tile.x + 0.5) * tile_size
-	var world_z = (water_tile.y + 0.5) * tile_size
-	var water_level = 0.1
-	ship_node.position = Vector3(world_x, water_level, world_z)
-	ship_node.rotation.y = randf() * TAU
-	var motion_node = ShipMotion.new()
-	motion_node.name = "Ship_" + ship_name
-	motion_node.set_ship_size(rib_count)
-	motion_node.position = ship_node.position
-	motion_node.rotation = ship_node.rotation
-	ship_node.position = Vector3.ZERO
-	ship_node.rotation.y = 0
-	motion_node.add_child(ship_node)
-	add_child(motion_node)
-	var oar_pairs = max(1, rib_count - 1)
-	var oar_count = oar_pairs * 2
-	print("Bygget skip '%s' (%s) med %d årer med mast ved tile (%d, %d)" % [ship_name, ship_data.name, oar_count, water_tile.x, water_tile.y])
-
-
-func _apply_random_top_strake_to_ship(ship_node: Node3D) -> void:
-	var hull = ship_node.get_node_or_null("Hull/UnifiedHull") as MeshInstance3D
-	if hull:
-		var paint_color = ShipMaterials.get_random_top_strake_color()
-		var paint_mat = ShipMaterials.top_strake_paint(paint_color)
-		hull.set_surface_override_material(2, paint_mat)
-		hull.set_surface_override_material(4, paint_mat)
-
-
-func _get_occupied_ship_tiles() -> Array[Vector2i]:
-	var tile_size = world_grid.TILE_SIZE
-	var occupied: Array[Vector2i] = []
-	for child in get_children():
-		if child.name.begins_with("Ship_"):
-			var pos = child.global_position
-			occupied.append(Vector2i(int(pos.x / tile_size), int(pos.z / tile_size)))
-	return occupied
-
-
-func _find_water_tile(excluded_tiles: Array[Vector2i] = []) -> Vector2i:
-	var grid_size = world_grid.GRID_SIZE
-	var water_tiles: Array[Vector2i] = []
-	var deep_water_tiles: Array[Vector2i] = []
-	for x in range(grid_size):
-		for y in range(grid_size):
-			var tile = Vector2i(x, y)
-			if tile in excluded_tiles:
-				continue
-			var terrain = world_grid.get_terrain_at(tile)
-			if terrain == "deep_sea":
-				deep_water_tiles.append(tile)
-			elif terrain == "shallow_water" or terrain == "coastal_water":
-				water_tiles.append(tile)
-	if deep_water_tiles.size() > 0:
-		return deep_water_tiles[randi() % deep_water_tiles.size()]
-	elif water_tiles.size() > 0:
-		return water_tiles[randi() % water_tiles.size()]
-	return Vector2i(-1, -1)
-
-
 func new_game() -> void:
 	print("World: Starting new game...")
 	GameState.tick_count = 0
@@ -494,7 +370,6 @@ func new_game() -> void:
 	_update_loading(10, "Starter nytt spill...")
 	terrain_renderer.clear_terrain()
 	_clear_ships()
-	ShipNameGeneratorScript.reset()
 	_update_loading(30, "Genererer verden...")
 	await get_tree().process_frame
 	world_grid.generate_world()

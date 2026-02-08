@@ -854,8 +854,6 @@ func _input(event: InputEvent) -> void:
 				_on_wireframe_toggle()
 			KEY_ESCAPE, KEY_F5:
 				get_tree().change_scene_to_file("res://scenes/start_screen/start_screen.tscn")
-			KEY_SPACE:
-				_take_screenshot()
 	
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -893,24 +891,3 @@ func _process(delta: float) -> void:
 		camera_target.y += move_dir.y * camera_speed * delta
 	
 	_update_camera()
-
-
-func _take_screenshot() -> void:
-	var viewport = get_viewport()
-	var image = viewport.get_texture().get_image()
-	
-	var dir = DirAccess.open("user://")
-	if not dir.dir_exists("screenshots"):
-		dir.make_dir("screenshots")
-	
-	var datetime = Time.get_datetime_dict_from_system()
-	var filename = "user://screenshots/ship_%04d%02d%02d_%02d%02d%02d.png" % [
-		datetime.year, datetime.month, datetime.day,
-		datetime.hour, datetime.minute, datetime.second
-	]
-	
-	var error = image.save_png(filename)
-	if error == OK:
-		print("Screenshot saved: %s" % ProjectSettings.globalize_path(filename))
-	else:
-		print("Failed to save screenshot")
