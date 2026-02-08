@@ -1,12 +1,11 @@
 class_name WorldGrid
 extends Node
-## Tile world (GameEngine): logical grid for terrain and buildings.
+## Tile world (GameEngine): logical grid for terrain.
 
 const StartingAreaTiles = preload("res://scripts/game_engine/starting_area_tiles.gd")
 ## Variable grid_size; fixed 5x5 start area at center; rest generated randomly.
 
 signal terrain_generated()
-signal building_added(position: Vector2i, building_id: String)
 
 # Variable grid size (set via set_grid_size; from NewGame or load)
 var grid_size: int = 32
@@ -14,9 +13,6 @@ const TILE_SIZE: float = 32.0  # meters per tile
 
 # 2D array of terrain type IDs
 var terrain: Array[Array] = []
-
-# Dictionary of buildings: Vector2i -> {id, workers, ...}
-var buildings: Dictionary = {}
 
 # Heightmap for 3D rendering (per-tile base height)
 var heightmap: Array[Array] = []
@@ -48,7 +44,6 @@ func set_grid_size(size: int) -> void:
 func _initialize_grid() -> void:
 	terrain.clear()
 	heightmap.clear()
-	buildings.clear()
 	var s = grid_size
 	for x in range(s):
 		terrain.append([])
@@ -408,52 +403,3 @@ func get_height_at(pos: Vector2i) -> float:
 func set_height_at(pos: Vector2i, height: float) -> void:
 	if _is_valid_pos(pos):
 		heightmap[pos.x][pos.y] = height
-
-
-func can_build_at(pos: Vector2i, building_id: String) -> bool:
-	if not _is_valid_pos(pos):
-		return false
-	if pos in buildings:
-		return false
-	return GameData.can_build_on_terrain(building_id, terrain[pos.x][pos.y])
-
-
-func place_building(pos: Vector2i, building_id: String, workers: int = 1) -> bool:
-	if not can_build_at(pos, building_id):
-		return false
-	var building_data = GameData.get_building(building_id)
-	var requirements = building_data.get("build_requirements", {})
-	if not GameState.spend_resources(requirements):
-		return false
-	buildings[pos] = {
-		"id": building_id,
-		"workers": workers,
-		"built_tick": GameState.tick_count,
-	}
-	building_added.emit(pos, building_id)
-	GameState.building_placed.emit(pos, building_id)
-	return true
-
-
-## Restore building from save without spending resources or emitting placement signals.
-func restore_building(pos: Vector2i, building_id: String, workers: int = 1) -> void:
-	if not _is_valid_pos(pos):
-		return
-	buildings[pos] = {
-		"id": building_id,
-		"workers": workers,
-		"built_tick": GameState.tick_count,
-	}
-	building_added.emit(pos, building_id)
-
-
-func remove_building(pos: Vector2i) -> bool:
-	if pos not in buildings:
-		return false
-	buildings.erase(pos)
-	GameState.building_removed.emit(pos)
-	return true
-
-
-func get_building_at(pos: Vector2i) -> Dictionary:
-	return buildings.get(pos, {})

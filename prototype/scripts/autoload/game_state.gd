@@ -4,10 +4,6 @@ extends Node
 signal tick_processed(tick_number: int)
 signal turn_advanced(tick_count: int, season: int)
 signal resources_changed(resource_id: String, amount: int)
-@warning_ignore("unused_signal")  # Used by terrain_renderer when implemented
-signal building_placed(position: Vector2i, building_id: String)
-@warning_ignore("unused_signal")  # Used by terrain_renderer when implemented
-signal building_removed(position: Vector2i)
 
 # Game time (turn-based: one turn = one season)
 var tick_count: int = 0
@@ -98,61 +94,7 @@ func process_tick() -> void:
 		return
 	
 	tick_count += 1
-	
-	# Process all buildings
-	if world_grid:
-		for pos in world_grid.buildings:
-			var building = world_grid.buildings[pos]
-			_process_building(building)
-	
 	tick_processed.emit(tick_count)
-
-
-func _process_building(building: Dictionary) -> void:
-	var building_data = GameData.get_building(building.id)
-	if building_data.is_empty():
-		return
-	
-	var production = building_data.get("production", {})
-	if production.is_empty():
-		return
-	
-	# Check if building has input requirements
-	var input_resource = production.get("input", "")
-	var output_resource = production.get("output", "")
-	
-	if output_resource.is_empty():
-		return
-	
-	# Extraction buildings (no input)
-	if input_resource.is_empty() or input_resource == "terrain_wood":
-		var rate = production.get("rate_per_worker_per_tick", 1)
-		var workers = building.get("workers", 1)
-		add_resource(output_resource, int(rate * workers))
-	else:
-		# Processing buildings (input -> output)
-		var ratio_str = production.get("ratio", "")
-		if ratio_str.is_empty():
-			return
-		
-		# Parse ratio like "1 bog_iron → 1 iron"
-		var input_amount = 1
-		var output_amount = 1
-		
-		# Simple parsing - assumes format "X input → Y output"
-		var parts = ratio_str.split("→")
-		if parts.size() == 2:
-			var input_parts = parts[0].strip_edges().split(" ")
-			var output_parts = parts[1].strip_edges().split(" ")
-			if input_parts.size() >= 1:
-				input_amount = int(input_parts[0])
-			if output_parts.size() >= 1:
-				output_amount = int(output_parts[0])
-		
-		# Check if we have input resources
-		if get_resource(input_resource) >= input_amount:
-			remove_resource(input_resource, input_amount)
-			add_resource(output_resource, output_amount)
 
 
 func toggle_pause() -> void:

@@ -74,38 +74,21 @@ static func _serialize_world(world_grid: WorldGrid) -> Dictionary:
 	var grid_size = world_grid.grid_size
 	var terrain_data: Array = []
 	var height_data: Array = []
-	var building_data: Array = []
-	
 	for x in range(grid_size):
 		var terrain_row: Array = []
 		var height_row: Array = []
-		var building_row: Array = []
-		
 		for y in range(grid_size):
 			var pos = Vector2i(x, y)
 			terrain_row.append(world_grid.get_terrain_at(pos))
 			height_row.append(world_grid.get_height_at(pos))
-			
-			var building = world_grid.get_building_at(pos)
-			if building:
-				building_row.append({
-					"id": building.get("id", ""),
-					"workers": building.get("workers", 1)
-				})
-			else:
-				building_row.append(null)
-		
 		terrain_data.append(terrain_row)
 		height_data.append(height_row)
-		building_data.append(building_row)
-	
 	return {
 		"seed": world_grid.world_seed,
 		"grid_size": grid_size,
 		"tile_size": world_grid.TILE_SIZE,
 		"terrain": terrain_data,
-		"heights": height_data,
-		"buildings": building_data
+		"heights": height_data
 	}
 
 
@@ -130,21 +113,10 @@ static func apply_world_data(world_grid: WorldGrid, data: Dictionary) -> void:
 	
 	var terrain_data = world.get("terrain", [])
 	var height_data = world.get("heights", [])
-	var building_data = world.get("buildings", [])
-	
 	for x in range(min(grid_size, terrain_data.size())):
 		for y in range(min(grid_size, terrain_data[x].size())):
 			var pos = Vector2i(x, y)
-			
 			if x < terrain_data.size() and y < terrain_data[x].size():
 				world_grid.set_terrain_at(pos, terrain_data[x][y])
-			
 			if x < height_data.size() and y < height_data[x].size():
 				world_grid.set_height_at(pos, height_data[x][y])
-			
-			if x < building_data.size() and y < building_data[x].size():
-				var bd = building_data[x][y]
-				if bd != null and bd is Dictionary:
-					var bid = bd.get("id", bd.get("type", ""))
-					var workers = bd.get("workers", bd.get("level", 1))
-					world_grid.restore_building(pos, bid, workers)

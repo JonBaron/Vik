@@ -120,9 +120,6 @@ func _on_terrain_generated() -> void:
 	print("World: Terrain generated, creating 3D mesh...")
 	await get_tree().process_frame
 	terrain_renderer.generate_terrain(Callable(self, "_update_loading"))
-	_update_loading(55, "Plasserer bygninger...")
-	await get_tree().process_frame
-	_place_starting_buildings()
 	_update_loading(85, "Oppdaterer ressursliste...")
 	await get_tree().process_frame
 	_setup_resource_display()
@@ -137,35 +134,6 @@ func _on_terrain_generated() -> void:
 	if en_turn_btn:
 		en_turn_btn.grab_focus()
 	print("World: Ready!")
-
-
-func _place_starting_buildings() -> void:
-	var grid_size = world_grid.grid_size
-	var placed_forest = false
-	var placed_bog = false
-	var placed_meadow = false
-	for x in range(grid_size):
-		for y in range(grid_size):
-			if placed_forest and placed_bog and placed_meadow:
-				break
-			var terrain = world_grid.get_terrain_at(Vector2i(x, y))
-			var pos = Vector2i(x, y)
-			match terrain:
-				Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id, Tiles.MixedForest.Id:
-					if not placed_forest:
-						if world_grid.place_building(pos, "forest_camp", 2):
-							print("World: Placed forest_camp at (%d, %d)" % [x, y])
-							placed_forest = true
-				Tiles.Bog.Id:
-					if not placed_bog:
-						if world_grid.place_building(pos, "bog_iron_pit", 1):
-							print("World: Placed bog_iron_pit at (%d, %d)" % [x, y])
-							placed_bog = true
-				Tiles.Meadow.Id:
-					if not placed_meadow:
-						if world_grid.place_building(pos, "sheep_pasture", 1):
-							print("World: Placed sheep_pasture at (%d, %d)" % [x, y])
-							placed_meadow = true
 
 
 func _setup_resource_display() -> void:
@@ -347,7 +315,7 @@ func _handle_tile_click(tile_pos: Vector2i) -> void:
 
 
 func _show_tile_info(pos: Vector2i) -> void:
-	if not tile_info or not building_info:
+	if not tile_info:
 		return
 	var terrain = world_grid.get_terrain_at(pos)
 	var tile_type = Tiles.get_by_id(terrain)
@@ -358,19 +326,8 @@ func _show_tile_info(pos: Vector2i) -> void:
 		name_str,
 		height
 	]
-	var building = world_grid.get_building_at(pos)
-	if building:
-		var building_data = GameData.get_building(building.id)
-		building_info.text = "Bygning: %s\nArbeidere: %d" % [
-			building_data.get("name", building.id),
-			building.get("workers", 0)
-		]
-	else:
-		var allowed = GameData.get_allowed_buildings(terrain)
-		if allowed:
-			building_info.text = "Kan bygge: %s" % [", ".join(allowed.slice(0, 3))]
-		else:
-			building_info.text = "Kan ikke bygge her"
+	if building_info:
+		building_info.text = ""
 
 
 func open_langhus() -> void:

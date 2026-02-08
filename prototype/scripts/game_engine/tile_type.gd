@@ -12,7 +12,7 @@ var Traversable: bool
 var Buildable: bool
 var Resources: Array
 var AllowedBuildings: Array
-var Texture: String
+var TextureId: String
 var Description: String
 var Foliage: Array
 var FoliageDensity: float
@@ -46,7 +46,7 @@ func _init(
 	Buildable = p_buildable
 	Resources = p_resources.duplicate()
 	AllowedBuildings = p_allowed_buildings.duplicate()
-	Texture = p_texture
+	TextureId = p_texture
 	Description = p_description
 	Foliage = p_foliage.duplicate()
 	FoliageDensity = p_foliage_density
@@ -65,7 +65,7 @@ func to_dict() -> Dictionary:
 		"buildable": Buildable,
 		"resources": Resources.duplicate(),
 		"allowed_buildings": AllowedBuildings.duplicate(),
-		"texture": Texture,
+		"texture": TextureId,
 		"description": Description,
 		"foliage": Foliage.duplicate(),
 		"foliage_density": FoliageDensity
