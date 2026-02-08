@@ -215,7 +215,7 @@ func _get_terrain_season_colors(season_index: int) -> Dictionary:
 				"forest_color": Color(0.85, 0.88, 0.9),
 				"rock_color": Color(0.5, 0.5, 0.52),
 				"snow_color": Color(0.95, 0.97, 1.0),
-				"farmland_color": Color(0.40, 0.35, 0.28)  # Jord/stubb
+				"farmland_color": Color(0.95, 0.97, 1.0)  # Snø som resten av landskapet
 			}
 		1:  # spring
 			return {
@@ -344,7 +344,7 @@ func _get_coniferous_season_colors(season_index: int) -> Array[Color]:
 
 func _get_farmland_crop_season_color(season_index: int) -> Color:
 	match season_index:
-		0: return Color(0.38, 0.34, 0.30)   # winter: stubb/grå
+		0: return Color(0.95, 0.97, 1.0)    # winter: snø
 		1: return Color(0.42, 0.32, 0.24)   # spring: jord/mørkebrun
 		2: return Color(0.28, 0.48, 0.18)   # summer: spirende korn (grønn)
 		3: return Color(0.78, 0.65, 0.20)   # autumn: gulnet korn
@@ -455,9 +455,13 @@ func _create_terrain_mesh() -> MeshInstance3D:
 					var p11 = Vector3(wx1, h11, wy1)
 					
 					var is_farmland = terrain_type == Tiles.Farmland.Id
-					# Add two triangles for this sub-quad
-					_add_triangle(surface_tool, p00, p10, p11, color, is_farmland)
-					_add_triangle(surface_tool, p00, p11, p01, color, is_farmland)
+					# Per-vertex blend: 1 at tile center, 0 at edge (so farmland blends toward neighbor)
+					var uv2_00 = _farmland_uv2(is_farmland, sx, sy, SUBDIVISIONS)
+					var uv2_10 = _farmland_uv2(is_farmland, sx + 1, sy, SUBDIVISIONS)
+					var uv2_01 = _farmland_uv2(is_farmland, sx, sy + 1, SUBDIVISIONS)
+					var uv2_11 = _farmland_uv2(is_farmland, sx + 1, sy + 1, SUBDIVISIONS)
+					_add_triangle(surface_tool, p00, p10, p11, color, uv2_00, uv2_10, uv2_11)
+					_add_triangle(surface_tool, p00, p11, p01, color, uv2_00, uv2_11, uv2_01)
 	
 	surface_tool.generate_normals()
 	
@@ -605,15 +609,25 @@ func _compute_height_offset() -> float:
 	return tile_mean - mesh_mean
 
 
-func _add_triangle(st: SurfaceTool, p1: Vector3, p2: Vector3, p3: Vector3, color: Color, is_farmland: bool = false) -> void:
-	var uv2 = Vector2(1.0, 0.0) if is_farmland else Vector2(0.0, 0.0)
-	st.set_uv2(uv2)
+func _farmland_uv2(is_farmland: bool, corner_x: int, corner_y: int, subdivisions: int) -> Vector2:
+	if not is_farmland:
+		return Vector2(0.0, 0.0)
+	var sub = float(subdivisions)
+	var fx = clampf(corner_x / sub, 0.0, 1.0)
+	var fy = clampf(corner_y / sub, 0.0, 1.0)
+	var edge_dist = minf(minf(fx, 1.0 - fx), minf(fy, 1.0 - fy))
+	var blend = _smoothstep(0.0, 0.25, edge_dist)
+	return Vector2(1.0, blend)
+
+
+func _add_triangle(st: SurfaceTool, p1: Vector3, p2: Vector3, p3: Vector3, color: Color, uv2_1: Vector2, uv2_2: Vector2, uv2_3: Vector2) -> void:
+	st.set_uv2(uv2_1)
 	st.set_color(color)
 	st.add_vertex(p1)
-	st.set_uv2(uv2)
+	st.set_uv2(uv2_2)
 	st.set_color(color)
 	st.add_vertex(p2)
-	st.set_uv2(uv2)
+	st.set_uv2(uv2_3)
 	st.set_color(color)
 	st.add_vertex(p3)
 

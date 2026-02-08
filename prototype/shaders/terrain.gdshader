@@ -30,12 +30,14 @@ varying vec3 world_pos;
 varying vec3 world_normal;
 varying float is_bog_tile;  // From vertex color alpha: 1.0 = bog, 0.0 = not bog
 varying float is_farmland;  // From UV2.x: 1.0 = farmland tile
+varying float farmland_blend;  // From UV2.y: 1.0 = center, 0.0 = edge (blend toward neighbor)
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	is_bog_tile = COLOR.a;  // Read tile type from vertex color alpha
 	is_farmland = (UV2.x > 0.5) ? 1.0 : 0.0;
+	farmland_blend = UV2.y;
 }
 
 // Simple noise function for detail variation
@@ -127,14 +129,15 @@ void fragment() {
 		terrain_color = mix(terrain_color, rock_color.rgb, rock_blend * 0.7);
 	}
 	
-	// Farmland override: use season-driven color (plowed soil / crop)
+	// Farmland: blend toward neighbor at tile edges (farmland_blend 0 = edge, 1 = center)
 	if (is_farmland > 0.5) {
 		float farm_noise = fbm(world_pos.xz * 0.08);
-		terrain_color = farmland_color.rgb * (0.92 + farm_noise * 0.16);
+		vec3 farm_color = farmland_color.rgb * (0.92 + farm_noise * 0.16);
+		terrain_color = mix(terrain_color, farm_color, farmland_blend);
 	}
 	
-	// Add detail variation (skip for farmland to keep soil look)
-	if (is_farmland <= 0.5) {
+	// Add detail variation (skip for farmland center to keep soil look)
+	if (is_farmland <= 0.5 || farmland_blend < 0.99) {
 		float detail = fbm(world_pos.xz * detail_scale * 5.0);
 		terrain_color *= 0.85 + detail * detail_strength;
 		float color_variation = fbm(world_pos.xz * 0.02);
