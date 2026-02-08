@@ -103,6 +103,7 @@ func generate_terrain(progress_callback: Callable = Callable()) -> void:
 	var t1 = Time.get_ticks_msec()
 	terrain_mesh_instance = _create_terrain_mesh()
 	add_child(terrain_mesh_instance)
+	await get_tree().process_frame  # Let physics register terrain collision before foliage raycasts
 	print("  Terrain mesh: %.2fs" % ((Time.get_ticks_msec() - t1) / 1000.0))
 	if progress_callback.is_valid():
 		progress_callback.call(50, "Bygger vann...")
