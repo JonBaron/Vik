@@ -636,6 +636,9 @@ func _place_foliage() -> void:
 		for y in range(grid_size):
 			
 			var terrain_type = world_grid.get_terrain_at(Vector2i(x, y))
+			# Never place foliage on water tiles
+			if terrain_type in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
+				continue
 			var tile_type = Tiles.get_by_id(terrain_type)
 			if not tile_type:
 				continue
