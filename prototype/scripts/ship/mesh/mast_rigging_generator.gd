@@ -20,7 +20,7 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	var deck_height_ratio = 0.60
 	var deck_y = keel_y + (gunwale_y - keel_y) * deck_height_ratio
 	
-	var mast_top = Vector3(0, deck_y + mast_height, 0)
+	var _mast_top = Vector3(0, deck_y + mast_height, 0)
 	# Rigging attaches ~10% below mast top (yard, stays, shrouds)
 	var rigging_top = Vector3(0, deck_y + mast_height * 0.90, 0)
 	var yard_height = deck_y + mast_height * 0.75
@@ -56,10 +56,10 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	yard.material_override = wood_mat
 	mast_root.add_child(yard)
 	
-	# Sail – directly under the yard, same X offset (commented out for now)
-	# var sail_height = mast_height * 0.55
-	# var sail_mesh_instance = _create_sail(yard_height, yard_length, sail_height, yard_forward_offset)
-	# mast_root.add_child(sail_mesh_instance)
+	# Sail – 7x7 grid under the yard, bulged as if filled with wind (front + back surfaces)
+	var sail_height: float = mast_height * 0.55
+	var sail_mesh_instance := _create_sail(yard_height, yard_length, sail_height, yard_forward_offset)
+	mast_root.add_child(sail_mesh_instance)
 	
 	# Forestay - to bow (attachment slightly down toward bordgang)
 	var bow_gunwale = cd.get_gunwale_at_t(0.95)
@@ -99,19 +99,59 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	return mast_root
 
 
+## 7x7 grid sail hanging from yard; two surfaces (front + back). Bulges in +X as if filled with wind.
 static func _create_sail(yard_height: float, yard_length: float, sail_height: float, yard_forward_offset: float = 0.0) -> MeshInstance3D:
+	const GRID_SIZE := 7
 	var sail = MeshInstance3D.new()
 	sail.name = "Sail"
-	var plane = PlaneMesh.new()
-	# PlaneMesh default is XZ (horizontal, FACE_Y); size is (X, Z). We want yard along Z, height along Y.
-	# Use size (sail_height, yard_length) = (X, Z); then rotate 90° around Z so X -> Y → vertical YZ plane
-	plane.size = Vector2(sail_height, yard_length)
-	sail.mesh = plane
+	# Local: Y = down from yard (0 to -sail_height), Z = across (-yard_length/2 .. +yard_length/2), X = bulge (wind)
+	var bulge_amplitude := yard_length * 0.18
+	var verts_front := PackedVector3Array()
+	var normals_front := PackedVector3Array()
+	for i in GRID_SIZE:
+		for j in GRID_SIZE:
+			var y := lerpf(0.0, -sail_height, float(i) / float(GRID_SIZE - 1))
+			var z := lerpf(-yard_length * 0.5, yard_length * 0.5, float(j) / float(GRID_SIZE - 1))
+			var from_top: float = float(i) / float(GRID_SIZE - 1)  # 0 at yard, 1 at bottom
+			var from_center_z: float = 1.0 - abs(2.0 * float(j) / float(GRID_SIZE - 1) - 1.0)  # 1 at center, 0 at edges
+			var bulge: float = bulge_amplitude * from_top * (0.4 + 0.6 * from_center_z)  # zero at yard, max toward center
+			var x: float = bulge
+			verts_front.append(Vector3(x, y, z))
+			normals_front.append(Vector3(1, 0, 0))
+	var verts_back := PackedVector3Array()
+	var normals_back := PackedVector3Array()
+	for k in verts_front.size():
+		verts_back.append(verts_front[k])
+		normals_back.append(Vector3(-1, 0, 0))
+	var indices_front := PackedInt32Array()
+	var indices_back := PackedInt32Array()
+	for i in GRID_SIZE - 1:
+		for j in GRID_SIZE - 1:
+			var i0 := i * GRID_SIZE + j
+			var i1 := i * GRID_SIZE + (j + 1)
+			var i2 := (i + 1) * GRID_SIZE + (j + 1)
+			var i3 := (i + 1) * GRID_SIZE + j
+			# Front (normal +X): CCW when viewed from +X
+			indices_front.append_array([i0, i1, i2, i0, i2, i3])
+			# Back (normal -X): opposite winding
+			indices_back.append_array([i0, i2, i1, i0, i3, i2])
+	var arrays_front := []
+	arrays_front.resize(Mesh.ARRAY_MAX)
+	arrays_front[Mesh.ARRAY_VERTEX] = verts_front
+	arrays_front[Mesh.ARRAY_NORMAL] = normals_front
+	arrays_front[Mesh.ARRAY_INDEX] = indices_front
+	var arrays_back := []
+	arrays_back.resize(Mesh.ARRAY_MAX)
+	arrays_back[Mesh.ARRAY_VERTEX] = verts_back
+	arrays_back[Mesh.ARRAY_NORMAL] = normals_back
+	arrays_back[Mesh.ARRAY_INDEX] = indices_back
+	var arr_mesh := ArrayMesh.new()
+	arr_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays_front)
+	arr_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays_back)
+	sail.mesh = arr_mesh
 	sail.material_override = ShipMaterials.sail()
-	# Stand up horizontal plane to vertical (YZ): rotate 90° around Z
-	sail.rotation.z = deg_to_rad(90)
-	# Directly under yard: same X as yard, top edge at yard_height
-	sail.position = Vector3(yard_forward_offset, yard_height - sail_height * 0.5, 0)
+	# Top edge at yard; sail hangs down. Center X already in mesh (bulge), position so top at yard_height
+	sail.position = Vector3(yard_forward_offset, yard_height, 0)
 	return sail
 
 
