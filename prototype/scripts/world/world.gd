@@ -414,8 +414,9 @@ func _on_request_ship_spawn() -> void:
 	var tile_pos = world_grid.get_random_edge_deep_sea_tile(occupied)
 	if tile_pos.x < 0 or tile_pos.y < 0:
 		return
-	var rom = randi_range(2, 4)
+	var rom = randi_range(2, 8)
 	var ship = ShipGenerator.create_ship_from_rom(rom)
+	_apply_random_ship_colors(ship)
 	ship.name = "Ship_%d_%d" % [tile_pos.x, tile_pos.y]
 	_position_ship_at_tile(ship, tile_pos)
 	add_child(ship)
@@ -440,3 +441,17 @@ func _tile_to_world_position(tile_pos: Vector2i) -> Vector3:
 
 func _position_ship_at_tile(ship_node: Node3D, tile_pos: Vector2i) -> void:
 	ship_node.position = _tile_to_world_position(tile_pos)
+
+
+## Same as ship_test: surface 2 = bordgang (top strake), surface 4 = stavn-pynt (bow+stern). Random from TOP_STRAKE_COLORS.
+func _apply_random_ship_colors(ship: Node3D) -> void:
+	var hull = ship.get_node_or_null("Hull")
+	if not hull:
+		return
+	var mesh_instance = hull.get_node_or_null("UnifiedHull") as MeshInstance3D
+	if not mesh_instance:
+		return
+	var stem_color = ShipMaterials.get_random_top_strake_color()
+	var bordgang_color = ShipMaterials.get_random_top_strake_color()
+	mesh_instance.set_surface_override_material(2, ShipMaterials.top_strake_paint(bordgang_color))
+	mesh_instance.set_surface_override_material(4, ShipMaterials.top_strake_paint(stem_color))
