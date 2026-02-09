@@ -208,14 +208,14 @@ func _determine_terrain_type(elevation: float, moisture: float, forest: float) -
 
 
 func _carve_fjords() -> void:
-	var num_fjords = randi_range(3, 5)
+	var num_fjords = randi_range(5, 8)
 	for i in range(num_fjords):
 		var start = _find_coast_tile()
 		if start == Vector2i(-1, -1):
 			continue
 		var direction = _get_inland_direction(start)
-		var length = randi_range(8, 14)
-		_carve_fjord_path(start, direction, length, 1)
+		var length = randi_range(10, 18)
+		_carve_fjord_path(start, direction, length, 2)
 
 
 func _find_coast_tile() -> Vector2i:
@@ -253,10 +253,11 @@ func _get_inland_direction(pos: Vector2i) -> Vector2i:
 	return best_dir
 
 
-func _carve_fjord_path(start: Vector2i, direction: Vector2i, length: int, _width: int) -> void:
+func _carve_fjord_path(start: Vector2i, direction: Vector2i, length: int, width: int) -> void:
 	var pos = start
+	var perp = Vector2i(-direction.y, direction.x)
 	for i in range(length):
-		if randf() < 0.32:
+		if randf() < 0.28:
 			pos.x += randi() % 3 - 1
 		pos += direction
 		if not _is_valid_pos(pos):
@@ -265,12 +266,14 @@ func _carve_fjord_path(start: Vector2i, direction: Vector2i, length: int, _width
 			break
 		if _is_in_start_5x5(pos.x, pos.y):
 			continue
-		terrain[pos.x][pos.y] = Tiles.Coast.Id
-		# Neighbors keep their terrain type = sharp transition coast vs land
+		for w in range(-(width - 1), width):
+			var t = pos + perp * w
+			if _is_valid_pos(t) and not _is_in_start_5x5(t.x, t.y) and terrain[t.x][t.y] != Tiles.Mountain.Id:
+				terrain[t.x][t.y] = Tiles.Coast.Id
 
 
 func _carve_small_inlets() -> void:
-	var num_inlets = randi_range(5, 9)
+	var num_inlets = randi_range(9, 14)
 	var used_starts: Dictionary = {}
 	for i in range(num_inlets):
 		var start = _find_coast_tile()
@@ -282,7 +285,7 @@ func _carve_small_inlets() -> void:
 		used_starts[key] = true
 		var direction = _get_inland_direction(start)
 		var pos = start
-		for step in range(randi_range(2, 5)):
+		for step in range(randi_range(4, 7)):
 			pos += direction
 			if not _is_valid_pos(pos) or terrain[pos.x][pos.y] == Tiles.Mountain.Id:
 				break
@@ -291,7 +294,6 @@ func _carve_small_inlets() -> void:
 			if _is_in_start_5x5(pos.x, pos.y):
 				continue
 			terrain[pos.x][pos.y] = Tiles.Coast.Id
-			# Neighbors keep their terrain type = sharp transition coast vs land
 
 
 ## Ensure at least one water path (deep_sea/coast) from map edge to a side of the 5x5 start area.
@@ -317,12 +319,18 @@ func _ensure_fjord_to_start_area() -> void:
 	if path.is_empty():
 		push_warning("TileWorld: Could not find path from start area to ocean")
 		return
+	var dirs = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]
 	for pos in path:
 		if _is_in_start_5x5(pos.x, pos.y):
 			continue
 		if terrain[pos.x][pos.y] == Tiles.Mountain.Id:
 			continue
 		terrain[pos.x][pos.y] = Tiles.Coast.Id
+		# Widen path by one tile each side for more ship space
+		for d in dirs:
+			var t = pos + d
+			if _is_valid_pos(t) and not _is_in_start_5x5(t.x, t.y) and terrain[t.x][t.y] != Tiles.Mountain.Id:
+				terrain[t.x][t.y] = Tiles.Coast.Id
 	print("TileWorld: Carved guaranteed fjord to start area (%d tiles)" % path.size())
 
 
