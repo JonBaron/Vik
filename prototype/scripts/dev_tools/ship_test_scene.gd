@@ -1,6 +1,6 @@
 extends Node3D
 ## Interactive ship test scene with UI controls
-## Shows a single ship with adjustable rib count (spant)
+## Shows a single ship with adjustable rom (1 rom = 2 spant = 1 lasterom)
 ## Includes Bezier curves, wireframe, and final mesh views
 
 @onready var camera: Camera3D = $Camera3D
@@ -13,8 +13,8 @@ var camera_angle: float = 0.3
 var camera_pitch: float = 0.4
 var camera_speed: float = 15.0
 
-# Current ship settings
-var current_rib_count: int = 10
+# Current ship settings (rom: 1 rom = 2 spant = 1 lasterom)
+var current_rom: int = 5
 var show_shields: bool = false
 var show_bezier: bool = true
 var show_wireframe: bool = true
@@ -166,7 +166,7 @@ func _create_ui() -> void:
 	# Rib count label
 	rib_label = Label.new()
 	rib_label.name = "RibLabel"
-	rib_label.text = str(current_rib_count) + " spant"
+	rib_label.text = str(current_rom) + " rom"
 	rib_label.custom_minimum_size = Vector2(120, 50)
 	rib_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rib_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -316,12 +316,12 @@ func _create_ui() -> void:
 
 
 func _on_minus_pressed() -> void:
-	current_rib_count = max(2, current_rib_count - 1)
+	current_rom = max(1, current_rom - 1)
 	_create_ships()
 
 
 func _on_plus_pressed() -> void:
-	current_rib_count = min(20, current_rib_count + 1)  # Focus on smaller ships (2-20 spant)
+	current_rom = min(10, current_rom + 1)  # 1–10 rom (2–20 spant)
 	_create_ships()
 
 
@@ -477,15 +477,17 @@ func _create_ships() -> void:
 		shadow_test_box.queue_free()
 		shadow_test_box = null
 	
-	# Calculate dimensions
-	var dims = ShipDesignParams.calculate_dimensions(current_rib_count)
+	# Calculate dimensions (1 rom = 2 spant)
+	var rib_count = current_rom * 2
+	var dims = ShipDesignParams.calculate_dimensions(rib_count)
 	var length = dims.length
 	var beam = dims.beam
 	var oar_pairs = dims.oar_pairs
 	var total_crew = dims.total_crew
+	var lasterom = dims.lasterom
 	
 	# Determine ship type name
-	var ship_name = _get_ship_type_name(current_rib_count, length)
+	var ship_name = _get_ship_type_name(rib_count, length)
 	
 	# All ships have mast and rigging
 	var mast_height_m = length * 0.48
@@ -494,7 +496,7 @@ func _create_ships() -> void:
 	var design = ShipDesignParams.new({
 		"length": length,
 		"beam": beam,
-		"rib_count": current_rib_count
+		"rom": current_rom
 	})
 	var cd = ShipCurveData.calculate(design)
 	
@@ -519,16 +521,19 @@ func _create_ships() -> void:
 	var bow_ctrl2_strength = bow_ctrl2_dir.length()  # Strength (distance)
 	
 	# Update UI
-	rib_label.text = str(current_rib_count) + " spant"
+	rib_label.text = str(current_rom) + " rom"
 	info_label.text = """Skipstype: %s
 Lengde: %.1f m
 Bredde: %.1f m
+Rom: %d (lasterom: %d)
 Årepar: %d
 Mannskap: %d
 Mast: %s""" % [
 		ship_name,
 		length,
 		beam,
+		current_rom,
+		lasterom,
 		oar_pairs,
 		total_crew,
 		"%.1f m" % mast_height_m
@@ -537,7 +542,7 @@ Mast: %s""" % [
 	var spacing_z = length * 0.8  # Space between views
 	
 	# === VIEW 1: Final Mesh (center) ===
-	ship_final = ShipGen.create_ship(length, beam, current_rib_count, false, false)
+	ship_final = ShipGen.create_ship(length, beam, rib_count, false, false)
 	ship_final.name = ship_name + "_Final"
 	ship_final.position = Vector3(0, 0, 0)
 	ships_container.add_child(ship_final)
@@ -571,7 +576,7 @@ Mast: %s""" % [
 	ships_container.add_child(shadow_test_box)
 	
 	# === VIEW 2: Bezier Curves (front) ===
-	ship_bezier = ShipGen.create_ship(length, beam, current_rib_count, false, true)  # curves_only=true
+	ship_bezier = ShipGen.create_ship(length, beam, rib_count, false, true)  # curves_only=true
 	ship_bezier.name = ship_name + "_Bezier"
 	ship_bezier.position = Vector3(0, 0, -spacing_z)
 	ship_bezier.visible = show_bezier
@@ -583,7 +588,7 @@ Mast: %s""" % [
 	_add_bezier_parameter_labels(ship_bezier, design, cd)
 	
 	# === VIEW 3: Wireframe Mesh (back) ===
-	ship_wireframe = ShipGen.create_ship(length, beam, current_rib_count, false, false)
+	ship_wireframe = ShipGen.create_ship(length, beam, rib_count, false, false)
 	ship_wireframe.name = ship_name + "_Wireframe"
 	ship_wireframe.position = Vector3(0, 0, spacing_z)
 	ship_wireframe.visible = show_wireframe
@@ -597,8 +602,8 @@ Mast: %s""" % [
 	camera_target = Vector3(0, dims.beam * 0.5, 0)
 	
 	var mast_str = "mast %.1f m" % mast_height_m
-	print("Created: %s | Skipstype: %s | %d spant | %.1f m x %.1f m | %d årepar | %d mann | %s" % [
-		ship_final.name, ship_name, current_rib_count, length, beam, oar_pairs, total_crew, mast_str
+	print("Created: %s | Skipstype: %s | %d rom (%d lasterom) | %.1f m x %.1f m | %d årepar | %d mann | %s" % [
+		ship_final.name, ship_name, current_rom, lasterom, length, beam, oar_pairs, total_crew, mast_str
 	])
 
 

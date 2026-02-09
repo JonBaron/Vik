@@ -414,8 +414,8 @@ func _on_request_ship_spawn() -> void:
 	var tile_pos = world_grid.get_random_edge_deep_sea_tile(occupied)
 	if tile_pos.x < 0 or tile_pos.y < 0:
 		return
-	var rib_count = randi_range(4, 8)
-	var ship = ShipGenerator.create_ship_from_rib_count(rib_count)
+	var rom = randi_range(2, 4)
+	var ship = ShipGenerator.create_ship_from_rom(rom)
 	ship.name = "Ship_%d_%d" % [tile_pos.x, tile_pos.y]
 	_position_ship_at_tile(ship, tile_pos)
 	add_child(ship)

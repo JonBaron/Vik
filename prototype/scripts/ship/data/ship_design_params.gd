@@ -15,12 +15,17 @@ extends RefCounted
 ##
 ## Generator calibration:
 ## - Karver (allsidige skip): ~23% bredde/lengde ratio
-## - Spant (ribs) ≠ årepar (oar pairs) - ca 1 årepar per 1.4m lengde
+## - 1 rom = 2 spant (ribs). Minimum 1 rom. 1 rom = 1 lasterom.
+## - Rom (rooms) ≠ årepar (oar pairs) - ca 1 årepar per 1.4m lengde
 
 # Base dimensions
 var length: float = 10.0
 var beam: float = 2.5
-var rib_count: int = 8
+## Number of "rom" (rooms). 1 rom = 2 spant. Minimum 1. Ship is built by spant internally.
+var rom: int = 4
+## Derived: number of ribs (spant) used for mesh generation. Do not set; use rom.
+var rib_count: int:
+	get: return rom * 2
 var strake_count: int = 8
 var depth: float = 1.5
 
@@ -46,7 +51,10 @@ var gunwale_height_ratio: float = 1.0  # Gunwale Y as ratio of stem S1 height (r
 func _init(params: Dictionary = {}):
 	if params.has("length"): length = params.length
 	if params.has("beam"): beam = params.beam
-	if params.has("rib_count"): rib_count = params.rib_count
+	if params.has("rom"):
+		rom = max(1, params.rom)
+	elif params.has("rib_count"):
+		rom = max(1, params.rib_count / 2)
 	if params.has("strake_count"): strake_count = params.get("strake_count", 8)
 	if params.has("depth"): depth = params.depth
 	# Design params can be overridden
@@ -56,9 +64,9 @@ func _init(params: Dictionary = {}):
 	if params.has("rib_spread"): rib_spread = params.rib_spread
 
 
-## Calculate historically accurate length and beam from rib count (spant)
-## CALIBRATED TO OSEBERGSKIPET: 13 spant → 21.5m x 5.0m, 15 årepar
-## Note: spant (ribs) ≠ årepar (oar pairs)
+## Calculate historically accurate length and beam from rib count (spant).
+## Pass rib_count = rom * 2 when using rom as the design unit.
+## CALIBRATED TO OSEBERGSKIPET: 13 spant (6.5 rom) → 21.5m x 5.0m, 15 årepar
 static func calculate_dimensions(p_rib_count: int) -> Dictionary:
 	# ============================================
 	# LENGTH CALCULATION
@@ -119,6 +127,8 @@ static func calculate_dimensions(p_rib_count: int) -> Dictionary:
 		"length": ship_length,
 		"beam": ship_beam,
 		"rib_count": p_rib_count,
+		"rom": p_rib_count / 2,
+		"lasterom": p_rib_count / 2,
 		"oar_pairs": oar_pairs,
 		"rowers": rowers,
 		"deck_crew": deck_crew,

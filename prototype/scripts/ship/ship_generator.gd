@@ -12,7 +12,7 @@ extends RefCounted
 ## Parameters:
 ##   length: Ship length in meters
 ##   beam: Ship beam (width) in meters
-##   rib_count: Number of ribs (spant)
+##   rib_count: Number of ribs (spant) used for mesh generation. Use create_ship_from_rom() for rom-based API (1 rom = 2 spant).
 ##   show_debug_curves: If true, adds debug curve visualization
 ##   curves_only: If true, only shows design curves (no mesh)
 static func create_ship(length: float, beam: float, rib_count: int, 
@@ -89,9 +89,19 @@ static func create_ship_from_rib_count(rib_count: int, show_debug_curves: bool =
 	return create_ship(dims.length, dims.beam, rib_count, show_debug_curves)
 
 
+## Create a ship from number of rom (rooms). 1 rom = 2 spant = 1 lasterom. Minimum 1 rom.
+static func create_ship_from_rom(rom: int, show_debug_curves: bool = false) -> Node3D:
+	return create_ship_from_rib_count(rom * 2, show_debug_curves)
+
+
 ## Get ship dimensions from rib count (for UI/planning)
 static func get_ship_dimensions(rib_count: int) -> Dictionary:
 	return ShipDesignParams.calculate_dimensions(rib_count)
+
+
+## Get ship dimensions from number of rom. 1 rom = 2 spant = 1 lasterom.
+static func get_ship_dimensions_from_rom(rom: int) -> Dictionary:
+	return ShipDesignParams.calculate_dimensions(rom * 2)
 
 
 ## Create design curves only (for design visualization)
