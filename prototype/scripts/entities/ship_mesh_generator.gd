@@ -991,29 +991,34 @@ static func create_hull_waterline_wake(design: ShipDesignParams, cd: ShipCurveDa
 		var pt_outer = pt_inner + Vector3(x, 0, z).normalized() * band_width
 		inner.append(pt_inner)
 		outer.append(pt_outer)
-	# Build ribbon: two rows (inner, outer) with UV.x along strip
+	# Build ribbon: two rows (inner, outer) with UV.x along strip; top face = +Y for visibility from above
 	var n = inner.size()
+	var normals = PackedVector3Array()
 	for i in range(n):
 		var u = float(i) / float(n - 1) if n > 1 else 0.0
 		verts.append(inner[i])
 		uvs.append(Vector2(u, 0.0))
+		normals.append(Vector3(0, 1, 0))
 		verts.append(outer[i])
 		uvs.append(Vector2(u, 1.0))
+		normals.append(Vector3(0, 1, 0))
 	for i in range(n):
 		var next_i = (i + 1) % n
 		var a = i * 2
 		var b = a + 1
 		var c = next_i * 2
 		var d = c + 1
+		# Winding so top face (normal +Y) is front face when viewed from above
 		indices.append(a)
-		indices.append(c)
-		indices.append(b)
 		indices.append(b)
 		indices.append(c)
+		indices.append(b)
 		indices.append(d)
+		indices.append(c)
 	var arrays = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = indices
 	var mesh = ArrayMesh.new()
