@@ -57,7 +57,7 @@ var top_strake_btn: Button
 var stem_ornament_btn: Button
 
 # Ship generator - uses the new modular ship system
-const ShipGen = preload("res://scripts/ship/ship_generator.gd")
+const ShipGen = preload("res://scripts/game_rendering/ship/ship_generator.gd")
 
 # Standardized label font sizes (same across all labels)
 const LABEL_FONT_SIZE_UI: int = 18

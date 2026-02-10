@@ -22,9 +22,9 @@ config/icon="res://icon.svg"
 
 [autoload]
 
-GameState="*res://scripts/autoload/game_state.gd"
+GameState="*res://scripts/game_engine/game_state.gd"
 GameSession="*res://scripts/game_engine/game_session.gd"
-Screenshot="*res://scripts/autoload/screenshot.gd"
+Screenshot="*res://scripts/system/screenshot.gd"
 
 [display]
 

@@ -1,8 +1,8 @@
 [gd_scene format=3 uid="uid://chacamrnm3cnu"]
 
-[ext_resource type="Script" uid="uid://c8nb7xi6mv2na" path="res://scripts/rendering/terrain_renderer.gd" id="2_terrain"]
-[ext_resource type="Script" uid="uid://3kkhljuh5voj" path="res://scripts/rendering/camera_controller.gd" id="3_camera"]
-[ext_resource type="Script" uid="uid://dvwentityview" path="res://scripts/view/world_entity_view.gd" id="4_entity"]
+[ext_resource type="Script" uid="uid://c8nb7xi6mv2na" path="res://scripts/game_rendering/terrain_renderer.gd" id="2_terrain"]
+[ext_resource type="Script" uid="uid://3kkhljuh5voj" path="res://scripts/game_rendering/camera_controller.gd" id="3_camera"]
+[ext_resource type="Script" uid="uid://dvwentityview" path="res://scripts/game_rendering/world_entity_view.gd" id="4_entity"]
 [ext_resource type="Script" uid="uid://be7lfaf42xeow" path="res://scripts/world/world.gd" id="5_main"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
