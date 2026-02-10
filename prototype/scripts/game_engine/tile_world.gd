@@ -147,7 +147,7 @@ func _generate_terrain() -> void:
 			coast_band = clampf(coast_band, 0.0, 1.0)
 			var coast_jitter = coastline_noise.get_noise_2d(x * 1.2, y * 1.2) * 0.38 * coast_band
 			var elevation = island_base * 0.95 + (noise_elevation * 0.45) - 0.1 + coast_jitter
-			terrain[x][y] = _determine_terrain_type(elevation, moisture, forest)
+ 			terrain[x][y] = _determine_terrain_type(elevation, moisture, forest)
 
 
 func _ensure_ocean_ring() -> void:
@@ -524,3 +524,84 @@ func get_adjacent_water_tiles(pos: Vector2i) -> Array[Vector2i]:
 		if _is_valid_pos(n) and terrain[n.x][n.y] in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
 			out.append(n)
 	return out
+
+
+## Returns water tiles within a radius range, sorted by distance (closest first).
+## exclude: Array of Vector2i positions to exclude from results.
+func get_water_tiles_in_radius(pos: Vector2i, min_radius: float, max_radius: float, exclude: Array = []) -> Array[Vector2i]:
+	var candidates: Array[Dictionary] = []  # {pos: Vector2i, distance: float}
+	
+	# Iterate through all tiles within max_radius
+	var max_radius_int = int(ceil(max_radius))
+	for dx in range(-max_radius_int, max_radius_int + 1):
+		for dy in range(-max_radius_int, max_radius_int + 1):
+			var tile_pos = Vector2i(pos.x + dx, pos.y + dy)
+			
+			# Check if valid position
+			if not _is_valid_pos(tile_pos):
+				continue
+			
+			# Check if water
+			if not _is_water(tile_pos):
+				continue
+			
+			# Check if excluded
+			if tile_pos in exclude:
+				continue
+			
+			# Calculate distance
+			var distance = sqrt(float(dx * dx + dy * dy))
+			
+			# Check if within radius range
+			if distance >= min_radius and distance <= max_radius:
+				candidates.append({"pos": tile_pos, "distance": distance})
+	
+	# Sort by distance (closest first)
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a.distance < b.distance
+	)
+	
+	# Extract positions
+	var result: Array[Vector2i] = []
+	for candidate in candidates:
+		result.append(candidate.pos)
+	
+	return result
+
+
+## Checks if a straight-line path from start to end is clear (all water tiles).
+## Uses line-of-sight algorithm to check each tile along the path.
+func is_path_clear(start: Vector2i, end: Vector2i) -> bool:
+	if start == end:
+		return _is_water(start)
+	
+	# Use Bresenham-like line algorithm to check each tile
+	var dx = abs(end.x - start.x)
+	var dy = abs(end.y - start.y)
+	var sx = 1 if start.x < end.x else -1
+	var sy = 1 if start.y < end.y else -1
+	var err = dx - dy
+	
+	var x = start.x
+	var y = start.y
+	
+	while true:
+		# Check current tile
+		var current_pos = Vector2i(x, y)
+		if not _is_water(current_pos):
+			return false
+		
+		# Check if we've reached the end
+		if x == end.x and y == end.y:
+			break
+		
+		# Bresenham step
+		var e2 = 2 * err
+		if e2 > -dy:
+			err -= dy
+			x += sx
+		if e2 < dx:
+			err += dx
+			y += sy
+	
+	return true

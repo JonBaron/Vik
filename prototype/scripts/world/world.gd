@@ -417,11 +417,17 @@ func _on_request_ship_spawn() -> void:
 	print("World: Spawned AI ship at (%d, %d)" % [tile_pos.x, tile_pos.y])
 
 
-func _on_unit_moved(unit: Dictionary, new_tile_pos: Vector2i) -> void:
+func _on_unit_moved(unit: Dictionary, old_tile_pos: Vector2i, new_tile_pos: Vector2i) -> void:
 	var node = unit.get("node")
 	if not node or not is_instance_valid(node):
 		return
-	node.position = _tile_to_world_position(new_tile_pos)
+	
+	# Convert tile positions to world positions
+	var from_pos = _tile_to_world_position(old_tile_pos)
+	var to_pos = _tile_to_world_position(new_tile_pos)
+	
+	# Animate ship movement over 7 seconds
+	_animate_ship_movement(node as Node3D, from_pos, to_pos, 7.0)
 
 
 func _tile_to_world_position(tile_pos: Vector2i) -> Vector3:
@@ -434,6 +440,45 @@ func _tile_to_world_position(tile_pos: Vector2i) -> Vector3:
 
 func _position_ship_at_tile(ship_node: Node3D, tile_pos: Vector2i) -> void:
 	ship_node.position = _tile_to_world_position(tile_pos)
+
+
+## Animate ship movement from one position to another over duration seconds.
+## Also rotates the ship to face the movement direction.
+func _animate_ship_movement(ship: Node3D, from_pos: Vector3, to_pos: Vector3, duration: float = 7.0) -> void:
+	if not ship or not is_instance_valid(ship):
+		return
+	
+	# Calculate direction vector
+	var direction = (to_pos - from_pos)
+	var distance = direction.length()
+	
+	# If no movement, skip animation
+	if distance < 0.01:
+		return
+	
+	direction = direction.normalized()
+	
+	# Calculate target rotation (ship should face movement direction)
+	# In Godot 3D: rotation.y is rotation around Y-axis (yaw)
+	# atan2(x, z) gives angle in XZ plane where +Z is forward
+	var target_rotation_y = atan2(direction.x, direction.z)
+	
+	# Set initial position and rotation
+	ship.position = from_pos
+	
+	# Create tween for smooth animation
+	var tween = create_tween()
+	tween.set_parallel(true)
+	
+	# Animate position
+	tween.tween_property(ship, "position", to_pos, duration)
+	
+	# Animate rotation (smoothly rotate to face movement direction)
+	var current_rotation = ship.rotation.y
+	# Normalize rotation difference to shortest path
+	var rotation_diff = fmod(target_rotation_y - current_rotation + PI, TAU) - PI
+	var target_rotation = current_rotation + rotation_diff
+	tween.tween_property(ship, "rotation:y", target_rotation, duration)
 
 
 ## Same as ship_test: surface 2 = bordgang (top strake), surface 4 = stavn-pynt (bow+stern). Random from TOP_STRAKE_COLORS.

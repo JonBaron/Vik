@@ -4,7 +4,7 @@ extends Node
 signal turn_advanced(tick_count: int, season: int)
 signal resources_changed(resource_id: String, amount: int)
 signal request_ship_spawn
-signal unit_moved(unit: Dictionary, new_tile_pos: Vector2i)
+signal unit_moved(unit: Dictionary, old_tile_pos: Vector2i, new_tile_pos: Vector2i)
 
 # Game time (turn-based: one turn = one season)
 var tick_count: int = 0
@@ -120,20 +120,61 @@ func _process_ai_turn() -> void:
 		for unit in ai.units:
 			if not unit.get("node") or not is_instance_valid(unit.node):
 				continue
-			var pos: Vector2i = unit.tile_pos
-			var adjacent = world_grid.get_adjacent_water_tiles(pos)
-			# Only allow moving to tiles not occupied by any ship
-			var free_adjacent: Array = []
-			for p in adjacent:
-				if p not in occupied:
-					free_adjacent.append(p)
-			if free_adjacent.is_empty():
+			var old_pos: Vector2i = unit.tile_pos
+			
+			# Try to find destination ~5 tiles away
+			var new_pos = _find_ship_destination(old_pos, occupied)
+			if new_pos.x < 0 or new_pos.y < 0:
+				# No valid destination found, skip this turn
 				continue
-			var old_pos = unit.tile_pos
-			var new_pos = free_adjacent[randi() % free_adjacent.size()]
+			
+			# Update position
 			occupied.erase(old_pos)
 			unit.tile_pos = new_pos
 			occupied.append(new_pos)
-			unit_moved.emit(unit, new_pos)
+			unit_moved.emit(unit, old_pos, new_pos)
+
+
+## Find a destination for a ship, trying ~5 tiles away first, then shorter distances as fallback.
+func _find_ship_destination(current_pos: Vector2i, occupied: Array) -> Vector2i:
+	# Try different distances: 5, 4, 3, 2, 1 tiles
+	var distances = [
+		{"min": 4.5, "max": 5.5},
+		{"min": 3.5, "max": 4.5},
+		{"min": 2.5, "max": 3.5},
+		{"min": 1.5, "max": 2.5},
+		{"min": 0.5, "max": 1.5}
+	]
+	
+	for dist in distances:
+		# Find water tiles in radius around current position
+		var candidates = world_grid.get_water_tiles_in_radius(
+			current_pos, dist.min, dist.max, occupied
+		)
+		
+		# Filter candidates: path must be clear and not occupied
+		var valid_candidates: Array[Vector2i] = []
+		for candidate in candidates:
+			if candidate in occupied:
+				continue
+			if world_grid.is_path_clear(current_pos, candidate):
+				valid_candidates.append(candidate)
+		
+		# If we found valid candidates, pick one randomly
+		if not valid_candidates.is_empty():
+			return valid_candidates[randi() % valid_candidates.size()]
+	
+	# Fallback: use adjacent water tiles
+	var adjacent = world_grid.get_adjacent_water_tiles(current_pos)
+	var free_adjacent: Array[Vector2i] = []
+	for p in adjacent:
+		if p not in occupied:
+			free_adjacent.append(p)
+	
+	if not free_adjacent.is_empty():
+		return free_adjacent[randi() % free_adjacent.size()]
+	
+	# No valid destination found
+	return Vector2i(-1, -1)
 
 
