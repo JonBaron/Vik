@@ -86,10 +86,26 @@ func spend_resources(requirements: Dictionary) -> bool:
 func advance_turn() -> void:
 	season = (season + 1) % 4  # winter -> spring -> summer -> autumn -> winter
 	tick_count += 1
-	# 10% chance: request a ship spawn at edge deep_sea (World handles spawn and register_ai_player_with_unit)
-	if randf() < 0.20:
+	
+	var season_names: Array[String] = ["Vinter", "Vår", "Sommer", "Høst"]
+	var season_name: String = season_names[clampi(season, 0, 3)]
+	var year: int = tick_count / 4 + 1
+	print("--- Turn %d (%s, år %d) ---" % [tick_count, season_name, year])
+	
+	# 20% chance: request a ship spawn at edge deep_sea (World handles spawn and register_ai_player_with_unit)
+	var spawn_requested = randf() < 0.20
+	if spawn_requested:
+		print("  Spawn: requested.")
 		request_ship_spawn.emit()
-	_process_ai_turn()
+	else:
+		print("  Spawn: no (not this turn).")
+	
+	var ships_moved = _process_ai_turn()
+	if ai_players.size() > 0:
+		print("  Ships moved: %d (total ships: %d)" % [ships_moved, ai_players.size()])
+	else:
+		print("  Ships moved: 0 (no ships in play).")
+	
 	turn_advanced.emit(tick_count, season)
 
 
@@ -112,10 +128,11 @@ func get_occupied_tile_positions() -> Array:
 	return out
 
 
-func _process_ai_turn() -> void:
+func _process_ai_turn() -> int:
 	if not world_grid:
-		return
+		return 0
 	var occupied = get_occupied_tile_positions()
+	var moved_count := 0
 	for ai in ai_players:
 		for unit in ai.units:
 			if not unit.get("node") or not is_instance_valid(unit.node):
@@ -133,6 +150,8 @@ func _process_ai_turn() -> void:
 			unit.tile_pos = new_pos
 			occupied.append(new_pos)
 			unit_moved.emit(unit, old_pos, new_pos)
+			moved_count += 1
+	return moved_count
 
 
 ## Find a destination for a ship, trying ~5 tiles away first, then shorter distances as fallback.

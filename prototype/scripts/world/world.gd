@@ -402,10 +402,12 @@ func _clear_ships() -> void:
 
 func _on_request_ship_spawn() -> void:
 	if not world_grid:
+		print("  -> No ship spawned (no world grid).")
 		return
 	var occupied = GameState.get_occupied_tile_positions()
 	var tile_pos = world_grid.get_random_edge_deep_sea_tile(occupied)
 	if tile_pos.x < 0 or tile_pos.y < 0:
+		print("  -> No ship spawned (no valid edge tile).")
 		return
 	var rom = randi_range(2, 8)
 	var ship = ShipGenerator.create_ship_from_rom(rom)
@@ -414,7 +416,7 @@ func _on_request_ship_spawn() -> void:
 	_position_ship_at_tile(ship, tile_pos)
 	add_child(ship)
 	GameState.register_ai_player_with_unit(ship, tile_pos)
-	print("World: Spawned AI ship at (%d, %d)" % [tile_pos.x, tile_pos.y])
+	print("  -> Ship spawned at (%d, %d)" % [tile_pos.x, tile_pos.y])
 
 
 func _on_unit_moved(unit: Dictionary, old_tile_pos: Vector2i, new_tile_pos: Vector2i) -> void:
