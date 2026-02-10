@@ -410,13 +410,16 @@ func _on_request_ship_spawn() -> void:
 		print("  -> No ship spawned (no valid edge tile).")
 		return
 	var rom = randi_range(2, 8)
-	var ship = ShipGenerator.create_ship_from_rom(rom)
+	# Random propulsion: either sail or oars
+	var use_sail: bool = randf() < 0.5
+	var ship = ShipGenerator.create_ship_from_rom(rom, false, use_sail, not use_sail)
 	_apply_random_ship_colors(ship)
 	ship.name = "Ship_%d_%d" % [tile_pos.x, tile_pos.y]
 	_position_ship_at_tile(ship, tile_pos)
 	add_child(ship)
 	GameState.register_ai_player_with_unit(ship, tile_pos)
-	print("  -> Ship spawned at (%d, %d)" % [tile_pos.x, tile_pos.y])
+	var prop_str: String = "seil" if use_sail else "årer"
+	print("  -> Ship spawned at (%d, %d) (%s)" % [tile_pos.x, tile_pos.y, prop_str])
 
 
 func _on_unit_moved(unit: Dictionary, old_tile_pos: Vector2i, new_tile_pos: Vector2i) -> void:

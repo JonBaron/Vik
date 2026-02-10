@@ -15,8 +15,11 @@ extends RefCounted
 ##   rib_count: Number of ribs (spant) used for mesh generation. Use create_ship_from_rom() for rom-based API (1 rom = 2 spant).
 ##   show_debug_curves: If true, adds debug curve visualization
 ##   curves_only: If true, only shows design curves (no mesh)
-static func create_ship(length: float, beam: float, rib_count: int, 
-						show_debug_curves: bool = false, curves_only: bool = false) -> Node3D:
+##   include_mast: If true, add mast and sail
+##   include_oars: If true, add oars (and oar wakes) for ships with 4+ ribs
+static func create_ship(length: float, beam: float, rib_count: int,
+						show_debug_curves: bool = false, curves_only: bool = false,
+						include_mast: bool = true, include_oars: bool = true) -> Node3D:
 	var ship = Node3D.new()
 	ship.name = "Ship"
 	
@@ -53,25 +56,27 @@ static func create_ship(length: float, beam: float, rib_count: int,
 		var curves = ShipCurveVisualizer.create_design_curves(design, cd)
 		ship.add_child(curves)
 	
-	# Add accessories for larger ships
-	if rib_count >= 4:
+	# Add oars for larger ships (when propulsion is oars)
+	if rib_count >= 4 and include_oars:
 		var oars = ShipAccessoryGenerator.create_oars(design, cd)
 		ship.add_child(oars)
 		
 		# var shields = ShipAccessoryGenerator.create_shields(design, cd)
 		# ship.add_child(shields)
 	
-	# Add mast and rigging (all ships)
-	var mast = MastRiggingGenerator.create_mast(design, cd)
-	ship.add_child(mast)
+	# Mast and sail (when propulsion is sail)
+	if include_mast:
+		var mast = MastRiggingGenerator.create_mast(design, cd)
+		ship.add_child(mast)
 	
 	# Steering oar (styrror) at stern starboard (all ships)
 	var steering_oar = ShipAccessoryGenerator.create_steering_oar(design, cd)
 	ship.add_child(steering_oar)
 	
-	# Oar wake splashes where oars meet water (same positions as ShipAccessoryGenerator oars)
-	var oar_wakes = ShipMeshGenerator.create_oar_wakes_for_ship_with_curves(design, cd)
-	ship.add_child(oar_wakes)
+	# Oar wake splashes only when ship has oars
+	if include_oars:
+		var oar_wakes = ShipMeshGenerator.create_oar_wakes_for_ship_with_curves(design, cd)
+		ship.add_child(oar_wakes)
 	
 	# Hull waterline wake (foam band where hull meets water, animated)
 	var hull_wake = ShipMeshGenerator.create_hull_waterline_wake(design, cd)
@@ -84,14 +89,17 @@ static func create_ship(length: float, beam: float, rib_count: int,
 
 
 ## Create a ship from rib count only (auto-calculates dimensions)
-static func create_ship_from_rib_count(rib_count: int, show_debug_curves: bool = false) -> Node3D:
+static func create_ship_from_rib_count(rib_count: int, show_debug_curves: bool = false,
+		include_mast: bool = true, include_oars: bool = true) -> Node3D:
 	var dims = ShipDesignParams.calculate_dimensions(rib_count)
-	return create_ship(dims.length, dims.beam, rib_count, show_debug_curves)
+	return create_ship(dims.length, dims.beam, rib_count, show_debug_curves, false, include_mast, include_oars)
 
 
 ## Create a ship from number of rom (rooms). 1 rom = 2 spant = 1 lasterom. Minimum 1 rom.
-static func create_ship_from_rom(rom: int, show_debug_curves: bool = false) -> Node3D:
-	return create_ship_from_rib_count(rom * 2, show_debug_curves)
+## include_mast / include_oars: set one true for propulsion (e.g. random sail vs oars).
+static func create_ship_from_rom(rom: int, show_debug_curves: bool = false,
+		include_mast: bool = true, include_oars: bool = true) -> Node3D:
+	return create_ship_from_rib_count(rom * 2, show_debug_curves, include_mast, include_oars)
 
 
 ## Get ship dimensions from rib count (for UI/planning)
