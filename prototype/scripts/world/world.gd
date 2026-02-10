@@ -1,5 +1,5 @@
 extends Node3D
-## World game controller: 3D game world, tick engine, in-game UI.
+## World game controller: 3D game world, turn-based game, in-game UI.
 
 var world_grid: WorldGrid
 var terrain_renderer: TerrainRenderer
@@ -53,7 +53,6 @@ func _ready() -> void:
 		push_error("World: Tile world (GameEngine) not ready!")
 		return
 
-	GameState.tick_processed.connect(_on_tick_processed)
 	GameState.turn_advanced.connect(_on_turn_advanced)
 	GameState.resources_changed.connect(_on_resources_changed)
 	GameState.request_ship_spawn.connect(_on_request_ship_spawn)
@@ -157,13 +156,9 @@ func _setup_resource_display() -> void:
 		resource_labels[resource_id] = label
 
 
-func _on_tick_processed(_tick_number: int) -> void:
-	_update_tick_label()
-	_update_resource_display()
-
-
 func _on_turn_advanced(_tick_count: int, _season: int) -> void:
 	_update_tick_label()
+	_update_resource_display()
 	if terrain_renderer and terrain_renderer.terrain_mesh_instance:
 		terrain_renderer.apply_season(GameState.season, true)
 
@@ -183,8 +178,6 @@ func _update_tick_label() -> void:
 	var season_name: String = season_names[clampi(GameState.season, 0, 3)]
 	var year: int = GameState.tick_count / 4 + 1
 	tick_label.text = "%s, år %d (turn %d)" % [season_name, year, GameState.tick_count]
-	if GameState.is_paused:
-		tick_label.text += " [PAUSED]"
 
 
 func _on_resources_changed(resource_id: String, amount: int) -> void:

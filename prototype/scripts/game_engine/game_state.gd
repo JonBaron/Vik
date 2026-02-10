@@ -1,7 +1,6 @@
 extends Node
 ## Autoload: Global game state management
 
-signal tick_processed(tick_number: int)
 signal turn_advanced(tick_count: int, season: int)
 signal resources_changed(resource_id: String, amount: int)
 signal request_ship_spawn
@@ -10,8 +9,6 @@ signal unit_moved(unit: Dictionary, new_tile_pos: Vector2i)
 # Game time (turn-based: one turn = one season)
 var tick_count: int = 0
 var season: int = 1  # 0=winter, 1=spring, 2=summer, 3=autumn; game starts in spring
-var is_paused: bool = false
-var tick_speed: float = 1.0  # Unused in turn-based mode
 
 # Resources storage
 var resources: Dictionary = {}
@@ -87,10 +84,8 @@ func spend_resources(requirements: Dictionary) -> bool:
 
 
 func advance_turn() -> void:
-	if is_paused:
-		return
 	season = (season + 1) % 4  # winter -> spring -> summer -> autumn -> winter
-	process_tick()
+	tick_count += 1
 	# 10% chance: request a ship spawn at edge deep_sea (World handles spawn and register_ai_player_with_unit)
 	if randf() < 0.20:
 		request_ship_spawn.emit()
@@ -142,17 +137,3 @@ func _process_ai_turn() -> void:
 			unit_moved.emit(unit, new_pos)
 
 
-func process_tick() -> void:
-	if is_paused:
-		return
-	
-	tick_count += 1
-	tick_processed.emit(tick_count)
-
-
-func toggle_pause() -> void:
-	is_paused = not is_paused
-
-
-func set_tick_speed(speed: float) -> void:
-	tick_speed = clamp(speed, 0.1, 10.0)
