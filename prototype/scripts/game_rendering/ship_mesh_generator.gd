@@ -1041,6 +1041,49 @@ static func create_hull_waterline_wake(design: ShipDesignParams, cd: ShipCurveDa
 	return wake_mi
 
 
+## Stern wake (kjølvann): tapered trail behind the stern, in ship local space.
+## Bow = +X, stern = -X. This mesh extends from stern backward (-X).
+## Shown only when ship is moving; when stationary only HullWaterlineWake is visible.
+static func create_stern_wake(design: ShipDesignParams, cd: ShipCurveData) -> MeshInstance3D:
+	var water_y = -0.05
+	var trail_length = design.length * 0.6
+	var stern_x = cd.stern_top.x
+	var far_x = stern_x - trail_length
+	var half_w_stern = cd.get_width_at_t(0.0) * 0.85
+	var half_w_end = 0.02
+	var verts = PackedVector3Array()
+	var uvs = PackedVector2Array()
+	var normals = PackedVector3Array()
+	# Quad: stern port, stern starboard, far starboard, far port (top face +Y)
+	verts.append(Vector3(stern_x, water_y, -half_w_stern))
+	verts.append(Vector3(stern_x, water_y, half_w_stern))
+	verts.append(Vector3(far_x, water_y, half_w_end))
+	verts.append(Vector3(far_x, water_y, -half_w_end))
+	for _i in range(4):
+		normals.append(Vector3(0, 1, 0))
+	uvs.append(Vector2(0, 0))
+	uvs.append(Vector2(1, 0))
+	uvs.append(Vector2(1, 1))
+	uvs.append(Vector2(0, 1))
+	var indices = PackedInt32Array([0, 1, 2, 0, 2, 3])
+	var arrays = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mi = MeshInstance3D.new()
+	mi.name = "SternWake"
+	mi.mesh = mesh
+	mi.visible = false
+	var mat = _create_wake_material()
+	mat.albedo_color = Color(1.0, 1.0, 1.0, 0.5)
+	mi.material_override = mat
+	return mi
+
+
 ## Create small white splash circles where oars hit water
 static func _create_oar_wakes(length: float, beam: float, rib_count: int) -> Node3D:
 	var wakes_root = Node3D.new()

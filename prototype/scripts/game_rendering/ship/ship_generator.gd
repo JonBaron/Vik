@@ -15,8 +15,8 @@ extends RefCounted
 ##   rib_count: Number of ribs (spant) used for mesh generation. Use create_ship_from_rom() for rom-based API (1 rom = 2 spant).
 ##   show_debug_curves: If true, adds debug curve visualization
 ##   curves_only: If true, only shows design curves (no mesh)
-##   include_mast: If true, add mast and sail
-##   include_oars: If true, add oars (and oar wakes) for ships with 4+ ribs
+##   include_mast: If true, sail is visible (sail propulsion). Mast and rigging are always added.
+##   include_oars: If true, add oars (and oar wakes); when true, sail is hidden but mast/rigging stay visible.
 static func create_ship(length: float, beam: float, rib_count: int,
 						show_debug_curves: bool = false, curves_only: bool = false,
 						include_mast: bool = true, include_oars: bool = true) -> Node3D:
@@ -64,10 +64,13 @@ static func create_ship(length: float, beam: float, rib_count: int,
 		# var shields = ShipAccessoryGenerator.create_shields(design, cd)
 		# ship.add_child(shields)
 	
-	# Mast and sail (when propulsion is sail)
-	if include_mast:
-		var mast = MastRiggingGenerator.create_mast(design, cd)
-		ship.add_child(mast)
+	# Mast and rigging always; sail visible only when propulsion is sail (hidden when oars)
+	var mast = MastRiggingGenerator.create_mast(design, cd)
+	ship.add_child(mast)
+	if include_oars:
+		var sail_node = mast.find_child("Sail", true, false)
+		if sail_node:
+			sail_node.visible = false
 	
 	# Steering oar (styrror) at stern starboard (all ships)
 	var steering_oar = ShipAccessoryGenerator.create_steering_oar(design, cd)
@@ -78,9 +81,13 @@ static func create_ship(length: float, beam: float, rib_count: int,
 		var oar_wakes = ShipMeshGenerator.create_oar_wakes_for_ship_with_curves(design, cd)
 		ship.add_child(oar_wakes)
 	
-	# Hull waterline wake (foam band where hull meets water, animated)
+	# Hull waterline wake (foam band around hull at waterline; visible when idle and when moving)
 	var hull_wake = ShipMeshGenerator.create_hull_waterline_wake(design, cd)
 	ship.add_child(hull_wake)
+	
+	# Stern wake (kjølvann): shown only while ship is moving; hidden when stationary
+	var stern_wake = ShipMeshGenerator.create_stern_wake(design, cd)
+	ship.add_child(stern_wake)
 	
 	# Place crew (game-wide people system; figures added after ship is built)
 	ShipCrewPlacer.place_crew_on_ship(ship, design, cd)

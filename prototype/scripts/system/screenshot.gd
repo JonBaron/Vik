@@ -3,11 +3,11 @@ extends Node
 ## Press F12 anywhere to take a screenshot
 
 func _ready() -> void:
-	print("Screenshot: Press F12 to capture screen")
+	print("Screenshot: Press S to capture screen")
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.keycode == KEY_SPACE:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_S:
 		take_screenshot()
 
 

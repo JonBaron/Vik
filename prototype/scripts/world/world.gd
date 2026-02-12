@@ -23,6 +23,9 @@ var _loading_screen_hidden_for_langhus: bool = false
 var loading_overlay_scene = preload("res://scenes/start_screen/loading_overlay.tscn")
 var loading_screen: CanvasLayer = null
 
+## Track per-ship movement tweens so we can kill them before starting a new animation
+var _ship_movement_tweens: Dictionary = {}
+
 
 func _ready() -> void:
 	_show_loading_screen()
@@ -397,6 +400,11 @@ func _clear_ships() -> void:
 	GameState.clear_ai_players()
 	for child in get_children():
 		if child.name.begins_with("Ship_"):
+			if child in _ship_movement_tweens:
+				var t = _ship_movement_tweens[child]
+				if t and is_instance_valid(t):
+					t.kill()
+				_ship_movement_tweens.erase(child)
 			child.queue_free()
 
 
@@ -427,11 +435,9 @@ func _on_unit_moved(unit: Dictionary, old_tile_pos: Vector2i, new_tile_pos: Vect
 	if not node or not is_instance_valid(node):
 		return
 	
-	# Convert tile positions to world positions
+	# Signal sends (old_tile_pos, new_tile_pos). Ship moves from old to new.
 	var from_pos = _tile_to_world_position(old_tile_pos)
 	var to_pos = _tile_to_world_position(new_tile_pos)
-	
-	# Animate ship movement over 7 seconds
 	_animate_ship_movement(node as Node3D, from_pos, to_pos, 7.0)
 
 
@@ -447,43 +453,131 @@ func _position_ship_at_tile(ship_node: Node3D, tile_pos: Vector2i) -> void:
 	ship_node.position = _tile_to_world_position(tile_pos)
 
 
-## Animate ship movement from one position to another over duration seconds.
-## Also rotates the ship to face the movement direction.
-func _animate_ship_movement(ship: Node3D, from_pos: Vector3, to_pos: Vector3, duration: float = 7.0) -> void:
+## Animate ship movement: first turn to face movement direction (~2 s), then move straight to destination.
+## Ship does not spin while moving; it stops in the same heading it sailed.
+const SHIP_TURN_DURATION := 2.0
+const SHIP_MOVE_DURATION := 5.0
+
+func _animate_ship_movement(ship: Node3D, from_pos: Vector3, to_pos: Vector3, _duration: float = 7.0) -> void:
 	if not ship or not is_instance_valid(ship):
 		return
 	
-	# Calculate direction vector
 	var direction = (to_pos - from_pos)
 	var distance = direction.length()
-	
-	# If no movement, skip animation
 	if distance < 0.01:
 		return
 	
+	# Kill any existing movement tween on this ship (prevents position conflicts if turn advanced quickly)
+	if ship in _ship_movement_tweens:
+		var old_tween = _ship_movement_tweens[ship]
+		if old_tween and is_instance_valid(old_tween):
+			old_tween.kill()
+		_ship_movement_tweens.erase(ship)
+	
 	direction = direction.normalized()
+	# Ship mesh: Bow = +X (ship_curve_data.gd). Godot Y-up: +X right, +Z back; rotation.y gives +X = (cos θ, 0, -sin θ).
+	# So we need θ = atan2(-direction.z, direction.x) so +X points at (dx, dz). Works for all 360° including diagonals.
+	var target_rotation_y = atan2(-direction.z, direction.x)
 	
-	# Calculate target rotation (ship should face movement direction)
-	# In Godot 3D: rotation.y is rotation around Y-axis (yaw)
-	# atan2(x, z) gives angle in XZ plane where +Z is forward
-	var target_rotation_y = atan2(direction.x, direction.z)
-	
-	# Set initial position and rotation
+	# Snap ship to start position first (ensures path visual and ship align)
 	ship.position = from_pos
 	
-	# Create tween for smooth animation
-	var tween = create_tween()
-	tween.set_parallel(true)
+	# Path visual: use from_pos directly so line goes from ship to destination (tile centers)
+	var path_visual = _create_movement_path_visual(from_pos, to_pos)
+	ship.get_parent().add_child(path_visual)
+	call_deferred("_set_path_visual_positions", path_visual, from_pos, to_pos)
 	
-	# Animate position
-	tween.tween_property(ship, "position", to_pos, duration)
-	
-	# Animate rotation (smoothly rotate to face movement direction)
+	# Stern wake (kjølvann) only when moving forward, not during turn-in-place
 	var current_rotation = ship.rotation.y
-	# Normalize rotation difference to shortest path
 	var rotation_diff = fmod(target_rotation_y - current_rotation + PI, TAU) - PI
-	var target_rotation = current_rotation + rotation_diff
-	tween.tween_property(ship, "rotation:y", target_rotation, duration)
+	var final_rotation_y = current_rotation + rotation_diff
+	
+	var tween = create_tween()
+	_ship_movement_tweens[ship] = tween
+	# Phase 1: turn in place to face movement direction (no wake)
+	tween.tween_property(ship, "rotation:y", final_rotation_y, SHIP_TURN_DURATION)
+	tween.tween_callback(_snap_ship_heading.bind(ship, target_rotation_y))
+	tween.tween_callback(_show_ship_stern_wake.bind(ship))
+	# Phase 2: move straight forward; show wake only during this phase
+	tween.tween_property(ship, "position", to_pos, SHIP_MOVE_DURATION)
+	
+	tween.finished.connect(_on_ship_movement_finished.bind(ship, path_visual))
+
+
+func _show_ship_stern_wake(ship: Node3D) -> void:
+	if is_instance_valid(ship):
+		var stern_wake = ship.get_node_or_null("SternWake")
+		if stern_wake:
+			stern_wake.visible = true
+
+
+func _snap_ship_heading(ship: Node3D, heading_y: float) -> void:
+	if is_instance_valid(ship):
+		ship.rotation.y = heading_y
+
+
+func _on_ship_movement_finished(ship: Node3D, path_visual: Node) -> void:
+	if ship in _ship_movement_tweens:
+		_ship_movement_tweens.erase(ship)
+	if is_instance_valid(ship):
+		var stern_wake = ship.get_node_or_null("SternWake")
+		if stern_wake:
+			stern_wake.visible = false
+	if is_instance_valid(path_visual):
+		path_visual.queue_free()
+
+
+func _set_path_visual_positions(path_visual: Node, from_pos: Vector3, to_pos: Vector3) -> void:
+	if not is_instance_valid(path_visual) or not path_visual.is_inside_tree():
+		return
+	var direction = (to_pos - from_pos).normalized()
+	var mid = (from_pos + to_pos) * 0.5
+	# Line: set global position and rotation so path matches tile grid
+	var line = path_visual.get_node_or_null("Line")
+	if line:
+		line.global_position = mid
+		line.rotation.y = atan2(direction.z, direction.x)
+	# Arrow: at destination, pointing in movement direction
+	var arrow = path_visual.get_node_or_null("Arrow")
+	if arrow:
+		arrow.global_transform = Transform3D(Basis.looking_at(direction, Vector3.UP), to_pos)
+
+
+func _create_movement_path_visual(from_pos: Vector3, to_pos: Vector3) -> Node3D:
+	var root = Node3D.new()
+	root.name = "MovementPathVisual"
+	var direction = (to_pos - from_pos).normalized()
+	var distance = from_pos.distance_to(to_pos)
+	var mid = (from_pos + to_pos) * 0.5
+	var line_mat = StandardMaterial3D.new()
+	line_mat.albedo_color = Color(1.0, 0.2, 0.1)
+	line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	line_mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	var line_width := 0.4
+	var line_mesh = BoxMesh.new()
+	line_mesh.size = Vector3(distance, line_width, line_width)
+	var line_mi = MeshInstance3D.new()
+	line_mi.name = "Line"
+	line_mi.mesh = line_mesh
+	line_mi.material_override = line_mat
+	line_mi.position = mid
+	line_mi.rotation.y = atan2(direction.z, direction.x)
+	root.add_child(line_mi)
+	var arrow_size := 4.0
+	var arrow_node = Node3D.new()
+	arrow_node.name = "Arrow"
+	arrow_node.transform = Transform3D(Basis.looking_at(direction, Vector3.UP), to_pos)
+	var cone = CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = arrow_size * 0.4
+	cone.height = arrow_size
+	var arrow_mi = MeshInstance3D.new()
+	arrow_mi.mesh = cone
+	arrow_mi.rotation.x = -PI * 0.5
+	arrow_mi.material_override = line_mat
+	arrow_node.add_child(arrow_mi)
+	root.add_child(arrow_node)
+	return root
 
 
 ## Same as ship_test: surface 2 = bordgang (top strake), surface 4 = stavn-pynt (bow+stern). Random from TOP_STRAKE_COLORS.

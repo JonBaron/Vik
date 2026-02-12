@@ -145,9 +145,9 @@ func _generate_terrain() -> void:
 			var island_base = 1.0 - (normalized_dist * 1.38)
 			var coast_band = 1.0 - abs(normalized_dist - 0.65) * 3.5
 			coast_band = clampf(coast_band, 0.0, 1.0)
-		var coast_jitter = coastline_noise.get_noise_2d(x * 1.2, y * 1.2) * 0.38 * coast_band
-		var elevation = island_base * 0.95 + (noise_elevation * 0.45) - 0.1 + coast_jitter
-		terrain[x][y] = _determine_terrain_type(elevation, moisture, forest)
+			var coast_jitter = coastline_noise.get_noise_2d(x * 1.2, y * 1.2) * 0.38 * coast_band
+			var elevation = island_base * 0.95 + (noise_elevation * 0.45) - 0.1 + coast_jitter
+			terrain[x][y] = _determine_terrain_type(elevation, moisture, forest)
 
 
 func _ensure_ocean_ring() -> void:
@@ -309,11 +309,11 @@ func _ensure_fjord_to_start_area() -> void:
 	var best_boundary = boundary[0]
 	var best_dist = grid_size * 2
 	for b in boundary:
-		var path = _find_path_to_water(b, ocean)
-		if path.is_empty():
+		var candidate_path = _find_path_to_water(b, ocean)
+		if candidate_path.is_empty():
 			continue
-		if path.size() < best_dist:
-			best_dist = path.size()
+		if candidate_path.size() < best_dist:
+			best_dist = candidate_path.size()
 			best_boundary = b
 	var path = _find_path_to_water(best_boundary, ocean)
 	if path.is_empty():

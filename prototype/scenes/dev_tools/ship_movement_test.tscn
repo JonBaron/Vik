@@ -1,0 +1,10 @@
+[gd_scene load_steps=2 format=3 uid="uid://ship_movement_test"]
+
+[ext_resource type="Script" path="res://scripts/dev_tools/ship_movement_test_scene.gd" id="1_main"]
+
+[node name="ShipMovementTest" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]

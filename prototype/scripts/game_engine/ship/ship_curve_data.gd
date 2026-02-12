@@ -3,13 +3,19 @@ extends RefCounted
 ## Calculated curve data from design parameters
 ## This is the SINGLE SOURCE OF TRUTH for all ship geometry
 ##
+## SHIP ORIENTATION (local space): Bow = +X (forut), Stern = -X (akter).
+## Use this for movement direction, wake, and rotation (e.g. bow faces movement).
+##
+## To align ship with world direction (dx, 0, dz): Godot uses +Z = back, so rotation.y
+## gives local +X = (cos θ, 0, -sin θ). Use: rotation.y = atan2(-direction.z, direction.x).
+##
 ## ARCHITECTURE: U-shaped spine with flat keel section
 ## Gunwale follows same Y-profile as spine, offset upward
 
 # === SPINE CURVE ===
-var stern_top: Vector3      # Start point (high, aft)
+var stern_top: Vector3      # Start point (high, aft) — negative X
 var keel_center: Vector3    # Lowest point (center of ship)
-var bow_top: Vector3        # End point (high, fore)
+var bow_top: Vector3        # End point (high, fore) — positive X
 
 # Control points for stern segment (stern_top → keel_center)
 var stern_ctrl1: Vector3    # Controls curve leaving stern_top

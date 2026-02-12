@@ -1,0 +1,406 @@
+extends Node3D
+## Dev tool: Ship movement test scene
+## Water-only world matching game scale (32x32 tiles, 1024m). 8 ships spawn in center
+## and move immediately to 8 fixed destinations (N, NE, E, SE, S, SW, W, NW).
+## Tests ship movement animation, path visual, and rotation.
+
+const ShipGenerator = preload("res://scripts/game_rendering/ship/ship_generator.gd")
+const CameraControllerScene = preload("res://scripts/game_rendering/camera_controller.gd")
+
+# Match game world: 32 tiles × 32m = 1024m
+const WORLD_SIZE: float = 1024.0
+const TILE_SIZE: float = 32.0
+const CENTER: Vector3 = Vector3(512.0, 0.0, 512.0)
+
+# Ship movement (same as world.gd)
+const SHIP_TURN_DURATION := 2.0
+const SHIP_MOVE_DURATION := 5.0
+
+# Offsets for 8 ships in a small ring (radius ~20m) so paths don't overlap
+const SHIP_START_OFFSETS: Array[Vector3] = [
+	Vector3(0, 0, -20),   # N
+	Vector3(14, 0, -14),  # NE
+	Vector3(20, 0, 0),    # E
+	Vector3(14, 0, 14),   # SE
+	Vector3(0, 0, 20),    # S
+	Vector3(-14, 0, 14),  # SW
+	Vector3(-20, 0, 0),   # W
+	Vector3(-14, 0, -14), # NW
+]
+
+# Destinations: ~160m (5 tiles) from center in each direction
+const DEST_DISTANCE: float = 160.0
+const DEST_DIRECTIONS: Array[Vector3] = [
+	Vector3(0, 0, -1),    # N
+	Vector3(0.707, 0, -0.707),   # NE
+	Vector3(1, 0, 0),    # E
+	Vector3(0.707, 0, 0.707),   # SE
+	Vector3(0, 0, 1),    # S
+	Vector3(-0.707, 0, 0.707),   # SW
+	Vector3(-1, 0, 0),   # W
+	Vector3(-0.707, 0, -0.707),  # NW
+]
+
+var _ship_movement_tweens: Dictionary = {}
+var _camera_controller: Node3D
+var _ships_container: Node3D
+
+# Debug labels (like ship_test)
+const LABEL_3D_SCALE: float = 0.15
+const AXIS_LENGTH: float = 8.0
+
+
+func _ready() -> void:
+	print("=== Ship Movement Test Scene ===")
+	_setup_environment()
+	_setup_lighting()
+	_create_water()
+	_setup_camera()
+	_create_ui()
+	_create_and_animate_ships()
+	print("8 ships moving to fixed destinations. WASD pan, mouse wheel zoom, middle/right drag orbit.")
+
+
+func _setup_environment() -> void:
+	var env = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky = Sky.new()
+	var sky_mat = ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.35, 0.5, 0.75)
+	sky_mat.sky_horizon_color = Color(0.55, 0.68, 0.82)
+	sky_mat.ground_bottom_color = Color(0.08, 0.18, 0.28)
+	sky_mat.ground_horizon_color = Color(0.22, 0.38, 0.52)
+	sky.sky_material = sky_mat
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.6, 0.65, 0.7)
+	env.ambient_light_energy = 0.5
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.ssao_enabled = true
+	env.ssil_enabled = true
+	env.glow_enabled = true
+	var world_env = $WorldEnvironment
+	world_env.environment = env
+
+
+func _create_ui() -> void:
+	var canvas = CanvasLayer.new()
+	canvas.name = "UI"
+	add_child(canvas)
+
+	var btn = Button.new()
+	btn.name = "RestartTestBtn"
+	btn.text = "Kjør test på nytt"
+	btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	btn.offset_left = -150
+	btn.offset_top = 10
+	btn.offset_right = -10
+	btn.offset_bottom = 45
+	btn.pressed.connect(_on_restart_test)
+	canvas.add_child(btn)
+
+
+func _on_restart_test() -> void:
+	get_tree().reload_current_scene()
+
+
+func _setup_lighting() -> void:
+	var sun = $DirectionalLight3D
+	var basis = Basis(Vector3(0.866, -0.354, 0.354), Vector3(0, 0.707, 0.707), Vector3(-0.5, -0.612, 0.612))
+	sun.transform = Transform3D(basis, Vector3(512, 300, 512))
+	sun.shadow_enabled = true
+	sun.shadow_opacity = 0.7
+	sun.directional_shadow_max_distance = 1000.0
+
+
+func _create_water() -> void:
+	var mesh_instance = MeshInstance3D.new()
+	mesh_instance.name = "WaterMesh"
+	var plane_mesh = PlaneMesh.new()
+	plane_mesh.size = Vector2(WORLD_SIZE, WORLD_SIZE)
+	plane_mesh.subdivide_width = 200
+	plane_mesh.subdivide_depth = 200
+	mesh_instance.mesh = plane_mesh
+	mesh_instance.position = Vector3(WORLD_SIZE / 2, -0.3, WORLD_SIZE / 2)
+
+	var shader = load("res://shaders/water.gdshader")
+	if shader:
+		var shader_mat = ShaderMaterial.new()
+		shader_mat.shader = shader
+		shader_mat.set_shader_parameter("deep_color", Color(0.02, 0.08, 0.15, 0.88))
+		shader_mat.set_shader_parameter("mid_color", Color(0.05, 0.18, 0.28, 0.82))
+		shader_mat.set_shader_parameter("shallow_color", Color(0.08, 0.28, 0.38, 0.75))
+		shader_mat.set_shader_parameter("foam_color", Color(0.85, 0.92, 0.98, 0.95))
+		shader_mat.set_shader_parameter("wave_speed", 0.3)
+		shader_mat.set_shader_parameter("wave_height", 0.2)
+		shader_mat.set_shader_parameter("wave_frequency", 0.012)
+		shader_mat.set_shader_parameter("sun_direction", Vector3(0.5, 0.707, 0.5))
+		shader_mat.set_shader_parameter("sun_intensity", 0.2)
+		mesh_instance.material_override = shader_mat
+	else:
+		var mat = StandardMaterial3D.new()
+		mat.albedo_color = Color(0.08, 0.18, 0.28, 1.0)
+		mat.roughness = 0.05
+		mat.metallic = 0.6
+		mesh_instance.material_override = mat
+
+	add_child(mesh_instance)
+
+
+func _setup_camera() -> void:
+	_camera_controller = Node3D.new()
+	_camera_controller.name = "CameraController"
+	_camera_controller.set_script(CameraControllerScene)
+	add_child(_camera_controller)
+	await get_tree().process_frame  # Let CameraController _ready run
+
+
+func _create_and_animate_ships() -> void:
+	_ships_container = Node3D.new()
+	_ships_container.name = "Ships"
+	add_child(_ships_container)
+
+	# First: create all 8 path visuals from center (spawn) to each destination
+	var path_container = Node3D.new()
+	path_container.name = "PathVisuals"
+	add_child(path_container)
+	for i in range(8):
+		var dest_dir = DEST_DIRECTIONS[i]
+		var to_pos = CENTER + dest_dir * DEST_DISTANCE
+		var path_visual = _create_movement_path_visual(CENTER, to_pos)
+		path_visual.name = "Path_%d" % i
+		path_container.add_child(path_visual)
+
+	# Then: create ships and animate
+	for i in range(8):
+		var from_pos = CENTER + SHIP_START_OFFSETS[i]
+		var dest_dir = DEST_DIRECTIONS[i]
+		var to_pos = CENTER + dest_dir * DEST_DISTANCE
+
+		var rom = 3 + (i % 4)  # Vary size 3–6 rom
+		var use_sail = (i % 2) == 0
+		var ship = ShipGenerator.create_ship_from_rom(rom, false, use_sail, not use_sail)
+		_apply_ship_colors(ship)
+		ship.name = "Ship_%d" % i
+		ship.position = from_pos
+		_ships_container.add_child(ship)
+		_add_ship_debug_visuals(ship, from_pos, i)
+		# Defer so ship is fully in tree and rotation tween runs correctly for all 360° directions
+		call_deferred("_animate_ship_movement", ship, from_pos, to_pos)
+
+	_add_center_marker()
+
+
+func _add_ship_debug_visuals(ship: Node3D, pos: Vector3, index: int) -> void:
+	var debug_root = Node3D.new()
+	debug_root.name = "DebugLabels"
+	ship.add_child(debug_root)
+
+	var dir_names = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+	var coord_text = "Ship_%d %s\n(%.0f, %.0f, %.0f)" % [index, dir_names[index], pos.x, pos.y, pos.z]
+	var label = _create_3d_label(coord_text)
+	label.position = Vector3(0, 4.0, 0)  # Above ship
+	debug_root.add_child(label)
+
+	var axes = _create_axis_markers()
+	debug_root.add_child(axes)
+
+
+func _add_center_marker() -> void:
+	var center_root = Node3D.new()
+	center_root.name = "CenterMarker"
+	center_root.position = CENTER
+	add_child(center_root)
+
+	var label = _create_3d_label("CENTER\n(%.0f, %.0f, %.0f)" % [CENTER.x, CENTER.y, CENTER.z])
+	label.position = Vector3(0, 3.0, 0)
+	label.modulate = Color(1.0, 0.9, 0.5)  # Slightly orange
+	center_root.add_child(label)
+
+	var axes = _create_axis_markers()
+	center_root.add_child(axes)
+
+
+func _create_3d_label(text: String) -> Label3D:
+	var label = Label3D.new()
+	label.text = text
+	label.font_size = int(160 * LABEL_3D_SCALE)
+	label.outline_size = int(16 * LABEL_3D_SCALE)
+	label.modulate = Color(1, 1, 0.9)
+	label.outline_modulate = Color(0.1, 0.1, 0.1)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return label
+
+
+func _create_axis_markers() -> Node3D:
+	var root = Node3D.new()
+	root.name = "AxisMarkers"
+
+	var thickness := 0.2
+	var colors = [Color.RED, Color.GREEN, Color.BLUE]
+	var axis_endpoints = [
+		Vector3(AXIS_LENGTH, 0, 0),
+		Vector3(0, AXIS_LENGTH, 0),
+		Vector3(0, 0, AXIS_LENGTH),
+	]
+	var axis_labels = ["X", "Y", "Z"]
+
+	for i in range(3):
+		var start = Vector3.ZERO
+		var end = axis_endpoints[i]
+		var mid = (start + end) * 0.5
+		var length = start.distance_to(end)
+
+		var cyl = CylinderMesh.new()
+		cyl.height = length
+		cyl.top_radius = thickness
+		cyl.bottom_radius = thickness
+		cyl.radial_segments = 6
+
+		var mi = MeshInstance3D.new()
+		mi.mesh = cyl
+		mi.position = mid
+
+		var direction = (end - start).normalized()
+		var up = Vector3.UP
+		if abs(direction.dot(up)) > 0.99:
+			up = Vector3.FORWARD
+		var x_axis = up.cross(direction).normalized()
+		var z_axis = x_axis.cross(direction).normalized()
+		# CylinderMesh height is along Y; align with direction
+		mi.basis = Basis(x_axis, direction, z_axis)
+
+		var mat = StandardMaterial3D.new()
+		mat.albedo_color = colors[i]
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mi.material_override = mat
+		root.add_child(mi)
+
+		var lbl = _create_3d_label(axis_labels[i])
+		lbl.position = end + direction * 1.0
+		lbl.modulate = colors[i]
+		root.add_child(lbl)
+
+	return root
+
+
+func _apply_ship_colors(ship: Node3D) -> void:
+	var hull = ship.get_node_or_null("Hull")
+	if not hull:
+		return
+	var mesh_instance = hull.get_node_or_null("UnifiedHull") as MeshInstance3D
+	if not mesh_instance:
+		return
+	var stem_color = ShipMaterials.get_random_top_strake_color()
+	var bordgang_color = ShipMaterials.get_random_top_strake_color()
+	mesh_instance.set_surface_override_material(2, ShipMaterials.top_strake_paint(bordgang_color))
+	mesh_instance.set_surface_override_material(4, ShipMaterials.top_strake_paint(stem_color))
+
+
+func _animate_ship_movement(ship: Node3D, from_pos: Vector3, to_pos: Vector3) -> void:
+	if not ship or not is_instance_valid(ship):
+		return
+
+	var direction = (to_pos - from_pos)
+	var dist = direction.length()
+	if dist < 0.01:
+		return
+
+	if ship in _ship_movement_tweens:
+		var old_tween = _ship_movement_tweens[ship]
+		if old_tween and is_instance_valid(old_tween):
+			old_tween.kill()
+		_ship_movement_tweens.erase(ship)
+
+	direction = direction.normalized()
+	# Ship mesh: Bow = +X (ship_curve_data.gd). Godot Y-up: +X right, +Z back; rotation.y gives +X = (cos θ, 0, -sin θ).
+	# So we need θ = atan2(-direction.z, direction.x) so +X points at (dx, dz). Works for all 360° including diagonals.
+	var target_rotation_y = atan2(-direction.z, direction.x)
+
+	# Start from known state: position and rotation (all ships face +X until they turn)
+	ship.position = from_pos
+	ship.rotation = Vector3.ZERO
+
+	var current_rotation := 0.0
+	var rotation_diff = fmod(target_rotation_y - current_rotation + PI, TAU) - PI
+	var final_rotation_y = current_rotation + rotation_diff
+
+	var tween = create_tween()
+	_ship_movement_tweens[ship] = tween
+	tween.tween_property(ship, "rotation:y", final_rotation_y, SHIP_TURN_DURATION)
+	tween.tween_callback(_snap_ship_heading.bind(ship, target_rotation_y))
+	tween.tween_callback(_show_ship_stern_wake.bind(ship))
+	tween.tween_property(ship, "position", to_pos, SHIP_MOVE_DURATION)
+	tween.finished.connect(_on_ship_movement_finished.bind(ship, target_rotation_y))
+
+
+func _show_ship_stern_wake(ship: Node3D) -> void:
+	if is_instance_valid(ship):
+		var stern_wake = ship.get_node_or_null("SternWake")
+		if stern_wake:
+			stern_wake.visible = true
+
+
+func _snap_ship_heading(ship: Node3D, heading_y: float) -> void:
+	if is_instance_valid(ship):
+		ship.rotation.y = heading_y
+
+
+func _on_ship_movement_finished(ship: Node3D, _heading_y: float) -> void:
+	if ship in _ship_movement_tweens:
+		_ship_movement_tweens.erase(ship)
+	if is_instance_valid(ship):
+		var stern_wake = ship.get_node_or_null("SternWake")
+		if stern_wake:
+			stern_wake.visible = false
+
+
+func _create_movement_path_visual(from_pos: Vector3, to_pos: Vector3) -> Node3D:
+	var root = Node3D.new()
+	root.name = "MovementPathVisual"
+	var direction = (to_pos - from_pos).normalized()
+	var distance = from_pos.distance_to(to_pos)
+	var mid = (from_pos + to_pos) * 0.5
+	var line_width := 0.4
+
+	var line_mat = StandardMaterial3D.new()
+	line_mat.albedo_color = Color(1.0, 0.2, 0.1)
+	line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	# Cylinder from mid, extends along direction (Y→direction). Godot cylinder: height along Y.
+	var cyl = CylinderMesh.new()
+	cyl.height = distance
+	cyl.top_radius = line_width * 0.5
+	cyl.bottom_radius = line_width * 0.5
+	cyl.radial_segments = 6
+	var line_mi = MeshInstance3D.new()
+	line_mi.name = "Line"
+	line_mi.mesh = cyl
+	line_mi.material_override = line_mat
+	line_mi.position = mid
+	# Rotate: cylinder Y must align with direction. Basis: Y = direction
+	var up = Vector3.UP
+	if abs(direction.dot(up)) > 0.99:
+		up = Vector3.FORWARD
+	var x_axis = up.cross(direction).normalized()
+	var z_axis = x_axis.cross(direction).normalized()
+	line_mi.basis = Basis(x_axis, direction, z_axis)
+	root.add_child(line_mi)
+
+	var arrow_size := 4.0
+	var arrow_node = Node3D.new()
+	arrow_node.name = "Arrow"
+	arrow_node.transform = Transform3D(Basis.looking_at(direction, Vector3.UP), to_pos)
+	var cone = CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = arrow_size * 0.4
+	cone.height = arrow_size
+	var arrow_mi = MeshInstance3D.new()
+	arrow_mi.mesh = cone
+	arrow_mi.rotation.x = -PI * 0.5
+	arrow_mi.material_override = line_mat
+	arrow_node.add_child(arrow_mi)
+	root.add_child(arrow_node)
+	return root

@@ -11,7 +11,8 @@ static func save_exists() -> bool:
 	return FileAccess.file_exists(SAVE_PATH)
 
 
-static func save_game(world_grid: WorldGrid) -> bool:
+## world_grid: Node with grid_size, terrain, heightmap (e.g. WorldGrid / tile_world.gd)
+static func save_game(world_grid: Node) -> bool:
 	# Ensure save directory exists
 	if not DirAccess.dir_exists_absolute(SAVE_DIR):
 		var dir = DirAccess.open("user://")
@@ -70,7 +71,7 @@ static func _serialize_game_state() -> Dictionary:
 	}
 
 
-static func _serialize_world(world_grid: WorldGrid) -> Dictionary:
+static func _serialize_world(world_grid: Node) -> Dictionary:
 	var grid_size = world_grid.grid_size
 	var terrain_data: Array = []
 	var height_data: Array = []
@@ -100,7 +101,7 @@ static func apply_game_state(data: Dictionary) -> void:
 		GameState.resources = gs.get("resources", {})
 
 
-static func apply_world_data(world_grid: WorldGrid, data: Dictionary) -> void:
+static func apply_world_data(world_grid: Node, data: Dictionary) -> void:
 	if not data.has("world"):
 		return
 	

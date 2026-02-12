@@ -1,12 +1,12 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene format=3 uid="uid://cb3tkjwd7q41r"]
 
 [ext_resource type="Texture2D" uid="uid://bpvs1kf7o54an" path="res://assets/ui/loading_screen.png" id="loading_bg"]
-[ext_resource type="Script" path="res://scripts/start_screen/loading_overlay.gd" id="overlay_script"]
+[ext_resource type="Script" uid="uid://dbtbqrihb4rxf" path="res://scripts/start_screen/loading_overlay.gd" id="overlay_script"]
 
-[node name="LoadingOverlayLayer" type="CanvasLayer"]
+[node name="LoadingOverlayLayer" type="CanvasLayer" unique_id=464723052]
 layer = 100
 
-[node name="LoadingOverlay" type="TextureRect" parent="."]
+[node name="LoadingOverlay" type="TextureRect" parent="." unique_id=16037047]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -17,7 +17,7 @@ expand_mode = 1
 stretch_mode = 6
 script = ExtResource("overlay_script")
 
-[node name="ProgressContainer" type="Control" parent="."]
+[node name="ProgressContainer" type="Control" parent="." unique_id=526745703]
 layout_mode = 3
 anchor_left = 0.05
 anchor_top = 0.82
@@ -26,17 +26,21 @@ anchor_bottom = 0.92
 grow_horizontal = 2
 grow_vertical = 0
 
-[node name="ProgressBar" type="ProgressBar" parent="ProgressContainer"]
+[node name="ProgressBar" type="ProgressBar" parent="ProgressContainer" unique_id=1089374644]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_left = 647.0
+offset_top = 24.400024
+offset_right = 647.0
+offset_bottom = 24.400024
 grow_horizontal = 2
 grow_vertical = 2
-value = 0.0
+scale = Vector2(0.25207826, 0.41761428)
 show_percentage = false
 
-[node name="StatusLabel" type="Label" parent="ProgressContainer"]
+[node name="StatusLabel" type="Label" parent="ProgressContainer" unique_id=1495187879]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5

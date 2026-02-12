@@ -32,9 +32,10 @@ func clear_tile_world() -> void:
 
 ## Start a new game: set grid size on tile world, generate world, initialize players.
 ## Call from World when starting new game; tile_world must already exist (e.g. node in scene).
+## Expects a node with set_grid_size() and generate_world() (e.g. WorldGrid / tile_world.gd).
 func start_new_game(tile_world_node: Node) -> void:
-	if not tile_world_node is WorldGrid:
-		push_error("GameSession: start_new_game expects a WorldGrid (tile world)")
+	if not tile_world_node.has_method("set_grid_size") or not tile_world_node.has_method("generate_world"):
+		push_error("GameSession: start_new_game expects a tile world node (set_grid_size, generate_world)")
 		return
 	set_tile_world(tile_world_node)
 	tile_world_node.set_grid_size(pending_new_game_grid_size)
