@@ -77,6 +77,14 @@ offset_right = 1904.0
 offset_bottom = 861.0
 text = "Figurtest"
 
+[node name="ShipMovementTestBtn" type="Button" parent="MenuButtons" unique_id=290880148]
+layout_mode = 0
+offset_left = 1745.0
+offset_top = 871.0
+offset_right = 1905.0
+offset_bottom = 916.0
+text = "Skipbevegelse"
+
 [node name="ProgressContainer" type="Control" parent="." unique_id=516176487]
 layout_mode = 1
 anchor_left = 0.05
