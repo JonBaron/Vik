@@ -3,12 +3,6 @@ extends Node3D
 
 var world_grid: WorldGrid
 var terrain_renderer: TerrainRenderer
-var tick_label: Label
-var resource_list: VBoxContainer
-var tile_info: Label
-var building_info: Label
-
-var resource_labels: Dictionary = {}
 
 var tile_marker: MeshInstance3D
 var langhus_marker: Node3D
@@ -26,6 +20,9 @@ var loading_screen: CanvasLayer = null
 ## Track per-ship movement tweens so we can kill them before starting a new animation
 var _ship_movement_tweens: Dictionary = {}
 
+## When true, spawn one ship on water after terrain is ready (new game only; set false when loading).
+var _spawn_initial_ship: bool = true
+
 
 func _ready() -> void:
 	_show_loading_screen()
@@ -33,10 +30,6 @@ func _ready() -> void:
 	_update_loading(10, "Initialiserer...")
 
 	terrain_renderer = $TerrainRenderer as TerrainRenderer
-	tick_label = $UI/ResourcePanel/VBoxContainer/TickLabel
-	resource_list = $UI/ResourcePanel/VBoxContainer/ResourceList
-	tile_info = $UI/InfoPanel/VBoxContainer/TileInfo
-	building_info = $UI/InfoPanel/VBoxContainer/BuildingInfo
 
 	if not terrain_renderer:
 		push_error("World: TerrainRenderer not found!")
@@ -57,7 +50,6 @@ func _ready() -> void:
 		return
 
 	GameState.turn_advanced.connect(_on_turn_advanced)
-	GameState.resources_changed.connect(_on_resources_changed)
 	GameState.request_ship_spawn.connect(_on_request_ship_spawn)
 	GameState.unit_moved.connect(_on_unit_moved)
 	world_grid.terrain_generated.connect(_on_terrain_generated)
@@ -126,15 +118,16 @@ func _on_terrain_generated() -> void:
 	print("World: Terrain generated, creating 3D mesh...")
 	await get_tree().process_frame
 	terrain_renderer.generate_terrain(Callable(self, "_update_loading"))
-	_update_loading(85, "Oppdaterer ressursliste...")
+	_update_loading(85, "Bygger...")
 	await get_tree().process_frame
-	_setup_resource_display()
 	_create_tile_marker()
 	_create_langhus_marker()
 	terrain_renderer.apply_season(GameState.season, false)
-	_update_tick_label()
 	_update_loading(95, "Ferdig!")
 	await get_tree().create_timer(0.3).timeout
+	if _spawn_initial_ship:
+		_spawn_initial_ship = false
+		GameState.request_ship_spawn.emit()
 	_hide_loading_screen()
 	var en_turn_btn = $UI/EnTurnBtn as Button
 	if en_turn_btn:
@@ -142,26 +135,7 @@ func _on_terrain_generated() -> void:
 	print("World: Ready!")
 
 
-func _setup_resource_display() -> void:
-	if not resource_list:
-		return
-	for child in resource_list.get_children():
-		child.queue_free()
-	var display_resources = [
-		"soft_wood_log", "hard_wood_log", "hard_wood_planks",
-		"bog_iron", "iron", "iron_nails",
-		"wool_raw", "woven_cloth", "sail"
-	]
-	for resource_id in display_resources:
-		var label = Label.new()
-		label.text = "%s: %d" % [resource_id, GameState.get_resource(resource_id)]
-		resource_list.add_child(label)
-		resource_labels[resource_id] = label
-
-
 func _on_turn_advanced(_tick_count: int, _season: int) -> void:
-	_update_tick_label()
-	_update_resource_display()
 	if terrain_renderer and terrain_renderer.terrain_mesh_instance:
 		terrain_renderer.apply_season(GameState.season, true)
 
@@ -172,26 +146,6 @@ func _advance_turn() -> void:
 	if langhus_instance and langhus_instance.visible:
 		return
 	GameState.advance_turn()
-
-
-func _update_tick_label() -> void:
-	if not tick_label:
-		return
-	var season_names: Array[String] = ["Vinter", "Vår", "Sommer", "Høst"]
-	var season_name: String = season_names[clampi(GameState.season, 0, 3)]
-	var year: int = GameState.tick_count / 4 + 1
-	tick_label.text = "%s, år %d (turn %d)" % [season_name, year, GameState.tick_count]
-
-
-func _on_resources_changed(resource_id: String, amount: int) -> void:
-	if resource_id in resource_labels:
-		resource_labels[resource_id].text = "%s: %d" % [resource_id, amount]
-
-
-func _update_resource_display() -> void:
-	for resource_id in resource_labels:
-		var amount = GameState.get_resource(resource_id)
-		resource_labels[resource_id].text = "%s: %d" % [resource_id, amount]
 
 
 func _create_tile_marker() -> void:
@@ -264,7 +218,6 @@ func _update_tile_hover() -> void:
 			var height = world_grid.get_height_at(tile_pos) + 0.5
 			tile_marker.position = Vector3(center_x, height, center_z)
 			tile_marker.visible = true
-			_show_tile_info(tile_pos)
 		else:
 			tile_marker.visible = false
 			current_hover_tile = Vector2i(-1, -1)
@@ -317,22 +270,6 @@ func _handle_tile_click(tile_pos: Vector2i) -> void:
 	print("Clicked tile: (%d, %d)" % [tile_pos.x, tile_pos.y])
 
 
-func _show_tile_info(pos: Vector2i) -> void:
-	if not tile_info:
-		return
-	var terrain = world_grid.get_terrain_at(pos)
-	var tile_type = Tiles.get_by_id(terrain)
-	var height = world_grid.get_height_at(pos)
-	var name_str = tile_type.Name if tile_type else terrain
-	tile_info.text = "Tile (%d, %d)\nTerreng: %s\nHøyde: %.1fm" % [
-		pos.x, pos.y,
-		name_str,
-		height
-	]
-	if building_info:
-		building_info.text = ""
-
-
 func open_langhus() -> void:
 	if langhus_instance:
 		return
@@ -360,6 +297,7 @@ func close_langhus() -> void:
 
 func new_game() -> void:
 	print("World: Starting new game...")
+	_spawn_initial_ship = true
 	GameState.tick_count = 0
 	GameState.season = 1  # Start in spring (Vår)
 	_show_loading_screen()
@@ -381,6 +319,7 @@ func save_game() -> void:
 
 
 func _load_saved_game() -> void:
+	_spawn_initial_ship = false
 	var save_data = SaveSystem.load_game()
 	if save_data.is_empty():
 		push_warning("World: No save data, generating new world")
@@ -479,13 +418,8 @@ func _animate_ship_movement(ship: Node3D, from_pos: Vector3, to_pos: Vector3, _d
 	# So we need θ = atan2(-direction.z, direction.x) so +X points at (dx, dz). Works for all 360° including diagonals.
 	var target_rotation_y = atan2(-direction.z, direction.x)
 	
-	# Snap ship to start position first (ensures path visual and ship align)
+	# Snap ship to start position first
 	ship.position = from_pos
-	
-	# Path visual: use from_pos directly so line goes from ship to destination (tile centers)
-	var path_visual = _create_movement_path_visual(from_pos, to_pos)
-	ship.get_parent().add_child(path_visual)
-	call_deferred("_set_path_visual_positions", path_visual, from_pos, to_pos)
 	
 	# Stern wake (kjølvann) only when moving forward, not during turn-in-place
 	var current_rotation = ship.rotation.y
@@ -501,7 +435,7 @@ func _animate_ship_movement(ship: Node3D, from_pos: Vector3, to_pos: Vector3, _d
 	# Phase 2: move straight forward; show wake only during this phase
 	tween.tween_property(ship, "position", to_pos, SHIP_MOVE_DURATION)
 	
-	tween.finished.connect(_on_ship_movement_finished.bind(ship, path_visual))
+	tween.finished.connect(_on_ship_movement_finished.bind(ship))
 
 
 func _show_ship_stern_wake(ship: Node3D) -> void:
@@ -516,68 +450,13 @@ func _snap_ship_heading(ship: Node3D, heading_y: float) -> void:
 		ship.rotation.y = heading_y
 
 
-func _on_ship_movement_finished(ship: Node3D, path_visual: Node) -> void:
+func _on_ship_movement_finished(ship: Node3D) -> void:
 	if ship in _ship_movement_tweens:
 		_ship_movement_tweens.erase(ship)
 	if is_instance_valid(ship):
 		var stern_wake = ship.get_node_or_null("SternWake")
 		if stern_wake:
 			stern_wake.visible = false
-	if is_instance_valid(path_visual):
-		path_visual.queue_free()
-
-
-func _set_path_visual_positions(path_visual: Node, from_pos: Vector3, to_pos: Vector3) -> void:
-	if not is_instance_valid(path_visual) or not path_visual.is_inside_tree():
-		return
-	var direction = (to_pos - from_pos).normalized()
-	var mid = (from_pos + to_pos) * 0.5
-	# Line: set global position and rotation so path matches tile grid
-	var line = path_visual.get_node_or_null("Line")
-	if line:
-		line.global_position = mid
-		line.rotation.y = atan2(direction.z, direction.x)
-	# Arrow: at destination, pointing in movement direction
-	var arrow = path_visual.get_node_or_null("Arrow")
-	if arrow:
-		arrow.global_transform = Transform3D(Basis.looking_at(direction, Vector3.UP), to_pos)
-
-
-func _create_movement_path_visual(from_pos: Vector3, to_pos: Vector3) -> Node3D:
-	var root = Node3D.new()
-	root.name = "MovementPathVisual"
-	var direction = (to_pos - from_pos).normalized()
-	var distance = from_pos.distance_to(to_pos)
-	var mid = (from_pos + to_pos) * 0.5
-	var line_mat = StandardMaterial3D.new()
-	line_mat.albedo_color = Color(1.0, 0.2, 0.1)
-	line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	line_mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-	var line_width := 0.4
-	var line_mesh = BoxMesh.new()
-	line_mesh.size = Vector3(distance, line_width, line_width)
-	var line_mi = MeshInstance3D.new()
-	line_mi.name = "Line"
-	line_mi.mesh = line_mesh
-	line_mi.material_override = line_mat
-	line_mi.position = mid
-	line_mi.rotation.y = atan2(direction.z, direction.x)
-	root.add_child(line_mi)
-	var arrow_size := 4.0
-	var arrow_node = Node3D.new()
-	arrow_node.name = "Arrow"
-	arrow_node.transform = Transform3D(Basis.looking_at(direction, Vector3.UP), to_pos)
-	var cone = CylinderMesh.new()
-	cone.top_radius = 0.0
-	cone.bottom_radius = arrow_size * 0.4
-	cone.height = arrow_size
-	var arrow_mi = MeshInstance3D.new()
-	arrow_mi.mesh = cone
-	arrow_mi.rotation.x = -PI * 0.5
-	arrow_mi.material_override = line_mat
-	arrow_node.add_child(arrow_mi)
-	root.add_child(arrow_node)
-	return root
 
 
 ## Same as ship_test: surface 2 = bordgang (top strake), surface 4 = stavn-pynt (bow+stern). Random from TOP_STRAKE_COLORS.
