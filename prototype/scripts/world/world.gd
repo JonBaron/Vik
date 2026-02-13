@@ -212,12 +212,7 @@ func _update_tile_hover() -> void:
 		var tile_pos = Vector2i(tile_x, tile_y)
 		if tile_x >= 0 and tile_x < world_grid.grid_size and tile_y >= 0 and tile_y < world_grid.grid_size:
 			current_hover_tile = tile_pos
-			var tile_size = world_grid.TILE_SIZE
-			var center_x = (tile_x + 0.5) * tile_size
-			var center_z = (tile_y + 0.5) * tile_size
-			var height = world_grid.get_height_at(tile_pos) + 0.5
-			tile_marker.position = Vector3(center_x, height, center_z)
-			tile_marker.visible = true
+			tile_marker.visible = false  # No hover highlight
 		else:
 			tile_marker.visible = false
 			current_hover_tile = Vector2i(-1, -1)
