@@ -92,8 +92,12 @@ func advance_turn() -> void:
 	var year: int = tick_count / 4 + 1
 	print("--- Turn %d (%s, år %d) ---" % [tick_count, season_name, year])
 	
-	# 20% chance: request a ship spawn at edge deep_sea (World handles spawn and register_ai_player_with_unit)
-	var spawn_requested = randf() < 0.20
+	# Ship spawn: higher chance when fewer than 4 ships in session
+	var ship_count = ai_players.size()
+	var spawn_chance := 0.20
+	if ship_count < 4:
+		spawn_chance = 0.55  # 55% when below 4 ships
+	var spawn_requested = randf() < spawn_chance
 	if spawn_requested:
 		print("  Spawn: requested.")
 		request_ship_spawn.emit()
