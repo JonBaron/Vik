@@ -493,6 +493,10 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("detail_strength", 0.25)
 		shader_mat.set_shader_parameter("slope_rock_threshold", 0.65)
 		shader_mat.set_shader_parameter("bog_flatness_threshold", 0.12)  # Bog only on flat terrain
+		# Map edge fade: blend seabed into horizon (match WorldEnvironment ground_horizon_color)
+		shader_mat.set_shader_parameter("world_size", grid_size * tile_size)
+		shader_mat.set_shader_parameter("edge_fade_world", 64.0)  # ~2 tiles: only outer sea ring fades
+		shader_mat.set_shader_parameter("horizon_blend_color", Color(0.22, 0.38, 0.52))
 		
 		mesh_instance.material_override = shader_mat
 		print("TerrainRenderer: Using terrain shader with height-based texturing")

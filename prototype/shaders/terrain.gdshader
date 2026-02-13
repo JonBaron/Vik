@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+render_mode blend_mix, depth_prepass_alpha, cull_back, diffuse_burley, specular_schlick_ggx;
 
 // Terrain colors by elevation
 uniform vec4 beach_color : source_color = vec4(0.76, 0.70, 0.50, 1.0);
@@ -25,6 +25,11 @@ uniform float bog_flatness_threshold : hint_range(0.0, 0.5) = 0.15;  // How flat
 
 // Roughness
 uniform float base_roughness : hint_range(0.0, 1.0) = 0.85;
+
+// Map edge fade: blend terrain into horizon (infinite depth) at outer edge
+uniform float world_size : hint_range(1.0, 2048.0) = 1024.0;
+uniform float edge_fade_world : hint_range(0.0, 512.0) = 128.0;  // World units over which alpha goes 0 -> 1
+uniform vec3 horizon_blend_color : source_color = vec3(0.22, 0.38, 0.52);  // Match WorldEnvironment ground_horizon
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -144,7 +149,13 @@ void fragment() {
 		terrain_color = mix(terrain_color, terrain_color * 1.1, color_variation * 0.2);
 	}
 	
-	ALBEDO = terrain_color;
+	// Edge fade: blend into horizon color and fade alpha so seabed appears to drop into infinite depth
+	float edge_dx = min(world_pos.x, world_size - world_pos.x);
+	float edge_dz = min(world_pos.z, world_size - world_pos.z);
+	float edge_dist = min(edge_dx, edge_dz);
+	float edge_alpha = smoothstep(0.0, edge_fade_world, edge_dist);
+	ALBEDO = mix(horizon_blend_color, terrain_color, edge_alpha);
+	ALPHA = edge_alpha;
 	
 	// Bog is rougher/matte; farmland matte (soil); rocky slopes slightly shinier
 	float roughness_value = base_roughness;
