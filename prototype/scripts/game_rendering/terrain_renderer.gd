@@ -9,6 +9,8 @@ var world_grid: WorldGrid
 # Terrain mesh
 var terrain_mesh_instance: MeshInstance3D
 var water_mesh_instance: MeshInstance3D
+# Visual-only ocean expanse beyond playable map (ships "disappear" into it)
+var ocean_expanse_mesh_instance: MeshInstance3D
 
 # Foliage container and lists for season updates
 var foliage_container: Node3D
@@ -57,7 +59,10 @@ func clear_terrain() -> void:
 	if water_mesh_instance:
 		water_mesh_instance.queue_free()
 		water_mesh_instance = null
-	
+	if ocean_expanse_mesh_instance:
+		ocean_expanse_mesh_instance.queue_free()
+		ocean_expanse_mesh_instance = null
+
 	deciduous_foliage.clear()
 	coniferous_foliage.clear()
 	farmland_crops.clear()
@@ -87,6 +92,9 @@ func generate_terrain(progress_callback: Callable = Callable()) -> void:
 	if water_mesh_instance:
 		water_mesh_instance.queue_free()
 		water_mesh_instance = null
+	if ocean_expanse_mesh_instance:
+		ocean_expanse_mesh_instance.queue_free()
+		ocean_expanse_mesh_instance = null
 	
 	# Clear foliage and season tracking
 	deciduous_foliage.clear()
@@ -111,10 +119,10 @@ func generate_terrain(progress_callback: Callable = Callable()) -> void:
 	if progress_callback.is_valid():
 		progress_callback.call(50, "Bygger vann...")
 	
-	# Generate water mesh
+	# Single water: ocean expanse (covers play area and extends to horizon)
 	var t2 = Time.get_ticks_msec()
-	water_mesh_instance = _create_water_mesh()
-	add_child(water_mesh_instance)
+	ocean_expanse_mesh_instance = _create_ocean_expanse_mesh()
+	add_child(ocean_expanse_mesh_instance)
 	print("  Water mesh: %.2fs" % ((Time.get_ticks_msec() - t2) / 1000.0))
 	if progress_callback.is_valid():
 		progress_callback.call(52, "Plasserer trær og vegetasjon...")
@@ -134,10 +142,14 @@ func generate_terrain(progress_callback: Callable = Callable()) -> void:
 ## When called right after terrain generation, use animate = false for instant apply.
 func apply_season(season_index: int, animate: bool = true) -> void:
 	season_index = clampi(season_index, 0, 3)
-	if not terrain_mesh_instance or not water_mesh_instance:
+	if not terrain_mesh_instance:
 		return
 	var terrain_mat = terrain_mesh_instance.material_override as ShaderMaterial
-	var water_mat = water_mesh_instance.material_override as ShaderMaterial
+	var water_mat: ShaderMaterial = null
+	if water_mesh_instance:
+		water_mat = water_mesh_instance.material_override as ShaderMaterial
+	elif ocean_expanse_mesh_instance:
+		water_mat = ocean_expanse_mesh_instance.material_override as ShaderMaterial
 	if not terrain_mat or not terrain_mat.shader:
 		return
 	var target_terrain = _get_terrain_season_colors(season_index)
@@ -661,6 +673,61 @@ func _get_terrain_color(terrain_type: String) -> Color:
 			return Color(0.45, 0.50, 0.35)  # Lysning - lys grønn
 		_:
 			return Color(0.40, 0.42, 0.38)  # Nøytral grønngrå
+
+
+## Visual-only ocean beyond the playable map. Same center; extends to horizon. Deep/dangerous look so ships "disappear into the mist".
+func _create_ocean_expanse_mesh() -> MeshInstance3D:
+	var grid_size = world_grid.grid_size
+	var tile_size = world_grid.TILE_SIZE
+	var world_size = grid_size * tile_size
+	
+	const OCEAN_EXPANSE_SIZE: float = 5000.0  # World units; not part of gameplay
+	var mesh_instance = MeshInstance3D.new()
+	mesh_instance.name = "OceanExpanse"
+	
+	var plane_mesh = PlaneMesh.new()
+	plane_mesh.size = Vector2(OCEAN_EXPANSE_SIZE, OCEAN_EXPANSE_SIZE)
+	plane_mesh.subdivide_width = 150
+	plane_mesh.subdivide_depth = 150
+	
+	mesh_instance.mesh = plane_mesh
+	# Same center as playable map; only water surface now
+	mesh_instance.position = Vector3(world_size / 2, WATER_LEVEL - 0.3, world_size / 2)
+	
+	var shader = load("res://shaders/water.gdshader")
+	if shader:
+		var shader_mat = ShaderMaterial.new()
+		shader_mat.shader = shader
+		# Deep, dark, dangerous water – where ships "vanish" into the fog
+		shader_mat.set_shader_parameter("deep_color", Color(0.01, 0.03, 0.08, 0.95))
+		shader_mat.set_shader_parameter("mid_color", Color(0.02, 0.06, 0.12, 0.92))
+		shader_mat.set_shader_parameter("shallow_color", Color(0.03, 0.10, 0.16, 0.88))
+		shader_mat.set_shader_parameter("foam_color", Color(0.5, 0.6, 0.7, 0.8))
+		shader_mat.set_shader_parameter("wave_speed", 0.25)
+		shader_mat.set_shader_parameter("wave_height", 0.35)
+		shader_mat.set_shader_parameter("wave_frequency", 0.008)
+		shader_mat.set_shader_parameter("ripple_speed", 0.6)
+		shader_mat.set_shader_parameter("ripple_scale", 0.04)
+		shader_mat.set_shader_parameter("ripple_frequency", 0.05)
+		shader_mat.set_shader_parameter("foam_amount", 0.04)
+		shader_mat.set_shader_parameter("foam_sharpness", 4.0)
+		shader_mat.set_shader_parameter("metallic", 0.15)
+		shader_mat.set_shader_parameter("roughness", 0.25)
+		shader_mat.set_shader_parameter("sun_direction", Vector3(0.5, 0.707, 0.5))
+		shader_mat.set_shader_parameter("sun_intensity", 0.1)
+		# Edge fade: water fades to invisible toward horizon (vanish into nothing)
+		shader_mat.set_shader_parameter("fade_center", Vector2(world_size / 2.0, world_size / 2.0))
+		shader_mat.set_shader_parameter("fade_inner_radius", 2000.0)
+		shader_mat.set_shader_parameter("fade_outer_radius", OCEAN_EXPANSE_SIZE / 2.0)
+		mesh_instance.material_override = shader_mat
+	else:
+		var mat = StandardMaterial3D.new()
+		mat.albedo_color = Color(0.02, 0.05, 0.10, 1.0)
+		mat.roughness = 0.3
+		mat.metallic = 0.2
+		mesh_instance.material_override = mat
+	
+	return mesh_instance
 
 
 func _create_water_mesh() -> MeshInstance3D:

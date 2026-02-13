@@ -29,6 +29,11 @@ uniform float foam_sharpness : hint_range(1.0, 20.0) = 8.0;
 uniform vec3 sun_direction = vec3(0.3, 0.8, 0.3);
 uniform float sun_intensity : hint_range(0.0, 1.0) = 0.25;
 
+// Optional edge fade: water becomes invisible toward outer radius (0 = disabled)
+uniform vec2 fade_center = vec2(0.0, 0.0);
+uniform float fade_inner_radius : hint_range(0.0, 10000.0) = 0.0;
+uniform float fade_outer_radius : hint_range(0.0, 10000.0) = 0.0;
+
 varying vec3 world_pos;
 varying float wave_crest;
 
@@ -159,6 +164,13 @@ void fragment() {
     // Transparency - deeper = more opaque, foam = opaque
     float base_alpha = mix(deep_color.a, shallow_color.a, fresnel * 0.5);
     ALPHA = mix(base_alpha, 1.0, foam_mask);
+    
+    // Edge fade: vanish into nothing at outer radius (when fade_outer_radius > 0)
+    if (fade_outer_radius > 0.0) {
+        float dist = length(world_pos.xz - fade_center);
+        float edge_alpha = smoothstep(fade_outer_radius, fade_inner_radius, dist);
+        ALPHA *= edge_alpha;
+    }
     
     // Very subtle emission for sun reflection (no harsh flashes)
     EMISSION = vec3(sun_spec * 0.1);
