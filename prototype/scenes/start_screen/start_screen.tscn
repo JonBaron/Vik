@@ -63,27 +63,35 @@ text = "Last spill"
 
 [node name="ShipTestBtn" type="Button" parent="MenuButtons" unique_id=290880147]
 layout_mode = 0
-offset_left = 1745.0
-offset_top = 761.0
-offset_right = 1905.0
-offset_bottom = 806.0
+offset_left = 1742.0
+offset_top = 638.0
+offset_right = 1902.0
+offset_bottom = 683.0
 text = "Skipstest"
 
 [node name="FigureTestBtn" type="Button" parent="MenuButtons" unique_id=173286621]
 layout_mode = 0
-offset_left = 1744.0
-offset_top = 816.0
-offset_right = 1904.0
-offset_bottom = 861.0
+offset_left = 1741.0
+offset_top = 693.0
+offset_right = 1901.0
+offset_bottom = 738.0
 text = "Figurtest"
 
 [node name="ShipMovementTestBtn" type="Button" parent="MenuButtons" unique_id=290880148]
 layout_mode = 0
-offset_left = 1745.0
-offset_top = 871.0
-offset_right = 1905.0
-offset_bottom = 916.0
+offset_left = 1742.0
+offset_top = 748.0
+offset_right = 1902.0
+offset_bottom = 793.0
 text = "Skipbevegelse"
+
+[node name="NaturePackTestBtn" type="Button" parent="MenuButtons" unique_id=290880150]
+layout_mode = 0
+offset_left = 1742.0
+offset_top = 803.0
+offset_right = 1902.0
+offset_bottom = 848.0
+text = "Nature Pack"
 
 [node name="ProgressContainer" type="Control" parent="." unique_id=516176487]
 layout_mode = 1

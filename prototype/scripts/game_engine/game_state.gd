@@ -223,5 +223,3 @@ func _find_ship_destination(current_pos: Vector2i, occupied: Array, heading_y: f
 	
 	# No valid destination found
 	return Vector2i(-1, -1)
-
-

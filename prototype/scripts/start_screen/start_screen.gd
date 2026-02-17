@@ -10,6 +10,7 @@ extends Control
 @onready var ship_test_btn: Button = $MenuButtons/ShipTestBtn
 @onready var figure_test_btn: Button = $MenuButtons/FigureTestBtn
 @onready var ship_movement_test_btn: Button = $MenuButtons/ShipMovementTestBtn
+@onready var nature_pack_test_btn: Button = $MenuButtons/NaturePackTestBtn
 @onready var progress_container: Control = $ProgressContainer
 @onready var progress_bar: ProgressBar = $ProgressContainer/ProgressBar
 @onready var status_label: Label = $ProgressContainer/StatusLabel
@@ -22,6 +23,7 @@ func _ready() -> void:
 	ship_test_btn.pressed.connect(_on_ship_test)
 	figure_test_btn.pressed.connect(_on_figure_test)
 	ship_movement_test_btn.pressed.connect(_on_ship_movement_test)
+	nature_pack_test_btn.pressed.connect(_on_nature_pack_test)
 	load_game_btn.disabled = not SaveSystem.save_exists()
 
 
@@ -35,7 +37,7 @@ func _apply_theme() -> void:
 	title_label.add_theme_color_override("font_outline_color", Color(0.2, 0.15, 0.08))
 	title_label.add_theme_constant_override("outline_size", 4)
 	# Menu buttons
-	for btn in [new_game_btn, load_game_btn, ship_test_btn, figure_test_btn, ship_movement_test_btn]:
+	for btn in [new_game_btn, load_game_btn, ship_test_btn, figure_test_btn, ship_movement_test_btn, nature_pack_test_btn]:
 		_style_menu_button(btn, 26 if btn == new_game_btn or btn == load_game_btn else 20)
 	# Dev label (optional)
 	var dev_label = $MenuButtons.get_node_or_null("DevLabel")
@@ -114,3 +116,7 @@ func _on_figure_test() -> void:
 
 func _on_ship_movement_test() -> void:
 	get_tree().change_scene_to_file("res://scenes/dev_tools/ship_movement_test.tscn")
+
+
+func _on_nature_pack_test() -> void:
+	get_tree().change_scene_to_file("res://scenes/dev_tools/nature_pack_test.tscn")
