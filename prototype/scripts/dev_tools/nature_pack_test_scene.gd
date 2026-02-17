@@ -23,7 +23,24 @@ var camera_pitch: float = 0.4
 var camera_speed: float = 25.0
 
 const LABEL_FONT_SIZE_UI: int = 18
-const LABEL_3D_SCALE: float = 0.015
+const LABEL_3D_SCALE: float = 0.5  # Large so filename labels stay readable at grid distance
+
+# Season cycle: only green (foliage) materials get these colors; trunk/brown stay unchanged
+const SEASON_INTERVAL: float = 5.0
+const SEASON_TRANSITION_DURATION: float = 2.0  # Smooth fade like in-game (terrain_renderer)
+var season_index: int = 0
+var season_timer: float = 0.0
+var foliage_materials: Array[StandardMaterial3D] = []
+var title_label: Label
+
+const _SEASON_WINTER: Color = Color(0.88, 0.9, 0.92)
+const _SEASON_SPRING: Color = Color(0.4, 0.6, 0.35)
+const _SEASON_SUMMER: Color = Color(0.18, 0.32, 0.18)
+const _AUTUMN_PALETTE: Array[Color] = [
+	Color(0.75, 0.45, 0.12), Color(0.85, 0.55, 0.08), Color(0.65, 0.28, 0.15),
+	Color(0.72, 0.35, 0.18), Color(0.55, 0.32, 0.18), Color(0.82, 0.48, 0.22),
+	Color(0.58, 0.25, 0.12), Color(0.78, 0.52, 0.15)
+]
 
 
 func _ready() -> void:
@@ -34,7 +51,8 @@ func _ready() -> void:
 	_create_models_grid()
 	_create_ui()
 	_update_camera()
-	print("Controls: WASD move, scroll zoom, right-click orbit, ESC back to main")
+	_update_season_ui()
+	print("Controls: WASD move, scroll zoom, right-click orbit, ESC back to main. Season cycle every 5s (green parts only).")
 
 
 func _setup_environment() -> void:
@@ -151,6 +169,7 @@ func _create_models_grid() -> void:
 		instance.position = pos
 		instance.name = filename.get_basename()
 		models_container.add_child(instance)
+		_apply_foliage_season_to_instance(instance, 0)
 
 		var label = _create_3d_label(filename)
 		label.position = pos + Vector3(0.0, 2.0, GRID_SPACING * 0.4)
@@ -158,6 +177,78 @@ func _create_models_grid() -> void:
 		labels_container.add_child(label)
 
 	camera_target = Vector3(0.0, 4.0, 0.0)
+
+
+func _is_green_material(mat: Material) -> bool:
+	## Treat as foliage only if material is clearly green (G clearly dominant).
+	## Excludes white/light gray (birch trunk, snow) and brown (trunk) where R≈G≈B or brown dominant.
+	if not mat is StandardMaterial3D:
+		return false
+	var c: Color = (mat as StandardMaterial3D).albedo_color
+	var green_dominance: float = c.g - max(c.r, c.b)
+	return green_dominance > 0.12 and c.g > 0.25
+
+
+func _find_mesh_instances(node: Node) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	if node is MeshInstance3D:
+		out.append(node as MeshInstance3D)
+	for child in node.get_children():
+		out.append_array(_find_mesh_instances(child))
+	return out
+
+
+func _apply_foliage_season_to_instance(instance: Node, season: int) -> void:
+	for mesh_instance in _find_mesh_instances(instance):
+		var mesh = mesh_instance.mesh
+		if not mesh:
+			continue
+		for surface_idx in range(mesh.get_surface_count()):
+			var orig_mat = mesh.surface_get_material(surface_idx)
+			if not orig_mat or not _is_green_material(orig_mat):
+				continue
+			var mat = orig_mat.duplicate() as StandardMaterial3D
+			mat.albedo_color = _get_season_color(season, foliage_materials.size())
+			mesh_instance.set_surface_override_material(surface_idx, mat)
+			foliage_materials.append(mat)
+
+
+func _get_season_color(season: int, foliage_index: int) -> Color:
+	match season:
+		0: return _SEASON_WINTER
+		1: return _SEASON_SPRING
+		2: return _SEASON_SUMMER
+		3: return _AUTUMN_PALETTE[foliage_index % _AUTUMN_PALETTE.size()]
+		_: return _SEASON_SUMMER
+
+
+func _apply_season(season: int) -> void:
+	for i in range(foliage_materials.size()):
+		foliage_materials[i].albedo_color = _get_season_color(season, i)
+
+
+func _apply_season_animated(season: int) -> void:
+	if foliage_materials.is_empty():
+		return
+	var start_colors: Array[Color] = []
+	for i in range(foliage_materials.size()):
+		start_colors.append(foliage_materials[i].albedo_color)
+	var target_colors: Array[Color] = []
+	for i in range(foliage_materials.size()):
+		target_colors.append(_get_season_color(season, i))
+	var tween = create_tween()
+	tween.tween_method(func(t: float) -> void:
+		for i in range(foliage_materials.size()):
+			if i < start_colors.size() and i < target_colors.size():
+				foliage_materials[i].albedo_color = start_colors[i].lerp(target_colors[i], t)
+	, 0.0, 1.0, SEASON_TRANSITION_DURATION)
+
+
+func _update_season_ui() -> void:
+	if not title_label:
+		return
+	var names: Array[String] = ["Vinter", "Vår", "Sommer", "Høst"]
+	title_label.text = "Nature Pack – kun grønne deler | %s (bytter om %.0fs, overgang %.1fs)" % [names[season_index], SEASON_INTERVAL, SEASON_TRANSITION_DURATION]
 
 
 func _create_3d_label(text: String) -> Label3D:
@@ -182,12 +273,12 @@ func _create_ui() -> void:
 	container.set_anchors_preset(Control.PRESET_FULL_RECT)
 	canvas.add_child(container)
 
-	var title = Label.new()
-	title.name = "TitleLabel"
-	title.text = "Nature Pack Test – Quaternius (FBX)"
-	title.position = Vector2(20, 20)
-	title.add_theme_font_size_override("font_size", LABEL_FONT_SIZE_UI)
-	container.add_child(title)
+	title_label = Label.new()
+	title_label.name = "TitleLabel"
+	title_label.text = "Nature Pack – Quaternius (FBX)"
+	title_label.position = Vector2(20, 20)
+	title_label.add_theme_font_size_override("font_size", LABEL_FONT_SIZE_UI)
+	container.add_child(title_label)
 
 	var help_label = Label.new()
 	help_label.name = "HelpLabel"
@@ -233,6 +324,13 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	season_timer += delta
+	if season_timer >= SEASON_INTERVAL:
+		season_timer = 0.0
+		season_index = (season_index + 1) % 4
+		_apply_season_animated(season_index)
+		_update_season_ui()
+
 	var move_dir = Vector3.ZERO
 	if Input.is_key_pressed(KEY_W):
 		move_dir.z -= 1
