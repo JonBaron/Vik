@@ -28,7 +28,7 @@ const _QUATERNIUS_DECIDUOUS_SCENES: Array[String] = [
 const _QUATERNIUS_CONIFEROUS_SCENES: Array[String] = [
 	"PineTree_1.fbx", "PineTree_2.fbx", "PineTree_3.fbx", "PineTree_4.fbx", "PineTree_5.fbx"
 ]
-const QUATERNIUS_TREE_SCALE: float = 4.0  # FBX models are small; scale up to match tile/world
+const QUATERNIUS_TREE_SCALE: float = 3.0  # FBX models are small; scale up to match tile/world
 
 # Random scatter objects (rocks, grass, bushes, plants, etc.) placed on any land tile
 const _QUATERNIUS_OTHER_SCENES: Array[String] = [
@@ -43,7 +43,7 @@ const _QUATERNIUS_OTHER_SCENES: Array[String] = [
 	"BirchTree_Dead_1.fbx", "BirchTree_Dead_2.fbx", "BirchTree_Dead_3.fbx", "BirchTree_Dead_4.fbx", "BirchTree_Dead_5.fbx",
 	"Willow_Dead_1.fbx", "Willow_Dead_2.fbx", "Willow_Dead_3.fbx", "Willow_Dead_4.fbx", "Willow_Dead_5.fbx"
 ]
-const QUATERNIUS_DECORATION_SCALE: float = 4.0  # Same as trees so scatter matches world scale
+const QUATERNIUS_DECORATION_SCALE: float = 3.0  # Same as trees so scatter matches world scale
 const QUATERNIUS_RANDOM_PER_TILE_MIN: int = 1
 const QUATERNIUS_RANDOM_PER_TILE_MAX: int = 4
 
@@ -848,22 +848,21 @@ func _place_foliage() -> void:
 
 			# --- Tile-based trees/foliage (only when tile has foliage list and density) ---
 			if not foliage_list.is_empty() and density > 0:
-				# Determine number of trees per tile (~20% more than baseline)
-				# 32x32m tile = ~0.1 hektar
+				# Determine number of trees per tile (32x32m tile = ~0.1 hektar)
 				var trees_per_tile: int = 0
 				if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id]:
-					trees_per_tile = randi_range(6, 12)
+					trees_per_tile = randi_range(7, 14)
 				elif terrain_type in [Tiles.Meadow.Id, Tiles.Clearing.Id]:
-					trees_per_tile = randi_range(0, 3)
+					trees_per_tile = randi_range(0, 4)
 				elif terrain_type == Tiles.Farmland.Id:
 					trees_per_tile = randi_range(0, 2)
 				elif terrain_type == Tiles.Bog.Id:
-					trees_per_tile = randi_range(2, 4)
+					trees_per_tile = randi_range(2, 5)
 				elif terrain_type == Tiles.Mountain.Id:
-					trees_per_tile = randi_range(0, 3)
+					trees_per_tile = randi_range(0, 4)
 				else:
 					if randf() < density:
-						trees_per_tile = randi_range(0, 3)
+						trees_per_tile = randi_range(0, 4)
 
 				# Filter foliage list to only include trees for forest tiles
 				var tree_types: Array = ["oak_tree", "ash_tree", "birch_tree", "pine_tree", "spruce_tree"]
@@ -998,7 +997,8 @@ func _find_mesh_instances(node: Node) -> Array[MeshInstance3D]:
 
 
 func _apply_foliage_season_to_instance(instance: Node, is_deciduous: bool, materials_out: Array) -> void:
-	var initial_color: Color = Color(0.18, 0.32, 0.18) if is_deciduous else Color(0.12, 0.24, 0.14)
+	# Game starts in spring; init foliage with spring colors (season_index 1)
+	var initial_color: Color = Color(0.4, 0.6, 0.35) if is_deciduous else Color(0.2, 0.38, 0.22)
 	for mesh_instance in _find_mesh_instances(instance):
 		var mesh = mesh_instance.mesh
 		if not mesh:

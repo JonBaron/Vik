@@ -62,7 +62,7 @@ func _ready() -> void:
 		new_game_btn.pressed.connect(new_game)
 	var save_game_btn = get_node_or_null("UI/SaveGameBtn") as Button
 	if save_game_btn:
-		save_game_btn.pressed.connect(save_game)
+		save_game_btn.pressed.connect(_on_save_and_exit)
 	var langhus_btn = get_node_or_null("UI/LanghusBtn") as Button
 	if langhus_btn:
 		langhus_btn.pressed.connect(open_langhus)
@@ -311,6 +311,11 @@ func save_game() -> void:
 		print("World: Game saved successfully!")
 	else:
 		push_error("World: Failed to save game!")
+
+
+func _on_save_and_exit() -> void:
+	save_game()
+	get_tree().change_scene_to_file("res://scenes/start_screen/start_screen.tscn")
 
 
 func _load_saved_game() -> void:
