@@ -1,26 +1,21 @@
 shader_type spatial;
 render_mode blend_mix, depth_prepass_alpha, cull_back, diffuse_burley, specular_schlick_ggx;
 
-// Terrain colors by elevation
+// Terrain colors (slope-driven: flat = grass, steep = rock; height only for beach/bog)
 uniform vec4 beach_color : source_color = vec4(0.76, 0.70, 0.50, 1.0);
 uniform vec4 bog_color : source_color = vec4(0.45, 0.38, 0.25, 1.0);  // Brown bog/myr color
 uniform vec4 grass_color : source_color = vec4(0.25, 0.40, 0.18, 1.0);
-uniform vec4 forest_color : source_color = vec4(0.15, 0.28, 0.12, 1.0);
-uniform vec4 rock_color : source_color = vec4(0.35, 0.33, 0.30, 1.0);
-uniform vec4 snow_color : source_color = vec4(0.95, 0.97, 1.0, 1.0);
+uniform vec4 rock_color : source_color = vec4(0.24, 0.22, 0.20, 1.0);  // Dark rock/fjell
 uniform vec4 farmland_color : source_color = vec4(0.45, 0.35, 0.25, 1.0);  // Season-driven: plowed soil / crop
 
-// Height thresholds (world Y coordinates)
+// Height only for beach and bog zones (not for main terrain color)
 uniform float beach_height : hint_range(-10.0, 50.0) = 5.0;
 uniform float bog_height : hint_range(0.0, 50.0) = 15.0;  // Bog zone between beach and grass
-uniform float grass_height : hint_range(0.0, 100.0) = 20.0;
-uniform float forest_height : hint_range(0.0, 200.0) = 80.0;
-uniform float rock_height : hint_range(0.0, 300.0) = 200.0;
 
 // Detail parameters
 uniform float detail_scale : hint_range(0.01, 1.0) = 0.1;
 uniform float detail_strength : hint_range(0.0, 1.0) = 0.3;
-uniform float slope_rock_threshold : hint_range(0.0, 1.0) = 0.7;
+uniform float slope_rock_threshold : hint_range(0.0, 1.0) = 0.15;  // Slope above this → rock (0=flat, 1=vertical); low = more visible on smooth meshes
 uniform float bog_flatness_threshold : hint_range(0.0, 0.5) = 0.15;  // How flat for bog
 
 // Roughness
@@ -91,47 +86,24 @@ void fragment() {
 					   && adjusted_height > beach_height && adjusted_height < bog_height 
 					   && slope < bog_flatness_threshold;
 	
-	// Determine base color by elevation
-	vec3 terrain_color;
+	// Base color: slope only — flat = grass, steep = rock (height has no effect on main terrain)
+	float rock_blend = smoothstep(slope_rock_threshold, slope_rock_threshold + 0.35, slope);
+	vec3 terrain_color = mix(grass_color.rgb, rock_color.rgb, rock_blend);
 	
 	if (adjusted_height < beach_height) {
-		// Beach/shore
+		// Beach/shore — blend from beach to slope-based color
 		float t = smoothstep(beach_height - 3.0, beach_height, adjusted_height);
-		terrain_color = mix(beach_color.rgb, grass_color.rgb, t);
+		terrain_color = mix(beach_color.rgb, terrain_color, t);
 	} else if (is_bog_zone) {
 		// Bog/myr - flat lowland areas
-		// Add variation within bog for realistic look
 		float bog_detail = fbm(world_pos.xz * 0.15);
-		vec3 dark_bog = bog_color.rgb * 0.75;  // Darker wet patches
-		vec3 light_bog = bog_color.rgb * 1.15;  // Lighter dry patches
+		vec3 dark_bog = bog_color.rgb * 0.75;
+		vec3 light_bog = bog_color.rgb * 1.15;
 		terrain_color = mix(dark_bog, light_bog, bog_detail);
-		
-		// Add some green tufts
 		float tuft_noise = fbm(world_pos.xz * 0.5);
 		if (tuft_noise > 0.6) {
 			terrain_color = mix(terrain_color, grass_color.rgb * 0.8, (tuft_noise - 0.6) * 2.0);
 		}
-	} else if (adjusted_height < grass_height) {
-		// Grassland
-		float t = smoothstep(beach_height, grass_height, adjusted_height);
-		terrain_color = mix(grass_color.rgb, forest_color.rgb, t);
-	} else if (adjusted_height < forest_height) {
-		// Forest zone
-		float t = smoothstep(grass_height, forest_height, adjusted_height);
-		terrain_color = mix(forest_color.rgb, rock_color.rgb, t);
-	} else if (adjusted_height < rock_height) {
-		// Rocky highlands
-		float t = smoothstep(forest_height, rock_height, adjusted_height);
-		terrain_color = mix(rock_color.rgb, snow_color.rgb, t);
-	} else {
-		// Snow caps
-		terrain_color = snow_color.rgb;
-	}
-	
-	// Steep slopes become rocky regardless of height
-	if (slope > slope_rock_threshold) {
-		float rock_blend = smoothstep(slope_rock_threshold, 1.0, slope);
-		terrain_color = mix(terrain_color, rock_color.rgb, rock_blend * 0.7);
 	}
 	
 	// Farmland: blend toward neighbor at tile edges (farmland_blend 0 = edge, 1 = center)
@@ -149,13 +121,13 @@ void fragment() {
 		terrain_color = mix(terrain_color, terrain_color * 1.1, color_variation * 0.2);
 	}
 	
-	// Edge fade: blend into horizon color and fade alpha so seabed appears to drop into infinite depth
+	// Edge fade: blend terrain color into horizon at map edge (visual only; terrain stays opaque)
 	float edge_dx = min(world_pos.x, world_size - world_pos.x);
 	float edge_dz = min(world_pos.z, world_size - world_pos.z);
 	float edge_dist = min(edge_dx, edge_dz);
 	float edge_alpha = smoothstep(0.0, edge_fade_world, edge_dist);
 	ALBEDO = mix(horizon_blend_color, terrain_color, edge_alpha);
-	ALPHA = edge_alpha;
+	ALPHA = 1.0;
 	
 	// Bog is rougher/matte; farmland matte (soil); rocky slopes slightly shinier
 	float roughness_value = base_roughness;

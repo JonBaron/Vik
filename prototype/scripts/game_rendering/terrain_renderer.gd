@@ -491,19 +491,15 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("bog_color", Color(0.50, 0.42, 0.28))  # Brown bog/myr
 		shader_mat.set_shader_parameter("grass_color", Color(0.28, 0.42, 0.20))
 		shader_mat.set_shader_parameter("forest_color", Color(0.15, 0.30, 0.12))
-		shader_mat.set_shader_parameter("rock_color", Color(0.38, 0.36, 0.33))
-		shader_mat.set_shader_parameter("snow_color", Color(0.95, 0.97, 1.0))
+		shader_mat.set_shader_parameter("rock_color", Color(0.26, 0.24, 0.22))  # Darker fjell
 		shader_mat.set_shader_parameter("farmland_color", Color(0.45, 0.35, 0.25))  # Vår/plowed default
 		
 		shader_mat.set_shader_parameter("beach_height", 5.0)   # Sand up to 5m
 		shader_mat.set_shader_parameter("bog_height", 18.0)    # Bog zone 5-18m (flat areas)
-		shader_mat.set_shader_parameter("grass_height", 25.0)  # Grass up to 25m
-		shader_mat.set_shader_parameter("forest_height", 80.0) # Forest up to 80m
-		shader_mat.set_shader_parameter("rock_height", 115.0)  # Rock band; snow above (mountains ~65-130m)
 		
 		shader_mat.set_shader_parameter("detail_scale", 0.08)
 		shader_mat.set_shader_parameter("detail_strength", 0.25)
-		shader_mat.set_shader_parameter("slope_rock_threshold", 0.65)
+		shader_mat.set_shader_parameter("slope_rock_threshold", 0.28)  # Flat = grass, steep = rock (no height effect)
 		shader_mat.set_shader_parameter("bog_flatness_threshold", 0.12)  # Bog only on flat terrain
 		# Map edge fade: blend seabed into horizon (match WorldEnvironment ground_horizon_color)
 		shader_mat.set_shader_parameter("world_size", grid_size * tile_size)
@@ -511,7 +507,7 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("horizon_blend_color", Color(0.22, 0.38, 0.52))
 		
 		mesh_instance.material_override = shader_mat
-		print("TerrainRenderer: Using terrain shader with height-based texturing")
+		print("TerrainRenderer: Using terrain shader (slope: flat=grass, steep=rock)")
 	else:
 		# Fallback to standard material with vertex colors
 		var mat = StandardMaterial3D.new()
