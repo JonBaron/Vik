@@ -12,7 +12,8 @@ var langhus_marker: Node3D
 var current_hover_tile: Vector2i = Vector2i(-1, -1)
 var current_hover_clickable: Node = null  # LanghusMarker or ship Node3D when hovered
 var _prev_hover_clickable: Node = null  # For resetting hover scale when leaving
-var _ship_hover_label: Label = null  # Shows ship.name when hovering over a ship
+var _ship_hover_panel: PanelContainer = null  # Wraps label for background
+var _ship_hover_label: Label = null  # Shows ship name + infoboks data when hovering
 
 var langhus_scene = preload("res://scenes/world/langhus/langhus.tscn")
 var longhouse_scene = preload("res://assets/models/buildings/longhouse/scene.gltf") as PackedScene
@@ -73,14 +74,18 @@ func _ready() -> void:
 	if langhus_btn:
 		langhus_btn.pressed.connect(open_langhus)
 
-	# Label for ship name on hover (follows mouse)
+	# Ship hover tooltip: panel + label (same data as ship_test infoboks, name first)
+	_ship_hover_panel = PanelContainer.new()
+	_ship_hover_panel.name = "ShipHoverPanel"
+	_ship_hover_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ship_hover_panel.visible = false
+	_ship_hover_panel.z_index = 10
 	_ship_hover_label = Label.new()
 	_ship_hover_label.name = "ShipHoverLabel"
 	_ship_hover_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ship_hover_label.visible = false
-	_ship_hover_label.z_index = 10
-	_ship_hover_label.add_theme_font_size_override("font_size", 16)
-	$UI.add_child(_ship_hover_label)
+	_ship_hover_label.add_theme_font_size_override("font_size", 14)
+	_ship_hover_panel.add_child(_ship_hover_label)
+	$UI.add_child(_ship_hover_panel)
 
 	if GameState.pending_action == "load_game":
 		_update_loading(20, "Laster lagret spill...")
@@ -249,21 +254,22 @@ func _update_tile_hover() -> void:
 			_apply_hover_effect(_prev_hover_clickable, false)
 		_apply_hover_effect(current_hover_clickable, true)
 		_prev_hover_clickable = current_hover_clickable
-		# Show ship name when hovering over a ship
-		if _ship_hover_label:
+		# Show ship name + infoboks when hovering over a ship
+		if _ship_hover_panel and _ship_hover_label:
 			if current_hover_clickable.is_in_group("world_ships"):
-				_ship_hover_label.text = current_hover_clickable.name
-				_ship_hover_label.position = mouse_pos + Vector2(16, 16)
-				_ship_hover_label.visible = true
+				_ship_hover_label.text = _get_ship_hover_text(current_hover_clickable)
+				var vp_size = get_viewport().get_visible_rect().size
+				_ship_hover_panel.position = mouse_pos + Vector2(vp_size.x * 0.03, 16)
+				_ship_hover_panel.visible = true
 			else:
-				_ship_hover_label.visible = false
+				_ship_hover_panel.visible = false
 		return
 
 	# Not over a clickable – clear hover and use terrain ray
 	_set_cursor_hand(false)
 	current_hover_clickable = null
-	if _ship_hover_label:
-		_ship_hover_label.visible = false
+	if _ship_hover_panel:
+		_ship_hover_panel.visible = false
 	if _prev_hover_clickable:
 		_apply_hover_effect(_prev_hover_clickable, false)
 		_prev_hover_clickable = null
@@ -304,6 +310,48 @@ func _apply_hover_effect(node: Node, enter: bool) -> void:
 			n3d.scale = Vector3.ONE * HOVER_SCALE
 		else:
 			n3d.scale = Vector3.ONE
+
+
+func _get_ship_type_name(length: float) -> String:
+	# Same classification as ship_test_scene.gd
+	if length < 6:
+		return "Pram"
+	elif length < 10:
+		return "Færing"
+	elif length < 15:
+		return "Seksæring"
+	elif length < 20:
+		return "Karv"
+	elif length < 28:
+		return "Langskip"
+	elif length < 35:
+		return "Snekkje"
+	else:
+		return "Drakeskip"
+
+
+func _get_ship_hover_text(ship: Node) -> String:
+	# Ship name first, then same infoboks data as ship_test.tscn
+	var name_line = ship.name
+	if not ship.has_meta("length"):
+		return name_line
+	var length: float = ship.get_meta("length")
+	var beam: float = ship.get_meta("beam")
+	var rom: int = ship.get_meta("rom")
+	var lasterom: int = ship.get_meta("lasterom")
+	var oar_pairs: int = ship.get_meta("oar_pairs")
+	var total_crew: int = ship.get_meta("total_crew")
+	var mast_height_m: float = length * 0.48
+	return "%s\nSkipstype: %s\nLengde: %.1f m\nBredde: %.1f m\nLasterom: %d\nÅrepar: %d\nMannskap: %d\nMast: %.1f m" % [
+		name_line,
+		_get_ship_type_name(length),
+		length,
+		beam,
+		lasterom,
+		oar_pairs,
+		total_crew,
+		mast_height_m
+	]
 
 
 func _input(event: InputEvent) -> void:
@@ -457,6 +505,13 @@ func _on_request_ship_spawn() -> void:
 	add_child(ship)
 	ship.add_to_group("world_ships")
 	var dims = ShipGenerator.get_ship_dimensions_from_rom(rom)
+	# Store design data for hover tooltip (same as ship_test infoboks)
+	ship.set_meta("rom", rom)
+	ship.set_meta("length", dims.length)
+	ship.set_meta("beam", dims.beam)
+	ship.set_meta("lasterom", dims.lasterom)
+	ship.set_meta("oar_pairs", dims.oar_pairs)
+	ship.set_meta("total_crew", dims.total_crew)
 	var box_size = Vector3(dims.length, dims.beam * 1.5, dims.beam * 1.5)
 	_add_clickable_area(ship, box_size)
 	GameState.register_ai_player_with_unit(ship, tile_pos)
