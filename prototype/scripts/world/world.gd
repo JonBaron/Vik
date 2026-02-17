@@ -4,9 +4,15 @@ extends Node3D
 var world_grid: WorldGrid
 var terrain_renderer: TerrainRenderer
 
+const COLLISION_LAYER_CLICKABLE: int = 2  # Langhus and ships; raycast this layer first for hover/click
+const HOVER_SCALE: float = 1.05  # Slight scale up when hovering over clickable
+
 var tile_marker: MeshInstance3D
 var langhus_marker: Node3D
 var current_hover_tile: Vector2i = Vector2i(-1, -1)
+var current_hover_clickable: Node = null  # LanghusMarker or ship Node3D when hovered
+var _prev_hover_clickable: Node = null  # For resetting hover scale when leaving
+var _ship_hover_label: Label = null  # Shows ship.name when hovering over a ship
 
 var langhus_scene = preload("res://scenes/world/langhus/langhus.tscn")
 var longhouse_scene = preload("res://assets/models/buildings/longhouse/scene.gltf") as PackedScene
@@ -66,6 +72,15 @@ func _ready() -> void:
 	var langhus_btn = get_node_or_null("UI/LanghusBtn") as Button
 	if langhus_btn:
 		langhus_btn.pressed.connect(open_langhus)
+
+	# Label for ship name on hover (follows mouse)
+	_ship_hover_label = Label.new()
+	_ship_hover_label.name = "ShipHoverLabel"
+	_ship_hover_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ship_hover_label.visible = false
+	_ship_hover_label.z_index = 10
+	_ship_hover_label.add_theme_font_size_override("font_size", 16)
+	$UI.add_child(_ship_hover_label)
 
 	if GameState.pending_action == "load_game":
 		_update_loading(20, "Laster lagret spill...")
@@ -184,10 +199,25 @@ func _create_langhus_marker() -> void:
 	node.scale = Vector3.ONE * (tile_size / 30.0)
 	add_child(node)
 	langhus_marker = node
+	_add_clickable_area(node, Vector3(25, 15, 20))  # Box in local space for longhouse
 	var smoke = smoke_scene.instantiate() as Node3D
 	smoke.name = "LanghusSmoke"
 	smoke.position = Vector3(center_x, height + 13.0, center_z)
 	add_child(smoke)
+
+
+func _add_clickable_area(parent: Node3D, box_size: Vector3) -> void:
+	# StaticBody3D so intersect_ray hits it (Area3D is not hit by physics raycast in Godot)
+	var body = StaticBody3D.new()
+	body.name = "ClickableArea"
+	body.collision_layer = COLLISION_LAYER_CLICKABLE
+	body.collision_mask = 0
+	var shape = BoxShape3D.new()
+	shape.size = box_size
+	var col = CollisionShape3D.new()
+	col.shape = shape
+	body.add_child(col)
+	parent.add_child(body)
 
 
 func _process(_delta: float) -> void:
@@ -203,7 +233,44 @@ func _update_tile_hover() -> void:
 	var from = camera.project_ray_origin(mouse_pos)
 	var to = from + camera.project_ray_normal(mouse_pos) * 2000
 	var space_state = get_world_3d().direct_space_state
+
+	# 1) Raycast clickables (langhus, ships) first – layer 2
+	var query_clickable = PhysicsRayQueryParameters3D.create(from, to)
+	query_clickable.collision_mask = COLLISION_LAYER_CLICKABLE
+	var result_clickable = space_state.intersect_ray(query_clickable)
+	if result_clickable and result_clickable.collider is StaticBody3D:
+		var body = result_clickable.collider as StaticBody3D
+		current_hover_clickable = body.get_parent()
+		current_hover_tile = Vector2i(-1, -1)
+		if tile_marker:
+			tile_marker.visible = false
+		_set_cursor_hand(true)
+		if _prev_hover_clickable != current_hover_clickable:
+			_apply_hover_effect(_prev_hover_clickable, false)
+		_apply_hover_effect(current_hover_clickable, true)
+		_prev_hover_clickable = current_hover_clickable
+		# Show ship name when hovering over a ship
+		if _ship_hover_label:
+			if current_hover_clickable.is_in_group("world_ships"):
+				_ship_hover_label.text = current_hover_clickable.name
+				_ship_hover_label.position = mouse_pos + Vector2(16, 16)
+				_ship_hover_label.visible = true
+			else:
+				_ship_hover_label.visible = false
+		return
+
+	# Not over a clickable – clear hover and use terrain ray
+	_set_cursor_hand(false)
+	current_hover_clickable = null
+	if _ship_hover_label:
+		_ship_hover_label.visible = false
+	if _prev_hover_clickable:
+		_apply_hover_effect(_prev_hover_clickable, false)
+		_prev_hover_clickable = null
+
+	# 2) Raycast terrain (layer 1 only) for tile
 	var query = PhysicsRayQueryParameters3D.create(from, to)
+	query.collision_mask = 1
 	var result = space_state.intersect_ray(query)
 	if result:
 		var hit_pos = result.position
@@ -212,7 +279,7 @@ func _update_tile_hover() -> void:
 		var tile_pos = Vector2i(tile_x, tile_y)
 		if tile_x >= 0 and tile_x < world_grid.grid_size and tile_y >= 0 and tile_y < world_grid.grid_size:
 			current_hover_tile = tile_pos
-			tile_marker.visible = false  # No hover highlight
+			tile_marker.visible = false
 		else:
 			tile_marker.visible = false
 			current_hover_tile = Vector2i(-1, -1)
@@ -221,10 +288,33 @@ func _update_tile_hover() -> void:
 		current_hover_tile = Vector2i(-1, -1)
 
 
+func _set_cursor_hand(hand: bool) -> void:
+	if hand:
+		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND)
+	else:
+		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+
+
+func _apply_hover_effect(node: Node, enter: bool) -> void:
+	if not node or not is_instance_valid(node):
+		return
+	if node is Node3D:
+		var n3d = node as Node3D
+		if enter:
+			n3d.scale = Vector3.ONE * HOVER_SCALE
+		else:
+			n3d.scale = Vector3.ONE
+
+
 func _input(event: InputEvent) -> void:
 	if loading_screen and is_instance_valid(loading_screen):
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if current_hover_clickable:
+			if current_hover_clickable == langhus_marker or (current_hover_clickable.name == "LanghusMarker"):
+				open_langhus()
+			# Ships: hover/pointer only for now; click could open ship UI later
+			return
 		if current_hover_tile != Vector2i(-1, -1):
 			_handle_tile_click(current_hover_tile)
 	if event is InputEventKey and event.pressed:
@@ -295,6 +385,7 @@ func new_game() -> void:
 	_spawn_initial_ship = true
 	GameState.tick_count = 0
 	GameState.season = 1  # Start in spring (Vår)
+	ShipNameGenerator.reset()
 	_show_loading_screen()
 	await get_tree().process_frame
 	_update_loading(10, "Starter nytt spill...")
@@ -338,7 +429,7 @@ func _load_saved_game() -> void:
 func _clear_ships() -> void:
 	GameState.clear_ai_players()
 	for child in get_children():
-		if child.name.begins_with("Ship_"):
+		if child.is_in_group("world_ships"):
 			if child in _ship_movement_tweens:
 				var t = _ship_movement_tweens[child]
 				if t and is_instance_valid(t):
@@ -361,9 +452,13 @@ func _on_request_ship_spawn() -> void:
 	var use_sail: bool = randf() < 0.5
 	var ship = ShipGenerator.create_ship_from_rom(rom, false, use_sail, not use_sail)
 	_apply_random_ship_colors(ship)
-	ship.name = "Ship_%d_%d" % [tile_pos.x, tile_pos.y]
+	ship.name = ShipNameGenerator.get_unique_name()
 	_position_ship_at_tile(ship, tile_pos)
 	add_child(ship)
+	ship.add_to_group("world_ships")
+	var dims = ShipGenerator.get_ship_dimensions_from_rom(rom)
+	var box_size = Vector3(dims.length, dims.beam * 1.5, dims.beam * 1.5)
+	_add_clickable_area(ship, box_size)
 	GameState.register_ai_player_with_unit(ship, tile_pos)
 	var prop_str: String = "seil" if use_sail else "årer"
 	print("  -> Ship spawned at (%d, %d) (%s)" % [tile_pos.x, tile_pos.y, prop_str])

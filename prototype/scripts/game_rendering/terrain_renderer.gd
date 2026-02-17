@@ -539,9 +539,13 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		mesh_instance.material_override = mat
 		print("TerrainRenderer: Using fallback vertex color material")
 	
-	# Add collision for raycasting
+	# Add collision for raycasting (layer 1 only so world can raycast layer 2 for clickables first)
 	mesh_instance.create_trimesh_collision()
-	
+	for child in mesh_instance.get_children():
+		if child is StaticBody3D:
+			child.collision_layer = 1
+			child.collision_mask = 0
+			break
 	return mesh_instance
 
 
