@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_always, cull_back, diffuse_burley, specular_schlick_ggx;
 
-// Water colors - Nordic fjord palette (with transparency)
+// Water colors - Nordic fjord palette
 uniform vec4 deep_color : source_color = vec4(0.02, 0.08, 0.15, 0.85);
 uniform vec4 mid_color : source_color = vec4(0.05, 0.18, 0.28, 0.8);
 uniform vec4 shallow_color : source_color = vec4(0.08, 0.28, 0.38, 0.75);
@@ -29,9 +29,9 @@ uniform float foam_sharpness : hint_range(1.0, 20.0) = 8.0;
 uniform vec3 sun_direction = vec3(0.3, 0.8, 0.3);
 uniform float sun_intensity : hint_range(0.0, 1.0) = 0.25;
 
-// Optional edge fade: water becomes invisible toward outer radius (0 = disabled)
+// Radial opacity: inner area (game world + margin) = opaque, outer ~25% of mesh fades to transparent
+// Set fade_center to world center (XZ), fade_outer_radius to water mesh radius. Inner 75% stays opaque.
 uniform vec2 fade_center = vec2(0.0, 0.0);
-uniform float fade_inner_radius : hint_range(0.0, 10000.0) = 0.0;
 uniform float fade_outer_radius : hint_range(0.0, 10000.0) = 0.0;
 
 varying vec3 world_pos;
@@ -161,16 +161,13 @@ void fragment() {
     ROUGHNESS = mix(roughness, 0.8, foam_mask);
     SPECULAR = 0.3;
     
-    // Transparency - deeper = more opaque, foam = opaque
-    float base_alpha = mix(deep_color.a, shallow_color.a, fresnel * 0.5);
-    ALPHA = mix(base_alpha, 1.0, foam_mask);
-    
-    // Edge fade: vanish into nothing at outer radius (when fade_outer_radius > 0)
-    if (fade_outer_radius > 0.0) {
-        float dist = length(world_pos.xz - fade_center);
-        float edge_alpha = smoothstep(fade_outer_radius, fade_inner_radius, dist);
-        ALPHA *= edge_alpha;
-    }
+    // Inner area (game world + margin) = fully opaque; outer ~25% of mesh fades to transparent
+    float dist = length(world_pos.xz - fade_center);
+    float inner_radius = fade_outer_radius * 0.75; // opaque from center to 75% of radius
+    float edge_alpha = (fade_outer_radius > 0.0)
+        ? smoothstep(fade_outer_radius, inner_radius, dist)
+        : 1.0;
+    ALPHA = edge_alpha;
     
     // Very subtle emission for sun reflection (no harsh flashes)
     EMISSION = vec3(sun_spec * 0.1);

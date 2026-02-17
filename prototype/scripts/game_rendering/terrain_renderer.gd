@@ -715,9 +715,8 @@ func _create_ocean_expanse_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("roughness", 0.25)
 		shader_mat.set_shader_parameter("sun_direction", Vector3(0.5, 0.707, 0.5))
 		shader_mat.set_shader_parameter("sun_intensity", 0.1)
-		# Edge fade: water fades to invisible toward horizon (vanish into nothing)
+		# Radial opacity: opaque in play area + margin; outer ~25% of mesh fades to transparent
 		shader_mat.set_shader_parameter("fade_center", Vector2(world_size / 2.0, world_size / 2.0))
-		shader_mat.set_shader_parameter("fade_inner_radius", 2000.0)
 		shader_mat.set_shader_parameter("fade_outer_radius", OCEAN_EXPANSE_SIZE / 2.0)
 		mesh_instance.material_override = shader_mat
 	else:
