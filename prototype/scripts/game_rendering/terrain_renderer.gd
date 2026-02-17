@@ -12,11 +12,40 @@ var water_mesh_instance: MeshInstance3D
 # Visual-only ocean expanse beyond playable map (ships "disappear" into it)
 var ocean_expanse_mesh_instance: MeshInstance3D
 
-# Foliage container and lists for season updates
+# Foliage container and lists for season updates (materials = foliage-only, for Quaternius or procedural)
 var foliage_container: Node3D
-var deciduous_foliage: Array[MeshInstance3D] = []
-var coniferous_foliage: Array[MeshInstance3D] = []
+var deciduous_foliage_materials: Array[StandardMaterial3D] = []
+var coniferous_foliage_materials: Array[StandardMaterial3D] = []
 var farmland_crops: Array[MeshInstance3D] = []
+
+# Quaternius Ultimate Nature Pack (FBX) - two tree types: deciduous (løv) and coniferous (bartre)
+const QUATERNIUS_FBX_BASE: String = "res://assets/models/Ultimate Nature Pack by Quaternius/FBX/"
+const _QUATERNIUS_DECIDUOUS_SCENES: Array[String] = [
+	"CommonTree_1.fbx", "CommonTree_2.fbx", "CommonTree_3.fbx", "CommonTree_4.fbx", "CommonTree_5.fbx",
+	"BirchTree_1.fbx", "BirchTree_2.fbx", "BirchTree_3.fbx", "BirchTree_4.fbx", "BirchTree_5.fbx",
+	"Willow_1.fbx", "Willow_2.fbx", "Willow_3.fbx", "Willow_4.fbx", "Willow_5.fbx"
+]
+const _QUATERNIUS_CONIFEROUS_SCENES: Array[String] = [
+	"PineTree_1.fbx", "PineTree_2.fbx", "PineTree_3.fbx", "PineTree_4.fbx", "PineTree_5.fbx"
+]
+const QUATERNIUS_TREE_SCALE: float = 4.0  # FBX models are small; scale up to match tile/world
+
+# Random scatter objects (rocks, grass, bushes, plants, etc.) placed on any land tile
+const _QUATERNIUS_OTHER_SCENES: Array[String] = [
+	"Rock_1.fbx", "Rock_2.fbx", "Rock_3.fbx", "Rock_4.fbx", "Rock_5.fbx", "Rock_6.fbx", "Rock_7.fbx",
+	"Rock_Moss_1.fbx", "Rock_Moss_2.fbx", "Rock_Moss_3.fbx", "Rock_Moss_4.fbx", "Rock_Moss_5.fbx", "Rock_Moss_6.fbx", "Rock_Moss_7.fbx",
+	"Bush_1.fbx", "Bush_2.fbx", "BushBerries_1.fbx", "BushBerries_2.fbx",
+	"Grass.fbx", "Grass_2.fbx", "Grass_Short.fbx",
+	"Plant_1.fbx", "Plant_2.fbx", "Plant_3.fbx",
+	"Flowers.fbx", "Corn_1.fbx", "Corn_2.fbx", "Wheat.fbx",
+	"TreeStump.fbx", "TreeStump_Moss.fbx", "WoodLog.fbx", "WoodLog_Moss.fbx",
+	"CommonTree_Dead_1.fbx", "CommonTree_Dead_2.fbx", "CommonTree_Dead_3.fbx", "CommonTree_Dead_4.fbx", "CommonTree_Dead_5.fbx",
+	"BirchTree_Dead_1.fbx", "BirchTree_Dead_2.fbx", "BirchTree_Dead_3.fbx", "BirchTree_Dead_4.fbx", "BirchTree_Dead_5.fbx",
+	"Willow_Dead_1.fbx", "Willow_Dead_2.fbx", "Willow_Dead_3.fbx", "Willow_Dead_4.fbx", "Willow_Dead_5.fbx"
+]
+const QUATERNIUS_DECORATION_SCALE: float = 4.0  # Same as trees so scatter matches world scale
+const QUATERNIUS_RANDOM_PER_TILE_MIN: int = 1
+const QUATERNIUS_RANDOM_PER_TILE_MAX: int = 4
 
 # Height offset so mesh mean matches tile mean (computed once per terrain generation)
 var _height_offset: float = 0.0
@@ -63,8 +92,8 @@ func clear_terrain() -> void:
 		ocean_expanse_mesh_instance.queue_free()
 		ocean_expanse_mesh_instance = null
 
-	deciduous_foliage.clear()
-	coniferous_foliage.clear()
+	deciduous_foliage_materials.clear()
+	coniferous_foliage_materials.clear()
 	farmland_crops.clear()
 	for child in foliage_container.get_children():
 		child.queue_free()
@@ -97,8 +126,8 @@ func generate_terrain(progress_callback: Callable = Callable()) -> void:
 		ocean_expanse_mesh_instance = null
 	
 	# Clear foliage and season tracking
-	deciduous_foliage.clear()
-	coniferous_foliage.clear()
+	deciduous_foliage_materials.clear()
+	coniferous_foliage_materials.clear()
 	farmland_crops.clear()
 	for child in foliage_container.get_children():
 		child.queue_free()
@@ -161,12 +190,12 @@ func apply_season(season_index: int, animate: bool = true) -> void:
 		_set_terrain_colors(terrain_mat, target_terrain)
 		if water_mat and water_mat.shader:
 			_set_water_colors(water_mat, target_water)
-		for i in range(deciduous_foliage.size()):
-			if i < target_deciduous_colors.size() and deciduous_foliage[i].material_override is StandardMaterial3D:
-				(deciduous_foliage[i].material_override as StandardMaterial3D).albedo_color = target_deciduous_colors[i]
-		for i in range(coniferous_foliage.size()):
-			if i < target_coniferous_colors.size() and coniferous_foliage[i].material_override is StandardMaterial3D:
-				(coniferous_foliage[i].material_override as StandardMaterial3D).albedo_color = target_coniferous_colors[i]
+		for i in range(deciduous_foliage_materials.size()):
+			if i < target_deciduous_colors.size():
+				deciduous_foliage_materials[i].albedo_color = target_deciduous_colors[i]
+		for i in range(coniferous_foliage_materials.size()):
+			if i < target_coniferous_colors.size():
+				coniferous_foliage_materials[i].albedo_color = target_coniferous_colors[i]
 		for crop in farmland_crops:
 			if crop.material_override is StandardMaterial3D:
 				(crop.material_override as StandardMaterial3D).albedo_color = target_crop_color
@@ -179,17 +208,11 @@ func apply_season(season_index: int, animate: bool = true) -> void:
 	if water_mat and water_mat.shader:
 		start_water = _get_current_water_colors(water_mat)
 	var start_deciduous: Array[Color] = []
-	for i in range(deciduous_foliage.size()):
-		if deciduous_foliage[i].material_override is StandardMaterial3D:
-			start_deciduous.append((deciduous_foliage[i].material_override as StandardMaterial3D).albedo_color)
-		else:
-			start_deciduous.append(target_deciduous_colors[i] if i < target_deciduous_colors.size() else Color(0.18, 0.32, 0.18))
+	for i in range(deciduous_foliage_materials.size()):
+		start_deciduous.append(deciduous_foliage_materials[i].albedo_color)
 	var start_coniferous: Array[Color] = []
-	for i in range(coniferous_foliage.size()):
-		if coniferous_foliage[i].material_override is StandardMaterial3D:
-			start_coniferous.append((coniferous_foliage[i].material_override as StandardMaterial3D).albedo_color)
-		else:
-			start_coniferous.append(target_coniferous_colors[i] if i < target_coniferous_colors.size() else Color(0.12, 0.24, 0.14))
+	for i in range(coniferous_foliage_materials.size()):
+		start_coniferous.append(coniferous_foliage_materials[i].albedo_color)
 	var start_crop_colors: Array[Color] = []
 	for crop in farmland_crops:
 		if crop.material_override is StandardMaterial3D:
@@ -204,12 +227,12 @@ func apply_season(season_index: int, animate: bool = true) -> void:
 		if water_mat and water_mat.shader and not start_water.is_empty():
 			var sw = _lerp_water_colors(start_water, target_water, t)
 			_set_water_colors(water_mat, sw)
-		for i in range(deciduous_foliage.size()):
-			if i < start_deciduous.size() and i < target_deciduous_colors.size() and deciduous_foliage[i].material_override is StandardMaterial3D:
-				(deciduous_foliage[i].material_override as StandardMaterial3D).albedo_color = start_deciduous[i].lerp(target_deciduous_colors[i], t)
-		for i in range(coniferous_foliage.size()):
-			if i < start_coniferous.size() and i < target_coniferous_colors.size() and coniferous_foliage[i].material_override is StandardMaterial3D:
-				(coniferous_foliage[i].material_override as StandardMaterial3D).albedo_color = start_coniferous[i].lerp(target_coniferous_colors[i], t)
+		for i in range(deciduous_foliage_materials.size()):
+			if i < start_deciduous.size() and i < target_deciduous_colors.size():
+				deciduous_foliage_materials[i].albedo_color = start_deciduous[i].lerp(target_deciduous_colors[i], t)
+		for i in range(coniferous_foliage_materials.size()):
+			if i < start_coniferous.size() and i < target_coniferous_colors.size():
+				coniferous_foliage_materials[i].albedo_color = start_coniferous[i].lerp(target_coniferous_colors[i], t)
 		for i in range(farmland_crops.size()):
 			if i < start_crop_colors.size() and farmland_crops[i].material_override is StandardMaterial3D:
 				(farmland_crops[i].material_override as StandardMaterial3D).albedo_color = start_crop_colors[i].lerp(target_crop_color, t)
@@ -326,12 +349,12 @@ func _get_deciduous_season_colors(season_index: int) -> Array[Color]:
 		2: single = Color(0.18, 0.32, 0.18)  # summer
 		3:  # autumn - use varied palette per tree
 			var autumn_colors: Array[Color] = []
-			for i in range(deciduous_foliage.size()):
+			for i in range(deciduous_foliage_materials.size()):
 				autumn_colors.append(_AUTUMN_DECIDUOUS_PALETTE[i % _AUTUMN_DECIDUOUS_PALETTE.size()])
 			return autumn_colors
 		_: single = Color(0.18, 0.32, 0.18)
 	var out: Array[Color] = []
-	for _i in range(deciduous_foliage.size()):
+	for _i in range(deciduous_foliage_materials.size()):
 		out.append(single)
 	return out
 
@@ -344,12 +367,12 @@ func _get_coniferous_season_colors(season_index: int) -> Array[Color]:
 		2: single = Color(0.12, 0.24, 0.14)  # summer
 		3:  # autumn - slight variation
 			var out: Array[Color] = []
-			for i in range(coniferous_foliage.size()):
+			for i in range(coniferous_foliage_materials.size()):
 				out.append(_AUTUMN_CONIFEROUS_PALETTE[i % _AUTUMN_CONIFEROUS_PALETTE.size()])
 			return out
 		_: single = Color(0.12, 0.24, 0.14)
 	var out: Array[Color] = []
-	for _i in range(coniferous_foliage.size()):
+	for _i in range(coniferous_foliage_materials.size()):
 		out.append(single)
 	return out
 
@@ -814,9 +837,7 @@ func _place_foliage() -> void:
 	
 	for x in range(grid_size):
 		for y in range(grid_size):
-			
 			var terrain_type = world_grid.get_terrain_at(Vector2i(x, y))
-			# Never place foliage on water tiles
 			if terrain_type in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
 				continue
 			var tile_type = Tiles.get_by_id(terrain_type)
@@ -824,106 +845,115 @@ func _place_foliage() -> void:
 				continue
 			var foliage_list = tile_type.Foliage
 			var density = tile_type.FoliageDensity
-			
-			if foliage_list.is_empty() or density <= 0:
-				continue
-			
-			# Determine number of trees for this tile (halved for load performance)
-			# 32x32m tile = ~0.1 hektar
-			var trees_per_tile: int = 0
-			if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id]:
-				# Forest: 5-10 trees per tile (was 10-20)
-				trees_per_tile = randi_range(5, 10)
-			elif terrain_type in [Tiles.Meadow.Id, Tiles.Clearing.Id]:
-				trees_per_tile = randi_range(0, 2)
-			elif terrain_type == Tiles.Farmland.Id:
-				trees_per_tile = randi_range(0, 1)
-			elif terrain_type == Tiles.Bog.Id:
-				trees_per_tile = randi_range(1, 3)
-			elif terrain_type == Tiles.Mountain.Id:
-				trees_per_tile = randi_range(0, 2)
-			else:
-				if randf() < density:
+
+			# --- Tile-based trees/foliage (only when tile has foliage list and density) ---
+			if not foliage_list.is_empty() and density > 0:
+				# Determine number of trees per tile (~20% more than baseline)
+				# 32x32m tile = ~0.1 hektar
+				var trees_per_tile: int = 0
+				if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id]:
+					trees_per_tile = randi_range(6, 12)
+				elif terrain_type in [Tiles.Meadow.Id, Tiles.Clearing.Id]:
+					trees_per_tile = randi_range(0, 3)
+				elif terrain_type == Tiles.Farmland.Id:
 					trees_per_tile = randi_range(0, 2)
-			
-			# Filter foliage list to only include trees for forest tiles
-			var tree_types: Array = ["oak_tree", "ash_tree", "birch_tree", "pine_tree", "spruce_tree"]
-			var filtered_list: Array = []
-			
-			if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id]:
-				# For forests, only place actual trees
-				for f in foliage_list:
-					var f_str = str(f)
-					if tree_types.has(f_str):
-						filtered_list.append(f_str)
-				if filtered_list.is_empty():
-					# Fallback based on forest type - use defaults
-					match terrain_type:
-						Tiles.SoftWoodForest.Id:
-							filtered_list = ["pine_tree", "spruce_tree"]
-						Tiles.HardWoodForest.Id:
-							filtered_list = ["oak_tree", "ash_tree"]
-						_:
-							filtered_list = ["pine_tree"]
-			else:
-				filtered_list = foliage_list
-			
-			# Place multiple trees spread across the tile
-			for _i in range(trees_per_tile):
-				var foliage_type = filtered_list[randi() % filtered_list.size()]
-				
-				# Random position within tile with margin from edges
-				var margin = tile_size * 0.05  # 5% margin for 100m tiles
-				var local_x = randf_range(margin, tile_size - margin)
-				var local_z = randf_range(margin, tile_size - margin)
-				
-				var world_x = x * tile_size + local_x
-				var world_z = y * tile_size + local_z
-				
-				# Place on actual terrain mesh surface (raycast) so vegetation does not float
-				var height = _get_terrain_surface_height_at(world_x, world_z)
-				if is_inf(height) and height < 0:
-					height = _get_interpolated_height(world_x, world_z, grid_size, tile_size)
-				# Skip if terrain surface is at or below water level (smooth mesh can dip into water near coast)
-				if height < WATER_LEVEL + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
-					continue
-				
-				var pos = Vector3(world_x, height, world_z)
-				
-				# Random size variation (0.7 to 1.3 scale for more natural look)
-				var size_scale = randf_range(0.7, 1.3)
-				
-				var foliage_obj = _create_placeholder_foliage(foliage_type, pos, size_scale)
-				if foliage_obj:
-					foliage_container.add_child(foliage_obj)
-					if foliage_obj is MeshInstance3D:
-						if foliage_type in ["oak_tree", "ash_tree", "birch_tree"]:
-							deciduous_foliage.append(foliage_obj as MeshInstance3D)
-						elif foliage_type in ["pine_tree", "spruce_tree"]:
-							coniferous_foliage.append(foliage_obj as MeshInstance3D)
-					placed += 1
-			
-			# Farmland: place 2-5 simple crop meshes (grain stalks) for visibility
-			if terrain_type == Tiles.Farmland.Id:
-				var crops_count = randi_range(2, 5)
-				var margin = tile_size * 0.05
-				for _c in range(crops_count):
+				elif terrain_type == Tiles.Bog.Id:
+					trees_per_tile = randi_range(2, 4)
+				elif terrain_type == Tiles.Mountain.Id:
+					trees_per_tile = randi_range(0, 3)
+				else:
+					if randf() < density:
+						trees_per_tile = randi_range(0, 3)
+
+				# Filter foliage list to only include trees for forest tiles
+				var tree_types: Array = ["oak_tree", "ash_tree", "birch_tree", "pine_tree", "spruce_tree"]
+				var filtered_list: Array = []
+
+				if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id]:
+					# For forests, only place actual trees
+					for f in foliage_list:
+						var f_str = str(f)
+						if tree_types.has(f_str):
+							filtered_list.append(f_str)
+					if filtered_list.is_empty():
+						# Fallback based on forest type - use defaults
+						match terrain_type:
+							Tiles.SoftWoodForest.Id:
+								filtered_list = ["pine_tree", "spruce_tree"]
+							Tiles.HardWoodForest.Id:
+								filtered_list = ["oak_tree", "ash_tree"]
+							_:
+								filtered_list = ["pine_tree"]
+				else:
+					filtered_list = foliage_list
+
+				# Place multiple trees spread across the tile
+				for _i in range(trees_per_tile):
+					var foliage_type = filtered_list[randi() % filtered_list.size()]
+
+					# Random position within tile with margin from edges
+					var margin = tile_size * 0.05  # 5% margin for 100m tiles
 					var local_x = randf_range(margin, tile_size - margin)
 					var local_z = randf_range(margin, tile_size - margin)
+
 					var world_x = x * tile_size + local_x
 					var world_z = y * tile_size + local_z
+
+					# Place on actual terrain mesh surface (raycast) so vegetation does not float
 					var height = _get_terrain_surface_height_at(world_x, world_z)
 					if is_inf(height) and height < 0:
 						height = _get_interpolated_height(world_x, world_z, grid_size, tile_size)
 					if height < WATER_LEVEL + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
 						continue
+
 					var pos = Vector3(world_x, height, world_z)
-					var crop_mesh = _create_crop_mesh(pos)
-					if crop_mesh:
-						foliage_container.add_child(crop_mesh)
-						farmland_crops.append(crop_mesh)
+					var size_scale = randf_range(0.7, 1.3)
+					var foliage_obj = _create_placeholder_foliage(foliage_type, pos, size_scale, deciduous_foliage_materials, coniferous_foliage_materials)
+					if foliage_obj:
+						foliage_container.add_child(foliage_obj)
 						placed += 1
-	
+
+				# Farmland: place 2-5 simple crop meshes (grain stalks) for visibility
+				if terrain_type == Tiles.Farmland.Id:
+					var crops_count = randi_range(2, 5)
+					var margin = tile_size * 0.05
+					for _c in range(crops_count):
+						var local_x = randf_range(margin, tile_size - margin)
+						var local_z = randf_range(margin, tile_size - margin)
+						var world_x = x * tile_size + local_x
+						var world_z = y * tile_size + local_z
+						var height = _get_terrain_surface_height_at(world_x, world_z)
+						if is_inf(height) and height < 0:
+							height = _get_interpolated_height(world_x, world_z, grid_size, tile_size)
+						if height < WATER_LEVEL + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
+							continue
+						var pos = Vector3(world_x, height, world_z)
+						var crop_mesh = _create_crop_mesh(pos)
+						if crop_mesh:
+							foliage_container.add_child(crop_mesh)
+							farmland_crops.append(crop_mesh)
+							placed += 1
+
+			# --- Random Quaternius scatter on every land tile (rocks, grass, bushes, etc.) ---
+			var num_scatter = randi_range(QUATERNIUS_RANDOM_PER_TILE_MIN, QUATERNIUS_RANDOM_PER_TILE_MAX)
+			for _k in range(num_scatter):
+				var margin = tile_size * 0.05
+				var local_x = randf_range(margin, tile_size - margin)
+				var local_z = randf_range(margin, tile_size - margin)
+				var world_x = x * tile_size + local_x
+				var world_z = y * tile_size + local_z
+				var height = _get_terrain_surface_height_at(world_x, world_z)
+				if is_inf(height) and height < 0:
+					height = _get_interpolated_height(world_x, world_z, grid_size, tile_size)
+				if height < WATER_LEVEL + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
+					continue
+				var pos = Vector3(world_x, height, world_z)
+				var scene_name = _QUATERNIUS_OTHER_SCENES[randi() % _QUATERNIUS_OTHER_SCENES.size()]
+				var scatter_obj = _instantiate_quaternius_decoration(scene_name, pos, randf_range(0.7, 1.3))
+				if scatter_obj:
+					foliage_container.add_child(scatter_obj)
+					placed += 1
+
 	# Debug: count forest tiles
 	var forest_counts = {Tiles.SoftWoodForest.Id: 0, Tiles.HardWoodForest.Id: 0}
 	for fx in range(grid_size):
@@ -950,33 +980,79 @@ func _create_crop_mesh(pos: Vector3) -> MeshInstance3D:
 	return mesh_instance
 
 
-func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale: float = 1.0) -> Node3D:
-	# Apply random rotation for variety
+func _is_green_material(mat: Material) -> bool:
+	if not mat is StandardMaterial3D:
+		return false
+	var c: Color = (mat as StandardMaterial3D).albedo_color
+	var green_dominance: float = c.g - max(c.r, c.b)
+	return green_dominance > 0.05 and c.g > 0.22
+
+
+func _find_mesh_instances(node: Node) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	if node is MeshInstance3D:
+		out.append(node as MeshInstance3D)
+	for child in node.get_children():
+		out.append_array(_find_mesh_instances(child))
+	return out
+
+
+func _apply_foliage_season_to_instance(instance: Node, is_deciduous: bool, materials_out: Array) -> void:
+	var initial_color: Color = Color(0.18, 0.32, 0.18) if is_deciduous else Color(0.12, 0.24, 0.14)
+	for mesh_instance in _find_mesh_instances(instance):
+		var mesh = mesh_instance.mesh
+		if not mesh:
+			continue
+		for surface_idx in range(mesh.get_surface_count()):
+			var orig_mat = mesh.surface_get_material(surface_idx)
+			if not orig_mat or not _is_green_material(orig_mat):
+				continue
+			var mat = orig_mat.duplicate() as StandardMaterial3D
+			mat.albedo_color = initial_color
+			mesh_instance.set_surface_override_material(surface_idx, mat)
+			materials_out.append(mat)
+
+
+func _instantiate_quaternius_decoration(scene_name: String, pos: Vector3, size_scale: float) -> Node3D:
+	"""Place a random scatter object (rock, grass, bush, etc.) - no season color."""
+	var path = QUATERNIUS_FBX_BASE.path_join(scene_name)
+	var scene = load(path) as PackedScene
+	if not scene:
+		return null
+	var instance = scene.instantiate()
+	instance.position = pos
+	instance.rotation.y = randf() * TAU
+	var total_scale: float = size_scale * QUATERNIUS_DECORATION_SCALE
+	instance.scale = Vector3(total_scale, total_scale, total_scale)
+	return instance
+
+
+func _create_quaternius_tree(scene_name: String, pos: Vector3, size_scale: float, rotation_y: float, materials_out: Array, is_deciduous: bool) -> Node3D:
+	var path = QUATERNIUS_FBX_BASE.path_join(scene_name)
+	var scene = load(path) as PackedScene
+	if not scene:
+		push_warning("TerrainRenderer: Could not load tree: %s" % path)
+		return null
+	var instance = scene.instantiate()
+	instance.position = pos
+	instance.rotation.y = rotation_y
+	var total_scale: float = size_scale * QUATERNIUS_TREE_SCALE
+	instance.scale = Vector3(total_scale, total_scale, total_scale)
+	_apply_foliage_season_to_instance(instance, is_deciduous, materials_out)
+	return instance
+
+
+func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale: float, deciduous_mats: Array, coniferous_mats: Array) -> Node3D:
 	var rotation_y = randf() * TAU
-	
+
 	match foliage_type:
 		"oak_tree", "ash_tree", "birch_tree":
-			# Deciduous tree - single mesh
-			var mesh_instance = MeshInstance3D.new()
-			mesh_instance.position = pos
-			mesh_instance.rotation.y = rotation_y
-			
-			var capsule = CapsuleMesh.new()
-			capsule.radius = 2.5 * size_scale
-			capsule.height = 10.0 * size_scale
-			mesh_instance.mesh = capsule
-			mesh_instance.position.y += 5.0 * size_scale
-			
-			var mat = StandardMaterial3D.new()
-			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			var color_var = randf_range(-0.05, 0.05)
-			mat.albedo_color = Color(0.18 + color_var, 0.32 + color_var, 0.18 + color_var)  # Løvtre
-			mesh_instance.material_override = mat
-			return mesh_instance
+			var scene_name = _QUATERNIUS_DECIDUOUS_SCENES[randi() % _QUATERNIUS_DECIDUOUS_SCENES.size()]
+			return _create_quaternius_tree(scene_name, pos, size_scale, rotation_y, deciduous_mats, true)
 		
 		"pine_tree", "spruce_tree":
-			# Norwegian pine tree with trunk and needle crown
-			return _create_pine_tree(pos, size_scale, rotation_y)
+			var scene_name = _QUATERNIUS_CONIFEROUS_SCENES[randi() % _QUATERNIUS_CONIFEROUS_SCENES.size()]
+			return _create_quaternius_tree(scene_name, pos, size_scale, rotation_y, coniferous_mats, false)
 		
 		"rocks", "boulders":
 			# Rock - scaled
@@ -1022,32 +1098,3 @@ func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale:
 		_:
 			# Unknown foliage type - skip
 			return null
-
-
-func _create_pine_tree(pos: Vector3, size_scale: float, rotation_y: float) -> Node3D:
-	# Simplified pine tree - single mesh for better performance
-	# Still visually distinct: cone crown on cylinder trunk
-	
-	var mesh_instance = MeshInstance3D.new()
-	mesh_instance.position = pos
-	mesh_instance.rotation.y = rotation_y
-	
-	var trunk_height = 6.0 * size_scale
-	var crown_height = 8.0 * size_scale
-	
-	# Use cone for the whole tree (crown-focused look)
-	var cone = CylinderMesh.new()
-	cone.top_radius = 0.2 * size_scale
-	cone.bottom_radius = 3.0 * size_scale
-	cone.height = crown_height
-	mesh_instance.mesh = cone
-	# Add tree height offset to terrain height (pos.y already contains terrain height)
-	mesh_instance.position.y = pos.y + trunk_height + crown_height * 0.5
-	
-	var mat = StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var color_var = randf_range(-0.03, 0.03)
-	mat.albedo_color = Color(0.12 + color_var, 0.24 + color_var, 0.14 + color_var)  # Bartre
-	mesh_instance.material_override = mat
-	
-	return mesh_instance

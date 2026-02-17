@@ -11,6 +11,6 @@ static func get_tiles_5x5() -> Array:
 		[Tiles.SoftWoodForest.Id, Tiles.SoftWoodForest.Id, Tiles.SoftWoodForest.Id, Tiles.Meadow.Id, Tiles.Meadow.Id],
 		[Tiles.SoftWoodForest.Id, Tiles.Farmland.Id, Tiles.Farmland.Id, Tiles.Farmland.Id, Tiles.Meadow.Id],
 		[Tiles.Farmland.Id, Tiles.Farmland.Id, Tiles.Clearing.Id, Tiles.Clearing.Id, Tiles.Meadow.Id],
-		[Tiles.Farmland.Id, Tiles.Farmland.Id, Tiles.Clearing.Id, Tiles.Clearing.Id, Tiles.Meadow.Id],
-		[Tiles.Meadow.Id, Tiles.Meadow.Id, Tiles.Meadow.Id, Tiles.Meadow.Id, Tiles.Meadow.Id],
+		[Tiles.Farmland.Id, Tiles.Farmland.Id, Tiles.Clearing.Id, Tiles.Clearing.Id, Tiles.HardWoodForest.Id],
+		[Tiles.Meadow.Id, Tiles.Meadow.Id, Tiles.Meadow.Id, Tiles.HardWoodForest.Id, Tiles.HardWoodForest.Id],
 	]

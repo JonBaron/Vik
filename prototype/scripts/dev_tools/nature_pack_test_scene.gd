@@ -180,13 +180,13 @@ func _create_models_grid() -> void:
 
 
 func _is_green_material(mat: Material) -> bool:
-	## Treat as foliage only if material is clearly green (G clearly dominant).
-	## Excludes white/light gray (birch trunk, snow) and brown (trunk) where R≈G≈B or brown dominant.
+	## Treat as foliage if green is dominant; exclude white/light gray (birch trunk) and brown.
+	## Threshold 0.05: white (0.92,0.92,0.88) → 0, birch trunk stays out; foliage (0.35,0.45,0.35) → 0.10, in.
 	if not mat is StandardMaterial3D:
 		return false
 	var c: Color = (mat as StandardMaterial3D).albedo_color
 	var green_dominance: float = c.g - max(c.r, c.b)
-	return green_dominance > 0.12 and c.g > 0.25
+	return green_dominance > 0.05 and c.g > 0.22
 
 
 func _find_mesh_instances(node: Node) -> Array[MeshInstance3D]:
