@@ -1,12 +1,13 @@
-Create images for Splash Screen UI:
+Create images for Vik UI (Splash Screen + In-Game Langhus):
 
 Purpose
-Generate a playable splash / main menu screen for a Viking Age strategy game.
+- Splash / main menu: playable start screen for a Viking Age strategy game.
+- In-game: langhus (longhouse) settlement management UI and everything that happens there.
 
 Target resolution
 1920×1080 (16:9)
 
-Style & mood
+# Shared style & mood (all UI)
 
 High-resolution 2D game UI
 Painterly but clean
@@ -17,65 +18,116 @@ No exaggerated fantasy elements
 Lighting is calm and natural.
 Mood is quiet, early morning or late afternoon.
 
-## Generate UI background image with game logo:
-
-Single static background image.
-
-Environment:
-
-Nordic coastline or fjord
-
-Calm sea
-
-Distant hills or forest
-
-Subtle clouds or light mist
-
-Game name: "Vik" 
-
-Carved viking serpents wood form, but the text "Vik" readable.
-
-Carving of logo is isbired by the Oseberg ship.
-
-Logo top center om background image
-
-Middle lower part will have game menu.
-
-No characters in focus.
-
-No menu elements, text or otherwise on the background image, except the game logo.
-
-### Generate Menu item Button.
-
-Repeatable button element, will add button overlay in godot editor.
-
-Simple wooden or carved-wood style
-
-Flat, readable shapes.
-
-Background must be empty, transparent, alpha 0
-
-### Generate in-game "Next turn" button.
-
-Symbol for enter key inbedded.
-
-Same style as Menu item Button, but with txt. 
-
-Square button shape. for placing in game lower right screen.
-
-# General interaction rules
+# General interaction rules (all UI)
 
 No tooltips
-
 No floating UI elements
-
 No numbers shown
-
 UI must feel functional, not cinematic
+Narrative state: quiet, anticipatory—a world waiting to begin.
 
-Narrative state
+---
+PART 1: SPLASH SCREEN / MAIN MENU
+---
 
-Quiet.
-Anticipatory.
-A world waiting to begin.
+## Generate UI background image with game logo
+
+Single static background image, 1920×1080 (16:9).
+
+**Environment (for regeneration):**
+- Nordic coastline or fjord, calm sea, distant hills or forest
+- Subtle clouds or light mist
+- Calm, natural lighting; quiet mood, early morning or late afternoon
+- No characters in focus; middle-lower part left clear for game menu
+
+**Logo (for regeneration):**
+- Game name: "Vik"
+- Carved Viking serpent wood style, inspired by Oseberg ship carvings (ornate intertwined serpents, wood texture)
+- Text "Vik" must be readable
+- Logo placed top center on background image
+- No other menu elements, text or UI on the background—only the logo
+
+**Regeneration prompt (concise):** High-resolution 2D game art, painterly but clean. Nordic fjord/coastline, calm sea, distant hills and forest, subtle mist or clouds; Viking Age circa 700, no characters. Top center: logo "Vik" in Oseberg-style carved wood with serpent motifs, readable. Middle-lower area empty for menu. 16:9.
+
+### Generate Menu item Button
+
+Repeatable button element; text will be added as overlay in Godot.
+
+**Style:** Same as the game logo—Oseberg-inspired carved wood / Viking serpent style (ornate wood carving, serpent motifs). Not plain wooden; match the logo’s decorative carved aesthetic.
+
+**Shape:** Flat, readable button shape (e.g. horizontal bar or rounded rectangle).
+
+**Main area:** The centre of the button must be empty/blank (no text, no symbols)—reserved for Godot text overlay. Only the frame/border and possibly corners may show the carved decoration.
+
+**Background:** Fully transparent (alpha 0) outside the button; no opaque background.
+
+### Generate in-game "Next turn" button
+
+Enter key symbol (↵) embedded in the design.
+
+Same Oseberg / carved-wood style as the Menu item Button, but this button includes text ("Next turn") and symbol.
+
+Square button shape, for placing in game lower right screen.
+
+---
+PART 2: IN-GAME LANGHUS (LONGHOUSE) SETTLEMENT UI
+---
+
+Create image: Viking Longhouse Settlement UI – Empty / Idle State
+
+Version: v1.0
+Purpose: Playable in-game management UI for the langhus; empty state. Same visual style as splash/menu (Oseberg-inspired wood, painterly, Viking Age circa 700).
+
+Aspect ratio: 16:9 (1920×1080 target).
+
+Style & quality
+High-resolution 2D strategy game interface, painterly but clean, realistic Viking Age setting around year 700.
+Not pixel art. Not isometric grid. Designed as a playable management UI, not concept art.
+UI frame/panels: same Oseberg / carved-wood style as logo and menu buttons where applicable.
+
+Main composition
+The entire upper part of the screen shows a Viking longhouse settlement viewed from the side and slightly above.
+The longhouse is central and large, with a clear cut-out section so the interior is visible.
+
+Inside the longhouse
+- Central hearth with fire
+- Indoor work areas:
+  - Weaving loom (cloth production)
+  - Wood workbench (wood parts production)
+  - Chief throne (honor production)
+- Clearly marked empty worker silhouettes at each indoor workstation
+- No active workers
+
+Outdoor work areas (around the longhouse)
+Clearly separated production areas integrated naturally into the landscape.
+Each area contains one empty, semi-transparent human silhouette indicating a drop zone.
+
+Required areas:
+- Forest edge with stacked logs (timber production)
+- Wheat field / farmland (food production)
+- Pasture / meadow (wool / livestock)
+- Bog (bog iron ore extraction)
+- Small smithy building (iron working)
+- Ship building area on the shoreline (wooden frames, keel parts, tools laid out)
+- A visible but empty ship construction frame
+- One empty worker silhouette for each work station drop zone
+
+Lower UI
+- One section for ships in port (up to 6).
+  - Ship 1 in port: small, 2 drop zones for cargo or people.
+  - Ship 2 in port: larger knarr, 4 drop zones for cargo or people.
+- On the right side of this lower UI row: zone for idle worker (empty).
+
+Lowest part of UI – resource bar (always visible)
+The bottom section of the screen is a dark wooden UI panel with 16 fixed resource slots.
+
+Langhus rules
+- No text labels
+- No floating numbers
+- No tooltips
+- Only silhouettes and icons indicate interaction
+- Designed so a developer can clearly place drop zones in Godot
+
+Mood
+Quiet, prepared, waiting. A settlement ready for work, but not yet active.
 
