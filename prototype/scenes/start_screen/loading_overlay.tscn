@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://cb3tkjwd7q41r"]
 
-[ext_resource type="Texture2D" uid="uid://bpvs1kf7o54an" path="res://assets/ui/loading_screen.png" id="loading_bg"]
+[ext_resource type="Texture2D" path="res://assets/ui/vik_start.jpg" id="loading_bg"]
 [ext_resource type="Script" uid="uid://dbtbqrihb4rxf" path="res://scripts/start_screen/loading_overlay.gd" id="overlay_script"]
 
 [node name="LoadingOverlayLayer" type="CanvasLayer" unique_id=464723052]
