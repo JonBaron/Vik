@@ -24,31 +24,22 @@ color = Color(0, 0, 0, 0.45)
 
 [node name="CenterContainer" type="Control" parent="." unique_id=492631193]
 layout_mode = 1
-anchors_preset = 0
 anchor_left = 0.15
 anchor_top = 0.15
 anchor_right = 0.85
 anchor_bottom = 0.85
-offset_left = 0.0
-offset_top = 0.0
-offset_right = 0.0
-offset_bottom = 0.0
 grow_horizontal = 2
 grow_vertical = 2
 
 [node name="MainPanel" type="Control" parent="CenterContainer" unique_id=707677979]
+clip_contents = true
+custom_minimum_size = Vector2(400, 300)
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 0.0
-offset_top = 0.0
-offset_right = 0.0
-offset_bottom = 0.0
 grow_horizontal = 2
 grow_vertical = 2
-clip_contents = true
-custom_minimum_size = Vector2(400, 300)
 
 [node name="Background" type="TextureRect" parent="CenterContainer/MainPanel" unique_id=864283225]
 layout_mode = 1
@@ -57,23 +48,10 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-expand_mode = 1
-stretch_mode = 6
-
-[node name="CloseButton" type="Button" parent="CenterContainer/MainPanel" unique_id=1902674312]
-layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -50.0
-offset_top = 8.0
-offset_right = -8.0
-offset_bottom = 48.0
-grow_horizontal = 0
-theme_override_font_sizes/font_size = 22
-text = "X"
+expand_mode = 3
 
 [node name="Content" type="Control" parent="CenterContainer/MainPanel" unique_id=1364235812]
+clip_contents = true
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -81,7 +59,19 @@ anchor_bottom = 1.0
 offset_top = 56.0
 grow_horizontal = 2
 grow_vertical = 2
-clip_contents = true
+
+[node name="CloseButton" type="Button" parent="CenterContainer/MainPanel/Content" unique_id=1902674312]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -50.0
+offset_top = -48.0
+offset_right = -8.0
+offset_bottom = -8.0
+grow_horizontal = 0
+theme_override_font_sizes/font_size = 22
+text = "X"
 
 [node name="ArtboardCenter" type="CenterContainer" parent="CenterContainer/MainPanel/Content" unique_id=689390754]
 layout_mode = 1
@@ -106,7 +96,7 @@ grow_horizontal = 2
 grow_vertical = 2
 texture = ExtResource("3_bg")
 expand_mode = 1
-stretch_mode = 6
+stretch_mode = 5
 
 [node name="DropPoints" type="Control" parent="CenterContainer/MainPanel/Content/ArtboardCenter/Artboard" unique_id=1598173825]
 layout_mode = 1

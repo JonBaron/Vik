@@ -34,8 +34,8 @@ func _on_root_gui_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Max fraction of content area the artboard may use (0.0-1.0). Keeps overlay and world visible like ship builder.
-const MAX_ARTBOARD_VIEW_FRACTION := 0.78
+## Max fraction of content area the artboard uses (0.0-1.0). 1.0 = whole image fills MainPanel content.
+const MAX_ARTBOARD_VIEW_FRACTION := 1.0
 
 func _scale_artboard_to_fit() -> void:
 	if not is_instance_valid(_artboard):
