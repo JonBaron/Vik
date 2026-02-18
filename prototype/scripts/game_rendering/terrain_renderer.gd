@@ -868,9 +868,13 @@ func _place_foliage() -> void:
 	var grid_size = world_grid.grid_size
 	var tile_size = world_grid.TILE_SIZE
 	var placed = 0
-	
+	var langhus_tile: Vector2i = world_grid.get_start_center_tile()
+
 	for x in range(grid_size):
 		for y in range(grid_size):
+			# Do not place foliage on the langhus tile (longhouse model from scene.gltf)
+			if Vector2i(x, y) == langhus_tile:
+				continue
 			var terrain_type = world_grid.get_terrain_at(Vector2i(x, y))
 			if terrain_type in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
 				continue
