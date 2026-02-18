@@ -34,8 +34,10 @@ func _on_root_gui_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Max fraction of content area the artboard uses (0.0-1.0). 1.0 = whole image fills MainPanel content.
+## Max fraction of content area the artboard uses (0.0-1.0). 1.0 = whole image visible in MainPanel.
 const MAX_ARTBOARD_VIEW_FRACTION := 1.0
+
+const ARTBOARD_BASE_SIZE := Vector2(2048, 1117)
 
 func _scale_artboard_to_fit() -> void:
 	if not is_instance_valid(_artboard):
@@ -46,12 +48,12 @@ func _scale_artboard_to_fit() -> void:
 	var view_size: Vector2 = content.size
 	if view_size.x <= 0 or view_size.y <= 0:
 		return
-	var min_sz: Vector2 = _artboard.custom_minimum_size
-	var scale_x: float = view_size.x / min_sz.x
-	var scale_y: float = view_size.y / min_sz.y
-	var fit_scale: float = minf(scale_x, scale_y)
-	var s: float = fit_scale * MAX_ARTBOARD_VIEW_FRACTION
-	_artboard.scale = Vector2(s, s)
+	var scale_x: float = view_size.x / ARTBOARD_BASE_SIZE.x
+	var scale_y: float = view_size.y / ARTBOARD_BASE_SIZE.y
+	var fit_scale: float = minf(scale_x, scale_y) * MAX_ARTBOARD_VIEW_FRACTION
+	var fitted_size: Vector2 = ARTBOARD_BASE_SIZE * fit_scale
+	_artboard.custom_minimum_size = fitted_size
+	_artboard.scale = Vector2.ONE
 
 
 func _setup_drop_point_callbacks() -> void:
