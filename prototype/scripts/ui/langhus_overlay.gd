@@ -15,6 +15,7 @@ var _point_to_figure: Dictionary = {}
 
 
 func _ready() -> void:
+	super._ready()
 	gui_input.connect(_on_root_gui_input)
 	_setup_drop_point_callbacks()
 	_spawn_figures()
