@@ -1,6 +1,4 @@
-Create image:
-
-Splash Screen UI – Agent Prompt (v1.0)
+Create images for Splash Screen UI:
 
 Purpose
 Generate a playable splash / main menu screen for a Viking Age strategy game.
@@ -19,7 +17,7 @@ No exaggerated fantasy elements
 Lighting is calm and natural.
 Mood is quiet, early morning or late afternoon.
 
-Background
+## Generate UI background image with game logo:
 
 Single static background image.
 
@@ -33,64 +31,43 @@ Distant hills or forest
 
 Subtle clouds or light mist
 
+Game name: "Vik" 
+
+Carved viking serpents wood form, but the text "Vik" readable.
+
+Carving of logo is isbired by the Oseberg ship.
+
+Logo top center om background image
+
+Middle lower part will have game menu.
+
 No characters in focus.
-No ships in motion.
-Background must not distract from UI elements.
 
-No logos.
-No text embedded in the background image.
+No menu elements, text or otherwise on the background image, except the game logo.
 
-Foreground UI elements
+### Generate Menu item Button.
 
-Centered or slightly lower-center aligned UI panel.
-
-Buttons
-
-Three interactive elements:
-
-New Game
-
-Load Game
-
-Loading progress bar (inactive by default)
-
-Buttons:
+Repeatable button element, will add button overlay in godot editor.
 
 Simple wooden or carved-wood style
 
-Flat, readable shapes
+Flat, readable shapes.
 
-No decorative text effects
+Background must be empty, transparent, alpha 0
 
-Clear hover / active affordance implied by shape only
+### Generate in-game "Next turn" button.
 
-Text:
+Symbol for enter key inbedded.
 
-Simple serif or runic-inspired readable font
+Same style as Menu item Button, but with txt. 
 
-White or light neutral tone
+Square button shape. for placing in game lower right screen.
 
-No glow, no shadow effects
-
-Progress bar
-
-Horizontal bar below buttons
-
-Wooden frame or iron-banded wood
-
-Empty by default
-
-No percentage text
-
-No animation required in static state
-
-Interaction rules
+# General interaction rules
 
 No tooltips
 
 No floating UI elements
-
-No icons beyond buttons
 
 No numbers shown
 
@@ -101,3 +78,4 @@ Narrative state
 Quiet.
 Anticipatory.
 A world waiting to begin.
+
