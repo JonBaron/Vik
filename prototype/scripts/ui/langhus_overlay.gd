@@ -9,9 +9,8 @@ var _figure_to_point: Dictionary = {}
 # State: point_id (String) -> figure_id (int). IDLE can have multiple; we store first or use array later.
 var _point_to_figure: Dictionary = {}
 
-@onready var _artboard: Control = $CenterContainer/MainPanel/Content/ArtboardCenter/Artboard
-@onready var _drop_points_container: Control = $CenterContainer/MainPanel/Content/ArtboardCenter/Artboard/DropPoints
-@onready var _figures_layer: Control = $CenterContainer/MainPanel/Content/ArtboardCenter/Artboard/FiguresLayer
+@onready var _artboard: Control = $CenterContainer/MainPanel/ArtboardCenter/Artboard
+@onready var _drop_points_container: Control = $CenterContainer/MainPanel/ArtboardCenter/Artboard/DropPoints
 @onready var _modal_rect: Control = $CenterContainer
 
 
@@ -78,7 +77,7 @@ func _spawn_figures() -> void:
 		var fig: Control = LANGHUS_FIGURE_SCENE.instantiate()
 		fig.set_figure_id(i)
 		fig.set_overlay(self)
-		_figures_layer.add_child(fig)
+		_artboard.add_child(fig)
 		_figure_to_point[i] = "IDLE"
 		var offset_x: float = (i % 2) * (fig.custom_minimum_size.x + 8.0)
 		var offset_y: float = (i >> 1) * (fig.custom_minimum_size.y + 4.0)
@@ -100,7 +99,7 @@ func _update_figure_positions_from_state() -> void:
 		if not point_figures.has(pt_id):
 			point_figures[pt_id] = []
 		point_figures[pt_id].append(fig_id)
-	for fig in _figures_layer.get_children():
+	for fig in _artboard.get_children():
 		if not fig.has_method("get_figure_id"):
 			continue
 		var fig_id: int = fig.get_figure_id()
@@ -142,7 +141,7 @@ func _on_langhus_figure_dropped(drop_point: Control, figure_id: int) -> void:
 
 
 func _get_figure_by_id(figure_id: int) -> Control:
-	for fig in _figures_layer.get_children():
+	for fig in _artboard.get_children():
 		if fig.has_method("get_figure_id") and fig.get_figure_id() == figure_id:
 			return fig
 	return null
