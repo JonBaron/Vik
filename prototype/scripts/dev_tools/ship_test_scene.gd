@@ -321,7 +321,7 @@ func _on_minus_pressed() -> void:
 
 
 func _on_plus_pressed() -> void:
-	current_rom = min(10, current_rom + 1)  # 1–10 rom (2–20 spant)
+	current_rom = min(15, current_rom + 1)  # 1–10 rom (2–20 spant)
 	_create_ships()
 
 

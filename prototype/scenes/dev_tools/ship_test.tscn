@@ -1,22 +1,22 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://dlir844ldm27i"]
 
-[ext_resource type="Script" path="res://scripts/dev_tools/ship_test_scene.gd" id="1_main"]
+[ext_resource type="Script" uid="uid://baofpu8ey1iwb" path="res://scripts/dev_tools/ship_test_scene.gd" id="1_main"]
 
-[node name="ShipTestScene" type="Node3D"]
+[node name="ShipTestScene" type="Node3D" unique_id=819968063]
 script = ExtResource("1_main")
 
-[node name="Camera3D" type="Camera3D" parent="."]
+[node name="Camera3D" type="Camera3D" parent="." unique_id=821745003]
 transform = Transform3D(1, 0, 0, 0, 0.866025, 0.5, 0, -0.5, 0.866025, 0, 15, 25)
 fov = 60.0
 
-[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=2034178376]
 transform = Transform3D(0.866025, -0.25, 0.433013, 0, 0.866025, 0.5, -0.5, -0.433013, 0.75, 10, 20, 10)
 light_color = Color(1, 0.95, 0.9, 1)
 light_energy = 1.2
 shadow_enabled = true
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1699335403]
 
-[node name="Water" type="MeshInstance3D" parent="."]
+[node name="Water" type="MeshInstance3D" parent="." unique_id=1603645355]
 
-[node name="Ships" type="Node3D" parent="."]
+[node name="Ships" type="Node3D" parent="." unique_id=1963093206]

@@ -119,6 +119,44 @@ static func get_ship_dimensions_from_rom(rom: int) -> Dictionary:
 	return ShipDesignParams.calculate_dimensions(rom * 2)
 
 
+## Get canonical ship type name from length (game-wide classification).
+## Used by generator, world UI, and test scenes. Store on ship as meta("ship_type").
+## 1) Små åpne båter: Nordlandsbåt-størrelser. 2) Større: norrøne/vikingtids betegnelser.
+static func get_ship_type_name(length_m: float) -> String:
+	if length_m < 4.8:
+		return "Sjun"
+	elif length_m < 5.2:
+		return "Kjeks"
+	elif length_m < 6.0:
+		return "Hundromsfæring"
+	elif length_m < 6.5:
+		return "Trerømming"
+	elif length_m < 7.0:
+		return "Halvfjerderømming"
+	elif length_m < 7.6:
+		return "Firoring"
+	elif length_m < 8.5:
+		return "Halvfemterømming"
+	elif length_m < 10.4:
+		return "Åttring"
+	elif length_m < 13.0:
+		return "Seksroring"
+	elif length_m < 17.0:
+		return "Fembøring"
+	elif length_m < 20.0:
+		return "Karv"
+	elif length_m < 24.0:
+		return "Byrding"
+	elif length_m < 28.0:
+		return "Knarr"
+	elif length_m < 30.0:
+		return "Snekke"
+	elif length_m < 33.0:
+		return "Skeid"
+	else:
+		return "Stórskip"
+
+
 ## Create design curves only (for design visualization)
 static func create_design_curves(length: float, beam: float, rib_count: int) -> Node3D:
 	return create_ship(length, beam, rib_count, false, true)

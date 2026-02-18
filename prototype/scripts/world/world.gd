@@ -312,23 +312,7 @@ func _apply_hover_effect(node: Node, enter: bool) -> void:
 			n3d.scale = Vector3.ONE
 
 
-func _get_ship_type_name(length: float) -> String:
-	# Same classification as ship_test_scene.gd
-	if length < 6:
-		return "Pram"
-	elif length < 10:
-		return "Færing"
-	elif length < 15:
-		return "Seksæring"
-	elif length < 20:
-		return "Karv"
-	elif length < 28:
-		return "Langskip"
-	elif length < 35:
-		return "Snekkje"
-	else:
-		return "Drakeskip"
-
+# Ship type: ShipGenerator.get_ship_type_name(); store on ship as meta("ship_type").
 
 func _get_ship_hover_text(ship: Node) -> String:
 	# Ship name first, then same infoboks data as ship_test.tscn
@@ -342,9 +326,40 @@ func _get_ship_hover_text(ship: Node) -> String:
 	var oar_pairs: int = ship.get_meta("oar_pairs")
 	var total_crew: int = ship.get_meta("total_crew")
 	var mast_height_m: float = length * 0.48
+	var type_name: String = ship.get_meta("ship_type") if ship.has_meta("ship_type") else ShipGenerator.get_ship_type_name(length)
 	return "%s\nSkipstype: %s\nLengde: %.1f m\nBredde: %.1f m\nLasterom: %d\nÅrepar: %d\nMannskap: %d\nMast: %.1f m" % [
 		name_line,
-		_get_ship_type_name(length),
+		type_name,
+		length,
+		beam,
+		lasterom,
+		oar_pairs,
+		total_crew,
+		mast_height_m
+	]
+
+
+func _DUMMY_REMOVE_ME_get_ship_hover_text(ship: Node) -> String: “skalalinjal”).
+	# 2) Større fartøy: norrøne/vikingtids betegnelser (mer “skip” enn “båt”).
+	#
+	# Merk: Historiske termer overlapper og varierer regionalt. Dette er spillvennlig klassifisering.
+
+func _get_ship_hover_text(ship: Node) -> String:
+	# Ship name first, then same infoboks data as ship_test.tscn
+	var name_line = ship.name
+	if not ship.has_meta("length"):
+		return name_line
+	var length: float = ship.get_meta("length")
+	var beam: float = ship.get_meta("beam")
+	var rom: int = ship.get_meta("rom")
+	var lasterom: int = ship.get_meta("lasterom")
+	var oar_pairs: int = ship.get_meta("oar_pairs")
+	var total_crew: int = ship.get_meta("total_crew")
+	var mast_height_m: float = length * 0.48
+	var type_name: String = ship.get_meta("ship_type") if ship.has_meta("ship_type") else ShipGenerator.get_ship_type_name(length)
+	return "%s\nSkipstype: %s\nLengde: %.1f m\nBredde: %.1f m\nLasterom: %d\nÅrepar: %d\nMannskap: %d\nMast: %.1f m" % [
+		name_line,
+		type_name,
 		length,
 		beam,
 		lasterom,
@@ -512,6 +527,7 @@ func _on_request_ship_spawn() -> void:
 	ship.set_meta("lasterom", dims.lasterom)
 	ship.set_meta("oar_pairs", dims.oar_pairs)
 	ship.set_meta("total_crew", dims.total_crew)
+	ship.set_meta("ship_type", ShipGenerator.get_ship_type_name(dims.length))
 	var box_size = Vector3(dims.length, dims.beam * 1.5, dims.beam * 1.5)
 	_add_clickable_area(ship, box_size)
 	GameState.register_ai_player_with_unit(ship, tile_pos)
