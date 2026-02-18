@@ -902,8 +902,8 @@ func _place_foliage() -> void:
 					if randf() < density:
 						trees_per_tile = randi_range(0, 4)
 
-				# +20% FBX tree count
-				trees_per_tile = max(0, int(round(trees_per_tile * 1.2)))
+				# +44% vs base (two ~20% bumps for denser forest)
+				trees_per_tile = max(0, int(round(trees_per_tile * 1.44)))
 
 				# Filter foliage list to only include trees for forest tiles
 				var tree_types: Array = ["oak_tree", "ash_tree", "birch_tree", "pine_tree", "spruce_tree"]
