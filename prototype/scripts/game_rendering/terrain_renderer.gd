@@ -47,6 +47,19 @@ const QUATERNIUS_DECORATION_SCALE: float = 3.0  # Same as trees so scatter match
 const QUATERNIUS_RANDOM_PER_TILE_MIN: int = 1
 const QUATERNIUS_RANDOM_PER_TILE_MAX: int = 5  # +20% vs 4 (more scatter per tile)
 
+# Subsets for _create_placeholder_foliage (rocks/boulders, dead trees/stumps)
+const _QUATERNIUS_ROCK_SCENES: Array[String] = [
+	"Rock_1.fbx", "Rock_2.fbx", "Rock_3.fbx", "Rock_4.fbx", "Rock_5.fbx", "Rock_6.fbx", "Rock_7.fbx",
+	"Rock_Moss_1.fbx", "Rock_Moss_2.fbx", "Rock_Moss_3.fbx", "Rock_Moss_4.fbx", "Rock_Moss_5.fbx", "Rock_Moss_6.fbx", "Rock_Moss_7.fbx"
+]
+const _QUATERNIUS_DEAD_TREE_STUMP_SCENES: Array[String] = [
+	"TreeStump.fbx", "TreeStump_Moss.fbx",
+	"CommonTree_Dead_1.fbx", "CommonTree_Dead_2.fbx", "CommonTree_Dead_3.fbx", "CommonTree_Dead_4.fbx", "CommonTree_Dead_5.fbx",
+	"BirchTree_Dead_1.fbx", "BirchTree_Dead_2.fbx", "BirchTree_Dead_3.fbx", "BirchTree_Dead_4.fbx", "BirchTree_Dead_5.fbx",
+	"Willow_Dead_1.fbx", "Willow_Dead_2.fbx", "Willow_Dead_3.fbx", "Willow_Dead_4.fbx", "Willow_Dead_5.fbx"
+]
+const _QUATERNIUS_CROP_SCENES: Array[String] = ["Wheat.fbx", "Corn_1.fbx", "Corn_2.fbx"]
+
 # Height offset so mesh mean matches tile mean (computed once per terrain generation)
 var _height_offset: float = 0.0
 
@@ -944,7 +957,7 @@ func _place_foliage() -> void:
 						foliage_container.add_child(foliage_obj)
 						placed += 1
 
-				# Farmland: place 2-5 simple crop meshes (grain stalks) for visibility
+				# Farmland: place 2-5 Quaternius crop models (Wheat, Corn) for visibility
 				if terrain_type == Tiles.Farmland.Id:
 					var crops_count = randi_range(2, 5)
 					var margin = tile_size * 0.05
@@ -967,10 +980,10 @@ func _place_foliage() -> void:
 							if _slope_from_normal(surface.normal) > FOLIAGE_MAX_SLOPE:
 								continue
 							pos = pos_val
-						var crop_mesh = _create_crop_mesh(pos)
-						if crop_mesh:
-							foliage_container.add_child(crop_mesh)
-							farmland_crops.append(crop_mesh)
+						var scene_name = _QUATERNIUS_CROP_SCENES[randi() % _QUATERNIUS_CROP_SCENES.size()]
+						var crop_obj = _instantiate_quaternius_decoration(scene_name, pos, randf_range(0.7, 1.3))
+						if crop_obj:
+							foliage_container.add_child(crop_obj)
 							placed += 1
 
 			# --- Random Quaternius scatter on every land tile (rocks, grass, bushes, etc.) ---
@@ -1010,21 +1023,6 @@ func _place_foliage() -> void:
 				forest_counts[t] += 1
 	print("TerrainRenderer: Forest tiles - barskog: %d, eikeskog: %d" % [forest_counts[Tiles.SoftWoodForest.Id], forest_counts[Tiles.HardWoodForest.Id]])
 	print("TerrainRenderer: Placed %d foliage objects" % placed)
-
-
-func _create_crop_mesh(pos: Vector3) -> MeshInstance3D:
-	# Simple grain/crop representation: thin box (stalk cluster), season color set in apply_season
-	var mesh_instance = MeshInstance3D.new()
-	mesh_instance.position = pos
-	mesh_instance.rotation.y = randf() * TAU
-	var box = BoxMesh.new()
-	box.size = Vector3(2.0, 1.2, 0.4)  # Small stalk cluster
-	mesh_instance.mesh = box
-	var mat = StandardMaterial3D.new()
-	mat.albedo_color = _get_farmland_crop_season_color(2)  # Default summer green; apply_season will set
-	mat.roughness = 0.9
-	mesh_instance.material_override = mat
-	return mesh_instance
 
 
 func _is_green_material(mat: Material) -> bool:
@@ -1103,45 +1101,16 @@ func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale:
 			return _create_quaternius_tree(scene_name, pos, size_scale, rotation_y, coniferous_mats, false)
 		
 		"rocks", "boulders":
-			# Rock - scaled
-			var mesh_instance = MeshInstance3D.new()
-			mesh_instance.position = pos
-			mesh_instance.rotation.y = rotation_y
-			
-			var box = BoxMesh.new()
-			var base_size = Vector3(2.0 + randf() * 2, 1.5 + randf(), 2.0 + randf() * 2)
-			box.size = base_size * size_scale
-			mesh_instance.mesh = box
-			mesh_instance.position.y += 0.75 * size_scale
-			
-			var mat = StandardMaterial3D.new()
-			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mat.albedo_color = Color(0.45, 0.44, 0.42)  # Grå stein
-			mesh_instance.material_override = mat
-			return mesh_instance
+			var scene_name = _QUATERNIUS_ROCK_SCENES[randi() % _QUATERNIUS_ROCK_SCENES.size()]
+			return _instantiate_quaternius_decoration(scene_name, pos, size_scale)
 		
 		"reeds", "grass_tufts", "flowers", "undergrowth":
 			# Small vegetation - skip for now
 			return null
 		
 		"dead_tree", "stumps":
-			# Dead tree - scaled
-			var mesh_instance = MeshInstance3D.new()
-			mesh_instance.position = pos
-			mesh_instance.rotation.y = rotation_y
-			
-			var cylinder = CylinderMesh.new()
-			cylinder.top_radius = 0.4 * size_scale
-			cylinder.bottom_radius = 0.6 * size_scale
-			cylinder.height = 4.0 * size_scale
-			mesh_instance.mesh = cylinder
-			mesh_instance.position.y += 2.0 * size_scale
-			
-			var mat = StandardMaterial3D.new()
-			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mat.albedo_color = Color(0.36, 0.32, 0.26)  # Brun busk
-			mesh_instance.material_override = mat
-			return mesh_instance
+			var scene_name = _QUATERNIUS_DEAD_TREE_STUMP_SCENES[randi() % _QUATERNIUS_DEAD_TREE_STUMP_SCENES.size()]
+			return _instantiate_quaternius_decoration(scene_name, pos, size_scale)
 		
 		_:
 			# Unknown foliage type - skip
