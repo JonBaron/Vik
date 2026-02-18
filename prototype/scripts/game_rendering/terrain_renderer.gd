@@ -45,7 +45,7 @@ const _QUATERNIUS_OTHER_SCENES: Array[String] = [
 ]
 const QUATERNIUS_DECORATION_SCALE: float = 3.0  # Same as trees so scatter matches world scale
 const QUATERNIUS_RANDOM_PER_TILE_MIN: int = 1
-const QUATERNIUS_RANDOM_PER_TILE_MAX: int = 4
+const QUATERNIUS_RANDOM_PER_TILE_MAX: int = 5  # +20% vs 4 (more scatter per tile)
 
 # Height offset so mesh mean matches tile mean (computed once per terrain generation)
 var _height_offset: float = 0.0
@@ -58,6 +58,8 @@ const SEASON_TRANSITION_DURATION: float = 2.0
 # Raycast onto terrain mesh for foliage placement (above max terrain height, below water)
 const FOLIAGE_RAY_ORIGIN_HEIGHT: float = 200.0
 const FOLIAGE_RAY_END_HEIGHT: float = -50.0
+# Max slope for placing FBX/foliage (0=flat, 1=vertical). Higher = allow steeper terrain (shader rock is 0.28; we allow up to ~0.55).
+const FOLIAGE_MAX_SLOPE: float = 0.55
 
 
 func _ready() -> void:
@@ -822,14 +824,29 @@ func _create_water_mesh() -> MeshInstance3D:
 
 ## Returns terrain mesh surface height at (world_x, world_z) by raycasting down; returns -INF if no hit (fallback to interpolated height).
 func _get_terrain_surface_height_at(world_x: float, world_z: float) -> float:
+	var surface = _get_terrain_surface_at(world_x, world_z)
+	if surface.is_empty():
+		return -INF
+	return (surface.position as Vector3).y
+
+
+## Returns terrain surface at (world_x, world_z): { "position": Vector3, "normal": Vector3 } or empty if no hit. Used for slope check (same as shader).
+func _get_terrain_surface_at(world_x: float, world_z: float) -> Dictionary:
 	var space_state = get_world_3d().direct_space_state
 	var from = Vector3(world_x, FOLIAGE_RAY_ORIGIN_HEIGHT, world_z)
 	var to = Vector3(world_x, FOLIAGE_RAY_END_HEIGHT, world_z)
 	var query = PhysicsRayQueryParameters3D.create(from, to)
 	var result = space_state.intersect_ray(query)
-	if result and result.has("position"):
-		return (result.position as Vector3).y
-	return -INF
+	if not result or not result.has("position"):
+		return {}
+	if not result.has("normal"):
+		return { "position": result.position, "normal": Vector3.UP }
+	return { "position": result.position, "normal": result.normal }
+
+
+## Slope from surface normal (0 = flat, 1 = vertical). Same as terrain shader: slope = 1.0 - abs(dot(normal, UP)).
+func _slope_from_normal(normal: Vector3) -> float:
+	return 1.0 - abs(normal.normalized().dot(Vector3.UP))
 
 
 func _place_foliage() -> void:
@@ -868,6 +885,9 @@ func _place_foliage() -> void:
 					if randf() < density:
 						trees_per_tile = randi_range(0, 4)
 
+				# +20% FBX tree count
+				trees_per_tile = max(0, int(round(trees_per_tile * 1.2)))
+
 				# Filter foliage list to only include trees for forest tiles
 				var tree_types: Array = ["oak_tree", "ash_tree", "birch_tree", "pine_tree", "spruce_tree"]
 				var filtered_list: Array = []
@@ -902,14 +922,22 @@ func _place_foliage() -> void:
 					var world_x = x * tile_size + local_x
 					var world_z = y * tile_size + local_z
 
-					# Place on actual terrain mesh surface (raycast) so vegetation does not float
-					var height = _get_terrain_surface_height_at(world_x, world_z)
-					if is_inf(height) and height < 0:
-						height = _get_interpolated_height(world_x, world_z, grid_size, tile_size)
-					if height < WATER_LEVEL + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
-						continue
-
-					var pos = Vector3(world_x, height, world_z)
+					# Place on actual terrain mesh surface (raycast); skip if too steep (same slope notion as shader)
+					var surface = _get_terrain_surface_at(world_x, world_z)
+					var pos: Vector3
+					if surface.is_empty():
+						var height = _get_interpolated_height(world_x, world_z, grid_size, tile_size)
+						if height < WATER_LEVEL + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
+							continue
+						pos = Vector3(world_x, height, world_z)
+					else:
+						var pos_val: Vector3 = surface.position
+						if pos_val.y < WATER_LEVEL + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
+							continue
+						var slope = _slope_from_normal(surface.normal)
+						if slope > FOLIAGE_MAX_SLOPE:
+							continue
+						pos = pos_val
 					var size_scale = randf_range(0.7, 1.3)
 					var foliage_obj = _create_placeholder_foliage(foliage_type, pos, size_scale, deciduous_foliage_materials, coniferous_foliage_materials)
 					if foliage_obj:
@@ -925,12 +953,20 @@ func _place_foliage() -> void:
 						var local_z = randf_range(margin, tile_size - margin)
 						var world_x = x * tile_size + local_x
 						var world_z = y * tile_size + local_z
-						var height = _get_terrain_surface_height_at(world_x, world_z)
-						if is_inf(height) and height < 0:
-							height = _get_interpolated_height(world_x, world_z, grid_size, tile_size)
-						if height < WATER_LEVEL + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
-							continue
-						var pos = Vector3(world_x, height, world_z)
+						var surface = _get_terrain_surface_at(world_x, world_z)
+						var pos: Vector3
+						if surface.is_empty():
+							var height = _get_interpolated_height(world_x, world_z, grid_size, tile_size)
+							if height < WATER_LEVEL + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
+								continue
+							pos = Vector3(world_x, height, world_z)
+						else:
+							var pos_val: Vector3 = surface.position
+							if pos_val.y < WATER_LEVEL + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
+								continue
+							if _slope_from_normal(surface.normal) > FOLIAGE_MAX_SLOPE:
+								continue
+							pos = pos_val
 						var crop_mesh = _create_crop_mesh(pos)
 						if crop_mesh:
 							foliage_container.add_child(crop_mesh)
@@ -945,12 +981,20 @@ func _place_foliage() -> void:
 				var local_z = randf_range(margin, tile_size - margin)
 				var world_x = x * tile_size + local_x
 				var world_z = y * tile_size + local_z
-				var height = _get_terrain_surface_height_at(world_x, world_z)
-				if is_inf(height) and height < 0:
-					height = _get_interpolated_height(world_x, world_z, grid_size, tile_size)
-				if height < WATER_LEVEL + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
-					continue
-				var pos = Vector3(world_x, height, world_z)
+				var surface = _get_terrain_surface_at(world_x, world_z)
+				var pos: Vector3
+				if surface.is_empty():
+					var height = _get_interpolated_height(world_x, world_z, grid_size, tile_size)
+					if height < WATER_LEVEL + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
+						continue
+					pos = Vector3(world_x, height, world_z)
+				else:
+					var pos_val: Vector3 = surface.position
+					if pos_val.y < WATER_LEVEL + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
+						continue
+					if _slope_from_normal(surface.normal) > FOLIAGE_MAX_SLOPE:
+						continue
+					pos = pos_val
 				var scene_name = _QUATERNIUS_OTHER_SCENES[randi() % _QUATERNIUS_OTHER_SCENES.size()]
 				var scatter_obj = _instantiate_quaternius_decoration(scene_name, pos, randf_range(0.7, 1.3))
 				if scatter_obj:
