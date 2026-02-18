@@ -17,3 +17,6 @@ export_presets.cfg
 data_*/
 mono_crash.*.json
 release/
+
+# Built Windows export (single .exe for distribution)
+exports/

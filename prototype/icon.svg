@@ -4,5 +4,5 @@
   <path d="M64 30 L64 60" stroke="#f4e4bc" stroke-width="3"/>
   <path d="M50 45 L78 45 L64 30 Z" fill="#f4e4bc"/>
   <path d="M10 95 Q64 80 118 95 L118 110 Q64 95 10 110 Z" fill="#3a6888"/>
-  <text x="64" y="125" text-anchor="middle" font-family="Arial" font-size="14" font-weight="bold" fill="#f4e4bc">FJORD</text>
+  <text x="64" y="125" text-anchor="middle" font-family="Arial" font-size="14" font-weight="bold" fill="#f4e4bc">Vik</text>
 </svg>
