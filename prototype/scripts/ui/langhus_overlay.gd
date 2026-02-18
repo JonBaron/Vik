@@ -12,20 +12,37 @@ var _point_to_figure: Dictionary = {}
 @onready var _artboard: Control = $CenterContainer/MainPanel/Content/ArtboardCenter/Artboard
 @onready var _drop_points_container: Control = $CenterContainer/MainPanel/Content/ArtboardCenter/Artboard/DropPoints
 @onready var _figures_layer: Control = $CenterContainer/MainPanel/Content/ArtboardCenter/Artboard/FiguresLayer
+@onready var _modal_rect: Control = $CenterContainer
 
 
 func _ready() -> void:
+	gui_input.connect(_on_root_gui_input)
 	_setup_drop_point_callbacks()
 	_spawn_figures()
 	_update_figure_positions_from_state()
 	call_deferred("_scale_artboard_to_fit")
 
 
+func _on_root_gui_input(event: InputEvent) -> void:
+	if not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if not is_instance_valid(_modal_rect) or not _modal_rect.is_inside_tree():
+		return
+	var r: Rect2 = _modal_rect.get_global_rect()
+	if not r.has_point(event.global_position):
+		closed.emit()
+		get_viewport().set_input_as_handled()
+
+
 ## Max fraction of content area the artboard may use (0.0-1.0). Keeps overlay and world visible like ship builder.
 const MAX_ARTBOARD_VIEW_FRACTION := 0.78
 
 func _scale_artboard_to_fit() -> void:
+	if not is_instance_valid(_artboard):
+		return
 	var content: Control = _artboard.get_parent_control()
+	if not is_instance_valid(content):
+		return
 	var view_size: Vector2 = content.size
 	if view_size.x <= 0 or view_size.y <= 0:
 		return
