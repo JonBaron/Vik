@@ -61,9 +61,12 @@ func _ready() -> void:
 	GameState.unit_moved.connect(_on_unit_moved)
 	world_grid.terrain_generated.connect(_on_terrain_generated)
 
-	var en_turn_btn = $UI/EnTurnBtn as Button
+	# EnTurnBtn: size and position are set in world.tscn only; edit in 2D scene editor.
+	var en_turn_btn = $UI/EnTurnBtn as BaseButton
 	if en_turn_btn:
 		en_turn_btn.pressed.connect(_advance_turn)
+		en_turn_btn.mouse_entered.connect(_on_en_turn_btn_hover.bind(true))
+		en_turn_btn.mouse_exited.connect(_on_en_turn_btn_hover.bind(false))
 	var new_game_btn = get_node_or_null("UI/NewGameBtn") as Button
 	if new_game_btn:
 		new_game_btn.pressed.connect(new_game)
@@ -149,13 +152,15 @@ func _on_terrain_generated() -> void:
 		_spawn_initial_ship = false
 		GameState.request_ship_spawn.emit()
 	_hide_loading_screen()
-	var en_turn_btn = $UI/EnTurnBtn as Button
+	var en_turn_btn = $UI/EnTurnBtn as BaseButton
 	if en_turn_btn:
 		en_turn_btn.grab_focus()
+	_update_turn_info()
 	print("World: Ready!")
 
 
 func _on_turn_advanced(_tick_count: int, _season: int) -> void:
+	_update_turn_info()
 	if terrain_renderer and terrain_renderer.terrain_mesh_instance:
 		terrain_renderer.apply_season(GameState.season, true)
 
@@ -166,6 +171,22 @@ func _advance_turn() -> void:
 	if langhus_instance and langhus_instance.visible:
 		return
 	GameState.advance_turn()
+
+
+func _on_en_turn_btn_hover(entered: bool) -> void:
+	var btn = $UI/EnTurnBtn as Control
+	if btn:
+		btn.modulate = Color(1.15, 1.15, 1.15) if entered else Color.WHITE
+
+
+func _update_turn_info() -> void:
+	var label = get_node_or_null("UI/TurnInfo") as Label
+	if not label:
+		return
+	const SEASON_NAMES: Array[String] = ["Vinter", "Vår", "Sommer", "Høst"]
+	var season_name: String = SEASON_NAMES[clampi(GameState.season, 0, 3)]
+	var year: int = GameState.tick_count / 4 + 1
+	label.text = "Runde %d\n%s, år %d" % [GameState.tick_count, season_name, year]
 
 
 func _create_tile_marker() -> void:
@@ -259,7 +280,7 @@ func _update_tile_hover() -> void:
 			if current_hover_clickable.is_in_group("world_ships"):
 				_ship_hover_label.text = _get_ship_hover_text(current_hover_clickable)
 				var vp_size = get_viewport().get_visible_rect().size
-				_ship_hover_panel.position = mouse_pos + Vector2(vp_size.x * 0.03, 16)
+				_ship_hover_panel.position = mouse_pos + Vector2(vp_size.x * 0.01, 16)
 				_ship_hover_panel.visible = true
 			else:
 				_ship_hover_panel.visible = false
@@ -327,7 +348,7 @@ func _get_ship_hover_text(ship: Node) -> String:
 	var total_crew: int = ship.get_meta("total_crew")
 	var mast_height_m: float = length * 0.48
 	var type_name: String = ship.get_meta("ship_type") if ship.has_meta("ship_type") else ShipGenerator.get_ship_type_name(length)
-	return "%s\nSkipstype: %s\nLengde: %.1f m\nBredde: %.1f m\nLasterom: %d\nÅrepar: %d\nMannskap: %d\nMast: %.1f m" % [
+	return " ~ %s ~ \n\nSkipstype: %s\nLengde: %.1f m\nBredde: %.1f m\nLasterom: %d\nÅrepar: %d\nMannskap: %d\nMast: %.1f m" % [
 		name_line,
 		type_name,
 		length,
@@ -408,7 +429,7 @@ func close_langhus() -> void:
 		if _loading_screen_hidden_for_langhus and loading_screen and is_instance_valid(loading_screen):
 			loading_screen.visible = true
 			_loading_screen_hidden_for_langhus = false
-		var en_turn_btn = $UI/EnTurnBtn as Button
+		var en_turn_btn = $UI/EnTurnBtn as BaseButton
 		if en_turn_btn:
 			en_turn_btn.grab_focus()
 		print("Langhus closed")
