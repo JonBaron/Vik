@@ -59,6 +59,9 @@ const _QUATERNIUS_DEAD_TREE_STUMP_SCENES: Array[String] = [
 	"Willow_Dead_1.fbx", "Willow_Dead_2.fbx", "Willow_Dead_3.fbx", "Willow_Dead_4.fbx", "Willow_Dead_5.fbx"
 ]
 const _QUATERNIUS_CROP_SCENES: Array[String] = ["Wheat.fbx", "Corn_1.fbx", "Corn_2.fbx"]
+const _QUATERNIUS_GRASS_SCENES: Array[String] = ["Grass.fbx", "Grass_2.fbx", "Grass_Short.fbx"]
+const _QUATERNIUS_PLANT_SCENES: Array[String] = ["Plant_1.fbx", "Plant_2.fbx", "Plant_3.fbx"]
+const _QUATERNIUS_FLOWERS_SCENE: String = "Flowers.fbx"
 
 # Height offset so mesh mean matches tile mean (computed once per terrain generation)
 var _height_offset: float = 0.0
@@ -889,9 +892,9 @@ func _place_foliage() -> void:
 				# Determine number of trees per tile (32x32m tile = ~0.1 hektar)
 				var trees_per_tile: int = 0
 				if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id]:
-					trees_per_tile = randi_range(7, 14)
+					trees_per_tile = randi_range(10, 20)  # Dense forest; was 7–14
 				elif terrain_type in [Tiles.Meadow.Id, Tiles.Clearing.Id]:
-					trees_per_tile = randi_range(0, 4)
+					trees_per_tile = randi_range(1, 5)  # Some trees on open land
 				elif terrain_type == Tiles.Farmland.Id:
 					trees_per_tile = randi_range(0, 2)
 				elif terrain_type == Tiles.Bog.Id:
@@ -902,21 +905,20 @@ func _place_foliage() -> void:
 					if randf() < density:
 						trees_per_tile = randi_range(0, 4)
 
-				# +44% vs base (two ~20% bumps for denser forest)
+				# +44% vs base for extra density
 				trees_per_tile = max(0, int(round(trees_per_tile * 1.44)))
 
-				# Filter foliage list to only include trees for forest tiles
+				# Only tree/rock/stump types place a 3D object; flowers/grass_tufts/reeds return null
 				var tree_types: Array = ["oak_tree", "ash_tree", "birch_tree", "pine_tree", "spruce_tree"]
 				var filtered_list: Array = []
 
 				if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id]:
-					# For forests, only place actual trees
+					# Forests: only place trees
 					for f in foliage_list:
 						var f_str = str(f)
 						if tree_types.has(f_str):
 							filtered_list.append(f_str)
 					if filtered_list.is_empty():
-						# Fallback based on forest type - use defaults
 						match terrain_type:
 							Tiles.SoftWoodForest.Id:
 								filtered_list = ["pine_tree", "spruce_tree"]
@@ -925,6 +927,7 @@ func _place_foliage() -> void:
 							_:
 								filtered_list = ["pine_tree"]
 				else:
+					# Meadow, Clearing, Bog, Mountain: use tile foliage (flowers/grass_tufts/reeds use FBX)
 					filtered_list = foliage_list
 
 				# Place multiple trees spread across the tile
@@ -1108,9 +1111,16 @@ func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale:
 			var scene_name = _QUATERNIUS_ROCK_SCENES[randi() % _QUATERNIUS_ROCK_SCENES.size()]
 			return _instantiate_quaternius_decoration(scene_name, pos, size_scale)
 		
-		"reeds", "grass_tufts", "flowers", "undergrowth":
-			# Small vegetation - skip for now
-			return null
+		"grass_tufts":
+			var scene_name = _QUATERNIUS_GRASS_SCENES[randi() % _QUATERNIUS_GRASS_SCENES.size()]
+			return _instantiate_quaternius_decoration(scene_name, pos, size_scale)
+		"flowers":
+			return _instantiate_quaternius_decoration(_QUATERNIUS_FLOWERS_SCENE, pos, size_scale)
+		"reeds", "undergrowth":
+			# Reeds/undergrowth: use grass or plant from FBX pack
+			var pick = randi() % 2
+			var scene_name: String = _QUATERNIUS_GRASS_SCENES[randi() % _QUATERNIUS_GRASS_SCENES.size()] if pick == 0 else _QUATERNIUS_PLANT_SCENES[randi() % _QUATERNIUS_PLANT_SCENES.size()]
+			return _instantiate_quaternius_decoration(scene_name, pos, size_scale)
 		
 		"dead_tree", "stumps":
 			var scene_name = _QUATERNIUS_DEAD_TREE_STUMP_SCENES[randi() % _QUATERNIUS_DEAD_TREE_STUMP_SCENES.size()]
