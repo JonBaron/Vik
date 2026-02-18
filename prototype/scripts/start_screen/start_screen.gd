@@ -3,7 +3,7 @@ extends Control
 ## Loading progress is integrated; same background image has the loading area.
 
 @onready var background: TextureRect = $Background
-@onready var title_label: Label = $TitleLabel
+
 @onready var menu_buttons: Control = $MenuButtons
 @onready var new_game_btn: Button = $MenuButtons/NewGameBtn
 @onready var load_game_btn: Button = $MenuButtons/LoadGameBtn
@@ -29,14 +29,6 @@ func _ready() -> void:
 
 
 func _apply_theme() -> void:
-	# Title
-	title_label.add_theme_font_size_override("font_size", 86)
-	title_label.add_theme_color_override("font_color", Color(0.85, 0.70, 0.40))
-	title_label.add_theme_color_override("font_shadow_color", Color(0.1, 0.08, 0.05, 0.8))
-	title_label.add_theme_constant_override("shadow_offset_x", 3)
-	title_label.add_theme_constant_override("shadow_offset_y", 3)
-	title_label.add_theme_color_override("font_outline_color", Color(0.2, 0.15, 0.08))
-	title_label.add_theme_constant_override("outline_size", 4)
 	# Menu buttons: style is defined in start_screen.tscn (theme overrides + StyleBox sub-resources)
 	# Dev label (optional)
 	var dev_label = $MenuButtons.get_node_or_null("DevLabel")

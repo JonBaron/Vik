@@ -71,17 +71,6 @@ texture = ExtResource("loading_bg")
 expand_mode = 1
 stretch_mode = 6
 
-[node name="TitleLabel" type="Label" parent="." unique_id=153719349]
-layout_mode = 1
-anchors_preset = 10
-anchor_right = 1.0
-offset_top = 80.0
-offset_bottom = 180.0
-grow_horizontal = 2
-text = "VIK"
-horizontal_alignment = 1
-vertical_alignment = 1
-
 [node name="MenuButtons" type="Control" parent="." unique_id=500543220]
 layout_mode = 1
 anchors_preset = 15
