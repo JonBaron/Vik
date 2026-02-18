@@ -846,6 +846,17 @@ func _get_terrain_surface_height_at(world_x: float, world_z: float) -> float:
 	return (surface.position as Vector3).y
 
 
+## Public: terrain surface height at (world_x, world_z). Use for placing buildings (e.g. longhouse) on the mesh.
+## Raycasts onto terrain; if no hit, returns interpolated height so value is always valid.
+func get_terrain_surface_height_at(world_x: float, world_z: float) -> float:
+	var y = _get_terrain_surface_height_at(world_x, world_z)
+	if y > -INF:
+		return y
+	var grid_size = world_grid.grid_size
+	var tile_size = world_grid.TILE_SIZE
+	return _get_interpolated_height(world_x, world_z, grid_size, tile_size)
+
+
 ## Returns terrain surface at (world_x, world_z): { "position": Vector3, "normal": Vector3 } or empty if no hit. Used for slope check (same as shader).
 func _get_terrain_surface_at(world_x: float, world_z: float) -> Dictionary:
 	var space_state = get_world_3d().direct_space_state

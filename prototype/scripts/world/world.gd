@@ -218,7 +218,8 @@ func _create_langhus_marker() -> void:
 	var tile_size = world_grid.TILE_SIZE
 	var center_x = (center.x + 0.5) * tile_size
 	var center_z = (center.y + 0.5) * tile_size
-	var height = world_grid.get_height_at(center) + 0.5
+	# Use actual terrain mesh surface so longhouse sits on ground (grid height can differ from interpolated mesh)
+	var height = terrain_renderer.get_terrain_surface_height_at(center_x, center_z)
 	var node = longhouse_scene.instantiate() as Node3D
 	node.name = "LanghusMarker"
 	node.position = Vector3(center_x, height, center_z)
