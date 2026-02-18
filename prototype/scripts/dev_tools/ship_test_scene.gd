@@ -486,8 +486,8 @@ func _create_ships() -> void:
 	var total_crew = dims.total_crew
 	var lasterom = dims.lasterom
 	
-	# Determine ship type name
-	var ship_name = _get_ship_type_name(rib_count, length)
+	# Determine ship type name (same as world/generator)
+	var ship_name = ShipGen.get_ship_type_name(length)
 	
 	# All ships have mast and rigging
 	var mast_height_m = length * 0.48
@@ -619,23 +619,6 @@ func _create_shadow_test_box(_ship_length: float) -> MeshInstance3D:
 	mat.metallic = 0.0
 	box.material_override = mat
 	return box
-
-
-func _get_ship_type_name(_ribs: int, length: float) -> String:
-	if length < 6:
-		return "Pram"
-	elif length < 10:
-		return "Færing"
-	elif length < 15:
-		return "Seksæring"
-	elif length < 20:
-		return "Karv"
-	elif length < 28:
-		return "Langskip"
-	elif length < 35:
-		return "Snekkje"
-	else:
-		return "Drakeskip"
 
 
 func _add_view_reference_label(ship: Node3D, ship_type_name: String, view_title: String, location_name: String, length: float) -> void:

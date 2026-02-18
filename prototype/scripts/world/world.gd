@@ -339,35 +339,6 @@ func _get_ship_hover_text(ship: Node) -> String:
 	]
 
 
-func _DUMMY_REMOVE_ME_get_ship_hover_text(ship: Node) -> String: “skalalinjal”).
-	# 2) Større fartøy: norrøne/vikingtids betegnelser (mer “skip” enn “båt”).
-	#
-	# Merk: Historiske termer overlapper og varierer regionalt. Dette er spillvennlig klassifisering.
-
-func _get_ship_hover_text(ship: Node) -> String:
-	# Ship name first, then same infoboks data as ship_test.tscn
-	var name_line = ship.name
-	if not ship.has_meta("length"):
-		return name_line
-	var length: float = ship.get_meta("length")
-	var beam: float = ship.get_meta("beam")
-	var rom: int = ship.get_meta("rom")
-	var lasterom: int = ship.get_meta("lasterom")
-	var oar_pairs: int = ship.get_meta("oar_pairs")
-	var total_crew: int = ship.get_meta("total_crew")
-	var mast_height_m: float = length * 0.48
-	var type_name: String = ship.get_meta("ship_type") if ship.has_meta("ship_type") else ShipGenerator.get_ship_type_name(length)
-	return "%s\nSkipstype: %s\nLengde: %.1f m\nBredde: %.1f m\nLasterom: %d\nÅrepar: %d\nMannskap: %d\nMast: %.1f m" % [
-		name_line,
-		type_name,
-		length,
-		beam,
-		lasterom,
-		oar_pairs,
-		total_crew,
-		mast_height_m
-	]
-
 
 func _input(event: InputEvent) -> void:
 	if loading_screen and is_instance_valid(loading_screen):
