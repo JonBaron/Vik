@@ -25,23 +25,17 @@ var pending_action: String = ""
 
 
 func _ready() -> void:
-	# Initialize starting resources
+	# Initialize starting resources (ids match langhus slots / ResourceConstants.Id)
 	resources = {
-		"soft_wood_log": 50,
-		"hard_wood_log": 0,
-		"hard_wood_roots": 0,
+		"lumber": 0,
+		"crops": 0,
+		"wool": 0,
 		"bog_iron": 0,
+		"honor": 0,
+		"planks": 0,
+		"cloth": 0,
 		"iron": 0,
-		"iron_nails": 0,
-		"wool_raw": 0,
-		"wool_yarn": 0,
-		"woven_cloth": 0,
-		"flax": 0,
-		"rope": 0,
-		"tar": 0,
-		"sail": 0,
-		"hard_wood_planks": 0,
-		"oars": 0,
+		"ship_parts": 0,
 		"stone": 20,
 	}
 

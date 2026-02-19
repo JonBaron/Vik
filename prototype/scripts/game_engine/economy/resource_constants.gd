@@ -1,64 +1,63 @@
 extends RefCounted
 class_name ResourceConstants
-## String constants for resources – avoids magic strings. Use these instead of raw strings.
+## String constants for resources. Aligned with langhus slots (SlotLumber → lumber, etc.).
 ## Values are snake_case for JSON/data compatibility.
 
-# --- Category (resource type group) ---
+# --- Category ---
 class Category:
 	const WOOD := "wood"
 	const METAL := "metal"
 	const TEXTILE := "textile"
-	const CHEMICAL := "chemical"
 	const SHIP_PARTS := "ship_parts"
+	const PRESTIGE := "prestige"
 
-# --- Resource IDs (all resources in flat list) ---
+# --- Resource IDs (match langhus slot outputs: SlotLumber → lumber, SlotSmith → iron, ...) ---
 class Id:
-	# Raw
-	const HARD_WOOD_LOG := "hard_wood_log"
-	const HARD_WOOD_ROOTS := "hard_wood_roots"
-	const BOG_IRON := "bog_iron"
-	const WOOL_RAW := "wool_raw"
-	const FLAX := "flax"
-	const SOFT_WOOD_LOG := "soft_wood_log"
-	# Refined
-	const IRON := "iron"
-	const HARD_WOOD_PLANKS := "hard_wood_planks"
-	const WOOL_YARN := "wool_yarn"
-	const WOVEN_CLOTH := "woven_cloth"
-	const TAR := "tar"
-	const ROPE := "rope"
-	# Components
-	const IRON_NAILS := "iron_nails"
-	const OARS := "oars"
-	const SAIL := "sail"
+	const LUMBER := "lumber"         # SlotLumber (eik tømmer + kroker samlet)
+	const CROPS := "crops"           # SlotFarmer (lin/korn)
+	const CLOTH := "cloth"           # SlotWeaver (vevd stoff)
+	const HONOR := "honor"           # SlotJarl (ære)
+	const PLANKS := "planks"         # SlotCarpenter (eikplanker)
+	const WOOL := "wool"             # SlotHearder (rå ull)
+	const BOG_IRON := "bog_iron"     # SlotBogiron (myrmalm)
+	const IRON := "iron"             # SlotSmith (smeltet jern)
+	const SHIP_PARTS := "ship_parts" # SlotShipbuilder (nagler, årer, seil, tau)
 
-# --- Gather method (how raw materials are obtained) ---
+# --- Gather method (raw materials) ---
 class GatherMethod:
 	const LOGGING := "logging"
-	const FORAGING := "foraging"
-	const EXTRACTION := "extraction"
-	const SHEARING := "shearing"
 	const HARVESTING := "harvesting"
+	const SHEARING := "shearing"
+	const EXTRACTION := "extraction"
 
-# --- Source (where raw materials come from) ---
+# --- Source (where raw comes from) ---
 class Source:
 	const FOREST := "forest"
-	const BOG_IRON_PIT := "bog_iron_pit"
-	const SHEEP := "sheep"
 	const FARMING := "farming"
+	const SHEEP := "sheep"
+	const BOG_IRON_PIT := "bog_iron_pit"
 
-# --- Building ID (produced_in) ---
+# --- Building / slot (produced_in) ---
 class Building:
-	const FURNACE := "furnace"
-	const SAWPIT := "sawpit"
-	const SPINNING_HUT := "spinning_hut"
-	const WEAVING_HUT := "weaving_hut"
-	const TAR_KILN := "tar_kiln"
-	const ROPEWALK := "ropewalk"
-	const SMITHY := "smithy"
-	const CARPENTRY := "carpentry"
-	const SAILMAKER := "sailmaker"
+	const LUMBER := "lumber"
+	const FARMER := "farmer"
+	const WEAVER := "weaver"
+	const JARL := "jarl"
+	const CARPENTER := "carpenter"
+	const HEARDER := "hearder"
+	const BOG_IRON := "bog_iron"
+	const SMITH := "smith"
+	const SHIPBUILDER := "shipbuilder"
 
-# --- Seasonal (optional, for raw materials) ---
-class Seasonal:
-	const SUMMER := "summer"
+# --- Langhus slot name (node name) → resource id ---
+const SLOT_TO_RESOURCE_ID: Dictionary = {
+	"SlotLumber": Id.LUMBER,
+	"SlotFarmer": Id.CROPS,
+	"SlotWeaver": Id.CLOTH,
+	"SlotJarl": Id.HONOR,
+	"SlotCarpenter": Id.PLANKS,
+	"SlotHearder": Id.WOOL,
+	"SlotBogiron": Id.BOG_IRON,
+	"SlotSmith": Id.IRON,
+	"SlotShipbuilder": Id.SHIP_PARTS,
+}

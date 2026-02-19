@@ -51,7 +51,7 @@ static func _static_init() -> void:
 	HardWoodForest = TileType.new(
 		"hard_wood_forest", "Eikeskog", "Oak Forest", "forest",
 		8.0, 60.0, true, true,
-		["hard_wood_log", "hard_wood_roots"], ["forest_camp", "foraging_ground", "charcoal_kiln"],
+		["lumber"], ["forest_camp", "foraging_ground", "charcoal_kiln"],
 		"grass_forest",
 		"Tett skog med eik og ask. Gir eiketømmer og naturlige kroker til spant.",
 		["oak_tree", "ash_tree", "undergrowth"], 0.7
@@ -59,7 +59,7 @@ static func _static_init() -> void:
 	SoftWoodForest = TileType.new(
 		"soft_wood_forest", "Barskog", "Pine Forest", "forest",
 		20.0, 100.0, true, true,
-		["soft_wood_log"], ["forest_camp", "tar_kiln", "charcoal_kiln"],
+		["lumber"], ["forest_camp", "tar_kiln", "charcoal_kiln"],
 		"grass_pine",
 		"Skog med furu og gran. Gir tømmer til brensel, tjære og generell konstruksjon.",
 		["pine_tree", "spruce_tree"], 0.8
@@ -75,7 +75,7 @@ static func _static_init() -> void:
 	Meadow = TileType.new(
 		"meadow", "Eng", "Meadow", "open",
 		2.0, 20.0, true, true,
-		["flax", "wool_raw"], ["sheep_pasture", "flax_field", "longhouse", "village"],
+		["crops", "wool"], ["sheep_pasture", "flax_field", "longhouse", "village"],
 		"grass_meadow",
 		"Åpen eng. Perfekt for beite og dyrking av lin.",
 		["flowers", "grass_tufts"], 0.2
@@ -83,7 +83,7 @@ static func _static_init() -> void:
 	Farmland = TileType.new(
 		"farmland", "Åkerland", "Farmland", "open",
 		2.0, 15.0, true, true,
-		["grain", "flax"], ["farm", "flax_field", "grain_field", "barn"],
+		["crops"], ["farm", "flax_field", "grain_field", "barn"],
 		"dirt_farmland",
 		"Fruktbar jord egnet for jordbruk."
 	)
