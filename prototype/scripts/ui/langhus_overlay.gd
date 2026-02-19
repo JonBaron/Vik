@@ -6,6 +6,7 @@ const ResourceConstants = preload("res://scripts/game_engine/economy/resource_co
 @onready var _artboard: Control = $CenterContainer/MainPanel/ArtboardCenter/Artboard
 @onready var _modal_rect: Control = $CenterContainer
 @onready var _resources_bar: HBoxContainer = $CenterContainer/MainPanel/ResourcesBar/ResourcesRow
+@onready var _idle_workers: Control = $CenterContainer/MainPanel/IdleWorkers
 
 
 func _ready() -> void:
@@ -55,10 +56,11 @@ func _connect_slots_and_sync_state() -> void:
 		if not child.name in ResourceConstants.SLOT_TO_RESOURCE_ID:
 			continue
 		if child.has_signal("toggled"):
-			child.toggled.connect(_on_slot_toggled.bind(child.name))
+			child.toggled.connect(_on_slot_toggled.bind(child))
 		if child.has_method("set_active"):
 			child.set_active(GameState.is_langhus_slot_active(child.name))
 	_update_resources_bar()
+	_update_idle_display()
 
 
 func _update_resources_bar() -> void:
@@ -71,5 +73,19 @@ func _update_resources_bar() -> void:
 			amount_label.text = str(GameState.get_resource(resource_id))
 
 
-func _on_slot_toggled(active: bool, slot_id: String) -> void:
-	GameState.set_langhus_slot_active(slot_id, active)
+func _on_slot_toggled(active: bool, slot_node: Control) -> void:
+	var slot_id: String = slot_node.name
+	if not GameState.set_langhus_slot_active(slot_id, active):
+		if slot_node.has_method("set_active"):
+			slot_node.set_active(false)
+	_update_idle_display()
+
+
+func _update_idle_display() -> void:
+	if not is_instance_valid(_idle_workers):
+		return
+	var idle_count: int = GameState.get_langhus_idle_count()
+	var idx: int = 0
+	for child in _idle_workers.get_children():
+		child.visible = idx < idle_count
+		idx += 1

@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/langhus_slot_woman10f.tscn" id="7_slot_woman10f"]
 [ext_resource type="PackedScene" path="res://scenes/ui/langhus_slot_man6f.tscn" id="8_slot_man6f"]
 [ext_resource type="PackedScene" path="res://scenes/ui/langhus_slot_woman1f.tscn" id="9_slot_woman1f"]
+[ext_resource type="Texture2D" uid="uid://0ay84h6rre86" path="res://assets/people2D/man2f.png" id="10_idle"]
 
 [node name="Langhus" type="Control" unique_id=45608914]
 layout_mode = 3
@@ -338,6 +339,91 @@ theme_override_font_sizes/font_size = 14
 text = "0"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="IdleWorkers" type="HBoxContainer" parent="CenterContainer/MainPanel" unique_id=1902674324]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -313.0
+offset_top = -126.0
+offset_right = 3.0
+offset_bottom = -36.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_constants/separation = 4
+
+[node name="Idle1" type="TextureRect" parent="CenterContainer/MainPanel/IdleWorkers" unique_id=1397752801]
+custom_minimum_size = Vector2(28, 36)
+layout_mode = 2
+texture = ExtResource("10_idle")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Idle2" type="TextureRect" parent="CenterContainer/MainPanel/IdleWorkers" unique_id=1715162315]
+custom_minimum_size = Vector2(28, 36)
+layout_mode = 2
+texture = ExtResource("10_idle")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Idle3" type="TextureRect" parent="CenterContainer/MainPanel/IdleWorkers" unique_id=996106350]
+custom_minimum_size = Vector2(28, 36)
+layout_mode = 2
+texture = ExtResource("10_idle")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Idle4" type="TextureRect" parent="CenterContainer/MainPanel/IdleWorkers" unique_id=279068592]
+custom_minimum_size = Vector2(28, 36)
+layout_mode = 2
+texture = ExtResource("10_idle")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Idle5" type="TextureRect" parent="CenterContainer/MainPanel/IdleWorkers" unique_id=2068167418]
+custom_minimum_size = Vector2(28, 36)
+layout_mode = 2
+texture = ExtResource("10_idle")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Idle6" type="TextureRect" parent="CenterContainer/MainPanel/IdleWorkers" unique_id=1263237477]
+custom_minimum_size = Vector2(28, 36)
+layout_mode = 2
+texture = ExtResource("10_idle")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Idle7" type="TextureRect" parent="CenterContainer/MainPanel/IdleWorkers" unique_id=1023144793]
+custom_minimum_size = Vector2(28, 36)
+layout_mode = 2
+texture = ExtResource("10_idle")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Idle8" type="TextureRect" parent="CenterContainer/MainPanel/IdleWorkers" unique_id=902949295]
+custom_minimum_size = Vector2(28, 36)
+layout_mode = 2
+texture = ExtResource("10_idle")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Idle9" type="TextureRect" parent="CenterContainer/MainPanel/IdleWorkers" unique_id=1430530528]
+custom_minimum_size = Vector2(28, 36)
+layout_mode = 2
+texture = ExtResource("10_idle")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Idle10" type="TextureRect" parent="CenterContainer/MainPanel/IdleWorkers" unique_id=570784994]
+custom_minimum_size = Vector2(28, 36)
+layout_mode = 2
+texture = ExtResource("10_idle")
+expand_mode = 1
+stretch_mode = 5
 
 [node name="CloseButton" type="Button" parent="CenterContainer/MainPanel" unique_id=1902674312]
 layout_mode = 1

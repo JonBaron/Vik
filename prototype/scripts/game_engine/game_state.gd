@@ -16,6 +16,8 @@ var season: int = 1  # 0=winter, 1=spring, 2=summer, 3=autumn; game starts in sp
 # Resources storage
 var resources: Dictionary = {}
 
+# Langhus: population (workers). All start with 2. Cannot activate more slots than population.
+var langhus_population: int = 2
 # Langhus: which figure slots are active (slot node name -> true). New game: none active.
 var active_langhus_slots: Dictionary = {}
 
@@ -40,17 +42,26 @@ func _ready() -> void:
 
 func reset_for_new_game() -> void:
 	active_langhus_slots = {}
+	langhus_population = 2
 
 
-func set_langhus_slot_active(slot_id: String, active: bool) -> void:
+## Returns true if the change was applied. False if activating would exceed population (caller should revert slot UI).
+func set_langhus_slot_active(slot_id: String, active: bool) -> bool:
 	if active:
+		if active_langhus_slots.size() >= langhus_population and not active_langhus_slots.get(slot_id, false):
+			return false
 		active_langhus_slots[slot_id] = true
 	else:
 		active_langhus_slots.erase(slot_id)
+	return true
 
 
 func is_langhus_slot_active(slot_id: String) -> bool:
 	return active_langhus_slots.get(slot_id, false)
+
+
+func get_langhus_idle_count() -> int:
+	return maxi(0, langhus_population - active_langhus_slots.size())
 
 
 func add_resource(resource_id: String, amount: int) -> void:

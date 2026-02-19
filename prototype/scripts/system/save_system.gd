@@ -68,6 +68,7 @@ static func _serialize_game_state() -> Dictionary:
 		"tick_count": GameState.tick_count,
 		"season": GameState.season,
 		"resources": GameState.resources.duplicate(),
+		"langhus_population": GameState.langhus_population,
 		"active_langhus_slots": GameState.active_langhus_slots.keys()
 	}
 
@@ -100,6 +101,7 @@ static func apply_game_state(data: Dictionary) -> void:
 		GameState.tick_count = gs.get("tick_count", 0)
 		GameState.season = gs.get("season", 0)
 		GameState.resources = gs.get("resources", {})
+		GameState.langhus_population = gs.get("langhus_population", 2)
 		GameState.active_langhus_slots = {}
 		for slot_id in gs.get("active_langhus_slots", []):
 			GameState.active_langhus_slots[slot_id] = true
