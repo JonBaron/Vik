@@ -75,8 +75,8 @@ PART 2: IN-GAME LANGHUS (LONGHOUSE) SETTLEMENT UI
 
 Create image: Viking Longhouse Settlement UI – Empty / Idle State
 
-Version: v1.0
-Purpose: Playable in-game management UI for the langhus; empty state. Same visual style as splash/menu (Oseberg-inspired wood, painterly, Viking Age circa 700).
+Version: v1.1
+Purpose: Playable in-game management UI for the langhus; empty state. Same visual style as splash/menu (Oseberg-inspired wood, painterly, Viking Age circa 700). Aligned with the game’s resource system: lumber, crops, cloth, honor, planks, wool, bog_iron, iron, ship_parts (plus stone).
 
 Aspect ratio: 16:9 (1920×1080 target).
 
@@ -89,45 +89,69 @@ Main composition
 The entire upper part of the screen shows a Viking longhouse settlement viewed from the side and slightly above.
 The longhouse is central and large, with a clear cut-out section so the interior is visible.
 
-Inside the longhouse
+Inside the longhouse (slots = workstations)
 - Central hearth with fire
-- Indoor work areas:
-  - Weaving loom (cloth production)
-  - Wood workbench (wood parts production)
-  - Chief throne (honor production)
-- Clearly marked empty worker silhouettes at each indoor workstation
-- No active workers
+- Indoor work areas, each with one empty worker silhouette (drop/assignment slot):
+  - Weaving loom → cloth
+  - Wood workbench → planks (carpenter)
+  - Chief / jarl throne → honor (ære)
+- No active workers in empty state
 
 Outdoor work areas (around the longhouse)
-Clearly separated production areas integrated naturally into the landscape.
-Each area contains one empty, semi-transparent human silhouette indicating a drop zone.
+Clearly separated production areas integrated naturally into the landscape. Each area has one empty, semi-transparent human silhouette (worker slot).
 
-Required areas:
-- Forest edge with stacked logs (timber production)
-- Wheat field / farmland (food production)
-- Pasture / meadow (wool / livestock)
-- Bog (bog iron ore extraction)
-- Small smithy building (iron working)
-- Ship building area on the shoreline (wooden frames, keel parts, tools laid out)
-- A visible but empty ship construction frame
-- One empty worker silhouette for each work station drop zone
+Required areas (match resource system):
+- Forest edge with stacked logs → lumber
+- Wheat field / farmland → crops
+- Pasture / meadow → wool
+- Bog → bog_iron
+- Small smithy building → iron
+- Ship building area on the shoreline (frames, keel parts, tools) → ship_parts
+- One empty worker silhouette per work station
 
-Lower UI
-- One section for ships in port (up to 6).
-  - Ship 1 in port: small, 2 drop zones for cargo or people.
-  - Ship 2 in port: larger knarr, 4 drop zones for cargo or people.
-- On the right side of this lower UI row: zone for idle worker (empty).
+Lower UI (below the longhouse scene)
+- On the right: zone for idle workers (empty when none assigned).
 
 Lowest part of UI – resource bar (always visible)
-The bottom section of the screen is a dark wooden UI panel with 16 fixed resource slots.
+The bottom section of the langhus UI is a dedicated resource strip:
+- One empty box per resource type—exactly as many empty boxes as there are resources in the game (10). Each box is a fixed slot: same size and style, in a single horizontal row (or two rows if needed). The boxes are empty placeholders; resource icons and amounts will be placed inside them in Godot.
+- Each box has: (1) space for a resource icon (sprite), (2) a clear area reserved for the current amount (quantity) the player has. The amount will be overlaid in Godot (e.g. number or tally); the art must leave a consistent, readable space for it (e.g. right of the icon or below it).
+- Resources (one box each, order flexible): lumber, crops, wool, bog_iron, honor, planks, cloth, iron, ship_parts, stone. Same Oseberg / dark wood style as the rest of the UI for the box frames.
 
 Langhus rules
-- No text labels
-- No floating numbers
-- No tooltips
+- No text labels on the main illustration (except where the resource bar amount will go)
+- No floating numbers or tooltips in the art
 - Only silhouettes and icons indicate interaction
-- Designed so a developer can clearly place drop zones in Godot
+- Layout must allow clear drop/assignment zones in Godot and a consistent place for resource quantities in the bottom bar
 
 Mood
 Quiet, prepared, waiting. A settlement ready for work, but not yet active.
+
+---
+PART 3: RESOURCE ICON SPRITE SET (LANGHUS)
+---
+
+Generate a set of small 2D icons (sprites) for each resource that can be produced or gathered in the langhus. One icon per resource; same style across the set so they work together in the resource bar.
+
+Target use
+Icons will be placed inside the empty resource boxes in the langhus UI. They must read clearly at small size (e.g. 32×32 to 64×64 px final in-game) and sit on transparent background (alpha).
+
+Resources to illustrate (10 icons)
+- lumber – logs / stacked timber (eik)
+- crops – grain, plants or flax bundle
+- wool – fleece or raw wool
+- bog_iron – lump of raw ore / myrmalm
+- honor – crown, arm ring, or simple symbol of status (ære)
+- planks – wooden planks or board
+- cloth – bolt of woven cloth
+- iron – ingot or small anvil / smithed piece
+- ship_parts – keel piece, nail, or oar (one clear ship-building element)
+- stone – stone block or pile of stones
+
+Style & technical
+- Painterly but clean; match the Viking Age / Oseberg wood aesthetic of the rest of the UI.
+- No pixel art. No text or numbers on the icons.
+- Consistent size and framing (e.g. centered object, same padding) so they align in one row.
+- Transparent background (PNG with alpha). No drop shadow that would clash with the UI panel.
+- Each icon must be recognisable at a glance and distinct from the others.
 
