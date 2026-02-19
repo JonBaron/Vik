@@ -1,6 +1,8 @@
 extends Node3D
 ## World game controller: 3D game world, turn-based game, in-game UI.
 
+const Resources = preload("res://scripts/game_engine/economy/resources.gd")
+
 var world_grid: WorldGrid
 var terrain_renderer: TerrainRenderer
 
@@ -59,6 +61,7 @@ func _ready() -> void:
 		return
 
 	GameState.turn_advanced.connect(_on_turn_advanced)
+	GameState.resources_changed.connect(_on_resources_changed)
 	GameState.request_ship_spawn.connect(_on_request_ship_spawn)
 	GameState.unit_moved.connect(_on_unit_moved)
 	world_grid.terrain_generated.connect(_on_terrain_generated)
@@ -186,12 +189,27 @@ func _on_en_turn_btn_hover(entered: bool) -> void:
 
 func _update_turn_info() -> void:
 	var label = get_node_or_null("UI/TurnInfo") as Label
-	if not label:
+	if label:
+		const SEASON_NAMES: Array[String] = ["Vinter", "Vår", "Sommer", "Høst"]
+		var season_name: String = SEASON_NAMES[clampi(GameState.season, 0, 3)]
+		var year: int = GameState.tick_count / 4 + 1
+		label.text = "Runde %d\n%s, år %d" % [GameState.tick_count, season_name, year]
+	_update_resources_info()
+
+
+func _on_resources_changed(_resource_id: String, _amount: int) -> void:
+	_update_resources_info()
+
+
+func _update_resources_info() -> void:
+	var res_label = get_node_or_null("UI/ResourcesInfo") as Label
+	if not res_label:
 		return
-	const SEASON_NAMES: Array[String] = ["Vinter", "Vår", "Sommer", "Høst"]
-	var season_name: String = SEASON_NAMES[clampi(GameState.season, 0, 3)]
-	var year: int = GameState.tick_count / 4 + 1
-	label.text = "Runde %d\n%s, år %d" % [GameState.tick_count, season_name, year]
+	var parts: PackedStringArray = []
+	for rt in Resources.get_all():
+		var amount: int = GameState.get_resource(rt.id)
+		parts.append("%s: %d" % [rt.name, amount])
+	res_label.text = "\n".join(parts)
 
 
 func _create_tile_marker() -> void:

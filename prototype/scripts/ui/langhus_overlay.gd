@@ -5,11 +5,13 @@ const ResourceConstants = preload("res://scripts/game_engine/economy/resource_co
 
 @onready var _artboard: Control = $CenterContainer/MainPanel/ArtboardCenter/Artboard
 @onready var _modal_rect: Control = $CenterContainer
+@onready var _resources_bar: HBoxContainer = $CenterContainer/MainPanel/ResourcesBar/ResourcesRow
 
 
 func _ready() -> void:
 	super._ready()
 	gui_input.connect(_on_root_gui_input)
+	GameState.resources_changed.connect(_update_resources_bar)
 	call_deferred("_scale_artboard_to_fit")
 	call_deferred("_connect_slots_and_sync_state")
 
@@ -56,6 +58,17 @@ func _connect_slots_and_sync_state() -> void:
 			child.toggled.connect(_on_slot_toggled.bind(child.name))
 		if child.has_method("set_active"):
 			child.set_active(GameState.is_langhus_slot_active(child.name))
+	_update_resources_bar()
+
+
+func _update_resources_bar() -> void:
+	if not is_instance_valid(_resources_bar):
+		return
+	for resource_block in _resources_bar.get_children():
+		var resource_id: String = resource_block.name
+		var amount_label = resource_block.get_node_or_null("AmountLabel") as Label
+		if amount_label:
+			amount_label.text = str(GameState.get_resource(resource_id))
 
 
 func _on_slot_toggled(active: bool, slot_id: String) -> void:

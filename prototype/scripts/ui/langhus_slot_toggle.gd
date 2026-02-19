@@ -14,7 +14,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	if _image:
-		_image.mouse_filter = Control.MOUSE_FILTER_STOP
+		_image.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if _resource_label:
 		var resource_id: String = Resources.get_resource_id_for_slot_name(name)
 		var rt = Resources.get_by_id(resource_id)
