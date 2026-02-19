@@ -1,5 +1,7 @@
 extends "res://scripts/ui/game_modal_overlay.gd"
-## Langhus 2D UI overlay. Slot toggles for workers; no drag-and-drop.
+## Langhus 2D UI overlay. Slot toggles for workers; state synced with GameState.
+
+const ResourceConstants = preload("res://scripts/game_engine/economy/resource_constants.gd")
 
 @onready var _artboard: Control = $CenterContainer/MainPanel/ArtboardCenter/Artboard
 @onready var _modal_rect: Control = $CenterContainer
@@ -9,6 +11,7 @@ func _ready() -> void:
 	super._ready()
 	gui_input.connect(_on_root_gui_input)
 	call_deferred("_scale_artboard_to_fit")
+	call_deferred("_connect_slots_and_sync_state")
 
 
 func _on_root_gui_input(event: InputEvent) -> void:
@@ -41,3 +44,19 @@ func _scale_artboard_to_fit() -> void:
 	var fitted_size: Vector2 = ARTBOARD_BASE_SIZE * fit_scale
 	_artboard.custom_minimum_size = fitted_size
 	_artboard.scale = Vector2.ONE
+
+
+func _connect_slots_and_sync_state() -> void:
+	if not is_instance_valid(_artboard):
+		return
+	for child in _artboard.get_children():
+		if not child.name in ResourceConstants.SLOT_TO_RESOURCE_ID:
+			continue
+		if child.has_signal("toggled"):
+			child.toggled.connect(_on_slot_toggled.bind(child.name))
+		if child.has_method("set_active"):
+			child.set_active(GameState.is_langhus_slot_active(child.name))
+
+
+func _on_slot_toggled(active: bool, slot_id: String) -> void:
+	GameState.set_langhus_slot_active(slot_id, active)

@@ -40,6 +40,7 @@ func start_new_game(tile_world_node: Node) -> void:
 	set_tile_world(tile_world_node)
 	tile_world_node.set_grid_size(pending_new_game_grid_size)
 	tile_world_node.generate_world()
+	GameState.reset_for_new_game()
 	# Players: 1 human + placeholder for AI (this iteration: just ensure structure exists)
 	players.clear()
 	players.append({"id": "human", "is_human": true})

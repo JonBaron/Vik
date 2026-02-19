@@ -1,6 +1,9 @@
 extends Node
 ## Autoload: Global game state management
 
+const Resources = preload("res://scripts/game_engine/economy/resources.gd")
+const ResourceConstants = preload("res://scripts/game_engine/economy/resource_constants.gd")
+
 signal turn_advanced(tick_count: int, season: int)
 signal resources_changed(resource_id: String, amount: int)
 signal request_ship_spawn
@@ -12,6 +15,9 @@ var season: int = 1  # 0=winter, 1=spring, 2=summer, 3=autumn; game starts in sp
 
 # Resources storage
 var resources: Dictionary = {}
+
+# Langhus: which figure slots are active (slot node name -> true). New game: none active.
+var active_langhus_slots: Dictionary = {}
 
 # World reference (set by WorldGrid)
 var world_grid = null
@@ -25,19 +31,26 @@ var pending_action: String = ""
 
 
 func _ready() -> void:
-	# Initialize starting resources (ids match langhus slots / ResourceConstants.Id)
-	resources = {
-		"lumber": 0,
-		"crops": 0,
-		"wool": 0,
-		"bog_iron": 0,
-		"honor": 0,
-		"planks": 0,
-		"cloth": 0,
-		"iron": 0,
-		"ship_parts": 0,
-		"stone": 20,
-	}
+	# Initialize starting resources from economy (ResourceConstants.Id); stone as special starting amount
+	resources = {}
+	for rt in Resources.get_all():
+		resources[rt.id] = 0
+	resources["stone"] = 20
+
+
+func reset_for_new_game() -> void:
+	active_langhus_slots = {}
+
+
+func set_langhus_slot_active(slot_id: String, active: bool) -> void:
+	if active:
+		active_langhus_slots[slot_id] = true
+	else:
+		active_langhus_slots.erase(slot_id)
+
+
+func is_langhus_slot_active(slot_id: String) -> bool:
+	return active_langhus_slots.get(slot_id, false)
 
 
 func add_resource(resource_id: String, amount: int) -> void:
@@ -103,6 +116,12 @@ func advance_turn() -> void:
 		print("  Ships moved: %d (total ships: %d)" % [ships_moved, ai_players.size()])
 	else:
 		print("  Ships moved: 0 (no ships in play).")
+	
+	# Langhus: each active slot produces +1 of its resource
+	for slot_id in active_langhus_slots:
+		var resource_id: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(slot_id, "")
+		if resource_id != "":
+			add_resource(resource_id, 1)
 	
 	turn_advanced.emit(tick_count, season)
 
