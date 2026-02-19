@@ -7,6 +7,7 @@ extends Control
 @onready var menu_buttons: Control = $MenuButtons
 @onready var new_game_btn: Button = $MenuButtons/NewGameBtn
 @onready var load_game_btn: Button = $MenuButtons/LoadGameBtn
+@onready var terrain_gen_test_btn: Button = $MenuButtons/TerrainGenTestBtn
 @onready var ship_test_btn: Button = $MenuButtons/ShipTestBtn
 @onready var figure_test_btn: Button = $MenuButtons/FigureTestBtn
 @onready var ship_movement_test_btn: Button = $MenuButtons/ShipMovementTestBtn
@@ -21,6 +22,7 @@ func _ready() -> void:
 	_apply_theme()
 	new_game_btn.pressed.connect(_on_new_game)
 	load_game_btn.pressed.connect(_on_load_game)
+	terrain_gen_test_btn.pressed.connect(_on_terrain_gen_test)
 	ship_test_btn.pressed.connect(_on_ship_test)
 	figure_test_btn.pressed.connect(_on_figure_test)
 	ship_movement_test_btn.pressed.connect(_on_ship_movement_test)
@@ -75,6 +77,10 @@ func _on_load_game() -> void:
 	_set_loading_visible(true)
 	await get_tree().process_frame
 	get_tree().change_scene_to_file("res://scenes/world/world.tscn")
+
+
+func _on_terrain_gen_test() -> void:
+	get_tree().change_scene_to_file("res://scenes/dev_tools/terrain_gen_test.tscn")
 
 
 func _on_ship_test() -> void:

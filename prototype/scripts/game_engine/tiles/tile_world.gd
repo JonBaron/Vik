@@ -7,7 +7,8 @@ signal terrain_generated()
 
 # Variable grid size (set via set_grid_size; from NewGame or load)
 var grid_size: int = 32
-const TILE_SIZE: float = 32.0  # meters per tile
+# Meters per tile (variable for dev; default 32)
+var TILE_SIZE: float = 32.0
 
 # 2D array of terrain type IDs
 var terrain: Array[Array] = []
@@ -37,6 +38,11 @@ func _ready() -> void:
 func set_grid_size(size: int) -> void:
 	grid_size = maxi(5, size)
 	_initialize_grid()
+
+
+## Set tile size in meters (e.g. for dev tools). Clamped to 16–64.
+func set_tile_size_meters(size: float) -> void:
+	TILE_SIZE = clampf(size, 16.0, 64.0)
 
 
 func _initialize_grid() -> void:

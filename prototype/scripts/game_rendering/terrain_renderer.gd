@@ -3,6 +3,8 @@ extends Node3D
 ## Generates 3D terrain mesh from WorldGrid
 
 @export var world_grid_path: NodePath = NodePath("../WorldGrid")
+## When true, only terrain and water meshes are generated (no trees, rocks, crops).
+@export var skip_foliage: bool = false
 
 var world_grid: WorldGrid
 
@@ -171,6 +173,13 @@ func generate_terrain(progress_callback: Callable = Callable()) -> void:
 	ocean_expanse_mesh_instance = _create_ocean_expanse_mesh()
 	add_child(ocean_expanse_mesh_instance)
 	print("  Water mesh: %.2fs" % ((Time.get_ticks_msec() - t2) / 1000.0))
+	if skip_foliage:
+		if progress_callback.is_valid():
+			progress_callback.call(55, "Landskap ferdig")
+		var total_time = (Time.get_ticks_msec() - start_time) / 1000.0
+		print("TerrainRenderer: Complete in %.2fs (no foliage)" % total_time)
+		return
+	
 	if progress_callback.is_valid():
 		progress_callback.call(52, "Plasserer trær og vegetasjon...")
 	

@@ -1,0 +1,17 @@
+[gd_scene load_steps=2 format=3 uid="uid://cterrain_gen_test"]
+
+[ext_resource type="Script" path="res://scripts/dev_tools/terrain_gen_test_scene.gd" id="1_main"]
+
+[node name="TerrainGenTest" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(0.707107, -0.353553, 0.612372, 0, 0.866025, 0.5, -0.707107, -0.353553, 0.612372, 450, 280, 450)
+fov = 60.0
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.25, 0.433013, 0, 0.866025, 0.5, -0.5, -0.433013, 0.75, 0, 400, 0)
+light_energy = 1.2
+shadow_enabled = true
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
