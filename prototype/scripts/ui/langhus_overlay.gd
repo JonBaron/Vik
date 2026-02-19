@@ -10,7 +10,7 @@ var _figure_to_point: Dictionary = {}
 var _point_to_figure: Dictionary = {}
 
 @onready var _artboard: Control = $CenterContainer/MainPanel/ArtboardCenter/Artboard
-@onready var _drop_points_container: Control = $CenterContainer/MainPanel/ArtboardCenter/Artboard/DropPoints
+@onready var _drop_points_container: Control = _artboard
 @onready var _modal_rect: Control = $CenterContainer
 
 
@@ -88,7 +88,7 @@ func _spawn_figures() -> void:
 
 func _get_drop_point_by_id(point_id: String) -> Control:
 	for child in _drop_points_container.get_children():
-		if child.get("id") == point_id:
+		if child.get_script() and child.get_script().resource_path.get_file() == "langhus_drop_point.gd" and child.get("id") == point_id:
 			return child
 	return null
 

@@ -3,6 +3,9 @@
 [ext_resource type="Script" uid="uid://c8vnhqccubkgx" path="res://scripts/ui/langhus_overlay.gd" id="2_overlay"]
 [ext_resource type="Texture2D" uid="uid://q326ml1yaapb" path="res://assets/ui/viking_settlement_ui_empty_slots.png" id="3_bg"]
 [ext_resource type="PackedScene" path="res://scenes/ui/langhus_drop_point.tscn" id="4_drop"]
+[ext_resource type="PackedScene" path="res://scenes/ui/langhus_slot_man2f.tscn" id="5_slot_man2f"]
+[ext_resource type="PackedScene" path="res://scenes/ui/langhus_slot_man10f.tscn" id="6_slot_man10f"]
+[ext_resource type="PackedScene" path="res://scenes/ui/langhus_slot_woman10f.tscn" id="7_slot_woman10f"]
 
 [node name="Langhus" type="Control" unique_id=45608914]
 layout_mode = 3
@@ -69,17 +72,9 @@ custom_minimum_size = Vector2(2048, 1117)
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
-
-[node name="DropPoints" type="Control" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=1598173825]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
 mouse_filter = 2
 
-[node name="IdleSlot" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard/DropPoints" unique_id=1751703033 instance=ExtResource("4_drop")]
+[node name="IdleSlot" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=1751703033 instance=ExtResource("4_drop")]
 custom_minimum_size = Vector2(279, 214)
 layout_mode = 0
 anchors_preset = 0
@@ -89,86 +84,77 @@ offset_right = 1720.0
 offset_bottom = 928.5
 id = "IDLE"
 
-[node name="SlotLumber" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard/DropPoints" unique_id=803925551 instance=ExtResource("4_drop")]
-layout_mode = 0
-anchors_preset = 0
-offset_left = 524.0
-offset_top = 359.5
-offset_right = 564.0
-offset_bottom = 409.5
-id = "SLOT_1"
-
-[node name="SlotFarmer" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard/DropPoints" unique_id=750177361 instance=ExtResource("4_drop")]
+[node name="SlotLumber" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=803925551 instance=ExtResource("5_slot_man2f")]
 layout_mode = 0
 anchors_preset = 0
 offset_left = 511.0
-offset_top = 586.5
-offset_right = 551.0
-offset_bottom = 636.5
-id = "SLOT_2"
+offset_top = 356.5
+offset_right = 572.0
+offset_bottom = 449.5
 
-[node name="SlotWeaver" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard/DropPoints" unique_id=1146001515 instance=ExtResource("4_drop")]
+[node name="SlotFarmer" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=750177361 instance=ExtResource("6_slot_man10f")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 851.0
-offset_top = 438.5
-offset_right = 891.0
-offset_bottom = 488.5
-id = "SLOT_2"
+offset_left = 502.0
+offset_top = 574.5
+offset_right = 553.0
+offset_bottom = 666.5
 
-[node name="SlotJarl" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard/DropPoints" unique_id=220506007 instance=ExtResource("4_drop")]
+[node name="SlotWeaver" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=1146001515 instance=ExtResource("7_slot_woman10f")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 971.0
-offset_top = 377.5
-offset_right = 1011.0
+offset_left = 849.0
+offset_top = 424.5
+offset_right = 901.0
+offset_bottom = 511.5
+
+[node name="SlotJarl" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=220506007 instance=ExtResource("5_slot_man2f")]
+layout_mode = 0
+anchors_preset = 0
+offset_left = 960.0
+offset_top = 356.5
+offset_right = 1007.0
+offset_bottom = 460.5
+
+[node name="SlotCarpenter" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=1780260750 instance=ExtResource("6_slot_man10f")]
+layout_mode = 0
+anchors_preset = 0
+offset_left = 1168.0
+offset_top = 369.5
+offset_right = 1214.0
+offset_bottom = 446.5
+
+[node name="SlotHearder" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=1119777071 instance=ExtResource("7_slot_woman10f")]
+layout_mode = 0
+anchors_preset = 0
+offset_left = 1439.0
+offset_top = 290.5
+offset_right = 1497.0
+offset_bottom = 379.5
+
+[node name="SlotBogiron" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=32621295 instance=ExtResource("5_slot_man2f")]
+layout_mode = 0
+anchors_preset = 0
+offset_left = 1527.0
+offset_top = 353.5
+offset_right = 1572.0
 offset_bottom = 427.5
-id = "SLOT_2"
 
-[node name="SlotCarpenter" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard/DropPoints" unique_id=1780260750 instance=ExtResource("4_drop")]
+[node name="SlotSmith" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=1153740290 instance=ExtResource("6_slot_man10f")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 1171.0
-offset_top = 377.5
-offset_right = 1211.0
-offset_bottom = 427.5
-id = "SLOT_2"
+offset_left = 1608.0
+offset_top = 424.5
+offset_right = 1662.0
+offset_bottom = 507.5
 
-[node name="SlotHearder" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard/DropPoints" unique_id=1119777071 instance=ExtResource("4_drop")]
+[node name="SlotShipbuilder" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=830496284 instance=ExtResource("7_slot_woman10f")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 1450.0
-offset_top = 306.5
-offset_right = 1490.0
-offset_bottom = 356.5
-id = "SLOT_2"
-
-[node name="SlotBogiron" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard/DropPoints" unique_id=32621295 instance=ExtResource("4_drop")]
-layout_mode = 0
-anchors_preset = 0
-offset_left = 1522.0
-offset_top = 359.5
-offset_right = 1562.0
-offset_bottom = 409.5
-id = "SLOT_2"
-
-[node name="SlotSmith" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard/DropPoints" unique_id=1153740290 instance=ExtResource("4_drop")]
-layout_mode = 0
-anchors_preset = 0
-offset_left = 1615.0
-offset_top = 438.5
-offset_right = 1655.0
-offset_bottom = 488.5
-id = "SLOT_2"
-
-[node name="SlotShipbuilder" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard/DropPoints" unique_id=830496284 instance=ExtResource("4_drop")]
-layout_mode = 0
-anchors_preset = 0
-offset_left = 1441.0
-offset_top = 543.5
-offset_right = 1481.0
-offset_bottom = 593.5
-id = "SLOT_2"
+offset_left = 1436.0
+offset_top = 532.5
+offset_right = 1493.0
+offset_bottom = 611.5
 
 [node name="CloseButton" type="Button" parent="CenterContainer/MainPanel" unique_id=1902674312]
 layout_mode = 1
