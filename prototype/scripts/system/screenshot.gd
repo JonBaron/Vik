@@ -1,17 +1,28 @@
 extends Node
-## Global screenshot utility
-## Press F12 anywhere to take a screenshot
+## Global screenshot utility (dev/debug only).
+## Press P anywhere to save a screenshot to project folder. Disabled in release exports.
 
 func _ready() -> void:
-	print("Screenshot: Press P to capture screen")
+	if _is_dev_mode():
+		print("Screenshot: Press P to capture screen")
+	else:
+		set_process_input(false)
 
 
 func _input(event: InputEvent) -> void:
+	if not _is_dev_mode():
+		return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_P:
 		take_screenshot()
 
 
+static func _is_dev_mode() -> bool:
+	return Engine.is_editor_hint() or OS.has_feature("debug")
+
+
 func take_screenshot() -> void:
+	if not _is_dev_mode():
+		return
 	# Get the viewport image
 	var viewport = get_viewport()
 	await RenderingServer.frame_post_draw

@@ -40,14 +40,32 @@ Godot executable not found. Do one of:
 $ExportsDir = Join-Path $ProjectDir "exports"
 if (-not (Test-Path $ExportsDir)) { New-Item -ItemType Directory -Path $ExportsDir | Out-Null }
 
+# Disable file logging in project.godot for export (dev-only in repo)
+$ProjectGodot = Join-Path $ProjectDir "project.godot"
+$ProjectGodotBak = Join-Path $ProjectDir "project.godot.export_bak"
+$restoreLogging = $false
+$content = Get-Content $ProjectGodot -Raw
+if ($content -match 'file_logging/enable_file_logging=true') {
+    Set-Content -Path $ProjectGodotBak -Value $content -NoNewline
+    Set-Content -Path $ProjectGodot -Value ($content -replace 'file_logging/enable_file_logging=true', 'file_logging/enable_file_logging=false') -NoNewline
+    $restoreLogging = $true
+}
+
 Write-Host "Exporting Vik (Windows)..." -ForegroundColor Cyan
 Write-Host "  Godot:   $Godot"
 Write-Host "  Project: $ProjectDir"
 Write-Host "  Output:  $ExportOutput"
 Write-Host ""
 
+try {
 & $Godot --headless --path $ProjectDir --export-release $PresetName $ExportOutput
 $exitCode = $LASTEXITCODE
+} finally {
+    if ($restoreLogging -and (Test-Path $ProjectGodotBak)) {
+        Move-Item -Path $ProjectGodotBak -Destination $ProjectGodot -Force
+        Write-Host "Restored project.godot (file_logging re-enabled for dev)."
+    }
+}
 
 if ($exitCode -eq 0) {
     $exePath = Join-Path $ProjectDir $ExportOutput
