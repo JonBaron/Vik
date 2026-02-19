@@ -21,6 +21,7 @@ var show_wireframe: bool = true
 var show_oars: bool = true
 var show_rigging: bool = true
 var show_crew: bool = true
+var show_sail: bool = true
 
 # Ship nodes
 var ship_final: Node3D = null
@@ -50,6 +51,7 @@ var wireframe_btn: Button
 var oars_btn: Button
 var rigging_btn: Button
 var crew_btn: Button
+var sail_btn: Button
 var wood_btn: Button
 var keel_btn: Button
 var deck_btn: Button
@@ -236,6 +238,15 @@ func _create_ui() -> void:
 	crew_btn.focus_mode = Control.FOCUS_NONE
 	crew_btn.pressed.connect(_on_crew_toggle)
 	top_panel.add_child(crew_btn)
+	
+	# Sail toggle button (new color pattern each time sail is turned on)
+	sail_btn = Button.new()
+	sail_btn.name = "SailBtn"
+	sail_btn.text = "Seil: PÅ"
+	sail_btn.custom_minimum_size = Vector2(90, 50)
+	sail_btn.focus_mode = Control.FOCUS_NONE
+	sail_btn.pressed.connect(_on_sail_toggle)
+	top_panel.add_child(sail_btn)
 	
 	# Shield toggle button (next to crew)
 	shield_btn = Button.new()
@@ -430,6 +441,41 @@ func _on_crew_toggle() -> void:
 	_update_crew_visibility()
 
 
+func _on_sail_toggle() -> void:
+	show_sail = not show_sail
+	sail_btn.text = "Seil: " + ("PÅ" if show_sail else "AV")
+	if show_sail:
+		_apply_random_sail_colors()
+	_update_sail_visibility()
+
+
+func _update_sail_visibility() -> void:
+	for ship in [ship_final, ship_wireframe]:
+		if ship:
+			var mast_rigging = ship.find_child("MastAndRigging", true, false)
+			if mast_rigging:
+				var sail_node = mast_rigging.find_child("Sail", true, false)
+				if sail_node:
+					sail_node.visible = show_sail
+
+
+func _apply_random_sail_colors() -> void:
+	var color1 := ShipMaterials.get_random_top_strake_color()
+	var color2: Color = color1 if randf() < 0.5 else ShipMaterials.get_random_top_strake_color()
+	for ship in [ship_final, ship_wireframe]:
+		if ship:
+			var mast_rigging = ship.find_child("MastAndRigging", true, false)
+			if mast_rigging:
+				var sail_node = mast_rigging.find_child("Sail", true, false)
+				if sail_node is MeshInstance3D:
+					var mat1 := ShipMaterials.sail_colored(color1)
+					var mat2 := ShipMaterials.sail_colored(color2)
+					(sail_node as MeshInstance3D).set_surface_override_material(0, mat1)
+					(sail_node as MeshInstance3D).set_surface_override_material(1, mat2)
+					(sail_node as MeshInstance3D).set_surface_override_material(2, mat1)
+					(sail_node as MeshInstance3D).set_surface_override_material(3, mat2)
+
+
 func _update_shield_visibility() -> void:
 	for ship in [ship_final, ship_wireframe]:
 		if ship:
@@ -569,6 +615,9 @@ Mast: %s""" % [
 	_update_oars_visibility()
 	_update_rigging_visibility()
 	_update_crew_visibility()
+	_update_sail_visibility()
+	if show_sail:
+		_apply_random_sail_colors()
 	
 	# === Shadow/light test box (in front of ship, same coordinate system) ===
 	shadow_test_box = _create_shadow_test_box(length)
