@@ -97,8 +97,10 @@ Inside the longhouse (slots = workstations)
   - Chief / jarl throne → honor (ære)
 - No active workers in empty state
 
+**Figure slots (langhus UI):** All slots where figures/workers are placed (indoor and outdoor) must be the same shape and size. Use one consistent slot shape for every workstation—e.g. the same rounded rectangle, circle, or silhouette outline—so that any figure icon can be dropped into any slot and the UI looks uniform.
+
 Outdoor work areas (around the longhouse)
-Clearly separated production areas integrated naturally into the landscape. Each area has one empty, semi-transparent human silhouette (worker slot).
+Clearly separated production areas integrated naturally into the landscape. Each area has one empty, semi-transparent human silhouette (worker slot). Same slot shape as indoors (see above).
 
 Required areas (match resource system):
 - Forest edge with stacked logs → lumber
@@ -132,6 +134,8 @@ PART 3: RESOURCE ICON SPRITE SET (LANGHUS)
 ---
 
 Generate a set of small 2D icons (sprites) for each resource that can be produced or gathered in the langhus. One icon per resource; same style across the set so they work together in the resource bar.
+
+**Layout:** All resource icons must be produced together on a single image (sprite sheet / atlas). The background of this image must be fully transparent (alpha); no opaque or coloured background behind the icons.
 
 Target use
 Icons will be placed inside the empty resource boxes in the langhus UI. They must read clearly at small size (e.g. 32×32 to 64×64 px final in-game) and sit on transparent background (alpha).
