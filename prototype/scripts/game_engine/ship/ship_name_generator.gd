@@ -1,79 +1,128 @@
 extends RefCounted
 class_name ShipNameGenerator
-## Generates unique Norse ship names from a predefined list
+## Generates unique Norse ship names from a predefined list (no file I/O).
 
-static var _names: Array = []
+# Norrøne skipsnavn fra vikingtiden - historiske og rekonstruerte
+const NAMES: PackedStringArray = [
+	"Ormen Lange",
+	"Ormen Korte",
+	"Traninn",
+	"Visundr",
+	"Ulfr",
+	"Drekar",
+	"Hrafn",
+	"Bison",
+	"Mariasúðin",
+	"Járnbarði",
+	"Eikinn",
+	"Skiðblaðnir",
+	"Naglfar",
+	"Hringhorni",
+	"Ellidí",
+	"Bósa",
+	"Knǫrr",
+	"Leiðangr",
+	"Snarfari",
+	"Hávari",
+	"Sjóvargr",
+	"Brimgandr",
+	"Ægir",
+	"Rán",
+	"Fjǫrðungr",
+	"Svanhildr",
+	"Gullveig",
+	"Sleipnir",
+	"Fenrir",
+	"Fáfnir",
+	"Níðhǫggr",
+	"Jǫrmungandr",
+	"Huginn",
+	"Muninn",
+	"Geri",
+	"Freki",
+	"Hildisvíni",
+	"Gullinbursti",
+	"Tanngrisnir",
+	"Tanngnjóstr",
+	"Blikjandaból",
+	"Náttfari",
+	"Dagfari",
+	"Sólveiðr",
+	"Mánafǫr",
+	"Stormr",
+	"Byrr",
+	"Róa",
+	"Hvítr",
+	"Svartr",
+	"Rauðr",
+	"Grár",
+	"Blár",
+	"Grœnn",
+	"Gullr",
+	"Silfr",
+	"Eldinn",
+	"Ísinn",
+	"Þórr",
+	"Óðinn",
+	"Freyr",
+	"Freyja",
+	"Týr",
+	"Heimdallr",
+	"Baldr",
+	"Hǫðr",
+	"Víðarr",
+	"Váli",
+	"Bragi",
+	"Iðunn",
+	"Gefjun",
+	"Skaði",
+	"Njǫrðr",
+	"Sigurðr",
+	"Ragnarr",
+	"Bjǫrn",
+	"Eiríkr",
+	"Haraldr",
+	"Óláfr",
+	"Knútr",
+	"Sveinn",
+	"Magnús",
+	"Hákon",
+	"Ingvarr",
+	"Ivarr",
+	"Leifr",
+	"Þorfinnr",
+	"Guðrøðr",
+	"Ásmundr",
+	"Ketill",
+	"Steinr",
+	"Hǫrðr",
+	"Finnr",
+	"Auðunn",
+	"Gizurr",
+	"Þórðr",
+	"Einarr",
+	"Arnórr"
+]
+
 static var _used_names: Array = []
-static var _loaded: bool = false
-
-
-static func _load_names() -> void:
-	if _loaded:
-		return
-	
-	# Try multiple paths since GameData is outside the Godot project folder
-	var paths = [
-		"res://../GameData/ship_names.json",
-		"res://GameData/ship_names.json"
-	]
-	
-	var file: FileAccess = null
-	for path in paths:
-		file = FileAccess.open(path, FileAccess.READ)
-		if file:
-			break
-	
-	if not file:
-		push_warning("ShipNameGenerator: Could not load ship_names.json")
-		_names = ["Skip", "Båt", "Fartøy"]  # Fallback
-		_loaded = true
-		return
-	
-	var json = JSON.new()
-	var error = json.parse(file.get_as_text())
-	file.close()
-	
-	if error != OK:
-		push_warning("ShipNameGenerator: Failed to parse ship_names.json")
-		_names = ["Skip", "Båt", "Fartøy"]
-		_loaded = true
-		return
-	
-	var data = json.data
-	var ship_names = data.get("ship_names", [])
-	
-	for entry in ship_names:
-		if entry is Dictionary and entry.has("name"):
-			_names.append(entry.name)
-		elif entry is String:
-			_names.append(entry)
-	
-	print("ShipNameGenerator: Loaded %d ship names" % _names.size())
-	_loaded = true
 
 
 ## Get a random unique ship name
 static func get_unique_name() -> String:
-	_load_names()
-	
 	# If all names are used, reset
-	if _used_names.size() >= _names.size():
-		print("ShipNameGenerator: All names used, resetting list")
+	if _used_names.size() >= NAMES.size():
 		_used_names.clear()
-	
-	# Find an unused name
-	var available_names: Array = []
-	for n in _names:
+
+	var available: PackedStringArray = PackedStringArray()
+	for n in NAMES:
 		if n not in _used_names:
-			available_names.append(n)
-	
-	if available_names.is_empty():
+			available.append(n)
+
+	if available.is_empty():
 		return "Skip_%d" % randi()
-	
-	# Pick a random name
-	var name = available_names[randi() % available_names.size()]
+
+	var name = available[randi() % available.size()]
 	_used_names.append(name)
-	
 	return name
 
 
@@ -84,5 +133,4 @@ static func reset() -> void:
 
 ## Get the number of available names
 static func get_available_count() -> int:
-	_load_names()
-	return _names.size() - _used_names.size()
+	return NAMES.size() - _used_names.size()
