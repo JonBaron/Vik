@@ -44,7 +44,7 @@ func _ready() -> void:
 
 	# Tile world lives in GameEngine (GameSession); create and register
 	GameSession.clear_tile_world()
-	var tile_world_script = load("res://scripts/game_engine/tile_world.gd") as GDScript
+	var tile_world_script = load("res://scripts/game_engine/tiles/tile_world.gd") as GDScript
 	var tw = Node.new()
 	tw.name = "TileWorld"
 	tw.set_script(tile_world_script)
