@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" uid="uid://c8vnhqccubkgx" path="res://scripts/ui/langhus_overlay.gd" id="2_overlay"]
 [ext_resource type="Texture2D" uid="uid://q326ml1yaapb" path="res://assets/ui/viking_settlement_ui_empty_slots.png" id="3_bg"]
-[ext_resource type="PackedScene" path="res://scenes/ui/langhus_drop_point.tscn" id="4_drop"]
 [ext_resource type="PackedScene" path="res://scenes/ui/langhus_slot_man2f.tscn" id="5_slot_man2f"]
 [ext_resource type="PackedScene" path="res://scenes/ui/langhus_slot_man10f.tscn" id="6_slot_man10f"]
 [ext_resource type="PackedScene" path="res://scenes/ui/langhus_slot_woman10f.tscn" id="7_slot_woman10f"]
@@ -73,16 +72,6 @@ layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 4
 mouse_filter = 2
-
-[node name="IdleSlot" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=1751703033 instance=ExtResource("4_drop")]
-custom_minimum_size = Vector2(279, 214)
-layout_mode = 0
-anchors_preset = 0
-offset_left = 1441.0
-offset_top = 714.5
-offset_right = 1720.0
-offset_bottom = 928.5
-id = "IDLE"
 
 [node name="SlotLumber" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=803925551 instance=ExtResource("5_slot_man2f")]
 layout_mode = 0

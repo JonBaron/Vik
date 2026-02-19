@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3 uid="uid://clanghus_slot_man2f"]
 
 [ext_resource type="Script" path="res://scripts/ui/langhus_slot_toggle.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/textures/people/man2f.png" id="2_texture"]
+[ext_resource type="Texture2D" path="res://assets/people2D/man2f.png" id="2_texture"]
 
 [node name="LanghusSlotMan2f" type="Control"]
 custom_minimum_size = Vector2(40, 50)
