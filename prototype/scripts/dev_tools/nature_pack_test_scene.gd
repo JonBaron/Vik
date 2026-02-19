@@ -289,6 +289,18 @@ func _create_ui() -> void:
 	help_label.add_theme_font_size_override("font_size", LABEL_FONT_SIZE_UI)
 	container.add_child(help_label)
 
+	var close_btn = Button.new()
+	close_btn.name = "CloseBtn"
+	close_btn.text = "Lukk"
+	close_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	close_btn.offset_left = -90
+	close_btn.offset_top = 10
+	close_btn.offset_right = -10
+	close_btn.offset_bottom = 50
+	close_btn.focus_mode = Control.FOCUS_NONE
+	close_btn.pressed.connect(_go_to_start_screen)
+	container.add_child(close_btn)
+
 
 func _update_camera() -> void:
 	var offset = Vector3(
@@ -300,11 +312,15 @@ func _update_camera() -> void:
 	camera.look_at(camera_target + Vector3(0, 1.0, 0))
 
 
+func _go_to_start_screen() -> void:
+	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	get_tree().change_scene_to_file("res://scenes/start_screen/start_screen.tscn")
+
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
 		if event.keycode == KEY_ESCAPE or event.keycode == KEY_F5:
-			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-			get_tree().change_scene_to_file("res://scenes/start_screen/start_screen.tscn")
+			_go_to_start_screen()
 
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT:

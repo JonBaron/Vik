@@ -325,6 +325,23 @@ func _create_ui() -> void:
 	help_label.add_theme_font_size_override("font_size", LABEL_FONT_SIZE_UI)
 	ui_container.add_child(help_label)
 
+	# Close button top-right (back to start screen)
+	var close_btn = Button.new()
+	close_btn.name = "CloseBtn"
+	close_btn.text = "Lukk"
+	close_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	close_btn.offset_left = -90
+	close_btn.offset_top = 10
+	close_btn.offset_right = -10
+	close_btn.offset_bottom = 50
+	close_btn.focus_mode = Control.FOCUS_NONE
+	close_btn.pressed.connect(_go_to_start_screen)
+	ui_container.add_child(close_btn)
+
+
+func _go_to_start_screen() -> void:
+	get_tree().change_scene_to_file("res://scenes/start_screen/start_screen.tscn")
+
 
 func _on_minus_pressed() -> void:
 	current_rom = max(1, current_rom - 1)
@@ -890,7 +907,7 @@ func _input(event: InputEvent) -> void:
 			KEY_W when event.ctrl_pressed:
 				_on_wireframe_toggle()
 			KEY_ESCAPE, KEY_F5:
-				get_tree().change_scene_to_file("res://scenes/start_screen/start_screen.tscn")
+				_go_to_start_screen()
 	
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:

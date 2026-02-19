@@ -88,20 +88,42 @@ func _create_ui() -> void:
 	canvas.name = "UI"
 	add_child(canvas)
 
+	var close_btn = Button.new()
+	close_btn.name = "CloseBtn"
+	close_btn.text = "Lukk"
+	close_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	close_btn.offset_left = -90
+	close_btn.offset_top = 10
+	close_btn.offset_right = -10
+	close_btn.offset_bottom = 50
+	close_btn.focus_mode = Control.FOCUS_NONE
+	close_btn.pressed.connect(_go_to_start_screen)
+	canvas.add_child(close_btn)
+
 	var btn = Button.new()
 	btn.name = "RestartTestBtn"
 	btn.text = "Kjør test på nytt"
 	btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	btn.offset_left = -150
+	btn.offset_left = -260
 	btn.offset_top = 10
-	btn.offset_right = -10
-	btn.offset_bottom = 45
+	btn.offset_right = -100
+	btn.offset_bottom = 50
 	btn.pressed.connect(_on_restart_test)
 	canvas.add_child(btn)
 
 
+func _go_to_start_screen() -> void:
+	get_tree().change_scene_to_file("res://scenes/start_screen/start_screen.tscn")
+
+
 func _on_restart_test() -> void:
 	get_tree().reload_current_scene()
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed:
+		if event.keycode == KEY_ESCAPE or event.keycode == KEY_F5:
+			_go_to_start_screen()
 
 
 func _setup_lighting() -> void:
