@@ -59,6 +59,19 @@ offset_bottom = 48.0
 theme_override_font_sizes/font_size = 18
 text = "Runde 0\nVår, år 1"
 
+[node name="HelpBtn" type="Button" parent="UI" unique_id=429151761]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -380.0
+offset_top = 15.0
+offset_right = -210.0
+offset_bottom = 65.0
+grow_horizontal = 0
+focus_mode = 0
+theme_override_font_sizes/font_size = 18
+text = "Hjelp"
+
 [node name="SaveGameBtn" type="Button" parent="UI" unique_id=429151760]
 anchors_preset = 1
 anchor_left = 1.0

@@ -16,9 +16,11 @@ var _ship_hover_panel: PanelContainer = null  # Wraps label for background
 var _ship_hover_label: Label = null  # Shows ship name + infoboks data when hovering
 
 var langhus_scene = preload("res://scenes/world/langhus/langhus.tscn")
+var help_dialog_scene = preload("res://scenes/ui/help_dialog.tscn")
 var longhouse_scene = preload("res://assets/models/buildings/longhouse/scene.gltf") as PackedScene
 var smoke_scene = preload("res://Smoke_Project/Smoke_Scene.tscn")
 var langhus_instance: Control = null
+var help_dialog_instance: Window = null
 var _loading_screen_hidden_for_langhus: bool = false
 
 var loading_overlay_scene = preload("res://scenes/start_screen/loading_overlay.tscn")
@@ -76,6 +78,9 @@ func _ready() -> void:
 	var langhus_btn = get_node_or_null("UI/LanghusBtn") as Button
 	if langhus_btn:
 		langhus_btn.pressed.connect(open_langhus)
+	var help_btn = get_node_or_null("UI/HelpBtn") as Button
+	if help_btn:
+		help_btn.pressed.connect(_on_help_pressed)
 
 	# Ship hover tooltip: panel + label (same data as ship_test infoboks, name first)
 	_ship_hover_panel = PanelContainer.new()
@@ -409,6 +414,16 @@ func _handle_tile_click(tile_pos: Vector2i) -> void:
 			await get_tree().create_timer(0.15).timeout
 			mat.albedo_color = Color(1.0, 1.0, 0.3, 0.4)
 	print("Clicked tile: (%d, %d)" % [tile_pos.x, tile_pos.y])
+
+
+func _on_help_pressed() -> void:
+	if help_dialog_instance:
+		help_dialog_instance.show()
+		help_dialog_instance.popup_centered()
+		return
+	help_dialog_instance = help_dialog_scene.instantiate() as Window
+	$UI.add_child(help_dialog_instance)
+	help_dialog_instance.popup_centered()
 
 
 func open_langhus() -> void:
