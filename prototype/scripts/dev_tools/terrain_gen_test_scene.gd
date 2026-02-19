@@ -6,10 +6,15 @@ const TILE_SIZE_STEP: float = 8.0
 const TILE_SIZE_MIN: float = 16.0
 const TILE_SIZE_MAX: float = 64.0
 const DEFAULT_GRID_SIZE: int = 32
+const GRID_SIZE_STEP: int = 4
+const GRID_SIZE_MIN: int = 8
+const GRID_SIZE_MAX: int = 48
 
 var world_grid: WorldGrid
 var terrain_renderer: TerrainRenderer
 var tile_size_label: Label
+var grid_size_label: Label
+var seed_label: Label
 var _world_seed: int = 0
 
 @onready var camera: Camera3D = $Camera3D
@@ -22,7 +27,9 @@ func _ready() -> void:
 	_create_ui()
 	_regenerate()
 	_update_tile_size_label()
-	print("TerrainGenTest: WASD move, scroll zoom, right-drag orbit, ESC back. +/- tile size.")
+	_update_grid_size_label()
+	_update_seed_label()
+	print("TerrainGenTest: WASD move, scroll zoom, right-drag orbit, ESC back. Use UI for tile size, grid, seed, season.")
 
 
 func _setup_environment() -> void:
@@ -52,21 +59,23 @@ func _setup_environment() -> void:
 
 func _create_world_and_terrain() -> void:
 	var tile_world_script = load("res://scripts/game_engine/tiles/tile_world.gd") as GDScript
-	world_grid = Node.new()
-	world_grid.name = "WorldGrid"
-	world_grid.set_script(tile_world_script)
-	add_child(world_grid)
+	var wg = Node.new()
+	wg.name = "WorldGrid"
+	wg.set_script(tile_world_script)
+	add_child(wg)
+	world_grid = wg as WorldGrid
 	world_grid.set_grid_size(DEFAULT_GRID_SIZE)
 	world_grid.set_tile_size_meters(32.0)
 
 	var terrain_script = load("res://scripts/game_rendering/terrain_renderer.gd") as GDScript
-	terrain_renderer = Node3D.new()
-	terrain_renderer.name = "TerrainRenderer"
-	terrain_renderer.set_script(terrain_script)
-	terrain_renderer.world_grid_path = NodePath("../WorldGrid")
-	terrain_renderer.skip_foliage = true
-	terrain_renderer.world_grid = world_grid
-	add_child(terrain_renderer)
+	var tr = Node3D.new()
+	tr.name = "TerrainRenderer"
+	tr.set_script(terrain_script)
+	tr.world_grid_path = NodePath("../WorldGrid")
+	tr.skip_foliage = true
+	tr.world_grid = world_grid
+	add_child(tr)
+	terrain_renderer = tr as TerrainRenderer
 
 
 func _create_ui() -> void:
@@ -84,27 +93,86 @@ func _create_ui() -> void:
 	title.add_theme_font_size_override("font_size", 18)
 	vbox.add_child(title)
 
-	var row = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	vbox.add_child(row)
-
+	# Row 1: Tile size
+	var row1 = HBoxContainer.new()
+	row1.add_theme_constant_override("separation", 12)
+	vbox.add_child(row1)
 	var minus_btn = Button.new()
 	minus_btn.text = "−"
 	minus_btn.custom_minimum_size = Vector2(44, 36)
-	minus_btn.pressed.connect(_on_minus)
-	row.add_child(minus_btn)
-
+	minus_btn.pressed.connect(_on_tile_size_minus)
+	row1.add_child(minus_btn)
 	tile_size_label = Label.new()
 	tile_size_label.text = "Tile size: 32 m"
 	tile_size_label.add_theme_font_size_override("font_size", 18)
 	tile_size_label.size = Vector2(140, 0)
-	row.add_child(tile_size_label)
-
+	row1.add_child(tile_size_label)
 	var plus_btn = Button.new()
 	plus_btn.text = "+"
 	plus_btn.custom_minimum_size = Vector2(44, 36)
-	plus_btn.pressed.connect(_on_plus)
-	row.add_child(plus_btn)
+	plus_btn.pressed.connect(_on_tile_size_plus)
+	row1.add_child(plus_btn)
+
+	# Row 2: Grid size
+	var row2 = HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 12)
+	vbox.add_child(row2)
+	var grid_minus = Button.new()
+	grid_minus.text = "−"
+	grid_minus.custom_minimum_size = Vector2(44, 36)
+	grid_minus.pressed.connect(_on_grid_size_minus)
+	row2.add_child(grid_minus)
+	grid_size_label = Label.new()
+	grid_size_label.text = "Grid: 32×32"
+	grid_size_label.add_theme_font_size_override("font_size", 18)
+	grid_size_label.size = Vector2(120, 0)
+	row2.add_child(grid_size_label)
+	var grid_plus = Button.new()
+	grid_plus.text = "+"
+	grid_plus.custom_minimum_size = Vector2(44, 36)
+	grid_plus.pressed.connect(_on_grid_size_plus)
+	row2.add_child(grid_plus)
+
+	# Row 3: Seed + Ny seed
+	var row3 = HBoxContainer.new()
+	row3.add_theme_constant_override("separation", 12)
+	vbox.add_child(row3)
+	seed_label = Label.new()
+	seed_label.text = "Seed: 0"
+	seed_label.add_theme_font_size_override("font_size", 18)
+	seed_label.size = Vector2(180, 0)
+	row3.add_child(seed_label)
+	var new_seed_btn = Button.new()
+	new_seed_btn.text = "Ny seed"
+	new_seed_btn.custom_minimum_size = Vector2(100, 36)
+	new_seed_btn.pressed.connect(_on_new_seed)
+	row3.add_child(new_seed_btn)
+
+	# Row 4: Season
+	var row4 = HBoxContainer.new()
+	row4.add_theme_constant_override("separation", 8)
+	vbox.add_child(row4)
+	var season_lbl = Label.new()
+	season_lbl.text = "Sesong:"
+	season_lbl.add_theme_font_size_override("font_size", 16)
+	row4.add_child(season_lbl)
+	for i in range(4):
+		var btn = Button.new()
+		var names: Array[String] = ["Vinter", "Vår", "Sommer", "Høst"]
+		btn.text = names[i]
+		btn.custom_minimum_size = Vector2(70, 32)
+		btn.pressed.connect(_on_season.bind(i))
+		row4.add_child(btn)
+
+	# Row 5: Med trær
+	var foliage_row = HBoxContainer.new()
+	foliage_row.add_theme_constant_override("separation", 8)
+	vbox.add_child(foliage_row)
+	var foliage_cb = CheckBox.new()
+	foliage_cb.text = "Med trær (regenerer ved +/- / Ny seed)"
+	foliage_cb.button_pressed = false
+	foliage_cb.toggled.connect(_on_foliage_toggled)
+	foliage_row.add_child(foliage_cb)
 
 	var hint = Label.new()
 	hint.text = "WASD flytt | Scroll zoom | Høyreklikk+dra roter | ESC tilbake"
@@ -124,23 +192,62 @@ func _create_ui() -> void:
 	canvas.add_child(close_btn)
 
 
-func _on_minus() -> void:
+func _on_tile_size_minus() -> void:
 	var t = world_grid.TILE_SIZE - TILE_SIZE_STEP
 	world_grid.set_tile_size_meters(t)
 	_update_tile_size_label()
 	_regenerate()
 
 
-func _on_plus() -> void:
+func _on_tile_size_plus() -> void:
 	var t = world_grid.TILE_SIZE + TILE_SIZE_STEP
 	world_grid.set_tile_size_meters(t)
 	_update_tile_size_label()
 	_regenerate()
 
 
+func _on_grid_size_minus() -> void:
+	var s = clampi(world_grid.grid_size - GRID_SIZE_STEP, GRID_SIZE_MIN, GRID_SIZE_MAX)
+	world_grid.set_grid_size(s)
+	_update_grid_size_label()
+	_regenerate()
+
+
+func _on_grid_size_plus() -> void:
+	var s = clampi(world_grid.grid_size + GRID_SIZE_STEP, GRID_SIZE_MIN, GRID_SIZE_MAX)
+	world_grid.set_grid_size(s)
+	_update_grid_size_label()
+	_regenerate()
+
+
+func _on_new_seed() -> void:
+	_world_seed = randi()
+	_update_seed_label()
+	_regenerate()
+
+
+func _on_season(season_index: int) -> void:
+	if terrain_renderer and terrain_renderer.terrain_mesh_instance:
+		terrain_renderer.apply_season(season_index, true)
+
+
+func _on_foliage_toggled(pressed: bool) -> void:
+	terrain_renderer.skip_foliage = not pressed
+
+
 func _update_tile_size_label() -> void:
 	if tile_size_label and world_grid:
 		tile_size_label.text = "Tile size: %d m" % int(world_grid.TILE_SIZE)
+
+
+func _update_grid_size_label() -> void:
+	if grid_size_label and world_grid:
+		grid_size_label.text = "Grid: %d×%d" % [world_grid.grid_size, world_grid.grid_size]
+
+
+func _update_seed_label() -> void:
+	if seed_label:
+		seed_label.text = "Seed: %d" % _world_seed
 
 
 func _regenerate() -> void:

@@ -434,24 +434,33 @@ func _get_current_water_colors(mat: ShaderMaterial) -> Dictionary:
 	}
 
 
+## Shader parameters may come back as Color or Vector4; ensure we have Color for lerp.
+func _param_to_color(v) -> Color:
+	if v is Color:
+		return v
+	if v is Vector4:
+		return Color(v.x, v.y, v.z, v.w)
+	return Color.WHITE
+
+
 func _lerp_terrain_colors(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
 	return {
-		"beach_color": (a.beach_color as Color).lerp(b.beach_color as Color, t),
-		"bog_color": (a.bog_color as Color).lerp(b.bog_color as Color, t),
-		"grass_color": (a.grass_color as Color).lerp(b.grass_color as Color, t),
-		"forest_color": (a.forest_color as Color).lerp(b.forest_color as Color, t),
-		"rock_color": (a.rock_color as Color).lerp(b.rock_color as Color, t),
-		"snow_color": (a.snow_color as Color).lerp(b.snow_color as Color, t),
-		"farmland_color": (a.farmland_color as Color).lerp(b.farmland_color as Color, t)
+		"beach_color": _param_to_color(a.get("beach_color", Color.WHITE)).lerp(_param_to_color(b.get("beach_color", Color.WHITE)), t),
+		"bog_color": _param_to_color(a.get("bog_color", Color.WHITE)).lerp(_param_to_color(b.get("bog_color", Color.WHITE)), t),
+		"grass_color": _param_to_color(a.get("grass_color", Color.WHITE)).lerp(_param_to_color(b.get("grass_color", Color.WHITE)), t),
+		"forest_color": _param_to_color(a.get("forest_color", Color.WHITE)).lerp(_param_to_color(b.get("forest_color", Color.WHITE)), t),
+		"rock_color": _param_to_color(a.get("rock_color", Color.WHITE)).lerp(_param_to_color(b.get("rock_color", Color.WHITE)), t),
+		"snow_color": _param_to_color(a.get("snow_color", Color.WHITE)).lerp(_param_to_color(b.get("snow_color", Color.WHITE)), t),
+		"farmland_color": _param_to_color(a.get("farmland_color", Color.WHITE)).lerp(_param_to_color(b.get("farmland_color", Color.WHITE)), t)
 	}
 
 
 func _lerp_water_colors(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
 	return {
-		"deep_color": (a.deep_color as Color).lerp(b.deep_color as Color, t),
-		"mid_color": (a.mid_color as Color).lerp(b.mid_color as Color, t),
-		"shallow_color": (a.shallow_color as Color).lerp(b.shallow_color as Color, t),
-		"foam_color": (a.foam_color as Color).lerp(b.foam_color as Color, t)
+		"deep_color": _param_to_color(a.get("deep_color", Color.WHITE)).lerp(_param_to_color(b.get("deep_color", Color.WHITE)), t),
+		"mid_color": _param_to_color(a.get("mid_color", Color.WHITE)).lerp(_param_to_color(b.get("mid_color", Color.WHITE)), t),
+		"shallow_color": _param_to_color(a.get("shallow_color", Color.WHITE)).lerp(_param_to_color(b.get("shallow_color", Color.WHITE)), t),
+		"foam_color": _param_to_color(a.get("foam_color", Color.WHITE)).lerp(_param_to_color(b.get("foam_color", Color.WHITE)), t)
 	}
 
 
