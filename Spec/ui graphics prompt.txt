@@ -1,8 +1,9 @@
-Create images for Vik UI (Splash Screen + In-Game Langhus):
+Create images for Vik UI (Splash Screen + In-Game Langhus + Event Dialog):
 
 Purpose
 - Splash / main menu: playable start screen for a Viking Age strategy game.
 - In-game: langhus (longhouse) settlement management UI and everything that happens there.
+- In-game: Hendelse (event) modal dialog—smaller than langhus, with illustration and space for dynamic text and choices.
 
 Target resolution
 1920×1080 (16:9)
@@ -25,6 +26,10 @@ No floating UI elements
 No numbers shown
 UI must feel functional, not cinematic
 Narrative state: quiet, anticipatory—a world waiting to begin.
+
+# UI dialog frames (langhus, Hendelse, and any modal)
+
+All in-game UI dialogs (langhus settlement UI, Hendelse event dialog, etc.) must have a frame of carved wood in Oseberg style—the same style as the game logo. Ornate intertwined serpents, wood texture, Viking Age carved aesthetic. The frame is the visible border around the dialog; inner panels may use the same wood or a muted variant. No other frame style (e.g. no gold/blue Byzantine look); consistently match the Vik logo’s carved-wood look.
 
 ---
 PART 1: SPLASH SCREEN / MAIN MENU
@@ -83,7 +88,7 @@ Aspect ratio: 16:9 (1920×1080 target).
 Style & quality
 High-resolution 2D strategy game interface, painterly but clean, realistic Viking Age setting around year 700.
 Not pixel art. Not isometric grid. Designed as a playable management UI, not concept art.
-UI frame/panels: same Oseberg / carved-wood style as logo and menu buttons where applicable.
+UI frame/panels: carved wood, Oseberg style, same as the game logo (ornate intertwined serpents, wood texture). All dialog frames in the game use this style.
 
 Main composition
 The entire upper part of the screen shows a Viking longhouse settlement viewed from the side and slightly above.
@@ -94,10 +99,12 @@ Inside the longhouse (slots = workstations)
 - Indoor work areas, each with one empty worker silhouette (drop/assignment slot):
   - Weaving loom → cloth
   - Wood workbench → planks (carpenter)
+  - Rope maker -> rope
   - Chief / jarl throne → honor (ære)
 - No active workers in empty state
+- One empty worker silhouette per work station
 
-**Figure slots (langhus UI):** All slots where figures/workers are placed (indoor and outdoor) must be the same shape and size. Use one consistent slot shape for every workstation—e.g. the same rounded rectangle, circle, or silhouette outline—so that any figure icon can be dropped into any slot and the UI looks uniform.
+**Figure slots (langhus UI):** All slots where figures/workers are placed (indoor and outdoor) must be the same shape and size. Use one consistent slot shape for every workstation—e.g. the same rounded rectangle, circle, or silhouette outline—so that any figure icon can be dropped into any slot and the UI looks uniform. The silhouettes drawn on the langhus background image define the exact outline that figure sprites must match (see Part 4).
 
 Outdoor work areas (around the longhouse)
 Clearly separated production areas integrated naturally into the landscape. Each area has one empty, semi-transparent human silhouette (worker slot). Same slot shape as indoors (see above).
@@ -130,32 +137,111 @@ Mood
 Quiet, prepared, waiting. A settlement ready for work, but not yet active.
 
 ---
-PART 3: RESOURCE ICON SPRITE SET (LANGHUS)
+PART 3: HENDELSE (EVENT) MODAL UI
+---
+
+Create a single background image for the in-game "Hendelse" (event) dialog. This is a modal overlay—like the langhus UI—but smaller than the langhus modal. Text, title, and buttons will be added in Godot from the game engine; the generated image must be empty of all text and buttons.
+
+Reference (layout only)
+- Structure similar to a classic event/modal dialog: frame, top image area, middle text area, lower area for choices. Styling must match Vik (Oseberg / langhus), not the reference image’s gold/blue palette.
+
+Frame and size
+- Frame: carved wood, Oseberg style, same as the game logo (ornate intertwined serpents, wood texture). The frame is the visible border and inner panels only.
+- Size: modal is smaller than the langhus UI—e.g. about 55–65% of langhus modal width and height, so it reads clearly as a secondary dialog over the game.
+
+Layout (three clear areas, no text in the art)
+
+1. **Top – illustration area**
+   - One large rectangle reserved for an illustration.
+   - **Content to draw:** A ship coming to the farmstead (skip som kommer til gårds)—e.g. a Viking ship approaching the shore or the longhouse, calm, period-appropriate. Painterly, same mood as the rest of the UI (Viking Age circa 700, no pixel art).
+   - This area is the only part with narrative illustration; the rest is empty panels.
+
+2. **Middle – text area**
+   - A distinct panel below the illustration: reserved for event body text.
+   - **Leave completely empty:** No placeholder text, no labels. Background and frame only (e.g. dark wood or muted panel colour so Godot text will be readable). Text will be set at runtime from the game engine and Godot.
+
+3. **Bottom – space for text and buttons**
+   - Additional space below the text panel for optional extra text or choice buttons.
+   - **Leave completely empty:** No buttons, no text, no icons in the art. Same panel style as the rest. Buttons and labels will be added in Godot.
+
+Rules
+- No text, no numbers, no button graphics, no tooltips in the image.
+- Only: frame (langhus-style), one illustration (ship coming to farmstead), and empty panels for text and lower content.
+- Aspect and proportions should allow the modal to sit centered over the game; exact pixel size can match your target (e.g. 16:9 or 4:3 for the modal content).
+
+**Regeneration prompt (concise):** Viking Age event modal UI, smaller than langhus. Oseberg carved-wood frame like langhus. Top: single illustration—ship coming to the farmstead (skip til gårds), painterly, circa 700. Middle: empty panel for body text (game engine/Godot). Bottom: empty panel for choices/buttons. No text, no buttons in the art. Dark wood panels where text will go.
+
+---
+PART 4: LANGHUS FIGURE SPRITE SET (WORKER ROLES)
+---
+
+Generate a single sprite sheet image containing one figure per worker role used in the langhus UI. Figures are placed on the image and will be cut out in Godot to fill the slot silhouettes on the langhus background (viking_settlement_ui_empty_slots). The background of this image must be fully transparent (alpha); no opaque or coloured background.
+
+Target use
+- Each figure is assigned to a langhus slot (SlotLumber, SlotFarmer, SlotWeaver, SlotJarl, SlotCarpenter, SlotHearder, SlotBogiron, SlotSmith, SlotShipbuilder). When a slot is active, the corresponding figure is shown inside the slot.
+- Slot silhouettes on the langhus UI background are all the same shape and size. Generated figures must match that silhouette: same pose (front-facing, standing, full body), same approximate proportions and outline, so they fit inside the slots without clipping or misalignment.
+
+Reference style (match closely)
+- Visual style and colours must match the reference figures in `Spec/people/men_front.png` and `Spec/people/women_front.png`:
+  - Painterly but clean, realistic Viking Age (circa 700), no pixel art.
+  - Colour palette: earth tones, muted greens, yellows, reds, blues, greys, browns (tunics, dresses, aprons, belts, boots in brown/dark grey).
+  - Figure form: same general shape as in the references—front-facing, standing, full body; consistent silhouette across all figures so any figure can be dropped into any slot.
+- Use both male and female figures where it fits the role; vary tunic/dress colours within the same palette as the references.
+
+**Grid:** 5×2. Cells numbered left to right: row 1 = cells 1–5, row 2 = cells 6–10.
+
+Roles to illustrate – one figure per cell (cell 10 empty)
+| Cell | Role | Description |
+| 1 | **Lumber** | Logger / woodcutter (e.g. axe or saw, stacked logs nearby or implied). |
+| 2 | **Farmer** | Crops (e.g. grain, scythe, or basket; farming pose). |
+| 3 | **Weaver** | Cloth (e.g. at loom or with thread/yarn). |
+| 4 | **Jarl** | Chief / honor (e.g. seated or standing with crown, arm ring, or staff of authority). |
+| 5 | **Carpenter** | Planks (e.g. at workbench, with plane or saw, planks). |
+| 6 | **Hearder** | Wool (e.g. with sheep, shears, or fleece). |
+| 7 | **Bog iron** | Bog ore (e.g. at bog/pond with ore or tool). |
+| 8 | **Smith** | Iron (e.g. at anvil with hammer, or with ingot). |
+| 9 | **Shipbuilder** | Ship parts (e.g. with adze, keel piece, or oar). |
+| 10 | **Rope maker** | A place for making rope. |
+
+Layout and technical
+- **Fixed grid: 5×2.** Exactly 2 rows, 5 sprites per row (10 cells total). Place each figure in the cell specified above. Cell 10 remains empty (transparent); keep the same cell size and spacing so the grid stays regular.
+- Each figure: same approximate size and pose as in men_front.png / women_front.png; same silhouette so they align with the langhus slot silhouettes.
+- Transparent background (PNG with alpha). No drop shadow that would clash with the UI.
+- No text or numbers on the figures.
+- Figures must be clearly readable at the in-game slot size (roughly 50–100 px height) and visually distinct by role (tool, pose, or clothing detail).
+
+**Regeneration prompt (concise):** High-resolution 2D sprite sheet, painterly Viking Age circa 700. Fixed 5×2 grid. Cell 1 Lumber, 2 Farmer, 3 Weaver, 4 Jarl, 5 Carpenter, 6 Hearder, 7 Bog iron, 8 Smith, 9 Shipbuilder, 10 empty. Style match men_front.png and women_front.png: front-facing standing figures, same silhouette, earth tones. Transparent background. No text. PNG with alpha.
+
+---
+PART 5: RESOURCE ICON SPRITE SET (LANGHUS)
 ---
 
 Generate a set of small 2D icons (sprites) for each resource that can be produced or gathered in the langhus. One icon per resource; same style across the set so they work together in the resource bar.
 
-**Layout:** All resource icons must be produced together on a single image (sprite sheet / atlas). The background of this image must be fully transparent (alpha); no opaque or coloured background behind the icons.
+**Layout:** All resource icons must be produced together on a single image (sprite sheet / atlas). **Fixed grid: 5×2.** Cells numbered left to right: row 1 = cells 1–5, row 2 = cells 6–10. The background of this image must be fully transparent (alpha); no opaque or coloured background behind the icons.
 
 Target use
 Icons will be placed inside the empty resource boxes in the langhus UI. They must read clearly at small size (e.g. 32×32 to 64×64 px final in-game) and sit on transparent background (alpha).
 
-Resources to illustrate (10 icons)
-- lumber – logs / stacked timber (eik)
-- crops – grain, plants or flax bundle
-- wool – fleece or raw wool
-- bog_iron – lump of raw ore / myrmalm
-- honor – crown, arm ring, or simple symbol of status (ære)
-- planks – wooden planks or board
-- cloth – bolt of woven cloth
-- iron – ingot or small anvil / smithed piece
-- ship_parts – keel piece, nail, or oar (one clear ship-building element)
-- stone – stone block or pile of stones
+Resources to illustrate – one icon per cell
+| Cell | Resource | Description |
+| 1 | **lumber** | Logs / stacked timber (eik). |
+| 2 | **crops** | Grain, plants or flax bundle. |
+| 3 | **wool** | Fleece or raw wool. |
+| 4 | **bog_iron** | Lump of raw ore / myrmalm. |
+| 5 | **honor** | Crown, arm ring, or simple symbol of status (ære). |
+| 6 | **planks** | Wooden planks or board. |
+| 7 | **cloth** | Bolt of woven cloth. |
+| 8 | **iron** | Ingot or small anvil / smithed piece. |
+| 9 | **ship_parts** | Keel piece, nail, or oar (one clear ship-building element). |
+| 10 | **Rope** | Rope for ships. |
 
 Style & technical
 - Painterly but clean; match the Viking Age / Oseberg wood aesthetic of the rest of the UI.
 - No pixel art. No text or numbers on the icons.
-- Consistent size and framing (e.g. centered object, same padding) so they align in one row.
+- Fixed 5×2 grid: consistent cell size and padding so icons align in two rows of five. Centered object per cell.
 - Transparent background (PNG with alpha). No drop shadow that would clash with the UI panel.
 - Each icon must be recognisable at a glance and distinct from the others.
+
+**Regeneration prompt (concise):** Viking Age resource icon sprite sheet, 5×2 fixed grid. Cell 1 lumber, 2 crops, 3 wool, 4 bog_iron, 5 honor, 6 planks, 7 cloth, 8 iron, 9 ship_parts, 10 stone. Painterly, Oseberg aesthetic. Transparent background. Same cell size and padding per cell. No text. PNG with alpha.
 
