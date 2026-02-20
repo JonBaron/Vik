@@ -171,6 +171,7 @@ func _on_turn_advanced(_tick_count: int, _season: int) -> void:
 	_update_turn_info()
 	if terrain_renderer and terrain_renderer.terrain_mesh_instance:
 		terrain_renderer.apply_season(GameState.season, true)
+	_update_ships_arrival_visibility()
 
 
 func _advance_turn() -> void:
@@ -554,6 +555,7 @@ func _on_request_ship_spawn() -> void:
 	ship.set_meta("oar_pairs", dims.oar_pairs)
 	ship.set_meta("total_crew", dims.total_crew)
 	ship.set_meta("ship_type", ShipGenerator.get_ship_type_name(dims.length))
+	ship.set_meta("propulsion_sail", use_sail)
 	var box_size = Vector3(dims.length, dims.beam * 1.5, dims.beam * 1.5)
 	_add_clickable_area(ship, box_size)
 	GameState.register_ai_player_with_unit(ship, tile_pos)
@@ -649,6 +651,39 @@ func _on_ship_movement_finished(ship: Node3D) -> void:
 		var stern_wake = ship.get_node_or_null("SternWake")
 		if stern_wake:
 			stern_wake.visible = false
+
+
+## Water tiles near langhus (start center). Ships at these tiles have "arrived" and hide oars/sail.
+func _get_goal_water_tiles() -> Array:
+	if not world_grid or not world_grid.has_method("get_start_center_tile") or not world_grid.has_method("get_water_tiles_in_radius"):
+		return []
+	var langhus_tile: Vector2i = world_grid.get_start_center_tile()
+	return world_grid.get_water_tiles_in_radius(langhus_tile, 1.0, 5.0, [])
+
+
+## Set oars and sail visibility: when at_goal both hidden; when not at goal show only the ship's propulsion (sail or oars).
+func _set_ship_oars_sail_visible(ship: Node3D, at_goal: bool) -> void:
+	if not ship or not is_instance_valid(ship):
+		return
+	var use_sail: bool = ship.get_meta("propulsion_sail", false)
+	var oars = ship.get_node_or_null("Oars")
+	if oars:
+		oars.visible = false if at_goal else not use_sail
+	var sail = ship.find_child("Sail", true, false)
+	if sail:
+		sail.visible = false if at_goal else use_sail
+
+
+## After each turn, hide oars and sail on ships that are at goal (water near langhus); show on others.
+func _update_ships_arrival_visibility() -> void:
+	var goal_tiles = _get_goal_water_tiles()
+	for ai in GameState.ai_players:
+		for unit in ai.units:
+			var node = unit.get("node")
+			if not node or not is_instance_valid(node):
+				continue
+			var at_goal: bool = unit.tile_pos in goal_tiles
+			_set_ship_oars_sail_visible(node as Node3D, at_goal)
 
 
 ## Same as ship_test: surface 2 = bordgang (top strake), surface 4 = stavn-pynt (bow+stern). Random from TOP_STRAKE_COLORS.
