@@ -1,9 +1,9 @@
-[gd_scene load_steps=3 format=3 uid="uid://clanghus_slot_woman1f"]
+[gd_scene load_steps=3 format=3 uid="uid://clanghus_slot_bogiron"]
 
 [ext_resource type="Script" path="res://scripts/ui/langhus_slot_toggle.gd" id="1_script"]
-[ext_resource type="Texture2D" path="res://assets/people2D/woman1f.png" id="2_texture"]
+[ext_resource type="AtlasTexture" path="res://assets/people2D/atlas/SlotBogiron.tres" id="2_texture"]
 
-[node name="LanghusSlotWoman1f" type="Control"]
+[node name="LanghusSlot" type="Control"]
 custom_minimum_size = Vector2(40, 50)
 layout_mode = 3
 script = ExtResource("1_script")
