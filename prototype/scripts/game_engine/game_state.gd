@@ -42,7 +42,10 @@ func _ready() -> void:
 
 
 func reset_for_new_game() -> void:
-	active_langhus_slots = {}
+	active_langhus_slots = {
+		"SlotFarmer": true,
+		"SlotLumber": true,
+	}
 	langhus_population = 2
 
 
@@ -130,11 +133,11 @@ func advance_turn() -> void:
 	else:
 		print("  Ships moved: 0 (no ships in play).")
 	
-	# Langhus: each active slot produces +1 of its resource
+	# Langhus: each active slot produces +3 of its resource per turn
 	for slot_id in active_langhus_slots:
 		var resource_id: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(slot_id, "")
 		if resource_id != "":
-			add_resource(resource_id, 1)
+			add_resource(resource_id, 3)
 	
 	turn_advanced.emit(tick_count, season)
 
