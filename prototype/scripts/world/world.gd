@@ -291,25 +291,29 @@ func _update_tile_hover() -> void:
 	var result_clickable = space_state.intersect_ray(query_clickable)
 	if result_clickable and result_clickable.collider is StaticBody3D:
 		var body = result_clickable.collider as StaticBody3D
-		current_hover_clickable = body.get_parent()
-		current_hover_tile = Vector2i(-1, -1)
-		if tile_marker:
-			tile_marker.visible = false
-		_set_cursor_hand(true)
-		if _prev_hover_clickable != current_hover_clickable:
-			_apply_hover_effect(_prev_hover_clickable, false)
-		_apply_hover_effect(current_hover_clickable, true)
-		_prev_hover_clickable = current_hover_clickable
-		# Show ship name + infoboks when hovering over a ship
-		if _ship_hover_panel and _ship_hover_label:
-			if current_hover_clickable.is_in_group("world_ships"):
-				_ship_hover_label.text = _get_ship_hover_text(current_hover_clickable)
-				var vp_size = get_viewport().get_visible_rect().size
-				_ship_hover_panel.position = mouse_pos + Vector2(vp_size.x * 0.01, 16)
-				_ship_hover_panel.visible = true
-			else:
-				_ship_hover_panel.visible = false
-		return
+		var clickable = body.get_parent()
+		var treat_as_clickable := true
+		if clickable.is_in_group("world_ships"):
+			treat_as_clickable = _is_ship_at_goal(clickable)
+		if treat_as_clickable:
+			current_hover_clickable = clickable
+			current_hover_tile = Vector2i(-1, -1)
+			if tile_marker:
+				tile_marker.visible = false
+			_set_cursor_hand(true)
+			if _prev_hover_clickable != current_hover_clickable:
+				_apply_hover_effect(_prev_hover_clickable, false)
+			_apply_hover_effect(current_hover_clickable, true)
+			_prev_hover_clickable = current_hover_clickable
+			if _ship_hover_panel and _ship_hover_label:
+				if clickable.is_in_group("world_ships"):
+					_ship_hover_label.text = _get_ship_hover_text(clickable)
+					var vp_size = get_viewport().get_visible_rect().size
+					_ship_hover_panel.position = mouse_pos + Vector2(vp_size.x * 0.01, 16)
+					_ship_hover_panel.visible = true
+				else:
+					_ship_hover_panel.visible = false
+			return
 
 	# Not over a clickable – clear hover and use terrain ray
 	_set_cursor_hand(false)
@@ -331,7 +335,10 @@ func _update_tile_hover() -> void:
 		var tile_pos = Vector2i(tile_x, tile_y)
 		if tile_x >= 0 and tile_x < world_grid.grid_size and tile_y >= 0 and tile_y < world_grid.grid_size:
 			current_hover_tile = tile_pos
-			tile_marker.visible = false
+			var center_x = (tile_x + 0.5) * world_grid.TILE_SIZE
+			var center_z = (tile_y + 0.5) * world_grid.TILE_SIZE
+			tile_marker.position = Vector3(center_x, hit_pos.y, center_z)
+			tile_marker.visible = true
 		else:
 			tile_marker.visible = false
 			current_hover_tile = Vector2i(-1, -1)
@@ -653,6 +660,16 @@ func _on_ship_movement_finished(ship: Node3D) -> void:
 			stern_wake.visible = false
 
 
+## True if the ship node is an AI unit that has arrived (tile_pos in goal water tiles).
+func _is_ship_at_goal(ship_node: Node) -> bool:
+	var goal_tiles = _get_goal_water_tiles()
+	for ai in GameState.ai_players:
+		for unit in ai.units:
+			if unit.get("node") == ship_node:
+				return unit.tile_pos in goal_tiles
+	return false
+
+
 ## Water tiles near langhus (start center). Ships at these tiles have "arrived" and hide oars/sail.
 func _get_goal_water_tiles() -> Array:
 	if not world_grid or not world_grid.has_method("get_start_center_tile") or not world_grid.has_method("get_water_tiles_in_radius"):
@@ -661,7 +678,7 @@ func _get_goal_water_tiles() -> Array:
 	return world_grid.get_water_tiles_in_radius(langhus_tile, 1.0, 5.0, [])
 
 
-## Set oars and sail visibility: when at_goal both hidden; when not at goal show only the ship's propulsion (sail or oars).
+## Set oars, sail, and oar wake visibility: when at_goal all hidden; when not at goal show only the ship's propulsion.
 func _set_ship_oars_sail_visible(ship: Node3D, at_goal: bool) -> void:
 	if not ship or not is_instance_valid(ship):
 		return
@@ -672,6 +689,9 @@ func _set_ship_oars_sail_visible(ship: Node3D, at_goal: bool) -> void:
 	var sail = ship.find_child("Sail", true, false)
 	if sail:
 		sail.visible = false if at_goal else use_sail
+	var oar_wakes = ship.get_node_or_null("OarWakes")
+	if oar_wakes:
+		oar_wakes.visible = false if at_goal else not use_sail
 
 
 ## After each turn, hide oars and sail on ships that are at goal (water near langhus); show on others.
