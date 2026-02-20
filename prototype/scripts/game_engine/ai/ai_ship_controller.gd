@@ -12,16 +12,19 @@ static func process_ai_turn(world_grid: Node, ai_players: Array, occupied: Array
 	if not world_grid:
 		print("  Advarsel: world_grid mangler, skip kan ikke velge destinasjon.")
 		return 0
+	var goal_water_tiles: Array = _get_goal_water_tiles(world_grid)
 	var moved_count := 0
 	for ai in ai_players:
 		for unit in ai.units:
 			if not unit.get("node") or not is_instance_valid(unit.node):
 				continue
 			var old_pos: Vector2i = unit.tile_pos
+			if old_pos in goal_water_tiles:
+				continue
 			var ship_node = unit.node as Node3D
 			var heading_y: float = ship_node.rotation.y if ship_node else 0.0
 
-			var new_pos = _find_ship_destination(world_grid, old_pos, occupied, heading_y)
+			var new_pos = _find_ship_destination(world_grid, old_pos, occupied, heading_y, goal_water_tiles)
 			var ship_name: String = unit.node.name if unit.get("node") else "?"
 			if new_pos.x < 0 or new_pos.y < 0:
 				print("  %s: ingen gyldig destinasjon fra (%d, %d) (ingen vann foran eller sti blokkert)" % [ship_name, old_pos.x, old_pos.y])
@@ -34,6 +37,25 @@ static func process_ai_turn(world_grid: Node, ai_players: Array, occupied: Array
 			on_unit_moved.call(unit, old_pos, new_pos)
 			moved_count += 1
 	return moved_count
+
+
+## Water tiles near langhus (start center). Ships aim for these and stop when on one.
+static func _get_goal_water_tiles(world_grid: Node) -> Array:
+	if not world_grid.has_method("get_start_center_tile") or not world_grid.has_method("get_water_tiles_in_radius"):
+		return []
+	var langhus_tile: Vector2i = world_grid.get_start_center_tile()
+	return world_grid.get_water_tiles_in_radius(langhus_tile, 1.0, 5.0, [])
+
+
+## Squared distance from pos to nearest tile in goals (avoids sqrt when comparing).
+static func _min_dist_sq_to_goals(pos: Vector2i, goals: Array) -> float:
+	if goals.is_empty():
+		return INF
+	var best := INF
+	for g in goals:
+		var d := Vector2(pos.x - g.x, pos.y - g.y)
+		best = minf(best, d.length_squared())
+	return best
 
 
 ## Ship forward in tile space: same as world XZ (tile.x = world X, tile.y = world Z).
@@ -52,8 +74,8 @@ static func _is_in_front(current_pos: Vector2i, target_pos: Vector2i, heading_y:
 
 
 ## Find a destination for a ship, trying ~5 tiles away first, then shorter distances as fallback.
-## Only considers tiles within 180° in front of the ship (forward hemisphere).
-static func _find_ship_destination(world_grid: Node, current_pos: Vector2i, occupied: Array, heading_y: float = 0.0) -> Vector2i:
+## Only considers tiles within 180° in front of the ship. Prefers candidate that minimizes distance to goal_water_tiles.
+static func _find_ship_destination(world_grid: Node, current_pos: Vector2i, occupied: Array, heading_y: float = 0.0, goal_water_tiles: Array = []) -> Vector2i:
 	var distances = [
 		{"min": 4.5, "max": 5.5},
 		{"min": 3.5, "max": 4.5},
@@ -77,7 +99,7 @@ static func _find_ship_destination(world_grid: Node, current_pos: Vector2i, occu
 				valid_candidates.append(candidate)
 
 		if not valid_candidates.is_empty():
-			return valid_candidates[randi() % valid_candidates.size()]
+			return _pick_best_toward_goals(valid_candidates, goal_water_tiles)
 
 	var adjacent = world_grid.get_adjacent_water_tiles(current_pos)
 	var free_adjacent: Array[Vector2i] = []
@@ -86,6 +108,21 @@ static func _find_ship_destination(world_grid: Node, current_pos: Vector2i, occu
 			free_adjacent.append(p)
 
 	if not free_adjacent.is_empty():
-		return free_adjacent[randi() % free_adjacent.size()]
+		return _pick_best_toward_goals(free_adjacent, goal_water_tiles)
 
 	return Vector2i(-1, -1)
+
+
+## From valid candidates, pick the one with smallest distance to nearest goal; if no goals, random.
+static func _pick_best_toward_goals(candidates: Array, goal_water_tiles: Array) -> Vector2i:
+	if goal_water_tiles.is_empty():
+		return candidates[randi() % candidates.size()]
+	var best: Vector2i = candidates[0]
+	var best_dist_sq: float = _min_dist_sq_to_goals(best, goal_water_tiles)
+	for i in range(1, candidates.size()):
+		var c: Vector2i = candidates[i]
+		var d: float = _min_dist_sq_to_goals(c, goal_water_tiles)
+		if d < best_dist_sq:
+			best_dist_sq = d
+			best = c
+	return best
