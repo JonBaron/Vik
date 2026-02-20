@@ -73,6 +73,37 @@ static func _is_in_front(current_pos: Vector2i, target_pos: Vector2i, heading_y:
 	return delta.normalized().dot(forward) >= 0.0
 
 
+## Keep only candidates that are not adjacent to land (0 land neighbours). If none, allow at most 1 land neighbour.
+static func _filter_by_land_distance(world_grid: Node, candidates: Array) -> Array:
+	if not world_grid.has_method("count_adjacent_land_tiles"):
+		return candidates
+	var safe: Array[Vector2i] = []
+	var fallback: Array[Vector2i] = []
+	for c in candidates:
+		var land_count: int = world_grid.count_adjacent_land_tiles(c)
+		if land_count == 0:
+			safe.append(c)
+		elif land_count <= 1:
+			fallback.append(c)
+	if not safe.is_empty():
+		return safe
+	return fallback
+
+
+## From water candidates, keep those in front, path clear, not occupied, and prefer tiles further from land.
+static func _filter_safe_water_candidates(world_grid: Node, current_pos: Vector2i, heading_y: float, occupied: Array, candidates: Array) -> Array[Vector2i]:
+	var valid: Array[Vector2i] = []
+	for candidate in candidates:
+		if candidate in occupied:
+			continue
+		if not _is_in_front(current_pos, candidate, heading_y):
+			continue
+		if not world_grid.is_path_clear(current_pos, candidate):
+			continue
+		valid.append(candidate)
+	return _filter_by_land_distance(world_grid, valid)
+
+
 ## Find a destination for a ship, trying ~5 tiles away first, then shorter distances as fallback.
 ## Only considers tiles within 180° in front of the ship. Prefers candidate that minimizes distance to goal_water_tiles.
 static func _find_ship_destination(world_grid: Node, current_pos: Vector2i, occupied: Array, heading_y: float = 0.0, goal_water_tiles: Array = []) -> Vector2i:
@@ -89,14 +120,9 @@ static func _find_ship_destination(world_grid: Node, current_pos: Vector2i, occu
 			current_pos, dist.min, dist.max, occupied
 		)
 
-		var valid_candidates: Array[Vector2i] = []
-		for candidate in candidates:
-			if candidate in occupied:
-				continue
-			if not _is_in_front(current_pos, candidate, heading_y):
-				continue
-			if world_grid.is_path_clear(current_pos, candidate):
-				valid_candidates.append(candidate)
+		var valid_candidates: Array[Vector2i] = _filter_safe_water_candidates(
+			world_grid, current_pos, heading_y, occupied, candidates
+		)
 
 		if not valid_candidates.is_empty():
 			return _pick_best_toward_goals(valid_candidates, goal_water_tiles)
@@ -106,6 +132,7 @@ static func _find_ship_destination(world_grid: Node, current_pos: Vector2i, occu
 	for p in adjacent:
 		if p not in occupied and _is_in_front(current_pos, p, heading_y):
 			free_adjacent.append(p)
+	free_adjacent = _filter_by_land_distance(world_grid, free_adjacent)
 
 	if not free_adjacent.is_empty():
 		return _pick_best_toward_goals(free_adjacent, goal_water_tiles)

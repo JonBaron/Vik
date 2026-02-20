@@ -83,8 +83,8 @@ func generate_world(seed_value: int = 0) -> void:
 	_ensure_ocean_ring()
 	_carve_fjords()
 	_carve_small_inlets()
-	_ensure_fjord_to_start_area()
 	_apply_starting_area_5x5()
+	_ensure_fjord_to_start_area()
 	_validate_map()
 	_calculate_heightmap()
 	_smooth_heightmap()
@@ -302,9 +302,12 @@ func _carve_small_inlets() -> void:
 			terrain[pos.x][pos.y] = Tiles.Coast.Id
 
 
-## Ensure at least one water path (deep_sea/coast) from map edge to a side of the 5x5 start area.
+## Ensure at least one water path (deep_sea/coast) from map edge to the start area, connecting to its fixed beach tiles.
+## Uses boundary tiles adjacent to Beach tiles in the 5x5 so the fjord meets the shore.
 func _ensure_fjord_to_start_area() -> void:
-	var boundary = _get_start_area_boundary_tiles()
+	var boundary = _get_start_area_beach_adjacent_boundary_tiles()
+	if boundary.is_empty():
+		boundary = _get_start_area_boundary_tiles()
 	for pos in boundary:
 		if terrain[pos.x][pos.y] in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
 			return  # Already have water adjacent to start area
@@ -340,11 +343,43 @@ func _ensure_fjord_to_start_area() -> void:
 	print("TileWorld: Carved guaranteed fjord to start area (%d tiles)" % path.size())
 
 
+## Boundary tiles (outside 5x5) that are adjacent to Beach tiles in the fixed 5x5. Fjord will connect to these.
+func _get_start_area_beach_adjacent_boundary_tiles() -> Array[Vector2i]:
+	var tiles_5x5 = StartingAreaTiles.get_tiles_5x5() as Array
+	var ox = _start_5x5_origin_x
+	var oy = _start_5x5_origin_y
+	var seen: Dictionary = {}
+	var out: Array[Vector2i] = []
+	for i in range(5):
+		for j in range(5):
+			if tiles_5x5[i][j] != Tiles.Beach.Id:
+				continue
+			var gx = ox + i
+			var gy = oy + j
+			if i == 0 and ox - 1 >= 0:
+				_add_boundary_tile(Vector2i(ox - 1, gy), seen, out)
+			if i == 4 and ox + 5 < grid_size:
+				_add_boundary_tile(Vector2i(ox + 5, gy), seen, out)
+			if j == 0 and oy - 1 >= 0:
+				_add_boundary_tile(Vector2i(gx, oy - 1), seen, out)
+			if j == 4 and oy + 5 < grid_size:
+				_add_boundary_tile(Vector2i(gx, oy + 5), seen, out)
+	return out
+
+
+static func _add_boundary_tile(pos: Vector2i, seen: Dictionary, out: Array) -> void:
+	var key = pos.x * 1000 + pos.y
+	if key in seen:
+		return
+	seen[key] = true
+	out.append(pos)
+
+
+## All tiles just outside the 5x5 (adjacent to it). Fallback when no beach in start area.
 func _get_start_area_boundary_tiles() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var ox = _start_5x5_origin_x
 	var oy = _start_5x5_origin_y
-	# Tiles just outside the 5x5 (adjacent to it)
 	for i in range(5):
 		if ox - 1 >= 0:
 			out.append(Vector2i(ox - 1, oy + i))
@@ -519,6 +554,17 @@ func get_random_edge_deep_sea_tile(exclude: Array = []) -> Vector2i:
 	if candidates.is_empty():
 		return Vector2i(-1, -1)
 	return candidates[randi() % candidates.size()]
+
+
+## Number of adjacent tiles (4-neighbour) that are land (not deep_sea or coast). Used so ships avoid stopping next to shore.
+func count_adjacent_land_tiles(pos: Vector2i) -> int:
+	var count := 0
+	var dirs = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]
+	for d in dirs:
+		var n = pos + d
+		if _is_valid_pos(n) and not _is_water(n):
+			count += 1
+	return count
 
 
 ## Returns adjacent tiles that are navigable water (deep_sea or coast).
