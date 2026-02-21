@@ -1,0 +1,247 @@
+[gd_scene format=3 uid="uid://d18wrqkqtnhoy"]
+
+[ext_resource type="Texture2D" uid="uid://bj8x07vchhffb" path="res://start_screen/vik_start.jpg" id="loading_bg"]
+[ext_resource type="Script" uid="uid://dhvdqiseiknct" path="res://start_screen/start_screen.gd" id="start_script"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_normal"]
+content_margin_left = 20.0
+content_margin_top = 10.0
+content_margin_right = 20.0
+content_margin_bottom = 10.0
+bg_color = Color(0.35, 0.25, 0.15, 0)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.7, 0.55, 0.35, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_pressed"]
+content_margin_left = 20.0
+content_margin_top = 10.0
+content_margin_right = 20.0
+content_margin_bottom = 10.0
+bg_color = Color(0.25, 0.18, 0.1, 0.35)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.7, 0.55, 0.35, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_hover"]
+content_margin_left = 20.0
+content_margin_top = 10.0
+content_margin_right = 20.0
+content_margin_bottom = 10.0
+bg_color = Color(0.45, 0.35, 0.2, 0.25)
+border_width_left = 3
+border_width_top = 3
+border_width_right = 3
+border_width_bottom = 3
+border_color = Color(0.85, 0.7, 0.45, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="StartScreen" type="Control" unique_id=446430910]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("start_script")
+
+[node name="Background" type="TextureRect" parent="." unique_id=1970016144]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("loading_bg")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="MenuButtons" type="Control" parent="." unique_id=500543220]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = 200.0
+offset_bottom = -200.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="NewGameBtn" type="Button" parent="MenuButtons" unique_id=448050788]
+layout_mode = 0
+offset_left = 781.0
+offset_top = 501.0
+offset_right = 1133.0
+offset_bottom = 557.0
+theme_override_colors/font_color = Color(0.42828658, 0.3685467, 0.16814992, 1)
+theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
+theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
+theme_override_font_sizes/font_size = 26
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
+text = "Nytt spill"
+
+[node name="LoadGameBtn" type="Button" parent="MenuButtons" unique_id=44662839]
+layout_mode = 0
+offset_left = 784.0
+offset_top = 596.0
+offset_right = 1133.0
+offset_bottom = 658.0
+theme_override_colors/font_color = Color(0.4816833, 0.4157685, 0.194958, 1)
+theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
+theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
+theme_override_font_sizes/font_size = 26
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
+text = "Last spill"
+
+[node name="TerrainGenTestBtn" type="Button" parent="MenuButtons" unique_id=290880151]
+layout_mode = 0
+offset_left = 1719.0
+offset_top = 587.0
+offset_right = 1896.0
+offset_bottom = 635.0
+theme_override_colors/font_color = Color(0.95, 0.9, 0.75, 1)
+theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
+theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
+text = "Landskapstest"
+
+[node name="ShipTestBtn" type="Button" parent="MenuButtons" unique_id=290880147]
+layout_mode = 0
+offset_left = 1719.0
+offset_top = 642.0
+offset_right = 1891.0
+offset_bottom = 690.0
+theme_override_colors/font_color = Color(0.95, 0.9, 0.75, 1)
+theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
+theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
+text = "Skipstest"
+
+[node name="FigureTestBtn" type="Button" parent="MenuButtons" unique_id=173286621]
+layout_mode = 0
+offset_left = 1718.0
+offset_top = 697.0
+offset_right = 1893.0
+offset_bottom = 745.0
+theme_override_colors/font_color = Color(0.95, 0.9, 0.75, 1)
+theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
+theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
+text = "Figurtest"
+
+[node name="ShipMovementTestBtn" type="Button" parent="MenuButtons" unique_id=290880148]
+layout_mode = 0
+offset_left = 1719.0
+offset_top = 752.0
+offset_right = 1896.0
+offset_bottom = 800.0
+theme_override_colors/font_color = Color(0.95, 0.9, 0.75, 1)
+theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
+theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
+text = "Skipbevegelse"
+
+[node name="NaturePackTestBtn" type="Button" parent="MenuButtons" unique_id=290880150]
+layout_mode = 0
+offset_left = 1719.0
+offset_top = 807.0
+offset_right = 1892.0
+offset_bottom = 855.0
+theme_override_colors/font_color = Color(0.95, 0.9, 0.75, 1)
+theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
+theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
+text = "Nature Pack"
+
+[node name="CreditsLabel" type="Label" parent="." unique_id=1657258206]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -200.0
+offset_top = -52.0
+offset_right = 200.0
+offset_bottom = -24.0
+grow_horizontal = 2
+grow_vertical = 0
+text = "Laget av JonTech  •  v0.1"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ProgressContainer" type="Control" parent="." unique_id=516176487]
+layout_mode = 1
+anchor_left = 0.05
+anchor_top = 0.82
+anchor_right = 0.95
+anchor_bottom = 0.92
+offset_left = 643.0
+offset_top = 23.400024
+offset_right = 643.0
+offset_bottom = 23.399963
+grow_horizontal = 2
+grow_vertical = 0
+scale = Vector2(0.25485682, 0.45124188)
+
+[node name="ProgressBar" type="ProgressBar" parent="ProgressContainer" unique_id=1819749229]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+show_percentage = false
+
+[node name="StatusLabel" type="Label" parent="ProgressContainer" unique_id=597317893]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -773.7533
+offset_top = -42.91944
+offset_right = -573.75336
+offset_bottom = -18.919441
+grow_horizontal = 2
+grow_vertical = 2
+scale = Vector2(7.9579477, 3.0794163)
+text = "
+"
+horizontal_alignment = 1
+vertical_alignment = 1

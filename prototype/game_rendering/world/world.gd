@@ -1,0 +1,756 @@
+extends Node3D
+## World game controller: 3D game world, turn-based game, in-game UI.
+
+const Resources = preload("res://game_engine/economy/resources.gd")
+
+var world_grid: WorldGrid
+var terrain_renderer: TerrainRenderer
+
+const COLLISION_LAYER_CLICKABLE: int = 2  # Langhus and ships; raycast this layer first for hover/click
+const HOVER_SCALE: float = 1.05  # Slight scale up when hovering over clickable
+
+var tile_marker: MeshInstance3D
+var langhus_marker: Node3D
+var current_hover_tile: Vector2i = Vector2i(-1, -1)
+var current_hover_clickable: Node = null  # LanghusMarker or ship Node3D when hovered
+var _prev_hover_clickable: Node = null  # For resetting hover scale when leaving
+var _ship_hover_panel: PanelContainer = null  # Wraps label for background
+var _ship_hover_label: Label = null  # Shows ship name + infoboks data when hovering
+
+var langhus_scene = preload("res://game_rendering/ui/langhus/langhus.tscn")
+var event_modal_scene = preload("res://game_rendering/ui/event/event.tscn")
+var help_dialog_scene = preload("res://game_rendering/ui/common/help_dialog.tscn")
+var longhouse_scene = preload("res://game_rendering/world/assets/buildings/longhouse/scene.gltf") as PackedScene
+var smoke_scene = preload("res://Smoke_Project/Smoke_Scene.tscn")
+var langhus_instance: Control = null
+var event_modal_instance: Control = null
+var help_dialog_instance: Window = null
+var _loading_screen_hidden_for_langhus: bool = false
+
+var loading_overlay_scene = preload("res://start_screen/loading_overlay.tscn")
+var loading_screen: CanvasLayer = null
+
+## Track per-ship movement tweens so we can kill them before starting a new animation
+var _ship_movement_tweens: Dictionary = {}
+
+## When true, spawn one ship on water after terrain is ready (new game only; set false when loading).
+var _spawn_initial_ship: bool = true
+
+
+func _ready() -> void:
+	_show_loading_screen()
+	await get_tree().process_frame
+	_update_loading(10, "Initialiserer...")
+
+	terrain_renderer = $TerrainRenderer as TerrainRenderer
+
+	if not terrain_renderer:
+		push_error("World: TerrainRenderer not found!")
+		return
+
+	# Tile world lives in GameEngine (GameSession); create and register
+	GameSession.clear_tile_world()
+	var tile_world_script = load("res://game_engine/tiles/tile_world.gd") as GDScript
+	var tw = Node.new()
+	tw.name = "TileWorld"
+	tw.set_script(tile_world_script)
+	GameSession.add_child(tw)
+	world_grid = GameSession.get_tile_world() as WorldGrid
+	terrain_renderer.world_grid = world_grid
+
+	if not world_grid:
+		push_error("World: Tile world (GameEngine) not ready!")
+		return
+
+	GameState.turn_advanced.connect(_on_turn_advanced)
+	GameState.resources_changed.connect(_on_resources_changed)
+	GameState.request_ship_spawn.connect(_on_request_ship_spawn)
+	GameState.unit_moved.connect(_on_unit_moved)
+	world_grid.terrain_generated.connect(_on_terrain_generated)
+
+	# EnTurnBtn: size and position are set in world.tscn only; edit in 2D scene editor.
+	var en_turn_btn = $UI/EnTurnBtn as BaseButton
+	if en_turn_btn:
+		en_turn_btn.pressed.connect(_advance_turn)
+		en_turn_btn.mouse_entered.connect(_on_en_turn_btn_hover.bind(true))
+		en_turn_btn.mouse_exited.connect(_on_en_turn_btn_hover.bind(false))
+	var new_game_btn = get_node_or_null("UI/NewGameBtn") as Button
+	if new_game_btn:
+		new_game_btn.pressed.connect(new_game)
+	var save_game_btn = get_node_or_null("UI/SaveGameBtn") as Button
+	if save_game_btn:
+		save_game_btn.pressed.connect(_on_save_and_exit)
+	var langhus_btn = get_node_or_null("UI/LanghusBtn") as Button
+	if langhus_btn:
+		langhus_btn.pressed.connect(open_langhus)
+	var help_btn = get_node_or_null("UI/HelpBtn") as Button
+	if help_btn:
+		help_btn.pressed.connect(_on_help_pressed)
+
+	# Ship hover tooltip: panel + label (same data as ship_test infoboks, name first)
+	_ship_hover_panel = PanelContainer.new()
+	_ship_hover_panel.name = "ShipHoverPanel"
+	_ship_hover_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ship_hover_panel.visible = false
+	_ship_hover_panel.z_index = 10
+	_ship_hover_label = Label.new()
+	_ship_hover_label.name = "ShipHoverLabel"
+	_ship_hover_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ship_hover_label.add_theme_font_size_override("font_size", 14)
+	_ship_hover_panel.add_child(_ship_hover_label)
+	$UI.add_child(_ship_hover_panel)
+
+	if GameState.pending_action == "load_game":
+		_update_loading(20, "Laster lagret spill...")
+		print("World: Loading saved game...")
+		await get_tree().process_frame
+		GameState.pending_action = ""
+		_load_saved_game()
+	else:
+		GameState.pending_action = ""
+		_update_loading(20, "Genererer verden...")
+		print("World: Starting world generation...")
+		await get_tree().process_frame
+		GameSession.start_new_game(world_grid)
+
+
+func _show_loading_screen() -> void:
+	loading_screen = loading_overlay_scene.instantiate()
+	add_child(loading_screen)
+
+
+var _loading_start_time: int = 0
+
+func _update_loading(percent: float, status: String) -> void:
+	if _loading_start_time == 0:
+		_loading_start_time = Time.get_ticks_msec()
+	var elapsed_ms = Time.get_ticks_msec() - _loading_start_time
+	var elapsed_sec = elapsed_ms / 1000.0
+	print("[Loading %.2fs] %d%% - %s" % [elapsed_sec, int(percent), status])
+	if loading_screen:
+		var bg = loading_screen.get_node_or_null("LoadingOverlay")
+		if bg and bg.has_method("set_progress"):
+			bg.set_progress(percent, status)
+
+
+func _hide_loading_screen() -> void:
+	var total_time = (Time.get_ticks_msec() - _loading_start_time) / 1000.0
+	print("[Loading %.2fs] Complete!" % total_time)
+	_loading_start_time = 0
+	if loading_screen:
+		var bg = loading_screen.get_node_or_null("LoadingOverlay")
+		if bg and bg.has_method("fade_out"):
+			bg.fade_out(0.5)
+		else:
+			loading_screen.queue_free()
+		loading_screen = null
+
+
+func _on_terrain_generated() -> void:
+	_update_loading(40, "Bygger landskap...")
+	print("World: Terrain generated, creating 3D mesh...")
+	await get_tree().process_frame
+	terrain_renderer.generate_terrain(Callable(self, "_update_loading"))
+	_update_loading(85, "Bygger...")
+	await get_tree().process_frame
+	_create_tile_marker()
+	_create_langhus_marker()
+	terrain_renderer.apply_season(GameState.season, false)
+	_update_loading(95, "Ferdig!")
+	await get_tree().create_timer(0.3).timeout
+	if _spawn_initial_ship:
+		_spawn_initial_ship = false
+		GameState.request_ship_spawn.emit()
+	_hide_loading_screen()
+	var en_turn_btn = $UI/EnTurnBtn as BaseButton
+	if en_turn_btn:
+		en_turn_btn.grab_focus()
+	_update_turn_info()
+	print("World: Ready!")
+
+
+func _on_turn_advanced(_tick_count: int, _season: int) -> void:
+	_update_turn_info()
+	if terrain_renderer and terrain_renderer.terrain_mesh_instance:
+		terrain_renderer.apply_season(GameState.season, true)
+	_update_ships_arrival_visibility()
+
+
+func _advance_turn() -> void:
+	if loading_screen and is_instance_valid(loading_screen):
+		return
+	if langhus_instance and langhus_instance.visible:
+		return
+	GameState.advance_turn()
+
+
+func _on_en_turn_btn_hover(entered: bool) -> void:
+	var btn = $UI/EnTurnBtn as Control
+	if btn:
+		btn.modulate = Color(1.15, 1.15, 1.15) if entered else Color.WHITE
+
+
+func _update_turn_info() -> void:
+	var label = get_node_or_null("UI/TurnInfo") as Label
+	if label:
+		const SEASON_NAMES: Array[String] = ["Vinter", "Vår", "Sommer", "Høst"]
+		var season_name: String = SEASON_NAMES[clampi(GameState.season, 0, 3)]
+		var year: int = GameState.tick_count / 4 + 1
+		label.text = "Runde %d\n%s, år %d" % [GameState.tick_count, season_name, year]
+	_update_resources_info()
+
+
+func _on_resources_changed(_resource_id: String, _amount: int) -> void:
+	_update_resources_info()
+
+
+func _update_resources_info() -> void:
+	var res_label = get_node_or_null("UI/ResourcesInfo") as Label
+	if not res_label:
+		return
+	var parts: PackedStringArray = []
+	for rt in Resources.get_all():
+		var amount: int = GameState.get_resource(rt.id)
+		parts.append("%s: %d" % [rt.name, amount])
+	res_label.text = "\n".join(parts)
+
+
+func _create_tile_marker() -> void:
+	tile_marker = MeshInstance3D.new()
+	tile_marker.name = "TileMarker"
+	var tile_size = world_grid.TILE_SIZE
+	var plane = PlaneMesh.new()
+	plane.size = Vector2(tile_size, tile_size)
+	tile_marker.mesh = plane
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color(1.0, 1.0, 0.3, 0.4)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.no_depth_test = true
+	tile_marker.material_override = mat
+	tile_marker.visible = false
+	add_child(tile_marker)
+
+
+func _create_langhus_marker() -> void:
+	var old = get_node_or_null("LanghusMarker")
+	if old:
+		old.queue_free()
+	var old_smoke = get_node_or_null("LanghusSmoke")
+	if old_smoke:
+		old_smoke.queue_free()
+	var center = world_grid.get_start_center_tile()
+	var tile_size = world_grid.TILE_SIZE
+	var center_x = (center.x + 0.5) * tile_size
+	var center_z = (center.y + 0.5) * tile_size
+	# Use actual terrain mesh surface so longhouse sits on ground (grid height can differ from interpolated mesh)
+	var height = terrain_renderer.get_terrain_surface_height_at(center_x, center_z)
+	var node = longhouse_scene.instantiate() as Node3D
+	node.name = "LanghusMarker"
+	node.position = Vector3(center_x, height, center_z)
+	node.scale = Vector3.ONE * (tile_size / 30.0)
+	add_child(node)
+	langhus_marker = node
+	_add_clickable_area(node, Vector3(25, 15, 20))  # Box in local space for longhouse
+	var smoke = smoke_scene.instantiate() as Node3D
+	smoke.name = "LanghusSmoke"
+	smoke.position = Vector3(center_x, height + 13.0, center_z)
+	add_child(smoke)
+
+
+func _add_clickable_area(parent: Node3D, box_size: Vector3) -> void:
+	# StaticBody3D so intersect_ray hits it (Area3D is not hit by physics raycast in Godot)
+	var body = StaticBody3D.new()
+	body.name = "ClickableArea"
+	body.collision_layer = COLLISION_LAYER_CLICKABLE
+	body.collision_mask = 0
+	var shape = BoxShape3D.new()
+	shape.size = box_size
+	var col = CollisionShape3D.new()
+	col.shape = shape
+	body.add_child(col)
+	parent.add_child(body)
+
+
+func _process(_delta: float) -> void:
+	if tile_marker:
+		_update_tile_hover()
+
+
+func _update_tile_hover() -> void:
+	var camera = get_viewport().get_camera_3d()
+	if not camera or not world_grid:
+		return
+	var mouse_pos = get_viewport().get_mouse_position()
+	var from = camera.project_ray_origin(mouse_pos)
+	var to = from + camera.project_ray_normal(mouse_pos) * 2000
+	var space_state = get_world_3d().direct_space_state
+
+	# 1) Raycast clickables (langhus, ships) first – layer 2
+	var query_clickable = PhysicsRayQueryParameters3D.create(from, to)
+	query_clickable.collision_mask = COLLISION_LAYER_CLICKABLE
+	var result_clickable = space_state.intersect_ray(query_clickable)
+	if result_clickable and result_clickable.collider is StaticBody3D:
+		var body = result_clickable.collider as StaticBody3D
+		var clickable = body.get_parent()
+		var treat_as_clickable := true
+		if clickable.is_in_group("world_ships"):
+			treat_as_clickable = _is_ship_at_goal(clickable)
+		if treat_as_clickable:
+			current_hover_clickable = clickable
+			current_hover_tile = Vector2i(-1, -1)
+			if tile_marker:
+				tile_marker.visible = false
+			_set_cursor_hand(true)
+			if _prev_hover_clickable != current_hover_clickable:
+				_apply_hover_effect(_prev_hover_clickable, false)
+			_apply_hover_effect(current_hover_clickable, true)
+			_prev_hover_clickable = current_hover_clickable
+			if _ship_hover_panel and _ship_hover_label:
+				if clickable.is_in_group("world_ships"):
+					_ship_hover_label.text = _get_ship_hover_text(clickable)
+					var vp_size = get_viewport().get_visible_rect().size
+					_ship_hover_panel.position = mouse_pos + Vector2(vp_size.x * 0.01, 16)
+					_ship_hover_panel.visible = true
+				else:
+					_ship_hover_panel.visible = false
+			return
+
+	# Not over a clickable – clear hover and use terrain ray
+	_set_cursor_hand(false)
+	current_hover_clickable = null
+	if _ship_hover_panel:
+		_ship_hover_panel.visible = false
+	if _prev_hover_clickable:
+		_apply_hover_effect(_prev_hover_clickable, false)
+		_prev_hover_clickable = null
+
+	# 2) Raycast terrain (layer 1 only) for tile
+	var query = PhysicsRayQueryParameters3D.create(from, to)
+	query.collision_mask = 1
+	var result = space_state.intersect_ray(query)
+	if result:
+		var hit_pos = result.position
+		var tile_x = int(hit_pos.x / world_grid.TILE_SIZE)
+		var tile_y = int(hit_pos.z / world_grid.TILE_SIZE)
+		var tile_pos = Vector2i(tile_x, tile_y)
+		if tile_x >= 0 and tile_x < world_grid.grid_size and tile_y >= 0 and tile_y < world_grid.grid_size:
+			current_hover_tile = tile_pos
+			var center_x = (tile_x + 0.5) * world_grid.TILE_SIZE
+			var center_z = (tile_y + 0.5) * world_grid.TILE_SIZE
+			tile_marker.position = Vector3(center_x, hit_pos.y, center_z)
+			tile_marker.visible = true
+		else:
+			tile_marker.visible = false
+			current_hover_tile = Vector2i(-1, -1)
+	else:
+		tile_marker.visible = false
+		current_hover_tile = Vector2i(-1, -1)
+
+
+func _set_cursor_hand(hand: bool) -> void:
+	if hand:
+		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND)
+	else:
+		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+
+
+func _apply_hover_effect(node: Node, enter: bool) -> void:
+	if not node or not is_instance_valid(node):
+		return
+	if node is Node3D:
+		var n3d = node as Node3D
+		if enter:
+			n3d.scale = Vector3.ONE * HOVER_SCALE
+		else:
+			n3d.scale = Vector3.ONE
+
+
+# Ship type: ShipGenerator.get_ship_type_name(); store on ship as meta("ship_type").
+
+func _get_ship_hover_text(ship: Node) -> String:
+	# Ship name first, then same infoboks data as ship_test.tscn
+	var name_line = ship.name
+	if not ship.has_meta("length"):
+		return name_line
+	var length: float = ship.get_meta("length")
+	var beam: float = ship.get_meta("beam")
+	var rom: int = ship.get_meta("rom")
+	var lasterom: int = ship.get_meta("lasterom")
+	var oar_pairs: int = ship.get_meta("oar_pairs")
+	var total_crew: int = ship.get_meta("total_crew")
+	var mast_height_m: float = length * 0.48
+	var type_name: String = ship.get_meta("ship_type") if ship.has_meta("ship_type") else ShipGenerator.get_ship_type_name(length)
+	return " ~ %s ~ \n\nSkipstype: %s\nLengde: %.1f m\nBredde: %.1f m\nLasterom: %d\nÅrepar: %d\nMannskap: %d\nMast: %.1f m" % [
+		name_line,
+		type_name,
+		length,
+		beam,
+		lasterom,
+		oar_pairs,
+		total_crew,
+		mast_height_m
+	]
+
+
+
+func _input(event: InputEvent) -> void:
+	if loading_screen and is_instance_valid(loading_screen):
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if current_hover_clickable:
+			if current_hover_clickable == langhus_marker or (current_hover_clickable.name == "LanghusMarker"):
+				open_langhus()
+			elif current_hover_clickable.is_in_group("world_ships"):
+				open_ship_event_modal(current_hover_clickable)
+			return
+		if current_hover_tile != Vector2i(-1, -1):
+			_handle_tile_click(current_hover_tile)
+	if event is InputEventKey and event.pressed:
+		match event.keycode:
+			KEY_ENTER:
+				_advance_turn()
+				get_viewport().set_input_as_handled()
+				return
+			KEY_KP_ENTER:
+				_advance_turn()
+				get_viewport().set_input_as_handled()
+				return
+			KEY_N:
+				new_game()
+			KEY_S:
+				if event.ctrl_pressed:
+					save_game()
+			KEY_ESCAPE:
+				if langhus_instance and langhus_instance.visible:
+					close_langhus()
+			KEY_L:
+				if langhus_instance:
+					close_langhus()
+				else:
+					open_langhus()
+
+
+func _handle_tile_click(tile_pos: Vector2i) -> void:
+	if tile_pos == world_grid.get_start_center_tile():
+		open_langhus()
+		return
+	if tile_marker:
+		var mat = tile_marker.material_override as StandardMaterial3D
+		if mat:
+			mat.albedo_color = Color(0.3, 1.0, 0.3, 0.6)
+			await get_tree().create_timer(0.15).timeout
+			mat.albedo_color = Color(1.0, 1.0, 0.3, 0.4)
+	print("Clicked tile: (%d, %d)" % [tile_pos.x, tile_pos.y])
+
+
+func _on_help_pressed() -> void:
+	if help_dialog_instance:
+		help_dialog_instance.show()
+		help_dialog_instance.popup_centered()
+		return
+	help_dialog_instance = help_dialog_scene.instantiate() as Window
+	$UI.add_child(help_dialog_instance)
+	help_dialog_instance.popup_centered()
+
+
+func open_langhus() -> void:
+	if langhus_instance:
+		return
+	langhus_instance = langhus_scene.instantiate()
+	langhus_instance.closed.connect(close_langhus)
+	$UI.add_child(langhus_instance)
+	if loading_screen and is_instance_valid(loading_screen) and loading_screen.visible:
+		loading_screen.visible = false
+		_loading_screen_hidden_for_langhus = true
+	print("Langhus opened")
+
+
+func close_langhus() -> void:
+	if langhus_instance:
+		langhus_instance.queue_free()
+		langhus_instance = null
+		if _loading_screen_hidden_for_langhus and loading_screen and is_instance_valid(loading_screen):
+			loading_screen.visible = true
+			_loading_screen_hidden_for_langhus = false
+		var en_turn_btn = $UI/EnTurnBtn as BaseButton
+		if en_turn_btn:
+			en_turn_btn.grab_focus()
+		print("Langhus closed")
+
+
+func open_ship_event_modal(ship: Node) -> void:
+	if event_modal_instance and is_instance_valid(event_modal_instance):
+		return
+	event_modal_instance = event_modal_scene.instantiate()
+	event_modal_instance.closed.connect(close_ship_event_modal)
+	event_modal_instance.yes_pressed.connect(_on_ship_event_yes.bind(ship))
+	event_modal_instance.no_pressed.connect(_on_ship_event_no.bind(ship))
+	var title: String = ship.name
+	var body: String = _get_ship_hover_text(ship)
+	event_modal_instance.set_title(title)
+	event_modal_instance.set_body(body)
+	$UI.add_child(event_modal_instance)
+
+
+func close_ship_event_modal() -> void:
+	if event_modal_instance:
+		event_modal_instance.queue_free()
+		event_modal_instance = null
+		var en_turn_btn = $UI/EnTurnBtn as BaseButton
+		if en_turn_btn:
+			en_turn_btn.grab_focus()
+
+
+func _on_ship_event_yes(_ship: Node) -> void:
+	# Modal closes itself via close() -> closed signal. Add Yes-choice logic here later.
+	pass
+
+
+func _on_ship_event_no(_ship: Node) -> void:
+	# Modal closes itself via close() -> closed signal. Add No-choice logic here later.
+	pass
+
+
+func new_game() -> void:
+	print("World: Starting new game...")
+	_spawn_initial_ship = true
+	GameState.tick_count = 0
+	GameState.season = 1  # Start in spring (Vår)
+	ShipNameGenerator.reset()
+	_show_loading_screen()
+	await get_tree().process_frame
+	_update_loading(10, "Starter nytt spill...")
+	terrain_renderer.clear_terrain()
+	_clear_ships()
+	_update_loading(30, "Genererer verden...")
+	await get_tree().process_frame
+	GameSession.start_new_game(world_grid)
+
+
+func save_game() -> void:
+	print("World: Saving game...")
+	if SaveSystem.save_game(world_grid):
+		print("World: Game saved successfully!")
+	else:
+		push_error("World: Failed to save game!")
+
+
+func _on_save_and_exit() -> void:
+	save_game()
+	get_tree().change_scene_to_file("res://start_screen/start_screen.tscn")
+
+
+func _load_saved_game() -> void:
+	_spawn_initial_ship = false
+	var save_data = SaveSystem.load_game()
+	if save_data.is_empty():
+		push_warning("World: No save data, generating new world")
+		GameSession.start_new_game(world_grid)
+		return
+	_update_loading(30, "Gjenoppretter verden...")
+	await get_tree().process_frame
+	SaveSystem.apply_game_state(save_data)
+	_update_loading(50, "Bygger kart...")
+	await get_tree().process_frame
+	SaveSystem.apply_world_data(world_grid, save_data)
+	world_grid.terrain_generated.emit()
+
+
+## Only call when starting a new game. AI ships that have spawned persist for the rest of the session.
+func _clear_ships() -> void:
+	GameState.clear_ai_players()
+	for child in get_children():
+		if child.is_in_group("world_ships"):
+			if child in _ship_movement_tweens:
+				var t = _ship_movement_tweens[child]
+				if t and is_instance_valid(t):
+					t.kill()
+				_ship_movement_tweens.erase(child)
+			child.queue_free()
+
+
+func _on_request_ship_spawn() -> void:
+	if not world_grid:
+		print("  -> No ship spawned (no world grid).")
+		return
+	var occupied = GameState.get_occupied_tile_positions()
+	var tile_pos = world_grid.get_random_edge_deep_sea_tile(occupied)
+	if tile_pos.x < 0 or tile_pos.y < 0:
+		print("  -> No ship spawned (no valid edge tile).")
+		return
+	var rom = randi_range(2, 8)
+	# Random propulsion: either sail or oars
+	var use_sail: bool = randf() < 0.5
+	var ship = ShipGenerator.create_ship_from_rom(rom, false, use_sail, not use_sail, 7)
+	_apply_random_ship_colors(ship)
+	ship.name = ShipNameGenerator.get_unique_name()
+	_position_ship_at_tile(ship, tile_pos)
+	add_child(ship)
+	ship.add_to_group("world_ships")
+	var dims = ShipGenerator.get_ship_dimensions_from_rom(rom)
+	# Store design data for hover tooltip (same as ship_test infoboks)
+	ship.set_meta("rom", rom)
+	ship.set_meta("length", dims.length)
+	ship.set_meta("beam", dims.beam)
+	ship.set_meta("lasterom", dims.lasterom)
+	ship.set_meta("oar_pairs", dims.oar_pairs)
+	ship.set_meta("total_crew", dims.total_crew)
+	ship.set_meta("ship_type", ShipGenerator.get_ship_type_name(dims.length))
+	ship.set_meta("propulsion_sail", use_sail)
+	var box_size = Vector3(dims.length, dims.beam * 1.5, dims.beam * 1.5)
+	_add_clickable_area(ship, box_size)
+	GameState.register_ai_player_with_unit(ship, tile_pos)
+	var prop_str: String = "seil" if use_sail else "årer"
+	print("  -> Ship spawned at (%d, %d) (%s)" % [tile_pos.x, tile_pos.y, prop_str])
+
+
+func _on_unit_moved(unit: Dictionary, old_tile_pos: Vector2i, new_tile_pos: Vector2i) -> void:
+	var node = unit.get("node")
+	if not node or not is_instance_valid(node):
+		return
+	
+	# Signal sends (old_tile_pos, new_tile_pos). Ship moves from old to new.
+	var from_pos = _tile_to_world_position(old_tile_pos)
+	var to_pos = _tile_to_world_position(new_tile_pos)
+	_animate_ship_movement(node as Node3D, from_pos, to_pos, 7.0)
+
+
+func _tile_to_world_position(tile_pos: Vector2i) -> Vector3:
+	var tile_size = world_grid.TILE_SIZE
+	var center_x = (tile_pos.x + 0.5) * tile_size
+	var center_z = (tile_pos.y + 0.5) * tile_size
+	var y = 0.0  # Water surface
+	return Vector3(center_x, y, center_z)
+
+
+func _position_ship_at_tile(ship_node: Node3D, tile_pos: Vector2i) -> void:
+	ship_node.position = _tile_to_world_position(tile_pos)
+
+
+## Animate ship movement: first turn to face movement direction (~2 s), then move straight to destination.
+## Ship does not spin while moving; it stops in the same heading it sailed.
+const SHIP_TURN_DURATION := 2.0
+const SHIP_MOVE_DURATION := 5.0
+
+func _animate_ship_movement(ship: Node3D, from_pos: Vector3, to_pos: Vector3, _duration: float = 7.0) -> void:
+	if not ship or not is_instance_valid(ship):
+		return
+	
+	var direction = (to_pos - from_pos)
+	var distance = direction.length()
+	if distance < 0.01:
+		return
+	
+	# Kill any existing movement tween on this ship (prevents position conflicts if turn advanced quickly)
+	if ship in _ship_movement_tweens:
+		var old_tween = _ship_movement_tweens[ship]
+		if old_tween and is_instance_valid(old_tween):
+			old_tween.kill()
+		_ship_movement_tweens.erase(ship)
+	
+	direction = direction.normalized()
+	# Ship mesh: Bow = +X (ship_curve_data.gd). Godot Y-up: +X right, +Z back; rotation.y gives +X = (cos θ, 0, -sin θ).
+	# So we need θ = atan2(-direction.z, direction.x) so +X points at (dx, dz). Works for all 360° including diagonals.
+	var target_rotation_y = atan2(-direction.z, direction.x)
+	
+	# Snap ship to start position first
+	ship.position = from_pos
+	
+	# Stern wake (kjølvann) only when moving forward, not during turn-in-place
+	var current_rotation = ship.rotation.y
+	var rotation_diff = fmod(target_rotation_y - current_rotation + PI, TAU) - PI
+	var final_rotation_y = current_rotation + rotation_diff
+	
+	var tween = create_tween()
+	_ship_movement_tweens[ship] = tween
+	# Phase 1: turn in place to face movement direction (no wake)
+	tween.tween_property(ship, "rotation:y", final_rotation_y, SHIP_TURN_DURATION)
+	tween.tween_callback(_snap_ship_heading.bind(ship, target_rotation_y))
+	tween.tween_callback(_show_ship_stern_wake.bind(ship))
+	# Phase 2: move straight forward; show wake only during this phase
+	tween.tween_property(ship, "position", to_pos, SHIP_MOVE_DURATION)
+	
+	tween.finished.connect(_on_ship_movement_finished.bind(ship))
+
+
+func _show_ship_stern_wake(ship: Node3D) -> void:
+	if is_instance_valid(ship):
+		var stern_wake = ship.get_node_or_null("SternWake")
+		if stern_wake:
+			stern_wake.visible = true
+
+
+func _snap_ship_heading(ship: Node3D, heading_y: float) -> void:
+	if is_instance_valid(ship):
+		ship.rotation.y = heading_y
+
+
+func _on_ship_movement_finished(ship: Node3D) -> void:
+	if ship in _ship_movement_tweens:
+		_ship_movement_tweens.erase(ship)
+	if is_instance_valid(ship):
+		var stern_wake = ship.get_node_or_null("SternWake")
+		if stern_wake:
+			stern_wake.visible = false
+
+
+## True if the ship node is an AI unit that has arrived (tile_pos in goal water tiles).
+func _is_ship_at_goal(ship_node: Node) -> bool:
+	var goal_tiles = _get_goal_water_tiles()
+	for ai in GameState.ai_players:
+		for unit in ai.units:
+			if unit.get("node") == ship_node:
+				return unit.tile_pos in goal_tiles
+	return false
+
+
+## Water tiles near langhus (start center). Ships at these tiles have "arrived" and hide oars/sail.
+func _get_goal_water_tiles() -> Array:
+	if not world_grid or not world_grid.has_method("get_start_center_tile") or not world_grid.has_method("get_water_tiles_in_radius"):
+		return []
+	var langhus_tile: Vector2i = world_grid.get_start_center_tile()
+	return world_grid.get_water_tiles_in_radius(langhus_tile, 1.0, 5.0, [])
+
+
+## Set oars, sail, and oar wake visibility: when at_goal all hidden; when not at goal show only the ship's propulsion.
+func _set_ship_oars_sail_visible(ship: Node3D, at_goal: bool) -> void:
+	if not ship or not is_instance_valid(ship):
+		return
+	var use_sail: bool = ship.get_meta("propulsion_sail", false)
+	var oars = ship.get_node_or_null("Oars")
+	if oars:
+		oars.visible = false if at_goal else not use_sail
+	var sail = ship.find_child("Sail", true, false)
+	if sail:
+		sail.visible = false if at_goal else use_sail
+	var oar_wakes = ship.get_node_or_null("OarWakes")
+	if oar_wakes:
+		oar_wakes.visible = false if at_goal else not use_sail
+
+
+## After each turn, hide oars and sail on ships that are at goal (water near langhus); show on others.
+func _update_ships_arrival_visibility() -> void:
+	var goal_tiles = _get_goal_water_tiles()
+	for ai in GameState.ai_players:
+		for unit in ai.units:
+			var node = unit.get("node")
+			if not node or not is_instance_valid(node):
+				continue
+			var at_goal: bool = unit.tile_pos in goal_tiles
+			_set_ship_oars_sail_visible(node as Node3D, at_goal)
+
+
+## Same as ship_test: surface 2 = bordgang (top strake), surface 4 = stavn-pynt (bow+stern). Random from TOP_STRAKE_COLORS.
+func _apply_random_ship_colors(ship: Node3D) -> void:
+	var hull = ship.get_node_or_null("Hull")
+	if not hull:
+		return
+	var mesh_instance = hull.get_node_or_null("UnifiedHull") as MeshInstance3D
+	if not mesh_instance:
+		return
+	var stem_color = ShipMaterials.get_random_top_strake_color()
+	var bordgang_color = ShipMaterials.get_random_top_strake_color()
+	mesh_instance.set_surface_override_material(2, ShipMaterials.top_strake_paint(bordgang_color))
+	mesh_instance.set_surface_override_material(4, ShipMaterials.top_strake_paint(stem_color))

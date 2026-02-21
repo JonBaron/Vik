@@ -1,0 +1,161 @@
+extends Node
+## Autoload: Global game state management
+
+const Resources = preload("res://game_engine/economy/resources.gd")
+const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
+const AiShipController = preload("res://game_engine/ai/ai_ship_controller.gd")
+
+signal turn_advanced(tick_count: int, season: int)
+signal resources_changed(resource_id: String, amount: int)
+signal request_ship_spawn
+signal unit_moved(unit: Dictionary, old_tile_pos: Vector2i, new_tile_pos: Vector2i)
+
+# Game time (turn-based: one turn = one season)
+var tick_count: int = 0
+var season: int = 1  # 0=winter, 1=spring, 2=summer, 3=autumn; game starts in spring
+
+# Resources storage
+var resources: Dictionary = {}
+
+# Langhus: population (workers). All start with 2. Cannot activate more slots than population.
+var langhus_population: int = 2
+# Langhus: which figure slots are active (slot node name -> true). New game: none active.
+var active_langhus_slots: Dictionary = {}
+
+# World reference (set by WorldGrid)
+var world_grid = null
+
+# AI players: one per spawned ship; each has id and units list. Unit: { "node": Node3D, "tile_pos": Vector2i }
+var ai_players: Array = []
+
+# Flow: set by start screen before switching to loading, read by World in _ready()
+# "new_game" | "load_game" | ""
+var pending_action: String = ""
+
+
+func _ready() -> void:
+	# Initialize starting resources from economy (ResourceConstants.Id); stone as special starting amount
+	resources = {}
+	for rt in Resources.get_all():
+		resources[rt.id] = 0
+	resources["stone"] = 20
+
+
+func reset_for_new_game() -> void:
+	active_langhus_slots = {
+		"SlotFarmer": true,
+		"SlotLumber": true,
+	}
+	langhus_population = 2
+
+
+## Returns true if the change was applied. False if activating would exceed population (caller should revert slot UI).
+func set_langhus_slot_active(slot_id: String, active: bool) -> bool:
+	if active:
+		if active_langhus_slots.size() >= langhus_population and not active_langhus_slots.get(slot_id, false):
+			return false
+		active_langhus_slots[slot_id] = true
+	else:
+		active_langhus_slots.erase(slot_id)
+	return true
+
+
+func is_langhus_slot_active(slot_id: String) -> bool:
+	return active_langhus_slots.get(slot_id, false)
+
+
+func get_langhus_idle_count() -> int:
+	return maxi(0, langhus_population - active_langhus_slots.size())
+
+
+func add_resource(resource_id: String, amount: int) -> void:
+	if resource_id in resources:
+		resources[resource_id] += amount
+	else:
+		resources[resource_id] = amount
+	resources_changed.emit(resource_id, resources[resource_id])
+
+
+func remove_resource(resource_id: String, amount: int) -> bool:
+	if resource_id not in resources:
+		return false
+	if resources[resource_id] < amount:
+		return false
+	resources[resource_id] -= amount
+	resources_changed.emit(resource_id, resources[resource_id])
+	return true
+
+
+func get_resource(resource_id: String) -> int:
+	return resources.get(resource_id, 0)
+
+
+func has_resources(requirements: Dictionary) -> bool:
+	for resource_id in requirements:
+		if get_resource(resource_id) < requirements[resource_id]:
+			return false
+	return true
+
+
+func spend_resources(requirements: Dictionary) -> bool:
+	if not has_resources(requirements):
+		return false
+	for resource_id in requirements:
+		remove_resource(resource_id, requirements[resource_id])
+	return true
+
+
+func advance_turn() -> void:
+	season = (season + 1) % 4  # winter -> spring -> summer -> autumn -> winter
+	tick_count += 1
+	
+	var season_names: Array[String] = ["Vinter", "Vår", "Sommer", "Høst"]
+	var season_name: String = season_names[clampi(season, 0, 3)]
+	var year: int = tick_count / 4 + 1
+	print("--- Turn %d (%s, år %d) ---" % [tick_count, season_name, year])
+	
+	# Ship spawn: higher chance when fewer than 4 ships in session
+	var ship_count = ai_players.size()
+	var spawn_chance := 0.20
+	if ship_count < 4:
+		spawn_chance = 0.55  # 55% when below 4 ships
+	var spawn_requested = randf() < spawn_chance
+	if spawn_requested:
+		print("  Spawn: requested.")
+		request_ship_spawn.emit()
+	else:
+		print("  Spawn: no (not this turn).")
+	
+	var occupied = get_occupied_tile_positions()
+	var ships_moved = AiShipController.process_ai_turn(world_grid, ai_players, occupied, func(u, o, n): unit_moved.emit(u, o, n))
+	if ai_players.size() > 0:
+		print("  Ships moved: %d (total ships: %d)" % [ships_moved, ai_players.size()])
+	else:
+		print("  Ships moved: 0 (no ships in play).")
+	
+	# Langhus: each active slot produces +3 of its resource per turn
+	for slot_id in active_langhus_slots:
+		var resource_id: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(slot_id, "")
+		if resource_id != "":
+			add_resource(resource_id, 3)
+	
+	turn_advanced.emit(tick_count, season)
+
+
+func register_ai_player_with_unit(unit_node: Node, tile_pos: Vector2i) -> void:
+	var unit = {"node": unit_node, "tile_pos": tile_pos}
+	var ai_id = "ai_ship_%d" % ai_players.size()
+	ai_players.append({"id": ai_id, "units": [unit]})
+
+
+func clear_ai_players() -> void:
+	ai_players.clear()
+
+
+func get_occupied_tile_positions() -> Array:
+	var out: Array = []
+	for ai in ai_players:
+		for unit in ai.units:
+			if unit.get("node") and is_instance_valid(unit.node):
+				out.append(unit.tile_pos)
+	return out

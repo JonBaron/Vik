@@ -17,15 +17,15 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 config/name="Vik"
 config/description="Viking village simulator - Build Skuldelev 3"
 config/version="0.1"
-run/main_scene="res://scenes/start_screen/start_screen.tscn"
+run/main_scene="res://start_screen/start_screen.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://icon.svg"
 
 [autoload]
 
-GameState="*res://scripts/game_engine/game_state.gd"
-GameSession="*res://scripts/game_engine/game_session.gd"
-Screenshot="*res://scripts/system/screenshot.gd"
+GameState="*res://game_engine/game_state.gd"
+GameSession="*res://game_engine/game_session.gd"
+Screenshot="*res://system/screenshot.gd"
 
 [debug]
 

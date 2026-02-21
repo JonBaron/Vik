@@ -1,0 +1,125 @@
+[gd_scene format=3 uid="uid://chacamrnm3cnu"]
+
+[ext_resource type="Script" uid="uid://c8nb7xi6mv2na" path="res://game_rendering/terrain/terrain_renderer.gd" id="2_terrain"]
+[ext_resource type="Script" uid="uid://3kkhljuh5voj" path="res://game_rendering/camera/camera_controller.gd" id="3_camera"]
+[ext_resource type="Script" uid="uid://dvwentityview" path="res://game_rendering/world_entity_view.gd" id="4_entity"]
+[ext_resource type="Script" uid="uid://be7lfaf42xeow" path="res://game_rendering/world/world.gd" id="5_main"]
+[ext_resource type="Texture2D" uid="uid://icb1kdmadk25" path="res://game_rendering/world/assets/nextturn.png" id="6_nextturn"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+sky_top_color = Color(0.35, 0.5, 0.75, 1)
+sky_horizon_color = Color(0.55, 0.68, 0.82, 1)
+ground_bottom_color = Color(0.88, 0.82, 0.72, 1)
+ground_horizon_color = Color(0.55, 0.68, 0.82, 1)
+
+[sub_resource type="Sky" id="Sky_main"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_main"]
+background_mode = 2
+sky = SubResource("Sky_main")
+ambient_light_source = 2
+ambient_light_color = Color(0.6, 0.65, 0.7, 1)
+ambient_light_energy = 0.5
+tonemap_mode = 2
+ssr_enabled = true
+ssao_enabled = true
+ssil_enabled = true
+glow_enabled = true
+
+[node name="World" type="Node3D" unique_id=2082550762]
+script = ExtResource("5_main")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1424788092]
+environment = SubResource("Environment_main")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=935239836]
+transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 200, 300, 200)
+shadow_enabled = true
+shadow_opacity = 0.7
+directional_shadow_max_distance = 1000.0
+
+[node name="TerrainRenderer" type="Node3D" parent="." unique_id=204520450]
+script = ExtResource("2_terrain")
+
+[node name="CameraController" type="Node3D" parent="." unique_id=1039734623]
+script = ExtResource("3_camera")
+
+[node name="WorldEntityView" type="Node3D" parent="." unique_id=1307810923]
+script = ExtResource("4_entity")
+
+[node name="UI" type="CanvasLayer" parent="." unique_id=1083928294]
+
+[node name="TurnInfo" type="Label" parent="UI" unique_id=1083928296]
+offset_left = 1383.0
+offset_top = 1019.0
+offset_right = 1722.0
+offset_bottom = 1074.0
+theme_override_font_sizes/font_size = 18
+text = "Runde 0
+Vår, år 1"
+horizontal_alignment = 2
+
+[node name="ResourcesInfo" type="Label" parent="UI" unique_id=1083928297]
+offset_left = 15.0
+offset_top = 10.0
+offset_right = 1013.0
+offset_bottom = 54.0
+theme_override_font_sizes/font_size = 14
+text = "Tømmer: 0 | Avling: 0 | Rå ull: 0 | Myrmalm: 0 | Ære: 0 | Eikplanker: 0 | Vevd stoff: 0 | Jern: 0 | Skipsdeler: 0"
+
+[node name="HelpBtn" type="Button" parent="UI" unique_id=429151761]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -380.0
+offset_top = 15.0
+offset_right = -210.0
+offset_bottom = 65.0
+grow_horizontal = 0
+focus_mode = 0
+theme_override_font_sizes/font_size = 18
+text = "Hjelp"
+
+[node name="SaveGameBtn" type="Button" parent="UI" unique_id=429151760]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -200.0
+offset_top = 15.0
+offset_right = -10.0
+offset_bottom = 65.0
+grow_horizontal = 0
+focus_mode = 0
+theme_override_font_sizes/font_size = 18
+text = "Save & Exit"
+
+[node name="EnTurnBtn" type="TextureButton" parent="UI" unique_id=981139511]
+custom_minimum_size = Vector2(80, 80)
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -204.00024
+offset_top = -200.0
+offset_right = 895.99976
+offset_bottom = 800.0
+grow_horizontal = 0
+grow_vertical = 0
+scale = Vector2(0.19714582, 0.19714582)
+mouse_default_cursor_shape = 2
+texture_normal = ExtResource("6_nextturn")
+stretch_mode = 5
+
+[node name="ControlsHint" type="Label" parent="UI" unique_id=1083928295]
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = -36.0
+offset_right = 420.0
+offset_bottom = -8.0
+grow_vertical = 0
+theme_override_font_sizes/font_size = 16
+text = "WASD – Flytt | Scroll – Zoom | Høyreklikk eller midtklikk+dra – Roter"
