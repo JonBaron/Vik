@@ -13,14 +13,17 @@ signal no_pressed()
 func _ready() -> void:
 	super._ready()
 	# Close only via Yes/No: disable ESC, overlay click, and X button
-	if _modal_overlay.gui_input.is_connected(_on_modal_overlay_gui_input):
+	if _modal_overlay and _modal_overlay.gui_input.is_connected(_on_modal_overlay_gui_input):
 		_modal_overlay.gui_input.disconnect(_on_modal_overlay_gui_input)
-	if _close_button.pressed.is_connected(_on_close_pressed):
-		_close_button.pressed.disconnect(_on_close_pressed)
-	_close_button.visible = false
+	if _close_button:
+		if _close_button.pressed.is_connected(_on_close_pressed):
+			_close_button.pressed.disconnect(_on_close_pressed)
+		_close_button.visible = false
 
-	_yes_button.pressed.connect(_on_yes_pressed)
-	_no_button.pressed.connect(_on_no_pressed)
+	if _yes_button:
+		_yes_button.pressed.connect(_on_yes_pressed)
+	if _no_button:
+		_no_button.pressed.connect(_on_no_pressed)
 
 
 func _input(event: InputEvent) -> void:
