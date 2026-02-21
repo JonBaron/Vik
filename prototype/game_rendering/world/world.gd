@@ -9,7 +9,6 @@ var terrain_renderer: TerrainRenderer
 const COLLISION_LAYER_CLICKABLE: int = 2  # Langhus and ships; raycast this layer first for hover/click
 const HOVER_SCALE: float = 1.05  # Slight scale up when hovering over clickable
 
-var tile_marker: MeshInstance3D
 var langhus_marker: Node3D
 var current_hover_tile: Vector2i = Vector2i(-1, -1)
 var current_hover_clickable: Node = null  # LanghusMarker or ship Node3D when hovered
@@ -154,7 +153,6 @@ func _on_terrain_generated() -> void:
 	terrain_renderer.generate_terrain(Callable(self, "_update_loading"))
 	_update_loading(85, "Bygger...")
 	await get_tree().process_frame
-	_create_tile_marker()
 	_create_langhus_marker()
 	terrain_renderer.apply_season(GameState.season, false)
 	_update_loading(95, "Ferdig!")
@@ -216,24 +214,6 @@ func _update_resources_info() -> void:
 	res_label.text = "\n".join(parts)
 
 
-func _create_tile_marker() -> void:
-	tile_marker = MeshInstance3D.new()
-	tile_marker.name = "TileMarker"
-	var tile_size = world_grid.TILE_SIZE
-	var plane = PlaneMesh.new()
-	plane.size = Vector2(tile_size, tile_size)
-	tile_marker.mesh = plane
-	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(1.0, 1.0, 0.3, 0.4)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.no_depth_test = true
-	tile_marker.material_override = mat
-	tile_marker.visible = false
-	add_child(tile_marker)
-
-
 func _create_langhus_marker() -> void:
 	var old = get_node_or_null("LanghusMarker")
 	if old:
@@ -275,8 +255,7 @@ func _add_clickable_area(parent: Node3D, box_size: Vector3) -> void:
 
 
 func _process(_delta: float) -> void:
-	if tile_marker:
-		_update_tile_hover()
+	_update_tile_hover()
 
 
 func _update_tile_hover() -> void:
@@ -301,8 +280,6 @@ func _update_tile_hover() -> void:
 		if treat_as_clickable:
 			current_hover_clickable = clickable
 			current_hover_tile = Vector2i(-1, -1)
-			if tile_marker:
-				tile_marker.visible = false
 			_set_cursor_hand(true)
 			if _prev_hover_clickable != current_hover_clickable:
 				_apply_hover_effect(_prev_hover_clickable, false)
@@ -338,15 +315,9 @@ func _update_tile_hover() -> void:
 		var tile_pos = Vector2i(tile_x, tile_y)
 		if tile_x >= 0 and tile_x < world_grid.grid_size and tile_y >= 0 and tile_y < world_grid.grid_size:
 			current_hover_tile = tile_pos
-			var center_x = (tile_x + 0.5) * world_grid.TILE_SIZE
-			var center_z = (tile_y + 0.5) * world_grid.TILE_SIZE
-			tile_marker.position = Vector3(center_x, hit_pos.y, center_z)
-			tile_marker.visible = true
 		else:
-			tile_marker.visible = false
 			current_hover_tile = Vector2i(-1, -1)
 	else:
-		tile_marker.visible = false
 		current_hover_tile = Vector2i(-1, -1)
 
 
@@ -437,12 +408,6 @@ func _handle_tile_click(tile_pos: Vector2i) -> void:
 	if tile_pos == world_grid.get_start_center_tile():
 		open_langhus()
 		return
-	if tile_marker:
-		var mat = tile_marker.material_override as StandardMaterial3D
-		if mat:
-			mat.albedo_color = Color(0.3, 1.0, 0.3, 0.6)
-			await get_tree().create_timer(0.15).timeout
-			mat.albedo_color = Color(1.0, 1.0, 0.3, 0.4)
 	print("Clicked tile: (%d, %d)" % [tile_pos.x, tile_pos.y])
 
 
