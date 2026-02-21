@@ -4,27 +4,49 @@ class_name AiShipController
 ## Call from GameState.advance_turn() with world_grid, ai_players, occupied array, and unit_moved callback.
 
 ## Process one AI turn: for each unit, find destination (forward only, path clear), update position, call on_unit_moved.
-## world_grid: Node with get_water_tiles_in_radius, get_adjacent_water_tiles, is_path_clear.
+## world_grid: Node with get_water_tiles_in_radius, get_adjacent_water_tiles, is_path_clear, grid_size.
 ## occupied: Array of Vector2i (modified in place as units move).
 ## on_unit_moved: Callable(unit, old_pos, new_pos) — e.g. GameState.unit_moved.emit.
+## on_ship_exit: Optional Callable(unit) — called when a unit with exit_tile has reached the map edge (caller despawns).
 ## Returns number of ships that moved.
-static func process_ai_turn(world_grid: Node, ai_players: Array, occupied: Array, on_unit_moved: Callable) -> int:
+static func process_ai_turn(world_grid: Node, ai_players: Array, occupied: Array, on_unit_moved: Callable, on_ship_exit: Callable = Callable()) -> int:
 	if not world_grid:
 		print("  Advarsel: world_grid mangler, skip kan ikke velge destinasjon.")
 		return 0
 	var goal_water_tiles: Array = _get_goal_water_tiles(world_grid)
 	var moved_count := 0
+
+	# Units that have exit_tile and are at map edge: notify and let caller remove/despawn (do not move).
+	var to_exit: Array[Dictionary] = []
+	for ai in ai_players:
+		for unit in ai.units:
+			if not unit.get("exit_tile"):
+				continue
+			if not unit.get("node") or not is_instance_valid(unit.node):
+				continue
+			if _is_at_map_edge(unit.tile_pos, world_grid):
+				to_exit.append(unit)
+	for unit in to_exit:
+		if on_ship_exit.is_valid():
+			on_ship_exit.call(unit)
+
 	for ai in ai_players:
 		for unit in ai.units:
 			if not unit.get("node") or not is_instance_valid(unit.node):
 				continue
 			var old_pos: Vector2i = unit.tile_pos
-			if old_pos in goal_water_tiles:
-				continue
+			var use_exit_goal: bool = unit.get("exit_tile") != null
+			if use_exit_goal:
+				if _is_at_map_edge(old_pos, world_grid):
+					continue  # Already handled in to_exit; caller will remove unit
+			else:
+				if old_pos in goal_water_tiles:
+					continue
 			var ship_node = unit.node as Node3D
 			var heading_y: float = ship_node.rotation.y if ship_node else 0.0
+			var goals: Array = [unit.exit_tile] if use_exit_goal else goal_water_tiles
 
-			var new_pos = _find_ship_destination(world_grid, old_pos, occupied, heading_y, goal_water_tiles)
+			var new_pos = _find_ship_destination(world_grid, old_pos, occupied, heading_y, goals)
 			var ship_name: String = unit.node.name if unit.get("node") else "?"
 			if new_pos.x < 0 or new_pos.y < 0:
 				print("  %s: ingen gyldig destinasjon fra (%d, %d) (ingen vann foran eller sti blokkert)" % [ship_name, old_pos.x, old_pos.y])
@@ -37,6 +59,13 @@ static func process_ai_turn(world_grid: Node, ai_players: Array, occupied: Array
 			on_unit_moved.call(unit, old_pos, new_pos)
 			moved_count += 1
 	return moved_count
+
+
+static func _is_at_map_edge(tile_pos: Vector2i, world_grid: Node) -> bool:
+	var gs = world_grid.get("grid_size") if world_grid else 0
+	if gs <= 0:
+		return false
+	return tile_pos.x == 0 or tile_pos.x == gs - 1 or tile_pos.y == 0 or tile_pos.y == gs - 1
 
 
 ## Water tiles near langhus (start center). Ships aim for these and stop when on one.

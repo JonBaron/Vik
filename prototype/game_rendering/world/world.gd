@@ -66,6 +66,7 @@ func _ready() -> void:
 	GameState.resources_changed.connect(_on_resources_changed)
 	GameState.request_ship_spawn.connect(_on_request_ship_spawn)
 	GameState.unit_moved.connect(_on_unit_moved)
+	GameState.on_ship_exit = _on_ship_exited
 	world_grid.terrain_generated.connect(_on_terrain_generated)
 
 	# EnTurnBtn: size and position are set in world.tscn only; edit in 2D scene editor.
@@ -503,14 +504,73 @@ func close_ship_event_modal() -> void:
 			en_turn_btn.grab_focus()
 
 
-func _on_ship_event_yes(_ship: Node) -> void:
-	# Modal closes itself via close() -> closed signal. Add Yes-choice logic here later.
-	pass
+func _on_ship_event_yes(ship: Node) -> void:
+	_ship_event_choose_exit(ship)
 
 
-func _on_ship_event_no(_ship: Node) -> void:
-	# Modal closes itself via close() -> closed signal. Add No-choice logic here later.
-	pass
+func _on_ship_event_no(ship: Node) -> void:
+	_ship_event_choose_exit(ship)
+
+
+func _ship_event_choose_exit(ship: Node) -> void:
+	var unit = _get_unit_for_ship(ship)
+	if unit.is_empty():
+		return
+	if not world_grid or not world_grid.has_method("get_nearest_edge_water_tile"):
+		return
+	var exit_tile: Vector2i = world_grid.get_nearest_edge_water_tile(unit.tile_pos)
+	if exit_tile.x < 0 or exit_tile.y < 0:
+		return
+	unit["exit_tile"] = exit_tile
+	var ship_node = ship as Node3D
+	if not ship_node:
+		return
+	var from_pos = _tile_to_world_position(unit.tile_pos)
+	var to_pos = _tile_to_world_position(exit_tile)
+	var direction = Vector3(to_pos.x - from_pos.x, 0.0, to_pos.z - from_pos.z)
+	if direction.length_squared() < 0.01:
+		_set_ship_oars_sail_visible(ship_node, false)
+		return
+	var target_rotation_y = atan2(-direction.z, direction.x)
+	if ship_node in _ship_movement_tweens:
+		var t = _ship_movement_tweens[ship_node]
+		if t and is_instance_valid(t):
+			t.kill()
+		_ship_movement_tweens.erase(ship_node)
+	var current_rotation = ship_node.rotation.y
+	var rotation_diff = fmod(target_rotation_y - current_rotation + PI, TAU) - PI
+	var final_rotation_y = current_rotation + rotation_diff
+	var tween = create_tween()
+	_ship_movement_tweens[ship_node] = tween
+	tween.tween_property(ship_node, "rotation:y", final_rotation_y, SHIP_TURN_DURATION)
+	tween.tween_callback(_snap_ship_heading.bind(ship_node, target_rotation_y))
+	tween.finished.connect(_on_ship_turn_to_exit_finished.bind(ship_node))
+	_set_ship_oars_sail_visible(ship_node, false)
+
+
+func _on_ship_turn_to_exit_finished(ship_node: Node3D) -> void:
+	if ship_node in _ship_movement_tweens:
+		_ship_movement_tweens.erase(ship_node)
+
+
+func _get_unit_for_ship(ship_node: Node) -> Dictionary:
+	for ai in GameState.ai_players:
+		for unit in ai.units:
+			if unit.get("node") == ship_node:
+				return unit
+	return {}
+
+
+func _on_ship_exited(unit: Dictionary) -> void:
+	var node = unit.get("node")
+	if node and is_instance_valid(node):
+		if node in _ship_movement_tweens:
+			var t = _ship_movement_tweens[node]
+			if t and is_instance_valid(t):
+				t.kill()
+			_ship_movement_tweens.erase(node)
+		GameState.remove_ai_unit(unit)
+		node.queue_free()
 
 
 func new_game() -> void:
@@ -731,6 +791,7 @@ func _set_ship_oars_sail_visible(ship: Node3D, at_goal: bool) -> void:
 
 
 ## After each turn, hide oars and sail on ships that are at goal (water near langhus); show on others.
+## Units with exit_tile are leaving, so always show oars/sail for them.
 func _update_ships_arrival_visibility() -> void:
 	var goal_tiles = _get_goal_water_tiles()
 	for ai in GameState.ai_players:
@@ -738,7 +799,7 @@ func _update_ships_arrival_visibility() -> void:
 			var node = unit.get("node")
 			if not node or not is_instance_valid(node):
 				continue
-			var at_goal: bool = unit.tile_pos in goal_tiles
+			var at_goal: bool = (unit.tile_pos in goal_tiles) and not unit.get("exit_tile")
 			_set_ship_oars_sail_visible(node as Node3D, at_goal)
 
 

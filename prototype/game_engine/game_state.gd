@@ -27,6 +27,8 @@ var world_grid = null
 
 # AI players: one per spawned ship; each has id and units list. Unit: { "node": Node3D, "tile_pos": Vector2i }
 var ai_players: Array = []
+# Callback for when a ship reaches map edge (set by World): Callable(unit: Dictionary). Called from process_ai_turn.
+var on_ship_exit: Callable = Callable()
 
 # Flow: set by start screen before switching to loading, read by World in _ready()
 # "new_game" | "load_game" | ""
@@ -127,7 +129,7 @@ func advance_turn() -> void:
 		print("  Spawn: no (not this turn).")
 	
 	var occupied = get_occupied_tile_positions()
-	var ships_moved = AiShipController.process_ai_turn(world_grid, ai_players, occupied, func(u, o, n): unit_moved.emit(u, o, n))
+	var ships_moved = AiShipController.process_ai_turn(world_grid, ai_players, occupied, func(u, o, n): unit_moved.emit(u, o, n), on_ship_exit)
 	if ai_players.size() > 0:
 		print("  Ships moved: %d (total ships: %d)" % [ships_moved, ai_players.size()])
 	else:
@@ -150,6 +152,18 @@ func register_ai_player_with_unit(unit_node: Node, tile_pos: Vector2i) -> void:
 
 func clear_ai_players() -> void:
 	ai_players.clear()
+
+
+## Remove a unit from ai_players (e.g. when ship reaches map edge and despawns). Finds the ai that contains this unit.
+func remove_ai_unit(unit: Dictionary) -> void:
+	for i in range(ai_players.size() - 1, -1, -1):
+		var ai = ai_players[i]
+		var idx = ai.units.find(unit)
+		if idx >= 0:
+			ai.units.remove_at(idx)
+			if ai.units.is_empty():
+				ai_players.remove_at(i)
+			return
 
 
 func get_occupied_tile_positions() -> Array:

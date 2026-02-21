@@ -556,6 +556,28 @@ func get_random_edge_deep_sea_tile(exclude: Array = []) -> Vector2i:
 	return candidates[randi() % candidates.size()]
 
 
+## Returns the water tile (deep_sea or coast) on the map edge that is closest to from_pos.
+## Used when a ship is sent to leave the map; pick the edge tile in the direction of travel.
+func get_nearest_edge_water_tile(from_pos: Vector2i) -> Vector2i:
+	var candidates: Array[Vector2i] = []
+	for x in range(grid_size):
+		for y in range(grid_size):
+			var at_edge = x == 0 or x == grid_size - 1 or y == 0 or y == grid_size - 1
+			if at_edge and terrain[x][y] in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
+				candidates.append(Vector2i(x, y))
+	if candidates.is_empty():
+		return Vector2i(-1, -1)
+	var best: Vector2i = candidates[0]
+	var best_dist_sq: float = Vector2(from_pos.x - best.x, from_pos.y - best.y).length_squared()
+	for i in range(1, candidates.size()):
+		var c: Vector2i = candidates[i]
+		var d: float = Vector2(from_pos.x - c.x, from_pos.y - c.y).length_squared()
+		if d < best_dist_sq:
+			best_dist_sq = d
+			best = c
+	return best
+
+
 ## Number of adjacent tiles (4-neighbour) that are land (not deep_sea or coast). Used so ships avoid stopping next to shore.
 func count_adjacent_land_tiles(pos: Vector2i) -> int:
 	var count := 0
