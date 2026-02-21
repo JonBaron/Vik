@@ -18,10 +18,12 @@ var _ship_hover_panel: PanelContainer = null  # Wraps label for background
 var _ship_hover_label: Label = null  # Shows ship name + infoboks data when hovering
 
 var langhus_scene = preload("res://scenes/world/langhus/langhus.tscn")
+var event_modal_scene = preload("res://scenes/ui/event.tscn")
 var help_dialog_scene = preload("res://scenes/ui/help_dialog.tscn")
 var longhouse_scene = preload("res://assets/models/buildings/longhouse/scene.gltf") as PackedScene
 var smoke_scene = preload("res://Smoke_Project/Smoke_Scene.tscn")
 var langhus_instance: Control = null
+var event_modal_instance: Control = null
 var help_dialog_instance: Window = null
 var _loading_screen_hidden_for_langhus: bool = false
 
@@ -400,7 +402,8 @@ func _input(event: InputEvent) -> void:
 		if current_hover_clickable:
 			if current_hover_clickable == langhus_marker or (current_hover_clickable.name == "LanghusMarker"):
 				open_langhus()
-			# Ships: hover/pointer only for now; click could open ship UI later
+			elif current_hover_clickable.is_in_group("world_ships"):
+				open_ship_event_modal(current_hover_clickable)
 			return
 		if current_hover_tile != Vector2i(-1, -1):
 			_handle_tile_click(current_hover_tile)
@@ -475,6 +478,39 @@ func close_langhus() -> void:
 		if en_turn_btn:
 			en_turn_btn.grab_focus()
 		print("Langhus closed")
+
+
+func open_ship_event_modal(ship: Node) -> void:
+	if event_modal_instance and is_instance_valid(event_modal_instance):
+		return
+	event_modal_instance = event_modal_scene.instantiate()
+	event_modal_instance.closed.connect(close_ship_event_modal)
+	event_modal_instance.yes_pressed.connect(_on_ship_event_yes.bind(ship))
+	event_modal_instance.no_pressed.connect(_on_ship_event_no.bind(ship))
+	var title: String = ship.name
+	var body: String = _get_ship_hover_text(ship)
+	event_modal_instance.set_title(title)
+	event_modal_instance.set_body(body)
+	$UI.add_child(event_modal_instance)
+
+
+func close_ship_event_modal() -> void:
+	if event_modal_instance:
+		event_modal_instance.queue_free()
+		event_modal_instance = null
+		var en_turn_btn = $UI/EnTurnBtn as BaseButton
+		if en_turn_btn:
+			en_turn_btn.grab_focus()
+
+
+func _on_ship_event_yes(_ship: Node) -> void:
+	# Modal closes itself via close() -> closed signal. Add Yes-choice logic here later.
+	pass
+
+
+func _on_ship_event_no(_ship: Node) -> void:
+	# Modal closes itself via close() -> closed signal. Add No-choice logic here later.
+	pass
 
 
 func new_game() -> void:
