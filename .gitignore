@@ -28,6 +28,7 @@ dist/
 # Logs
 *.log
 /screenshots
+/wip_graphics
 /prototype/assets/textures
 # In-game ship texture (Wood7) lives here; rest is in wip_graphics/textures
 !/prototype/assets/textures/ships/
