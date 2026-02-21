@@ -226,14 +226,15 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, woo
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr_sp)
 	
 	mesh_instance.mesh = mesh
-	# Materials: wood_id > 0 uses that wood (e.g. 7) from Vol182 for hull and keel; 0 = default Wood13 hull, Wood7 keel
+	# Materials: wood_id > 0 uses that wood (e.g. 7) from Vol182 for hull, keel and deck; 0 = default Wood13 hull, Wood7 keel
 	var base_folder = "YogeTexturesVol182Wood"
 	var keel_mat = ShipMaterials.keel_wood_variant(wood_id, base_folder) if wood_id > 0 else ShipMaterials.keel_wood()
 	var hull_mat = ShipMaterials.hull_planks_variant(wood_id, base_folder) if wood_id > 0 else ShipMaterials.hull_planks()
+	var deck_mat = ShipMaterials.hull_planks_variant_deck(wood_id, base_folder) if wood_id > 0 else ShipMaterials.hull_planks()
 	mesh.surface_set_material(0, keel_mat)
 	mesh.surface_set_material(1, hull_mat)
 	mesh.surface_set_material(2, hull_mat)
-	mesh.surface_set_material(3, hull_mat)
+	mesh.surface_set_material(3, deck_mat)
 	mesh.surface_set_material(4, hull_mat)
 
 	return mesh_instance
