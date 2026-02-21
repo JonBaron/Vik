@@ -32,8 +32,8 @@ var hull_mesh_instance: MeshInstance3D = null  # Main ship hull for texture swit
 
 # Wood texture (1-15 for Wood1..Wood15 in YogeTexturesVol187Wood)
 var current_wood_index: int = 7   # Default skrog Wood7
-var current_keel_wood_index: int = 1
-var current_deck_wood_index: int = 5   # Default dekk Wood5
+var current_keel_wood_index: int = 7
+var current_deck_wood_index: int = 7   # Default dekk Wood5
 const WOOD_COUNT: int = 15
 
 # Top strake (øverste bordgang) paint - use palette from ShipMaterials (same as ships in landscape)
