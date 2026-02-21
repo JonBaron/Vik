@@ -19,6 +19,10 @@ No exaggerated fantasy elements
 Lighting is calm and natural.
 Mood is quiet, early morning or late afternoon.
 
+# Viking colour palette (reference)
+
+Vikings often used a limited set of colours for dyeing textiles, painting sails, and for decorative painting. Use the palette in **Spec/vikingenes fargepalett.png** as reference: off-white/cream, golden yellow/ochre, rust brown/burnt orange, light orange/vermillion, light red, dark red/wine, very dark brown/near black, forest green/dark green, dark grey/charcoal, light blue-grey/slate blue, black, mid grey/stone grey. Prefer these colours for fabrics, sails, clothing, and painted or dyed elements in the UI art so it feels historically grounded.
+
 # General interaction rules (all UI)
 
 No tooltips
@@ -26,6 +30,22 @@ No floating UI elements
 No numbers shown
 UI must feel functional, not cinematic
 Narrative state: quiet, anticipatory—a world waiting to begin.
+
+# SPRITE SHEET STANDARD (figures + resource icons)
+
+**All sprite sheet images (Part 4 and Part 5) MUST follow these rules:**
+
+1. **Background:** Pure black only. Hex #000000. No transparency, no gradients, no other colours. Every pixel outside the sprites is solid black.
+2. **Grid:** Exactly 2 rows × 5 columns. 10 cells total. Same cell size, equal spacing.
+3. **Layout:** Cells numbered left-to-right, top-to-bottom:
+   ```
+   Row 1: [1] [2] [3] [4] [5]
+   Row 2: [6] [7] [8] [9] [10]
+   ```
+4. **No drop shadows** that extend beyond sprites into the black area.
+5. **No text or numbers** on any sprite.
+
+**DO NOT:** transparent background, grey background, gradient, vignette, different cell sizes, uneven spacing, 1 row, 3 columns, 4×3 grid—only 2 rows × 5 columns is valid.
 
 # UI dialog frames (langhus, Hendelse, and any modal)
 
@@ -96,18 +116,17 @@ The longhouse is central and large, with a clear cut-out section so the interior
 
 Inside the longhouse (slots = workstations)
 - Central hearth with fire
-- Indoor work areas, each with one empty worker silhouette (drop/assignment slot):
+- Indoor work areas, each with one empty worker silhouette (drop/assignment slot). Each silhouette is the outline of a **standing figure, same pose as the figure sprites** (front-facing, upright)—not sitting, not bending.
   - Weaving loom → cloth
   - Wood workbench → planks (carpenter)
-  - Rope maker -> rope
   - Chief / jarl throne → honor (ære)
 - No active workers in empty state
-- One empty worker silhouette per work station
+- One empty worker silhouette per work station; all in the same standing pose
 
-**Figure slots (langhus UI):** All slots where figures/workers are placed (indoor and outdoor) must be the same shape and size. Use one consistent slot shape for every workstation—e.g. the same rounded rectangle, circle, or silhouette outline—so that any figure icon can be dropped into any slot and the UI looks uniform. The silhouettes drawn on the langhus background image define the exact outline that figure sprites must match (see Part 4).
+**Figure slots (langhus UI):** All slots where figures/workers are placed (indoor and outdoor) must be the same shape and size. Each slot shows the **outline of a figure in the same standing pose as the figure sprites**: standing straight, front-facing, full body. Do not draw silhouettes of sitting figures, bending figures, or figures in action poses—only the same upright, frontal standing outline used in the figure sprite set (Part 4). Use one consistent silhouette shape for every workstation so that any figure icon can be dropped into any slot and the UI looks uniform. The silhouettes on the langhus background define the exact outline that figure sprites must match.
 
 Outdoor work areas (around the longhouse)
-Clearly separated production areas integrated naturally into the landscape. Each area has one empty, semi-transparent human silhouette (worker slot). Same slot shape as indoors (see above).
+Clearly separated production areas integrated naturally into the landscape. Each area has one empty, semi-transparent human silhouette (worker slot). Same silhouette as indoors: **standing figure outline, same pose as the figure sprites** (front-facing, upright)—no sitting or action poses.
 
 Required areas (match resource system):
 - Forest edge with stacked logs → lumber
@@ -116,22 +135,22 @@ Required areas (match resource system):
 - Bog → bog_iron
 - Small smithy building → iron
 - Ship building area on the shoreline (frames, keel parts, tools) → ship_parts
-- One empty worker silhouette per work station
+- One empty worker silhouette per work station (standing pose, same as figure sprites)
 
 Lower UI (below the longhouse scene)
-- On the right: zone for idle workers (empty when none assigned).
+- On the right: zone for idle workers. **No figure outlines or silhouettes in this area.** Leave it as an empty panel/zone only; idle worker figures will be placed there in Godot. Do not draw placeholder figures or outlines.
 
 Lowest part of UI – resource bar (always visible)
 The bottom section of the langhus UI is a dedicated resource strip:
-- One empty box per resource type—exactly as many empty boxes as there are resources in the game (10). Each box is a fixed slot: same size and style, in a single horizontal row (or two rows if needed). The boxes are empty placeholders; resource icons and amounts will be placed inside them in Godot.
+- **Exactly 9 empty boxes** (resource slots). Each box is a fixed slot: same size and style, in a single horizontal row (or two rows if needed). The boxes are empty placeholders; resource icons and amounts will be placed inside them in Godot.
 - Each box has: (1) space for a resource icon (sprite), (2) a clear area reserved for the current amount (quantity) the player has. The amount will be overlaid in Godot (e.g. number or tally); the art must leave a consistent, readable space for it (e.g. right of the icon or below it).
-- Resources (one box each, order flexible): lumber, crops, wool, bog_iron, honor, planks, cloth, iron, ship_parts, stone. Same Oseberg / dark wood style as the rest of the UI for the box frames.
+- Same Oseberg / dark wood style as the rest of the UI for the box frames.
 
 Langhus rules
-- No text labels on the main illustration (except where the resource bar amount will go)
-- No floating numbers or tooltips in the art
-- Only silhouettes and icons indicate interaction
-- Layout must allow clear drop/assignment zones in Godot and a consistent place for resource quantities in the bottom bar
+- **No text anywhere in the background layout.** No labels, no numbers, no tooltips, no placeholders. All text and amounts are added in Godot.
+- No floating numbers or tooltips in the art.
+- Only silhouettes at workstation slots and empty resource boxes indicate interaction; idle workers area has no silhouettes.
+- Layout must allow clear drop/assignment zones in Godot and a consistent place for resource quantities in the bottom bar.
 
 Mood
 Quiet, prepared, waiting. A settlement ready for work, but not yet active.
@@ -175,7 +194,7 @@ Rules
 PART 4: LANGHUS FIGURE SPRITE SET (WORKER ROLES)
 ---
 
-Generate a single sprite sheet image containing one figure per worker role used in the langhus UI. Figures are placed on the image and will be cut out in Godot to fill the slot silhouettes on the langhus background (viking_settlement_ui_empty_slots). The background of this image must be fully transparent (alpha); no opaque or coloured background.
+Single sprite sheet with one figure per worker role. Figures are cut out in Godot and placed in langhus slot silhouettes. **Background: pure black (#000000).** See SPRITE SHEET STANDARD.
 
 Target use
 - Each figure is assigned to a langhus slot (SlotLumber, SlotFarmer, SlotWeaver, SlotJarl, SlotCarpenter, SlotHearder, SlotBogiron, SlotSmith, SlotShipbuilder). When a slot is active, the corresponding figure is shown inside the slot.
@@ -188,29 +207,36 @@ Reference style (match closely)
   - Figure form: same general shape as in the references—front-facing, standing, full body; consistent silhouette across all figures so any figure can be dropped into any slot.
 - Use both male and female figures where it fits the role; vary tunic/dress colours within the same palette as the references.
 
-**Grid:** 5×2. Cells numbered left to right: row 1 = cells 1–5, row 2 = cells 6–10.
+Pose and props (strict)
+- **Stand straight forward, look forward.** Every figure faces the viewer directly, standing upright; no turned body, no looking to the side. Same frontal pose as in the reference images.
+- **Tools in hand(s) only.** Each role is shown by a tool or small prop held in the figure’s hand(s)—e.g. axe, scythe, thread, staff, plane, shepherd’s staff (gjeterstav), ore lump, hammer, adze. No extra furniture or equipment in the image.
+- **No workbench, loom, anvil, animals, etc.** Do not draw workbenches, looms, anvils, sheep, or other scenery. Only the figure and what they hold. The slot on the langhus background already shows the workstation; the figure is just a person with a tool.
 
-Roles to illustrate – one figure per cell (cell 10 empty)
+**CRITICAL – Grid (see SPRITE SHEET STANDARD):**
+- 2 rows × 5 columns. 10 cells. Same cell size and spacing.
+- Layout: Row 1 = [1][2][3][4][5], Row 2 = [6][7][8][9][10]
+
+Roles to illustrate – one figure per cell
 | Cell | Role | Description |
-| 1 | **Lumber** | Logger / woodcutter (e.g. axe or saw, stacked logs nearby or implied). |
-| 2 | **Farmer** | Crops (e.g. grain, scythe, or basket; farming pose). |
-| 3 | **Weaver** | Cloth (e.g. at loom or with thread/yarn). |
-| 4 | **Jarl** | Chief / honor (e.g. seated or standing with crown, arm ring, or staff of authority). |
-| 5 | **Carpenter** | Planks (e.g. at workbench, with plane or saw, planks). |
-| 6 | **Hearder** | Wool (e.g. with sheep, shears, or fleece). |
-| 7 | **Bog iron** | Bog ore (e.g. at bog/pond with ore or tool). |
-| 8 | **Smith** | Iron (e.g. at anvil with hammer, or with ingot). |
-| 9 | **Shipbuilder** | Ship parts (e.g. with adze, keel piece, or oar). |
-| 10 | **Rope maker** | A place for making rope. |
+| 1 | **Lumber** | Logger: standing straight, facing forward, holding axe or saw in hand(s). |
+| 2 | **Farmer** | Crops: standing straight, facing forward, holding grain bundle, scythe, or basket in hand(s). |
+| 3 | **Weaver** | Cloth: standing straight, facing forward, holding thread, yarn, or shuttle in hand(s). |
+| 4 | **Jarl** | Chief / honor: standing straight, facing forward, holding staff, crown, or arm ring in hand(s). |
+| 5 | **Carpenter** | Planks: standing straight, facing forward, holding plane, saw, or short plank in hand(s). |
+| 6 | **Hearder** | Wool: standing straight, facing forward, holding shepherd’s staff only (gjeterstav). No sheep. |
+| 7 | **Bog iron** | Bog ore: standing straight, facing forward, holding lump of ore or small tool in hand(s). |
+| 8 | **Smith** | Iron: standing straight, facing forward, holding hammer or ingot in hand(s). |
+| 9 | **Shipbuilder** | Ship parts: standing straight, facing forward, holding adze, keel piece, or oar in hand(s). |
+| 10 | **Idle** | General figure, no tools; standing straight, facing forward, hands empty; slightly waiting / expectant. |
 
 Layout and technical
-- **Fixed grid: 5×2.** Exactly 2 rows, 5 sprites per row (10 cells total). Place each figure in the cell specified above. Cell 10 remains empty (transparent); keep the same cell size and spacing so the grid stays regular.
-- Each figure: same approximate size and pose as in men_front.png / women_front.png; same silhouette so they align with the langhus slot silhouettes.
-- Transparent background (PNG with alpha). No drop shadow that would clash with the UI.
+- Grid: 2 rows × 5 columns. Same cell size and spacing for all 10 cells. Place each figure in its cell as per table.
+- Each figure: same size/pose as men_front.png / women_front.png; same silhouette for all slots.
+- **Background: pure black (#000000) for entire sheet.** See SPRITE SHEET STANDARD. No drop shadow.
 - No text or numbers on the figures.
-- Figures must be clearly readable at the in-game slot size (roughly 50–100 px height) and visually distinct by role (tool, pose, or clothing detail).
+- Figures must be clearly readable at the in-game slot size (roughly 50–100 px height) and visually distinct by role (tool in hand, or clothing detail). No workbench, loom, anvil, or other furniture—only figure and tool in hand(s).
 
-**Regeneration prompt (concise):** High-resolution 2D sprite sheet, painterly Viking Age circa 700. Fixed 5×2 grid. Cell 1 Lumber, 2 Farmer, 3 Weaver, 4 Jarl, 5 Carpenter, 6 Hearder, 7 Bog iron, 8 Smith, 9 Shipbuilder, 10 empty. Style match men_front.png and women_front.png: front-facing standing figures, same silhouette, earth tones. Transparent background. No text. PNG with alpha.
+**Regeneration prompt:** Viking Age figure sprite sheet. 2 rows × 5 columns. Pure black (#000000) background. Each figure standing straight, facing forward; role shown by tool in hand(s) only (axe, scythe, thread, staff, plane, shepherd’s staff for Hearder, ore, hammer, adze/oar). No workbench, loom, anvil, or scenery. Cell 1 Lumber, 2 Farmer, 3 Weaver, 4 Jarl, 5 Carpenter, 6 Hearder, 7 Bog iron, 8 Smith, 9 Shipbuilder, 10 Idle (no tool). Style match men_front.png. Same silhouette, earth tones. No text.
 
 ---
 PART 5: RESOURCE ICON SPRITE SET (LANGHUS)
@@ -218,10 +244,14 @@ PART 5: RESOURCE ICON SPRITE SET (LANGHUS)
 
 Generate a set of small 2D icons (sprites) for each resource that can be produced or gathered in the langhus. One icon per resource; same style across the set so they work together in the resource bar.
 
-**Layout:** All resource icons must be produced together on a single image (sprite sheet / atlas). **Fixed grid: 5×2.** Cells numbered left to right: row 1 = cells 1–5, row 2 = cells 6–10. The background of this image must be fully transparent (alpha); no opaque or coloured background behind the icons.
+**CRITICAL – Layout (see SPRITE SHEET STANDARD):**
+- **Background:** Pure black (#000000). Entire sheet.
+- **Grid:** 2 rows × 5 columns. 10 cells total. Same cell size and spacing.
+- **Content:** Cells 1–9 = resource icons. Cell 10 = empty (leave black).
+- Layout: Row 1 = [1][2][3][4][5], Row 2 = [6][7][8][9][10]
 
 Target use
-Icons will be placed inside the empty resource boxes in the langhus UI. They must read clearly at small size (e.g. 32×32 to 64×64 px final in-game) and sit on transparent background (alpha).
+Icons will be placed inside the empty resource boxes in the langhus UI. They must read clearly at small size (e.g. 32×32 to 64×64 px final in-game). Black background allows masking/compositing in Godot.
 
 Resources to illustrate – one icon per cell
 | Cell | Resource | Description |
@@ -229,19 +259,18 @@ Resources to illustrate – one icon per cell
 | 2 | **crops** | Grain, plants or flax bundle. |
 | 3 | **wool** | Fleece or raw wool. |
 | 4 | **bog_iron** | Lump of raw ore / myrmalm. |
-| 5 | **honor** | Crown, arm ring, or simple symbol of status (ære). |
+| 5 | **honor** | Ære—silver (sølv): arm ring, silver coin, or simple symbol of status in silver. |
 | 6 | **planks** | Wooden planks or board. |
 | 7 | **cloth** | Bolt of woven cloth. |
 | 8 | **iron** | Ingot or small anvil / smithed piece. |
 | 9 | **ship_parts** | Keel piece, nail, or oar (one clear ship-building element). |
-| 10 | **Rope** | Rope for ships. |
+
 
 Style & technical
-- Painterly but clean; match the Viking Age / Oseberg wood aesthetic of the rest of the UI.
-- No pixel art. No text or numbers on the icons.
-- Fixed 5×2 grid: consistent cell size and padding so icons align in two rows of five. Centered object per cell.
-- Transparent background (PNG with alpha). No drop shadow that would clash with the UI panel.
+- Painterly, Viking Age / Oseberg aesthetic. No pixel art. No text or numbers.
+- Grid: 2 rows × 5 columns (see SPRITE SHEET STANDARD). Cells 1–9: one icon each; cell 10: empty. Same cell size and padding. Center object in each cell.
+- **Background: pure black (#000000).** No drop shadow.
 - Each icon must be recognisable at a glance and distinct from the others.
 
-**Regeneration prompt (concise):** Viking Age resource icon sprite sheet, 5×2 fixed grid. Cell 1 lumber, 2 crops, 3 wool, 4 bog_iron, 5 honor, 6 planks, 7 cloth, 8 iron, 9 ship_parts, 10 stone. Painterly, Oseberg aesthetic. Transparent background. Same cell size and padding per cell. No text. PNG with alpha.
+**Regeneration prompt:** Viking Age resource icon sprite sheet. 2 rows × 5 columns, pure black (#000000) background. Cells 1–9: lumber, crops, wool, bog_iron, honor (ære = silver/arm ring), planks, cloth, iron, ship_parts. Cell 10 empty. Same cell size and padding. Painterly, Oseberg aesthetic. No text.
 

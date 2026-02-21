@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://dlrn0pexwhcgx"]
 
 [ext_resource type="Script" uid="uid://c8vnhqccubkgx" path="res://scripts/ui/langhus_overlay.gd" id="2_overlay"]
-[ext_resource type="Texture2D" uid="uid://c6jb0jl2d3rgu" path="res://assets/ui/viking_settlement_ui_empty_slots.jpg" id="3_bg"]
+[ext_resource type="Texture2D" uid="uid://fa21mhmyf6qy" path="res://assets/langhus/vik_langhus_ui_empty_1920x1080.png" id="3_bg"]
 [ext_resource type="PackedScene" path="res://scenes/ui/langhus_slot_lumber.tscn" id="5_slot_lumber"]
 [ext_resource type="PackedScene" path="res://scenes/ui/langhus_slot_farmer.tscn" id="6_slot_farmer"]
 [ext_resource type="PackedScene" path="res://scenes/ui/langhus_slot_weaver.tscn" id="7_slot_weaver"]
@@ -11,7 +11,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/langhus_slot_bogiron.tscn" id="11_slot_bogiron"]
 [ext_resource type="PackedScene" path="res://scenes/ui/langhus_slot_smith.tscn" id="12_slot_smith"]
 [ext_resource type="PackedScene" path="res://scenes/ui/langhus_slot_shipbuilder.tscn" id="13_slot_shipbuilder"]
-[ext_resource type="AtlasTexture" path="res://assets/people2D/atlas/Idle.tres" id="14_idle"]
+[ext_resource type="Texture2D" uid="uid://dsub74fl3t6qt" path="res://assets/langhus/atlas/Idle.tres" id="14_idle"]
 
 [node name="Langhus" type="Control" unique_id=45608914]
 layout_mode = 3
@@ -84,73 +84,73 @@ mouse_filter = 2
 layout_mode = 0
 anchors_preset = 0
 offset_left = 527.0
-offset_top = 367.5
-offset_right = 588.0
-offset_bottom = 460.5
+offset_top = 410.5
+offset_right = 585.0
+offset_bottom = 503.5
 
 [node name="SlotFarmer" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=750177361 instance=ExtResource("6_slot_farmer")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 552.0
-offset_top = 588.5
-offset_right = 606.0
-offset_bottom = 683.5
+offset_left = 511.0
+offset_top = 516.5
+offset_right = 570.0
+offset_bottom = 612.5
 
 [node name="SlotWeaver" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=1146001515 instance=ExtResource("7_slot_weaver")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 942.0
-offset_top = 331.5
-offset_right = 997.0
-offset_bottom = 420.5
+offset_left = 862.0
+offset_top = 423.5
+offset_right = 928.0
+offset_bottom = 507.5
 
 [node name="SlotJarl" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=220506007 instance=ExtResource("8_slot_jarl")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 1126.0
-offset_top = 284.5
-offset_right = 1183.0
-offset_bottom = 388.5
+offset_left = 1077.0
+offset_top = 439.5
+offset_right = 1134.0
+offset_bottom = 543.5
 
 [node name="SlotCarpenter" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=1780260750 instance=ExtResource("9_slot_carpenter")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 966.0
-offset_top = 427.5
-offset_right = 1037.0
-offset_bottom = 525.5
+offset_left = 992.0
+offset_top = 430.5
+offset_right = 1061.0
+offset_bottom = 522.5
 
 [node name="SlotHearder" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=1119777071 instance=ExtResource("10_slot_hearder")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 736.0
-offset_top = 651.5
-offset_right = 797.0
-offset_bottom = 743.5
+offset_left = 713.0
+offset_top = 588.5
+offset_right = 774.0
+offset_bottom = 680.5
 
 [node name="SlotBogiron" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=32621295 instance=ExtResource("11_slot_bogiron")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 1030.0
-offset_top = 621.5
-offset_right = 1087.0
-offset_bottom = 708.5
+offset_left = 998.0
+offset_top = 669.5
+offset_right = 1055.0
+offset_bottom = 756.5
 
 [node name="SlotSmith" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=1153740290 instance=ExtResource("12_slot_smith")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 1325.0
-offset_top = 593.5
-offset_right = 1388.0
-offset_bottom = 678.5
+offset_left = 1112.0
+offset_top = 655.5
+offset_right = 1182.0
+offset_bottom = 739.5
 
 [node name="SlotShipbuilder" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=830496284 instance=ExtResource("13_slot_shipbuilder")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 1431.0
-offset_top = 580.5
-offset_right = 1496.0
-offset_bottom = 665.5
+offset_left = 1364.0
+offset_top = 503.5
+offset_right = 1440.0
+offset_bottom = 590.5
 
 [node name="ResourcesBar" type="MarginContainer" parent="CenterContainer/MainPanel" unique_id=1902674313]
 layout_mode = 1
@@ -351,10 +351,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -313.0
-offset_top = -126.0
-offset_right = 3.0
-offset_bottom = -36.0
+offset_left = -382.0
+offset_top = -259.0
+offset_right = -66.0
+offset_bottom = -169.0
 grow_horizontal = 0
 grow_vertical = 0
 theme_override_constants/separation = 4
