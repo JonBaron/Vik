@@ -564,6 +564,10 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("world_size", grid_size * tile_size)
 		shader_mat.set_shader_parameter("edge_fade_world", 64.0)  # ~2 tiles: only outer sea ring fades
 		shader_mat.set_shader_parameter("horizon_blend_color", Color(0.22, 0.38, 0.52))
+		# Tile grid: line drawn exactly at tile boundaries (matches WorldGrid.TILE_SIZE)
+		shader_mat.set_shader_parameter("tile_size", tile_size)
+		shader_mat.set_shader_parameter("grid_line_color", Color(0.15, 0.12, 0.1, 0.85))
+		shader_mat.set_shader_parameter("grid_line_width", 0.015)
 		
 		mesh_instance.material_override = shader_mat
 		print("TerrainRenderer: Using terrain shader (slope: flat=grass, steep=rock)")
@@ -777,6 +781,10 @@ func _create_ocean_expanse_mesh() -> MeshInstance3D:
 		# Radial opacity: opaque in play area + margin; outer ~25% of mesh fades to transparent
 		shader_mat.set_shader_parameter("fade_center", Vector2(world_size / 2.0, world_size / 2.0))
 		shader_mat.set_shader_parameter("fade_outer_radius", OCEAN_EXPANSE_SIZE / 2.0)
+		# Tile grid on water (same as playable water)
+		shader_mat.set_shader_parameter("tile_size", tile_size)
+		shader_mat.set_shader_parameter("grid_line_color", Color(0.08, 0.12, 0.18, 0.7))
+		shader_mat.set_shader_parameter("grid_line_width", 0.015)
 		mesh_instance.material_override = shader_mat
 	else:
 		var mat = StandardMaterial3D.new()
@@ -838,6 +846,10 @@ func _create_water_mesh() -> MeshInstance3D:
 		# Sun direction (matching DirectionalLight3D) - subtle, no harsh flashes
 		shader_mat.set_shader_parameter("sun_direction", Vector3(0.5, 0.707, 0.5))
 		shader_mat.set_shader_parameter("sun_intensity", 0.2)
+		# Tile grid: line at tile boundaries (matches WorldGrid.TILE_SIZE)
+		shader_mat.set_shader_parameter("tile_size", tile_size)
+		shader_mat.set_shader_parameter("grid_line_color", Color(0.08, 0.12, 0.18, 0.7))
+		shader_mat.set_shader_parameter("grid_line_width", 0.015)
 		
 		mesh_instance.material_override = shader_mat
 		print("TerrainRenderer: Using advanced water shader with foam")

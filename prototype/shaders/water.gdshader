@@ -34,6 +34,11 @@ uniform float sun_intensity : hint_range(0.0, 1.0) = 0.25;
 uniform vec2 fade_center = vec2(0.0, 0.0);
 uniform float fade_outer_radius : hint_range(0.0, 10000.0) = 0.0;
 
+// Tile grid: line exactly at tile boundaries (set tile_size to WorldGrid.TILE_SIZE)
+uniform float tile_size : hint_range(0.1, 128.0) = 32.0;
+uniform vec4 grid_line_color : source_color = vec4(0.08, 0.12, 0.18, 0.7);  // Dark blue line on water
+uniform float grid_line_width : hint_range(0.001, 0.2) = 0.015;  // As fraction of tile
+
 varying vec3 world_pos;
 varying float wave_crest;
 
@@ -155,6 +160,16 @@ void fragment() {
     // Sky reflection tint
     vec3 sky_color = vec3(0.5, 0.65, 0.8);
     final_color = mix(final_color, sky_color, fresnel * 0.25);
+    
+    // Tile grid: line exactly at tile boundaries
+    float frac_x = fract(world_pos.x / tile_size);
+    float frac_z = fract(world_pos.z / tile_size);
+    float dist_frac_x = min(frac_x, 1.0 - frac_x);
+    float dist_frac_z = min(frac_z, 1.0 - frac_z);
+    float line_x = 1.0 - smoothstep(0.0, grid_line_width, dist_frac_x);
+    float line_z = 1.0 - smoothstep(0.0, grid_line_width, dist_frac_z);
+    float line_factor = max(line_x, line_z) * grid_line_color.a;
+    final_color = mix(final_color, grid_line_color.rgb, line_factor);
     
     ALBEDO = final_color;
     METALLIC = metallic * (1.0 - foam_mask);
