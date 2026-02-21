@@ -19,7 +19,7 @@ extends RefCounted
 ##   include_oars: If true, add oars (and oar wakes); when true, sail is hidden but mast/rigging stay visible.
 static func create_ship(length: float, beam: float, rib_count: int,
 						show_debug_curves: bool = false, curves_only: bool = false,
-						include_mast: bool = true, include_oars: bool = true) -> Node3D:
+						include_mast: bool = true, include_oars: bool = true, wood_id: int = 0) -> Node3D:
 	var ship = Node3D.new()
 	ship.name = "Ship"
 	
@@ -47,7 +47,7 @@ static func create_ship(length: float, beam: float, rib_count: int,
 	# Generate hull mesh
 	var hull = Node3D.new()
 	hull.name = "Hull"
-	var unified_mesh = HullMeshGenerator.create_unified_hull(design, cd)
+	var unified_mesh = HullMeshGenerator.create_unified_hull(design, cd, wood_id)
 	hull.add_child(unified_mesh)
 	ship.add_child(hull)
 	
@@ -97,16 +97,16 @@ static func create_ship(length: float, beam: float, rib_count: int,
 
 ## Create a ship from rib count only (auto-calculates dimensions)
 static func create_ship_from_rib_count(rib_count: int, show_debug_curves: bool = false,
-		include_mast: bool = true, include_oars: bool = true) -> Node3D:
+		include_mast: bool = true, include_oars: bool = true, wood_id: int = 0) -> Node3D:
 	var dims = ShipDesignParams.calculate_dimensions(rib_count)
-	return create_ship(dims.length, dims.beam, rib_count, show_debug_curves, false, include_mast, include_oars)
+	return create_ship(dims.length, dims.beam, rib_count, show_debug_curves, false, include_mast, include_oars, wood_id)
 
 
 ## Create a ship from number of rom (rooms). 1 rom = 2 spant = 1 lasterom. Minimum 1 rom.
 ## include_mast / include_oars: set one true for propulsion (e.g. random sail vs oars).
 static func create_ship_from_rom(rom: int, show_debug_curves: bool = false,
-		include_mast: bool = true, include_oars: bool = true) -> Node3D:
-	return create_ship_from_rib_count(rom * 2, show_debug_curves, include_mast, include_oars)
+		include_mast: bool = true, include_oars: bool = true, wood_id: int = 0) -> Node3D:
+	return create_ship_from_rib_count(rom * 2, show_debug_curves, include_mast, include_oars, wood_id)
 
 
 ## Get ship dimensions from rib count (for UI/planning)

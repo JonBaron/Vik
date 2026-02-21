@@ -583,7 +583,7 @@ func _on_request_ship_spawn() -> void:
 	var rom = randi_range(2, 8)
 	# Random propulsion: either sail or oars
 	var use_sail: bool = randf() < 0.5
-	var ship = ShipGenerator.create_ship_from_rom(rom, false, use_sail, not use_sail)
+	var ship = ShipGenerator.create_ship_from_rom(rom, false, use_sail, not use_sail, 7)
 	_apply_random_ship_colors(ship)
 	ship.name = ShipNameGenerator.get_unique_name()
 	_position_ship_at_tile(ship, tile_pos)
