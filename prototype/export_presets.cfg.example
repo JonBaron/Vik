@@ -1,6 +1,10 @@
 ; Copy this file to export_presets.cfg for first .exe export.
 ; Then in Godot: Project → Export → Add → Windows Desktop (or edit existing preset).
 ; These options set the .exe metadata (visible in file properties).
+;
+; Exclude wip_graphics so dev-only textures (ship_test) are not bundled. In Resources tab
+; add exclude filter: *wip_graphics*  (or the path res://assets/textures/wip_graphics/*).
+; Ship_test will then show fallback colors for wood when run from exported build.
 
 [preset.0]
 
@@ -8,6 +12,7 @@ name="Windows Desktop"
 platform="Windows Desktop"
 runnable=true
 export_filter="all_resources"
+exclude_filter="*wip_graphics*"
 export_path="exports/Vik.exe"
 encryption_include_filters=""
 encryption_exclude_filters=""

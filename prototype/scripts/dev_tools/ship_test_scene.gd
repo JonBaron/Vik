@@ -30,10 +30,11 @@ var ship_wireframe: Node3D = null
 var shadow_test_box: MeshInstance3D = null  # Box in front of ship to verify shadows/light
 var hull_mesh_instance: MeshInstance3D = null  # Main ship hull for texture switching
 
-# Wood texture (1-15 for Wood1..Wood15 in YogeTexturesVol187Wood)
+# Wood texture (1-15). Uses wip_graphics via junction at assets/textures/wip_graphics (dev only; excluded from export).
+const WOOD_BASE_FOLDER: String = "wip_graphics/YogeTexturesVol182Wood"
 var current_wood_index: int = 7   # Default skrog Wood7
 var current_keel_wood_index: int = 7
-var current_deck_wood_index: int = 7   # Default dekk Wood5
+var current_deck_wood_index: int = 7
 const WOOD_COUNT: int = 15
 
 # Top strake (øverste bordgang) paint - use palette from ShipMaterials (same as ships in landscape)
@@ -363,11 +364,12 @@ func _apply_hull_wood_materials() -> void:
 	if not hull_mesh_instance:
 		return
 	# Surface 0 = keel, 1 = hull (skrog), 2 = top strake (paint), 3 = deck, 4 = stem ornaments (stavn-pynt)
-	var hull_mat = ShipMaterials.hull_planks_variant(current_wood_index)
-	hull_mesh_instance.set_surface_override_material(0, ShipMaterials.keel_wood_variant(current_keel_wood_index))
+	# WOOD_BASE_FOLDER points at wip_graphics via junction (dev only; fallback color if missing at export)
+	var hull_mat = ShipMaterials.hull_planks_variant(current_wood_index, WOOD_BASE_FOLDER)
+	hull_mesh_instance.set_surface_override_material(0, ShipMaterials.keel_wood_variant(current_keel_wood_index, WOOD_BASE_FOLDER))
 	hull_mesh_instance.set_surface_override_material(1, hull_mat)
 	hull_mesh_instance.set_surface_override_material(2, ShipMaterials.top_strake_paint(ShipMaterials.TOP_STRAKE_COLORS[current_top_strake_color_index]))
-	hull_mesh_instance.set_surface_override_material(3, ShipMaterials.hull_planks_variant_deck(current_deck_wood_index))
+	hull_mesh_instance.set_surface_override_material(3, ShipMaterials.hull_planks_variant_deck(current_deck_wood_index, WOOD_BASE_FOLDER))
 	hull_mesh_instance.set_surface_override_material(4, ShipMaterials.top_strake_paint(ShipMaterials.TOP_STRAKE_COLORS[current_stem_ornament_color_index]))
 	# Mast, yard, oars, steering oar use same texture as hull (skroget)
 	var ship_root = hull_mesh_instance.get_parent().get_parent()
