@@ -29,5 +29,8 @@ dist/
 *.log
 /screenshots
 /prototype/assets/textures
+# In-game ship texture (Wood7) lives here; rest is in wip_graphics/textures
+!/prototype/assets/textures/ships/
+!/prototype/assets/textures/ships/**
 /KayKit_Forest_Nature_Pack_1.0_FREE
 /vik_ui

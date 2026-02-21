@@ -7,7 +7,7 @@ extends RefCounted
 
 ## Create the hull mesh with 5 surfaces: 0=keel, 1=hull (ribs+strakes+gunwale), 2=top strake, 3=deck, 4=stem ornaments (bow+stern)
 ## So keel, top strake (paint), and deck can have separate material overrides (e.g. cycle textures in test scene).
-## wood_id: 0 = default (Wood13 hull, Wood7 keel). When > 0 use that wood for hull and keel (e.g. 7 for Wood7 from YogeTexturesVol182Wood).
+## wood_id: 0 = default Wood7. When > 0 use that wood for hull and keel (e.g. 7 from ships/Wood7Textures).
 static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, wood_id: int = 0) -> MeshInstance3D:
 	var mesh_instance = MeshInstance3D.new()
 	mesh_instance.name = "UnifiedHull"
@@ -226,8 +226,8 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, woo
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr_sp)
 	
 	mesh_instance.mesh = mesh
-	# Materials: wood_id > 0 uses that wood (e.g. 7) from Vol182 for hull, keel and deck; 0 = default Wood13 hull, Wood7 keel
-	var base_folder = "YogeTexturesVol182Wood"
+	# Materials: wood_id > 0 uses that wood (e.g. 7) from ships/ for hull, keel and deck; 0 = default Wood7
+	var base_folder = "ships"
 	var keel_mat = ShipMaterials.keel_wood_variant(wood_id, base_folder) if wood_id > 0 else ShipMaterials.keel_wood()
 	var hull_mat = ShipMaterials.hull_planks_variant(wood_id, base_folder) if wood_id > 0 else ShipMaterials.hull_planks()
 	var deck_mat = ShipMaterials.hull_planks_variant_deck(wood_id, base_folder) if wood_id > 0 else ShipMaterials.hull_planks()

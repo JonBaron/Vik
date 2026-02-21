@@ -48,8 +48,8 @@ static func wood_planks(base_color: Color, darker: bool = false) -> StandardMate
 	mat.roughness = 0.8
 	mat.metallic = 0.0
 	
-	# Try to load wood texture
-	var texture_path = "res://assets/textures/YogeTexturesVol182Wood/WoodPlanks001_1K_Color.png"
+	# Try to load wood texture (in-game uses ships/Wood7)
+	var texture_path = "res://assets/textures/ships/Wood7Textures/T_Wood7_Color.png"
 	if FileAccess.file_exists(texture_path):
 		var tex = load(texture_path)
 		if tex:
@@ -64,37 +64,32 @@ static func wood_planks(base_color: Color, darker: bool = false) -> StandardMate
 	return mat
 
 
-## Standard hull planking with Wood13 texture (bordgang)
-## Used by HullMeshGenerator for the entire hull mesh (strakes, ribs, deck).
+## Standard hull planking with Wood7 texture (bordgang). In-game ships use only ships/Wood7.
 static func hull_planks() -> StandardMaterial3D:
 	var mat = StandardMaterial3D.new()
-	
-	var base_path = "res://assets/textures/YogeTexturesVol182Wood/Wood13Textures/"
-	
-	# Load textures - try load() so texture is used when file exists (even before reimport)
-	var color_tex = load(base_path + "T_Wood13_Color.png") as Texture2D
+	var base_path = "res://assets/textures/ships/Wood7Textures/"
+	var prefix = "T_Wood7_"
+
+	var color_tex = load(base_path + prefix + "Color.png") as Texture2D
 	if color_tex:
 		mat.albedo_texture = color_tex
 		mat.albedo_color = Color(1.0, 0.95, 0.85)  # Slight warm tint
 	else:
 		mat.albedo_color = Color(0.55, 0.40, 0.25)  # Fallback color
-	
-	# Normal map for surface detail
-	var normal_tex = load(base_path + "T_Wood13_Normal.png") as Texture2D
+
+	var normal_tex = load(base_path + prefix + "Normal.png") as Texture2D
 	if normal_tex:
 		mat.normal_enabled = true
 		mat.normal_texture = normal_tex
 		mat.normal_scale = 1.0
-	
-	# Height/Displacement for depth (used as detail)
-	var height_tex = load(base_path + "T_Wood13_Height.png") as Texture2D
+
+	var height_tex = load(base_path + prefix + "Height.png") as Texture2D
 	if height_tex:
 		mat.heightmap_enabled = true
 		mat.heightmap_texture = height_tex
 		mat.heightmap_scale = 0.02
-	
-	# Ambient Occlusion for shadows in crevices
-	var ao_tex = load(base_path + "T_Wood13_AO.png") as Texture2D
+
+	var ao_tex = load(base_path + prefix + "AO.png") as Texture2D
 	if ao_tex:
 		mat.ao_enabled = true
 		mat.ao_texture = ao_tex
@@ -112,9 +107,9 @@ static func hull_planks() -> StandardMaterial3D:
 	return mat
 
 
-## Hull planking with a specific wood texture from a folder (e.g. YogeTexturesVol187Wood/Wood12Textures).
-## wood_id: 1-15 for Wood1..Wood15; base_folder e.g. "YogeTexturesVol187Wood" under res://assets/textures/
-static func hull_planks_variant(wood_id: int, base_folder: String = "YogeTexturesVol187Wood") -> StandardMaterial3D:
+## Hull planking with a specific wood texture. In prototype only ships/Wood7 is present (base_folder "ships").
+## wood_id: 7 for Wood7; base_folder "ships" under res://assets/textures/
+static func hull_planks_variant(wood_id: int, base_folder: String = "ships") -> StandardMaterial3D:
 	var wood_name = "Wood" + str(wood_id)
 	var base_path = "res://assets/textures/%s/%sTextures/" % [base_folder, wood_name]
 	var prefix = "T_" + wood_name + "_"
@@ -153,7 +148,7 @@ static func hull_planks_variant(wood_id: int, base_folder: String = "YogeTexture
 
 
 ## Same as hull_planks_variant but with lighter tint for deck (avoids very dark look e.g. Wood5).
-static func hull_planks_variant_deck(wood_id: int, base_folder: String = "YogeTexturesVol187Wood") -> StandardMaterial3D:
+static func hull_planks_variant_deck(wood_id: int, base_folder: String = "ships") -> StandardMaterial3D:
 	var mat = hull_planks_variant(wood_id, base_folder)
 	mat.albedo_color = Color(1.0, 1.0, 0.95)  # Lighter so deck is not too dark
 	return mat
@@ -171,12 +166,11 @@ static func oar_wood() -> StandardMaterial3D:
 	return wood(Color(0.6, 0.48, 0.32))
 
 
-## Dark wood for keel and spine with Wood7 texture
+## Dark wood for keel and spine with Wood7 texture (from ships/Wood7Textures).
 static func keel_wood() -> StandardMaterial3D:
 	var mat = StandardMaterial3D.new()
-	
-	var base_path = "res://assets/textures/YogeTexturesVol182Wood/Wood7Textures/"
-	
+	var base_path = "res://assets/textures/ships/Wood7Textures/"
+
 	var color_tex = load(base_path + "T_Wood7_Color.png") as Texture2D
 	if color_tex:
 		mat.albedo_texture = color_tex
@@ -211,8 +205,8 @@ static func keel_wood() -> StandardMaterial3D:
 	return mat
 
 
-## Keel wood with a specific wood texture (1-15, same folder as hull_planks_variant).
-static func keel_wood_variant(wood_id: int, base_folder: String = "YogeTexturesVol187Wood") -> StandardMaterial3D:
+## Keel wood with a specific wood texture (in prototype only Wood7 in ships/).
+static func keel_wood_variant(wood_id: int, base_folder: String = "ships") -> StandardMaterial3D:
 	var wood_name = "Wood" + str(wood_id)
 	var base_path = "res://assets/textures/%s/%sTextures/" % [base_folder, wood_name]
 	var prefix = "T_" + wood_name + "_"
