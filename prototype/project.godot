@@ -30,7 +30,8 @@ Screenshot="*res://system/screenshot.gd"
 [debug]
 
 file_logging/enable_file_logging=true
-file_logging/log_path="C:/Source/JonTech/FjordGame/logs/godot.log"
+file_logging/log_path="C:/Source/JonTech/Vik-code/logs/godot.log"
+file_logging/max_log_files=5
 
 [display]
 
