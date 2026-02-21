@@ -18,7 +18,7 @@ var _ship_hover_panel: PanelContainer = null  # Wraps label for background
 var _ship_hover_label: Label = null  # Shows ship name + infoboks data when hovering
 
 var langhus_scene = preload("res://scenes/world/langhus/langhus.tscn")
-var event_modal_scene = preload("res://scenes/ui/event.tscn")
+var event_modal_scene = preload("res://scenes/world/event/event.tscn")
 var help_dialog_scene = preload("res://scenes/ui/help_dialog.tscn")
 var longhouse_scene = preload("res://assets/models/buildings/longhouse/scene.gltf") as PackedScene
 var smoke_scene = preload("res://Smoke_Project/Smoke_Scene.tscn")
