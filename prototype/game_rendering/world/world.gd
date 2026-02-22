@@ -403,6 +403,9 @@ func _input(event: InputEvent) -> void:
 					close_langhus()
 				else:
 					open_langhus()
+			KEY_T:
+				if terrain_renderer:
+					terrain_renderer.toggle_grid()
 
 
 func _handle_tile_click(tile_pos: Vector2i) -> void:
@@ -621,7 +624,7 @@ func _on_request_ship_spawn() -> void:
 		return
 	var rom = randi_range(2, 8)
 	# Random propulsion: either sail or oars
-	var use_sail: bool = randf() < 0.5
+	var use_sail: bool = true
 	var ship = ShipGenerator.create_ship_from_rom(rom, false, use_sail, not use_sail, 7)
 	_apply_random_ship_colors(ship)
 	ship.name = ShipNameGenerator.get_unique_name()

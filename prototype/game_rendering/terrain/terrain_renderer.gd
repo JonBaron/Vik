@@ -474,6 +474,28 @@ func _set_water_colors(mat: ShaderMaterial, colors: Dictionary) -> void:
 		mat.set_shader_parameter(key, colors[key])
 
 
+## Toggle tile grid overlay on terrain and water. Called by World on T key.
+func toggle_grid() -> void:
+	var new_value: bool = true
+	# Terrain
+	if terrain_mesh_instance:
+		var terrain_mat = terrain_mesh_instance.material_override as ShaderMaterial
+		if terrain_mat and terrain_mat.shader:
+			var current: bool = terrain_mat.get_shader_parameter("show_grid")
+			new_value = not current
+			terrain_mat.set_shader_parameter("show_grid", new_value)
+	# Water (playable area)
+	if water_mesh_instance:
+		var water_mat = water_mesh_instance.material_override as ShaderMaterial
+		if water_mat and water_mat.shader:
+			water_mat.set_shader_parameter("show_grid", new_value)
+	# Ocean expanse (beyond playable map)
+	if ocean_expanse_mesh_instance:
+		var ocean_mat = ocean_expanse_mesh_instance.material_override as ShaderMaterial
+		if ocean_mat and ocean_mat.shader:
+			ocean_mat.set_shader_parameter("show_grid", new_value)
+
+
 func _create_terrain_mesh() -> MeshInstance3D:
 	var mesh_instance = MeshInstance3D.new()
 	mesh_instance.name = "TerrainMesh"
@@ -564,7 +586,8 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("world_size", grid_size * tile_size)
 		shader_mat.set_shader_parameter("edge_fade_world", 64.0)  # ~2 tiles: only outer sea ring fades
 		shader_mat.set_shader_parameter("horizon_blend_color", Color(0.22, 0.38, 0.52))
-		# Tile grid: line drawn exactly at tile boundaries (matches WorldGrid.TILE_SIZE)
+		# Tile grid: line drawn exactly at tile boundaries (toggle with T; default off)
+		shader_mat.set_shader_parameter("show_grid", false)
 		shader_mat.set_shader_parameter("tile_size", tile_size)
 		shader_mat.set_shader_parameter("grid_line_color", Color(0.15, 0.12, 0.1, 0.85))
 		shader_mat.set_shader_parameter("grid_line_width", 0.015)
@@ -781,7 +804,8 @@ func _create_ocean_expanse_mesh() -> MeshInstance3D:
 		# Radial opacity: opaque in play area + margin; outer ~25% of mesh fades to transparent
 		shader_mat.set_shader_parameter("fade_center", Vector2(world_size / 2.0, world_size / 2.0))
 		shader_mat.set_shader_parameter("fade_outer_radius", OCEAN_EXPANSE_SIZE / 2.0)
-		# Tile grid on water (same as playable water)
+		# Tile grid on water (toggle with T; default off)
+		shader_mat.set_shader_parameter("show_grid", false)
 		shader_mat.set_shader_parameter("tile_size", tile_size)
 		shader_mat.set_shader_parameter("grid_line_color", Color(0.08, 0.12, 0.18, 0.7))
 		shader_mat.set_shader_parameter("grid_line_width", 0.015)
@@ -846,7 +870,8 @@ func _create_water_mesh() -> MeshInstance3D:
 		# Sun direction (matching DirectionalLight3D) - subtle, no harsh flashes
 		shader_mat.set_shader_parameter("sun_direction", Vector3(0.5, 0.707, 0.5))
 		shader_mat.set_shader_parameter("sun_intensity", 0.2)
-		# Tile grid: line at tile boundaries (matches WorldGrid.TILE_SIZE)
+		# Tile grid: line at tile boundaries (toggle with T; default off)
+		shader_mat.set_shader_parameter("show_grid", false)
 		shader_mat.set_shader_parameter("tile_size", tile_size)
 		shader_mat.set_shader_parameter("grid_line_color", Color(0.08, 0.12, 0.18, 0.7))
 		shader_mat.set_shader_parameter("grid_line_width", 0.015)

@@ -27,6 +27,7 @@ uniform float edge_fade_world : hint_range(0.0, 512.0) = 128.0;  // World units 
 uniform vec3 horizon_blend_color : source_color = vec3(0.22, 0.38, 0.52);  // Match WorldEnvironment ground_horizon
 
 // Tile grid: draw a line exactly on tile boundaries (set tile_size to WorldGrid.TILE_SIZE)
+uniform bool show_grid = false;  // Toggle with T key; default off
 uniform float tile_size : hint_range(0.1, 128.0) = 32.0;
 uniform vec4 grid_line_color : source_color = vec4(0.15, 0.12, 0.1, 0.85);  // Dark line at tile edges
 uniform float grid_line_width : hint_range(0.001, 0.2) = 0.015;  // As fraction of tile (0.015 = 1.5% of tile)
@@ -133,15 +134,17 @@ void fragment() {
 	float edge_alpha = smoothstep(0.0, edge_fade_world, edge_dist);
 	ALBEDO = mix(horizon_blend_color, terrain_color, edge_alpha);
 
-	// Tile grid: color exactly at tile boundaries (world_pos.x/z multiples of tile_size)
-	float frac_x = fract(world_pos.x / tile_size);
-	float frac_z = fract(world_pos.z / tile_size);
-	float dist_frac_x = min(frac_x, 1.0 - frac_x);
-	float dist_frac_z = min(frac_z, 1.0 - frac_z);
-	float line_x = 1.0 - smoothstep(0.0, grid_line_width, dist_frac_x);
-	float line_z = 1.0 - smoothstep(0.0, grid_line_width, dist_frac_z);
-	float line_factor = max(line_x, line_z) * grid_line_color.a;
-	ALBEDO = mix(ALBEDO, grid_line_color.rgb, line_factor);
+	// Tile grid: color exactly at tile boundaries (when show_grid enabled)
+	if (show_grid) {
+		float frac_x = fract(world_pos.x / tile_size);
+		float frac_z = fract(world_pos.z / tile_size);
+		float dist_frac_x = min(frac_x, 1.0 - frac_x);
+		float dist_frac_z = min(frac_z, 1.0 - frac_z);
+		float line_x = 1.0 - smoothstep(0.0, grid_line_width, dist_frac_x);
+		float line_z = 1.0 - smoothstep(0.0, grid_line_width, dist_frac_z);
+		float line_factor = max(line_x, line_z) * grid_line_color.a;
+		ALBEDO = mix(ALBEDO, grid_line_color.rgb, line_factor);
+	}
 
 	ALPHA = 1.0;
 	
