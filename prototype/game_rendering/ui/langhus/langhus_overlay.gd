@@ -78,6 +78,9 @@ func _on_slot_toggled(active: bool, slot_node: Control) -> void:
 	if not GameState.set_langhus_slot_active(slot_id, active):
 		if slot_node.has_method("set_active"):
 			slot_node.set_active(false)
+	else:
+		if slot_node.has_method("set_active"):
+			slot_node.set_active(true)
 	_update_idle_display()
 
 

@@ -18,6 +18,8 @@ var season: int = 1  # 0=winter, 1=spring, 2=summer, 3=autumn; game starts in sp
 # Resources storage
 var resources: Dictionary = {}
 
+# Langhus: resources produced per active slot per turn (single source of truth for UI and production)
+const LANGHUS_RESOURCES_PER_SLOT_PER_TURN := 3
 # Langhus: population (workers). All start with 2. Cannot activate more slots than population.
 var langhus_population: int = 2
 # Langhus: which figure slots are active (slot node name -> true). New game: none active.
@@ -65,6 +67,13 @@ func set_langhus_slot_active(slot_id: String, active: bool) -> bool:
 
 func is_langhus_slot_active(slot_id: String) -> bool:
 	return active_langhus_slots.get(slot_id, false)
+
+
+## Returns how much of the slot's resource will be produced next turn (0 if slot inactive).
+func get_langhus_slot_production_per_turn(slot_id: String) -> int:
+	if not is_langhus_slot_active(slot_id):
+		return 0
+	return LANGHUS_RESOURCES_PER_SLOT_PER_TURN
 
 
 func get_langhus_idle_count() -> int:
@@ -147,11 +156,11 @@ func advance_turn() -> void:
 						unit["event"] = ev
 						unit["event_resolved"] = false
 	
-	# Langhus: each active slot produces +3 of its resource per turn
+	# Langhus: each active slot produces its resource per turn
 	for slot_id in active_langhus_slots:
 		var resource_id: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(slot_id, "")
 		if resource_id != "":
-			add_resource(resource_id, 3)
+			add_resource(resource_id, LANGHUS_RESOURCES_PER_SLOT_PER_TURN)
 	
 	turn_advanced.emit(tick_count, season)
 
