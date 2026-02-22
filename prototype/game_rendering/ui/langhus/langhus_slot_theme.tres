@@ -1,0 +1,6 @@
+[gd_resource type="Theme" format=3]
+
+[resource]
+resource_name = "Langhus Slot Theme"
+Label/font_sizes/font_size = 11
+Label/colors/font_color = Color(0.2, 0.75, 0.2, 1)
