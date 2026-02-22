@@ -31,11 +31,15 @@ No numbers shown
 UI must feel functional, not cinematic
 Narrative state: quiet, anticipatory—a world waiting to begin.
 
+# Background for ALL generated images
+
+**Every image generated from this spec MUST have a COMPLETELY BLACK background.** Hex #000000. No transparency, no alpha, no gradients. Every pixel outside the actual drawn content (UI element, scene, logo, etc.) must be solid black. This applies to: splash screen, menu button, turn bar overlay, langhus UI, event modal, figure sprite sheet, resource icon sheet.
+
 # SPRITE SHEET STANDARD (figures + resource icons)
 
 **All sprite sheet images (Part 4 and Part 5) MUST follow these rules:**
 
-1. **Background:** Pure black only. Hex #000000. No transparency, no gradients, no other colours. Every pixel outside the sprites is solid black.
+1. **Background:** COMPLETELY BLACK. Hex #000000. No transparency, no alpha, no gradients, no other colours. Every pixel outside the sprites is solid black.
 2. **Grid:** Exactly 2 rows × 5 columns. 10 cells total. Same cell size, equal spacing.
 3. **Layout:** Cells numbered left-to-right, top-to-bottom:
    ```
@@ -45,7 +49,7 @@ Narrative state: quiet, anticipatory—a world waiting to begin.
 4. **No drop shadows** that extend beyond sprites into the black area.
 5. **No text or numbers** on any sprite.
 
-**DO NOT:** transparent background, grey background, gradient, vignette, different cell sizes, uneven spacing, 1 row, 3 columns, 4×3 grid—only 2 rows × 5 columns is valid.
+**DO NOT:** transparent background, grey background, gradient, vignette, different cell sizes, uneven spacing, 1 row, 3 columns, 4×3 grid—only 2 rows × 5 columns is valid. Background must be COMPLETELY BLACK (#000000).
 
 # UI dialog frames (langhus, Hendelse, and any modal)
 
@@ -58,6 +62,8 @@ PART 1: SPLASH SCREEN / MAIN MENU
 ## Generate UI background image with game logo
 
 Single static background image, 1920×1080 (16:9).
+
+**Background:** COMPLETELY BLACK (#000000). No transparency. The full canvas is black; only the environment (fjord/coastline) and logo are drawn—any unused or outer area is solid black.
 
 **Environment (for regeneration):**
 - Nordic coastline or fjord, calm sea, distant hills or forest
@@ -72,7 +78,7 @@ Single static background image, 1920×1080 (16:9).
 - Logo placed top center on background image
 - No other menu elements, text or UI on the background—only the logo
 
-**Regeneration prompt (concise):** High-resolution 2D game art, painterly but clean. Nordic fjord/coastline, calm sea, distant hills and forest, subtle mist or clouds; Viking Age circa 700, no characters. Top center: logo "Vik" in Oseberg-style carved wood with serpent motifs, readable. Middle-lower area empty for menu. 16:9.
+**Regeneration prompt (concise):** High-resolution 2D game art, painterly but clean. Background COMPLETELY BLACK (#000000), no transparency. Nordic fjord/coastline, calm sea, distant hills and forest, subtle mist or clouds; Viking Age circa 700, no characters. Top center: logo "Vik" in Oseberg-style carved wood with serpent motifs, readable. Middle-lower area empty for menu. 16:9.
 
 ### Generate Menu item Button
 
@@ -84,15 +90,38 @@ Repeatable button element; text will be added as overlay in Godot.
 
 **Main area:** The centre of the button must be empty/blank (no text, no symbols)—reserved for Godot text overlay. Only the frame/border and possibly corners may show the carved decoration.
 
-**Background:** Fully transparent (alpha 0) outside the button; no opaque background.
+**Background:** COMPLETELY BLACK (#000000) outside the button. No transparency. Every pixel outside the button shape is solid black.
 
-### Generate in-game "Next turn" button
+### Generate in-game bottom UI overlay (turn bar)
 
-Enter key symbol (↵) embedded in the design.
+**Purpose:** A single background image for the game’s bottom UI strip. It is an overlay that sits at the bottom of the screen. All text, numbers, and interactive buttons are added in Godot with Godot elements; the generated image must contain **no text, no numbers, and no button labels**. It is used in the Godot 2D editor as a background; the designer places Label and Button nodes on top.
 
-Same Oseberg / carved-wood style as the Menu item Button, but this button includes text ("Next turn") and symbol.
+**Style:** Same Oseberg / carved-wood style as the Menu item Button and game logo (ornate intertwined serpents, wood texture, Viking Age carved aesthetic). One continuous strip or panel so it reads as a single bottom bar.
 
-Square button shape, for placing in game lower right screen.
+**Dimensions (1920×1080 reference):**
+
+- **Overlay strip (Turn, Season, People, Resources):** approximately **7% of screen height** (e.g. ~76 px at 1080p).
+- **Next turn button (far right):** **14% of screen height** (e.g. ~151 px at 1080p). The button extends higher than the strip so it reads as the primary action.
+
+**Layout (visual regions only – no text in the art):**
+
+The image must clearly define distinct **visual regions** (e.g. by frames, panels, or carved borders) for the following areas, left to right:
+
+1. **Turn** – One small area reserved for turn number (e.g. “Turn 3”). Empty in the art; Godot will place a label.
+2. **Season** – One small area reserved for season name (e.g. “Vår”, “Sommer”). Empty in the art; Godot will place a label.
+3. **People** – **One slot** for people count (population). Empty in the art; Godot will place label or icon.
+4. **Resources** – **Exactly 9 slots** in a row (or two rows if needed). Same size and style as each other; empty placeholder boxes. Resource icons and amounts will be placed in Godot (same idea as the langhus resource bar). Oseberg-style frames for each slot.
+5. **Next turn** – One **large, prominent** region (e.g. square or wide button shape) on the **far right**, reserved for the “Next turn” button; **height 14% of screen**. The centre of this region must be **empty/blank** (no text, no symbols)—only the carved frame/border. Godot will place the button and its text/label on top.
+
+**Rules:**
+
+- **No text anywhere.** No “Turn”, “Season”, “Next turn”, numbers, or labels in the image.
+- **No symbols** (e.g. no enter key ↵) embedded in the art.
+- Only: one bottom strip with carved-wood style and clearly separated empty regions for Turn, Season, People, 9 resource slots, and one large Next-turn button area.
+- Shape: a horizontal bar suitable for the lower edge of a 1920×1080 game view; strip ~7% screen height; Next turn button 14% screen height, square or rounded, at the lower right.
+- **Background:** COMPLETELY BLACK (#000000) outside the strip. No transparency. Every pixel outside the bar is solid black.
+
+**Regeneration prompt (concise):** Viking Age in-game bottom UI overlay, one horizontal strip ~7% screen height. Oseberg carved-wood style, same as game logo. Left to right: one small empty panel (Turn), one small empty panel (Season), one slot (People), 9 equal empty resource slots in a row, one large empty button-shaped area on the far right (Next turn, 14% height). No text, no numbers, no symbols in the art. Background COMPLETELY BLACK (#000000), no transparency. For Godot 2D overlay; labels and buttons added in editor.
 
 ---
 PART 2: IN-GAME LANGHUS (LONGHOUSE) SETTLEMENT UI
@@ -104,6 +133,8 @@ Version: v1.1
 Purpose: Playable in-game management UI for the langhus; empty state. Same visual style as splash/menu (Oseberg-inspired wood, painterly, Viking Age circa 700). Aligned with the game’s resource system: lumber, crops, cloth, honor, planks, wool, bog_iron, iron, ship_parts (plus stone).
 
 Aspect ratio: 16:9 (1920×1080 target).
+
+**Background:** COMPLETELY BLACK (#000000). No transparency. The full image; any area outside the drawn UI (longhouse, panels, resource bar) is solid black.
 
 Style & quality
 High-resolution 2D strategy game interface, painterly but clean, realistic Viking Age setting around year 700.
@@ -161,6 +192,8 @@ PART 3: HENDELSE (EVENT) MODAL UI
 
 Create a single background image for the in-game "Hendelse" (event) dialog. This is a modal overlay—like the langhus UI—but smaller than the langhus modal. Text, title, and buttons will be added in Godot from the game engine; the generated image must be empty of all text and buttons.
 
+**Background:** COMPLETELY BLACK (#000000). No transparency. Every pixel outside the modal frame is solid black.
+
 Reference (layout only)
 - Structure similar to a classic event/modal dialog: frame, top image area, middle text area, lower area for choices. Styling must match Vik (Oseberg / langhus), not the reference image’s gold/blue palette.
 
@@ -188,13 +221,13 @@ Rules
 - Only: frame (langhus-style), one illustration (ship coming to farmstead), and empty panels for text and lower content.
 - Aspect and proportions should allow the modal to sit centered over the game; exact pixel size can match your target (e.g. 16:9 or 4:3 for the modal content).
 
-**Regeneration prompt (concise):** Viking Age event modal UI, smaller than langhus. Oseberg carved-wood frame like langhus. Top: single illustration—ship coming to the farmstead (skip til gårds), painterly, circa 700. Middle: empty panel for body text (game engine/Godot). Bottom: empty panel for choices/buttons. No text, no buttons in the art. Dark wood panels where text will go.
+**Regeneration prompt (concise):** Viking Age event modal UI, smaller than langhus. Background COMPLETELY BLACK (#000000), no transparency. Oseberg carved-wood frame like langhus. Top: single illustration—ship coming to the farmstead (skip til gårds), painterly, circa 700. Middle: empty panel for body text (game engine/Godot). Bottom: empty panel for choices/buttons. No text, no buttons in the art. Dark wood panels where text will go.
 
 ---
 PART 4: LANGHUS FIGURE SPRITE SET (WORKER ROLES)
 ---
 
-Single sprite sheet with one figure per worker role. Figures are cut out in Godot and placed in langhus slot silhouettes. **Background: pure black (#000000).** See SPRITE SHEET STANDARD.
+Single sprite sheet with one figure per worker role. Figures are cut out in Godot and placed in langhus slot silhouettes. **Background: COMPLETELY BLACK (#000000). No transparency.** See SPRITE SHEET STANDARD.
 
 Target use
 - Each figure is assigned to a langhus slot (SlotLumber, SlotFarmer, SlotWeaver, SlotJarl, SlotCarpenter, SlotHearder, SlotBogiron, SlotSmith, SlotShipbuilder). When a slot is active, the corresponding figure is shown inside the slot.
@@ -232,11 +265,11 @@ Roles to illustrate – one figure per cell
 Layout and technical
 - Grid: 2 rows × 5 columns. Same cell size and spacing for all 10 cells. Place each figure in its cell as per table.
 - Each figure: same size/pose as men_front.png / women_front.png; same silhouette for all slots.
-- **Background: pure black (#000000) for entire sheet.** See SPRITE SHEET STANDARD. No drop shadow.
+- **Background: COMPLETELY BLACK (#000000) for entire sheet. No transparency.** See SPRITE SHEET STANDARD. No drop shadow.
 - No text or numbers on the figures.
 - Figures must be clearly readable at the in-game slot size (roughly 50–100 px height) and visually distinct by role (tool in hand, or clothing detail). No workbench, loom, anvil, or other furniture—only figure and tool in hand(s).
 
-**Regeneration prompt:** Viking Age figure sprite sheet. 2 rows × 5 columns. Pure black (#000000) background. Each figure standing straight, facing forward; role shown by tool in hand(s) only (axe, scythe, thread, staff, plane, shepherd’s staff for Hearder, ore, hammer, adze/oar). No workbench, loom, anvil, or scenery. Cell 1 Lumber, 2 Farmer, 3 Weaver, 4 Jarl, 5 Carpenter, 6 Hearder, 7 Bog iron, 8 Smith, 9 Shipbuilder, 10 Idle (no tool). Style match men_front.png. Same silhouette, earth tones. No text.
+**Regeneration prompt:** Viking Age figure sprite sheet. 2 rows × 5 columns. Background COMPLETELY BLACK (#000000), no transparency. Each figure standing straight, facing forward; role shown by tool in hand(s) only (axe, scythe, thread, staff, plane, shepherd’s staff for Hearder, ore, hammer, adze/oar). No workbench, loom, anvil, or scenery. Cell 1 Lumber, 2 Farmer, 3 Weaver, 4 Jarl, 5 Carpenter, 6 Hearder, 7 Bog iron, 8 Smith, 9 Shipbuilder, 10 Idle (no tool). Style match men_front.png. Same silhouette, earth tones. No text.
 
 ---
 PART 5: RESOURCE ICON SPRITE SET (LANGHUS)
@@ -245,7 +278,7 @@ PART 5: RESOURCE ICON SPRITE SET (LANGHUS)
 Generate a set of small 2D icons (sprites) for each resource that can be produced or gathered in the langhus. One icon per resource; same style across the set so they work together in the resource bar.
 
 **CRITICAL – Layout (see SPRITE SHEET STANDARD):**
-- **Background:** Pure black (#000000). Entire sheet.
+- **Background:** COMPLETELY BLACK (#000000). Entire sheet. No transparency.
 - **Grid:** 2 rows × 5 columns. 10 cells total. Same cell size and spacing.
 - **Content:** Cells 1–9 = resource icons. Cell 10 = empty (leave black).
 - Layout: Row 1 = [1][2][3][4][5], Row 2 = [6][7][8][9][10]
@@ -264,13 +297,13 @@ Resources to illustrate – one icon per cell
 | 7 | **cloth** | Bolt of woven cloth. |
 | 8 | **iron** | Ingot or small anvil / smithed piece. |
 | 9 | **ship_parts** | Keel piece, nail, or oar (one clear ship-building element). |
-
+| 10 | ** | (not implemented)). |
 
 Style & technical
 - Painterly, Viking Age / Oseberg aesthetic. No pixel art. No text or numbers.
 - Grid: 2 rows × 5 columns (see SPRITE SHEET STANDARD). Cells 1–9: one icon each; cell 10: empty. Same cell size and padding. Center object in each cell.
-- **Background: pure black (#000000).** No drop shadow.
+- **Background: COMPLETELY BLACK (#000000). No transparency.** No drop shadow.
 - Each icon must be recognisable at a glance and distinct from the others.
 
-**Regeneration prompt:** Viking Age resource icon sprite sheet. 2 rows × 5 columns, pure black (#000000) background. Cells 1–9: lumber, crops, wool, bog_iron, honor (ære = silver/arm ring), planks, cloth, iron, ship_parts. Cell 10 empty. Same cell size and padding. Painterly, Oseberg aesthetic. No text.
+**Regeneration prompt:** Viking Age resource icon sprite sheet. 2 rows × 5 columns. Background COMPLETELY BLACK (#000000), no transparency. Cells 1–9: lumber, crops, wool, bog_iron, honor (ære = silver/arm ring), planks, cloth, iron, ship_parts. Cell 10 empty. Same cell size and padding. Painterly, Oseberg aesthetic. No text.
 
