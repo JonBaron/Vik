@@ -1,7 +1,0 @@
-[gd_resource type="AtlasTexture" format=3 uid="uid://djjgohogwr8ic"]
-
-[ext_resource type="Texture2D" uid="uid://ud8xjqjw2q61" path="res://game_rendering/ui/langhus/assets/vik_langhus_figure_spritesheet.png" id="1_q4pl0"]
-
-[resource]
-atlas = ExtResource("1_q4pl0")
-region = Rect2(12.460327, 791.6292, 528.1924, 736.6894)
