@@ -69,11 +69,11 @@ func _update_resources_bar() -> void:
 		return
 	for resource_block in _resources_bar.get_children():
 		var resource_id: String = resource_block.name
-		var type_label = resource_block.get_node_or_null("TypeLabel") as Label
+		var icon = resource_block.get_node_or_null("ResourceIcon") as TextureRect
 		var amount_label = resource_block.get_node_or_null("AmountLabel") as Label
-		if type_label:
+		if icon:
 			var rt = Resources.get_by_id(resource_id)
-			type_label.text = rt.name if rt else resource_id
+			icon.tooltip_text = rt.name if rt else resource_id
 		if amount_label:
 			var amount: int = GameState.get_resource(resource_id)
 			var production: int = GameState.get_resource_production_per_turn(resource_id)
