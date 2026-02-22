@@ -60,7 +60,7 @@ offset_right = -285.0
 offset_bottom = 336.0
 grow_horizontal = 2
 theme_override_font_sizes/font_size = 20
-text = "Visit from {aiplayer.name} with {ship.name}"
+text = "event title"
 horizontal_alignment = 1
 vertical_alignment = 1
 
@@ -76,10 +76,7 @@ offset_bottom = -123.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_font_sizes/font_size = 14
-text = "Hei {player}!
-
-Velkommen.
-Her er en gave: {}"
+text = "event body"
 autowrap_mode = 3
 
 [node name="ButtonsContainer" type="HBoxContainer" parent="CenterContainer/MainPanel" unique_id=2057689819]

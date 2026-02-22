@@ -2,6 +2,7 @@ extends Node3D
 ## World game controller: 3D game world, turn-based game, in-game UI.
 
 const Resources = preload("res://game_engine/economy/resources.gd")
+const Events = preload("res://game_engine/event/events.gd")
 
 var world_grid: WorldGrid
 var terrain_renderer: TerrainRenderer
@@ -276,7 +277,7 @@ func _update_tile_hover() -> void:
 		var clickable = body.get_parent()
 		var treat_as_clickable := true
 		if clickable.is_in_group("world_ships"):
-			treat_as_clickable = _is_ship_at_goal(clickable)
+			treat_as_clickable = _is_ship_at_goal(clickable) and _ship_has_unresolved_event(clickable)
 		if treat_as_clickable:
 			current_hover_clickable = clickable
 			current_hover_tile = Vector2i(-1, -1)
@@ -449,15 +450,18 @@ func close_langhus() -> void:
 func open_ship_event_modal(ship: Node) -> void:
 	if event_modal_instance and is_instance_valid(event_modal_instance):
 		return
+	var unit = _get_unit_for_ship(ship)
+	var ev = unit.get("event")
+	if not ev or not (ev is Dictionary) or ev.is_empty():
+		return
 	event_modal_instance = event_modal_scene.instantiate()
 	event_modal_instance.closed.connect(close_ship_event_modal)
 	event_modal_instance.yes_pressed.connect(_on_ship_event_yes.bind(ship))
 	event_modal_instance.no_pressed.connect(_on_ship_event_no.bind(ship))
-	var title: String = ship.name
-	var body: String = _get_ship_hover_text(ship)
-	event_modal_instance.set_title(title)
-	event_modal_instance.set_body(body)
 	$UI.add_child(event_modal_instance)
+	# Set text after add_child so @onready (_title_label, _body_label) are initialized in _ready()
+	event_modal_instance.set_title(ev.get("title", ""))
+	event_modal_instance.set_body(ev.get("body", ""))
 
 
 func close_ship_event_modal() -> void:
@@ -470,10 +474,20 @@ func close_ship_event_modal() -> void:
 
 
 func _on_ship_event_yes(ship: Node) -> void:
+	var unit = _get_unit_for_ship(ship)
+	if not unit.is_empty():
+		Events.apply_event_choice(unit, "yes")
+	close_ship_event_modal()
+	# After event resolved: show oars, turn toward map edge, set exit_tile so next turn ship navigates out and despawns
 	_ship_event_choose_exit(ship)
 
 
 func _on_ship_event_no(ship: Node) -> void:
+	var unit = _get_unit_for_ship(ship)
+	if not unit.is_empty():
+		Events.apply_event_choice(unit, "no")
+	close_ship_event_modal()
+	# After event resolved: show oars, turn toward map edge, set exit_tile so next turn ship navigates out and despawns
 	_ship_event_choose_exit(ship)
 
 
@@ -729,6 +743,14 @@ func _is_ship_at_goal(ship_node: Node) -> bool:
 			if unit.get("node") == ship_node:
 				return unit.tile_pos in goal_tiles
 	return false
+
+
+## True if the ship has an unresolved event (can open event modal).
+func _ship_has_unresolved_event(ship_node: Node) -> bool:
+	var unit = _get_unit_for_ship(ship_node)
+	if unit.is_empty():
+		return false
+	return unit.get("event") != null and not unit.get("event_resolved", false)
 
 
 ## Water tiles near langhus (start center). Ships at these tiles have "arrived" and hide oars/sail.

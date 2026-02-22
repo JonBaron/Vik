@@ -4,6 +4,7 @@ extends Node
 const Resources = preload("res://game_engine/economy/resources.gd")
 const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
 const AiShipController = preload("res://game_engine/ai/ai_ship_controller.gd")
+const Events = preload("res://game_engine/event/events.gd")
 
 signal turn_advanced(tick_count: int, season: int)
 signal resources_changed(resource_id: String, amount: int)
@@ -135,6 +136,17 @@ func advance_turn() -> void:
 	else:
 		print("  Ships moved: 0 (no ships in play).")
 	
+	# Ship-arrived events: for units at goal (water near langhus) without an event, generate one (e.g. Trade)
+	var goal_tiles: Array = _get_goal_water_tiles()
+	for ai in ai_players:
+		for unit in ai.units:
+			if not unit.get("event") and not unit.get("event_resolved", false):
+				if unit.tile_pos in goal_tiles:
+					var ev = Events.generate_ship_arrived_event(unit)
+					if not ev.is_empty():
+						unit["event"] = ev
+						unit["event_resolved"] = false
+	
 	# Langhus: each active slot produces +3 of its resource per turn
 	for slot_id in active_langhus_slots:
 		var resource_id: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(slot_id, "")
@@ -173,3 +185,10 @@ func get_occupied_tile_positions() -> Array:
 			if unit.get("node") and is_instance_valid(unit.node):
 				out.append(unit.tile_pos)
 	return out
+
+
+func _get_goal_water_tiles() -> Array:
+	if not world_grid or not world_grid.has_method("get_start_center_tile") or not world_grid.has_method("get_water_tiles_in_radius"):
+		return []
+	var center: Vector2i = world_grid.get_start_center_tile()
+	return world_grid.get_water_tiles_in_radius(center, 1.0, 5.0, [])
