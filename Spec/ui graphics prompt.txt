@@ -1,7 +1,8 @@
-Create images for Vik UI (Splash Screen + In-Game Langhus + Event Dialog):
+Create images for Vik UI (Splash Screen + In-Game Overlay + Langhus + Event Dialog):
 
 Purpose
 - Splash / main menu: playable start screen for a Viking Age strategy game.
+- In-game: bottom UI overlay (turn bar)—strip at bottom with turn, season, people slot, 9 resource slots, and Next turn button; background for labels/buttons added in Godot.
 - In-game: langhus (longhouse) settlement management UI and everything that happens there.
 - In-game: Hendelse (event) modal dialog—smaller than langhus, with illustration and space for dynamic text and choices.
 
