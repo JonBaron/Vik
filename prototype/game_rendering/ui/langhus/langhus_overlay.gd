@@ -13,6 +13,7 @@ func _ready() -> void:
 	super._ready()
 	gui_input.connect(_on_root_gui_input)
 	GameState.resources_changed.connect(_update_resources_bar)
+	GameState.langhus_slots_changed.connect(_refresh_slots_from_game_state)
 	call_deferred("_scale_artboard_to_fit")
 	call_deferred("_connect_slots_and_sync_state")
 
@@ -55,10 +56,9 @@ func _connect_slots_and_sync_state() -> void:
 	for child in _artboard.get_children():
 		if not child.name in ResourceConstants.SLOT_TO_RESOURCE_ID:
 			continue
-		if child.has_signal("toggled"):
-			child.toggled.connect(_on_slot_toggled.bind(child))
-		if child.has_method("set_active"):
-			child.set_active(GameState.is_langhus_slot_active(child.name))
+		if child.has_signal("slot_clicked"):
+			child.slot_clicked.connect(_on_slot_clicked.bind(child))
+	_refresh_slots_from_game_state()
 	_update_resources_bar()
 	_update_idle_display()
 
@@ -73,34 +73,19 @@ func _update_resources_bar() -> void:
 			amount_label.text = str(GameState.get_resource(resource_id))
 
 
-func _on_slot_toggled(active: bool, slot_node: Control) -> void:
-	var slot_id: String = slot_node.name
-	if not GameState.set_langhus_slot_active(slot_id, active):
-		if active:
-			# At capacity: swap – deactivate random active slot, activate clicked
-			var swapped_out: String = GameState.swap_to_langhus_slot(slot_id)
-			if swapped_out != "":
-				_sync_slot_ui(swapped_out, false)
-				_sync_slot_ui(slot_id, true)
-				_update_idle_display()
-			else:
-				if slot_node.has_method("set_active"):
-					slot_node.set_active(false)
-		else:
-			if slot_node.has_method("set_active"):
-				slot_node.set_active(false)
-	else:
-		if slot_node.has_method("set_active"):
-			slot_node.set_active(true)
-	_update_idle_display()
+func _on_slot_clicked(slot_node: Control) -> void:
+	GameState.on_langhus_slot_clicked(slot_node.name)
 
 
-func _sync_slot_ui(slot_id: String, active: bool) -> void:
+func _refresh_slots_from_game_state() -> void:
 	if not is_instance_valid(_artboard):
 		return
-	var slot_node = _artboard.get_node_or_null(slot_id)
-	if slot_node and slot_node.has_method("set_active"):
-		slot_node.set_active(active)
+	for child in _artboard.get_children():
+		if not child.name in ResourceConstants.SLOT_TO_RESOURCE_ID:
+			continue
+		if child.has_method("set_active"):
+			child.set_active(GameState.is_langhus_slot_active(child.name))
+	_update_idle_display()
 
 
 func _update_idle_display() -> void:

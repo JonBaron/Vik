@@ -1,8 +1,7 @@
 extends Control
-## Clickable slot that shows a figure texture (defined in scene); click toggles active state.
-## When active: figure visible + green production label. Label shows 0 or +X per turn from GameState.
+## Clickable slot. Displays state from GameState only. On click, emits slot_clicked – game engine handles logic.
 
-signal toggled(active: bool)
+signal slot_clicked
 
 const Resources = preload("res://game_engine/economy/resources.gd")
 
@@ -43,7 +42,5 @@ func set_active(active: bool) -> void:
 func _on_gui_input(event: InputEvent) -> void:
 	if not event is InputEventMouseButton or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
 		return
-	if _image:
-		_image.visible = not _image.visible
-		toggled.emit(_image.visible)
-		get_viewport().set_input_as_handled()
+	slot_clicked.emit()
+	get_viewport().set_input_as_handled()

@@ -10,6 +10,7 @@ signal turn_advanced(tick_count: int, season: int)
 signal resources_changed(resource_id: String, amount: int)
 signal request_ship_spawn
 signal unit_moved(unit: Dictionary, old_tile_pos: Vector2i, new_tile_pos: Vector2i)
+signal langhus_slots_changed
 
 # Game time (turn-based: one turn = one season)
 var tick_count: int = 0
@@ -52,9 +53,33 @@ func reset_for_new_game() -> void:
 		"SlotLumber": true,
 	}
 	langhus_population = 2
+	langhus_slots_changed.emit()
 
 
-## Returns true if the change was applied. False if activating would exceed population (caller should revert slot UI).
+## Single entry point for langhus slot clicks. Game engine owns all assignment logic; UI only displays state.
+## Handles: click active → deactivate. Click empty → activate (or swap if at capacity).
+func on_langhus_slot_clicked(slot_id: String) -> void:
+	if slot_id not in ResourceConstants.SLOT_TO_RESOURCE_ID:
+		return
+	var was_active: bool = active_langhus_slots.get(slot_id, false)
+	if was_active:
+		active_langhus_slots.erase(slot_id)
+	else:
+		if active_langhus_slots.size() < langhus_population:
+			active_langhus_slots[slot_id] = true
+		else:
+			# At capacity: swap – deactivate random active slot, activate clicked
+			var candidates: Array[String] = []
+			for sid in active_langhus_slots:
+				candidates.append(sid)
+			if not candidates.is_empty():
+				var swap_out: String = candidates[randi() % candidates.size()]
+				active_langhus_slots.erase(swap_out)
+				active_langhus_slots[slot_id] = true
+	langhus_slots_changed.emit()
+
+
+## Returns true if the change was applied. For external use (e.g. save/load). Prefer on_langhus_slot_clicked for UI.
 func set_langhus_slot_active(slot_id: String, active: bool) -> bool:
 	if active:
 		if active_langhus_slots.size() >= langhus_population and not active_langhus_slots.get(slot_id, false):
@@ -62,25 +87,8 @@ func set_langhus_slot_active(slot_id: String, active: bool) -> bool:
 		active_langhus_slots[slot_id] = true
 	else:
 		active_langhus_slots.erase(slot_id)
+	langhus_slots_changed.emit()
 	return true
-
-
-## When at capacity: deactivate a random active slot and activate the new one. Returns the slot_id that was deactivated, or "" if swap failed.
-func swap_to_langhus_slot(new_slot_id: String) -> String:
-	if active_langhus_slots.get(new_slot_id, false):
-		return ""
-	if active_langhus_slots.size() < langhus_population:
-		return ""
-	var candidates: Array[String] = []
-	for sid in active_langhus_slots:
-		if sid != new_slot_id:
-			candidates.append(sid)
-	if candidates.is_empty():
-		return ""
-	var swap_out: String = candidates[randi() % candidates.size()]
-	active_langhus_slots.erase(swap_out)
-	active_langhus_slots[new_slot_id] = true
-	return swap_out
 
 
 func is_langhus_slot_active(slot_id: String) -> bool:
