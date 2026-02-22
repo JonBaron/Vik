@@ -180,11 +180,12 @@ theme_override_constants/margin_bottom = 6
 
 [node name="ResourcesRow" type="HBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar" unique_id=1902674323]
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 12
 
 [node name="lumber" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow" unique_id=1902674314]
 layout_mode = 2
-size_flags_horizontal = 4
+size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/lumber" unique_id=818243764]
@@ -204,7 +205,7 @@ vertical_alignment = 1
 
 [node name="crops" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow" unique_id=1902674315]
 layout_mode = 2
-size_flags_horizontal = 4
+size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/crops" unique_id=2033647160]
@@ -224,7 +225,7 @@ vertical_alignment = 1
 
 [node name="wool" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow" unique_id=1902674316]
 layout_mode = 2
-size_flags_horizontal = 4
+size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/wool" unique_id=1620999761]
@@ -244,7 +245,7 @@ vertical_alignment = 1
 
 [node name="bog_iron" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow" unique_id=1902674317]
 layout_mode = 2
-size_flags_horizontal = 4
+size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/bog_iron" unique_id=480842984]
@@ -264,7 +265,7 @@ vertical_alignment = 1
 
 [node name="honor" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow" unique_id=1902674318]
 layout_mode = 2
-size_flags_horizontal = 4
+size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/honor" unique_id=1137675392]
@@ -284,7 +285,7 @@ vertical_alignment = 1
 
 [node name="planks" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow" unique_id=1902674319]
 layout_mode = 2
-size_flags_horizontal = 4
+size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/planks" unique_id=144003703]
@@ -304,7 +305,7 @@ vertical_alignment = 1
 
 [node name="cloth" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow" unique_id=1902674320]
 layout_mode = 2
-size_flags_horizontal = 4
+size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/cloth" unique_id=1697520883]
@@ -324,7 +325,7 @@ vertical_alignment = 1
 
 [node name="iron" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow" unique_id=1902674321]
 layout_mode = 2
-size_flags_horizontal = 4
+size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/iron" unique_id=471105785]
@@ -344,7 +345,7 @@ vertical_alignment = 1
 
 [node name="ship_parts" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow" unique_id=1902674322]
 layout_mode = 2
-size_flags_horizontal = 4
+size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/ship_parts" unique_id=352615286]
