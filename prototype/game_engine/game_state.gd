@@ -102,6 +102,15 @@ func get_langhus_slot_production_per_turn(slot_id: String) -> int:
 	return LANGHUS_RESOURCES_PER_SLOT_PER_TURN
 
 
+## Returns total production of resource_id next turn (sum of all active slots producing it).
+func get_resource_production_per_turn(resource_id: String) -> int:
+	var total: int = 0
+	for slot_id in ResourceConstants.SLOT_TO_RESOURCE_ID:
+		if ResourceConstants.SLOT_TO_RESOURCE_ID[slot_id] == resource_id:
+			total += get_langhus_slot_production_per_turn(slot_id)
+	return total
+
+
 func get_langhus_idle_count() -> int:
 	return maxi(0, langhus_population - active_langhus_slots.size())
 

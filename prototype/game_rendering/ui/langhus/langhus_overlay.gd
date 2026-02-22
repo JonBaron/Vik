@@ -2,6 +2,7 @@ extends "res://game_rendering/ui/common/game_modal_overlay.gd"
 ## Langhus 2D UI overlay. Slot toggles for workers; state synced with GameState.
 
 const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
+const Resources = preload("res://game_engine/economy/resources.gd")
 
 @onready var _artboard: Control = $CenterContainer/MainPanel/ArtboardCenter/Artboard
 @onready var _modal_rect: Control = $CenterContainer
@@ -68,9 +69,18 @@ func _update_resources_bar() -> void:
 		return
 	for resource_block in _resources_bar.get_children():
 		var resource_id: String = resource_block.name
+		var type_label = resource_block.get_node_or_null("TypeLabel") as Label
 		var amount_label = resource_block.get_node_or_null("AmountLabel") as Label
+		if type_label:
+			var rt = Resources.get_by_id(resource_id)
+			type_label.text = rt.name if rt else resource_id
 		if amount_label:
-			amount_label.text = str(GameState.get_resource(resource_id))
+			var amount: int = GameState.get_resource(resource_id)
+			var production: int = GameState.get_resource_production_per_turn(resource_id)
+			if production > 0:
+				amount_label.text = "%d (+%d)" % [amount, production]
+			else:
+				amount_label.text = str(amount)
 
 
 func _on_slot_clicked(slot_node: Control) -> void:
@@ -85,6 +95,7 @@ func _refresh_slots_from_game_state() -> void:
 			continue
 		if child.has_method("set_active"):
 			child.set_active(GameState.is_langhus_slot_active(child.name))
+	_update_resources_bar()
 	_update_idle_display()
 
 
