@@ -14,4 +14,4 @@ mklink /J "prototype\game_rendering\ship\assets\textures\wip_graphics" "c:\Sourc
 
 Adjust the second path if your repo is elsewhere. After this, `res://game_rendering/ship/assets/textures/wip_graphics/` will point at `wip_graphics/textures` and ship_test can use Wood1–15.
 
-- **Export:** `wip_graphics` is excluded from export (see `export_presets.cfg.example` → `exclude_filter`). The shipped game does not include these textures; ship_test is for local use only.
+- **Export:** `wip_graphics` is excluded from export. `export_web.ps1` removes the junction before running the Web export so the .pck stays small. For other presets, set `exclude_filter="*wip_graphics*"` (see `export_presets.cfg.example`). The shipped game does not include these textures; ship_test is for local use only.

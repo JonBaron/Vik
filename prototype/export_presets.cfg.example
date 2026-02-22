@@ -2,9 +2,9 @@
 ; Then in Godot: Project → Export → Add → Windows Desktop (or edit existing preset).
 ; These options set the .exe metadata (visible in file properties).
 ;
-; Exclude wip_graphics so dev-only textures (ship_test) are not bundled. In Resources tab
-; add exclude filter: *wip_graphics*  (or the path res://assets/textures/wip_graphics/*).
-; Ship_test will then show fallback colors for wood when run from exported build.
+; Exclude wip_graphics so dev-only textures (ship_test) are not bundled.
+; export_web.ps1 removes the wip_graphics junction before export so Web .pck stays small.
+; For Windows/other presets, set exclude_filter="*wip_graphics*" in each preset.
 
 [preset.0]
 
@@ -28,3 +28,15 @@ application/product_name="Vik"
 application/file_description="Vik - Viking village simulator"
 application/copyright="© JonTech"
 application/trademarks=""
+
+[preset.1]
+
+name="Web"
+platform="Web"
+runnable=true
+export_filter="all_resources"
+exclude_filter="*wip_graphics*"
+export_path="exports/web/index.html"
+encryption_include_filters=""
+encryption_exclude_filters=""
+encryption_encrypt_index=false

@@ -42,6 +42,13 @@ Godot executable not found. Do one of:
 $WebDir = Join-Path (Split-Path -Parent (Split-Path -Parent $ProjectDir)) "Vik-web"
 if (-not (Test-Path $WebDir)) { New-Item -ItemType Directory -Path $WebDir | Out-Null }
 
+# Remove wip_graphics junction if present so it is never included in export (dev-only textures).
+$WipGraphicsJunction = Join-Path $ProjectDir "game_rendering\ship\assets\textures\wip_graphics"
+if (Test-Path $WipGraphicsJunction) {
+    Remove-Item -Path $WipGraphicsJunction -Force
+    Write-Host "Removed wip_graphics junction so export does not bundle dev-only textures."
+}
+
 # Disable file logging in project.godot for export (dev-only in repo)
 $ProjectGodot = Join-Path $ProjectDir "project.godot"
 $ProjectGodotBak = Join-Path $ProjectDir "project.godot.export_bak"
