@@ -1,7 +1,7 @@
-[gd_resource type="AtlasTexture" format=3]
+[gd_resource type="AtlasTexture" format=3 uid="uid://34qm1fjs0ktw"]
 
 [ext_resource type="Texture2D" uid="uid://d24lufl8dfvex" path="res://game_rendering/ui/langhus/assets/resources/vik_resource_icons_spritesheet.png" id="1_texture"]
 
 [resource]
 atlas = ExtResource("1_texture")
-region = Rect2(384, 128, 128, 128)
+region = Rect2(1711.751, 531.719, 513, 475.875)

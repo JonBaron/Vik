@@ -12,15 +12,15 @@
 [ext_resource type="PackedScene" path="res://game_rendering/ui/langhus/langhus_slot_smith.tscn" id="12_slot_smith"]
 [ext_resource type="PackedScene" path="res://game_rendering/ui/langhus/langhus_slot_shipbuilder.tscn" id="13_slot_shipbuilder"]
 [ext_resource type="Texture2D" uid="uid://dsub74fl3t6qt" path="res://game_rendering/ui/langhus/assets/people/Idle.tres" id="14_idle"]
-[ext_resource type="Texture2D" path="res://game_rendering/ui/langhus/assets/resources/lumber.tres" id="15_lumber"]
-[ext_resource type="Texture2D" path="res://game_rendering/ui/langhus/assets/resources/crops.tres" id="16_crops"]
-[ext_resource type="Texture2D" path="res://game_rendering/ui/langhus/assets/resources/wool.tres" id="17_wool"]
-[ext_resource type="Texture2D" path="res://game_rendering/ui/langhus/assets/resources/bog_iron.tres" id="18_bog_iron"]
-[ext_resource type="Texture2D" path="res://game_rendering/ui/langhus/assets/resources/honor.tres" id="19_honor"]
-[ext_resource type="Texture2D" path="res://game_rendering/ui/langhus/assets/resources/planks.tres" id="20_planks"]
-[ext_resource type="Texture2D" path="res://game_rendering/ui/langhus/assets/resources/cloth.tres" id="21_cloth"]
-[ext_resource type="Texture2D" path="res://game_rendering/ui/langhus/assets/resources/iron.tres" id="22_iron"]
-[ext_resource type="Texture2D" path="res://game_rendering/ui/langhus/assets/resources/ship_parts.tres" id="23_ship_parts"]
+[ext_resource type="Texture2D" uid="uid://dtva3dl1tqfhn" path="res://game_rendering/ui/langhus/assets/resources/lumber.tres" id="15_lumber"]
+[ext_resource type="Texture2D" uid="uid://domua3fslogif" path="res://game_rendering/ui/langhus/assets/resources/crops.tres" id="16_crops"]
+[ext_resource type="Texture2D" uid="uid://bu4utlcos245h" path="res://game_rendering/ui/langhus/assets/resources/wool.tres" id="17_wool"]
+[ext_resource type="Texture2D" uid="uid://ds2qdayetnwv1" path="res://game_rendering/ui/langhus/assets/resources/bog_iron.tres" id="18_bog_iron"]
+[ext_resource type="Texture2D" uid="uid://bikxp6y16h8ma" path="res://game_rendering/ui/langhus/assets/resources/honor.tres" id="19_honor"]
+[ext_resource type="Texture2D" uid="uid://bfoac25qoavs1" path="res://game_rendering/ui/langhus/assets/resources/planks.tres" id="20_planks"]
+[ext_resource type="Texture2D" uid="uid://cjkd77xafl2jj" path="res://game_rendering/ui/langhus/assets/resources/cloth.tres" id="21_cloth"]
+[ext_resource type="Texture2D" uid="uid://djk5dtslrrhh4" path="res://game_rendering/ui/langhus/assets/resources/iron.tres" id="22_iron"]
+[ext_resource type="Texture2D" uid="uid://34qm1fjs0ktw" path="res://game_rendering/ui/langhus/assets/resources/ship_parts.tres" id="23_ship_parts"]
 
 [node name="Langhus" type="Control" unique_id=45608914]
 layout_mode = 3
@@ -167,8 +167,8 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 57.0
-offset_top = -120.0
+offset_left = 43.0
+offset_top = -124.0
 offset_right = -49.0
 offset_bottom = -12.0
 grow_horizontal = 2
@@ -189,7 +189,7 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/lumber" unique_id=818243764]
-custom_minimum_size = Vector2(24, 24)
+custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 size_flags_horizontal = 4
 texture = ExtResource("15_lumber")
@@ -209,7 +209,7 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/crops" unique_id=2033647160]
-custom_minimum_size = Vector2(24, 24)
+custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 size_flags_horizontal = 4
 texture = ExtResource("16_crops")
@@ -229,7 +229,7 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/wool" unique_id=1620999761]
-custom_minimum_size = Vector2(24, 24)
+custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 size_flags_horizontal = 4
 texture = ExtResource("17_wool")
@@ -249,7 +249,7 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/bog_iron" unique_id=480842984]
-custom_minimum_size = Vector2(24, 24)
+custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 size_flags_horizontal = 4
 texture = ExtResource("18_bog_iron")
@@ -269,7 +269,7 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/honor" unique_id=1137675392]
-custom_minimum_size = Vector2(24, 24)
+custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 size_flags_horizontal = 4
 texture = ExtResource("19_honor")
@@ -289,7 +289,7 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/planks" unique_id=144003703]
-custom_minimum_size = Vector2(24, 24)
+custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 size_flags_horizontal = 4
 texture = ExtResource("20_planks")
@@ -309,7 +309,7 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/cloth" unique_id=1697520883]
-custom_minimum_size = Vector2(24, 24)
+custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 size_flags_horizontal = 4
 texture = ExtResource("21_cloth")
@@ -329,7 +329,7 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/iron" unique_id=471105785]
-custom_minimum_size = Vector2(24, 24)
+custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 size_flags_horizontal = 4
 texture = ExtResource("22_iron")
@@ -349,7 +349,7 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/ship_parts" unique_id=352615286]
-custom_minimum_size = Vector2(24, 24)
+custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 size_flags_horizontal = 4
 texture = ExtResource("23_ship_parts")
