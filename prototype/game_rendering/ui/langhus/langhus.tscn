@@ -11,7 +11,7 @@
 [ext_resource type="PackedScene" path="res://game_rendering/ui/langhus/langhus_slot_bogiron.tscn" id="11_slot_bogiron"]
 [ext_resource type="PackedScene" path="res://game_rendering/ui/langhus/langhus_slot_smith.tscn" id="12_slot_smith"]
 [ext_resource type="PackedScene" path="res://game_rendering/ui/langhus/langhus_slot_shipbuilder.tscn" id="13_slot_shipbuilder"]
-[ext_resource type="Texture2D" uid="uid://dsub74fl3t6qt" path="res://game_rendering/ui/langhus/assets/atlas/Idle.tres" id="14_idle"]
+[ext_resource type="Texture2D" uid="uid://dsub74fl3t6qt" path="res://game_rendering/ui/langhus/assets/people/Idle.tres" id="14_idle"]
 
 [node name="Langhus" type="Control" unique_id=45608914]
 layout_mode = 3
@@ -158,9 +158,9 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 352.0
-offset_top = -108.0
-offset_right = -351.0
+offset_left = 57.0
+offset_top = -120.0
+offset_right = -49.0
 offset_bottom = -12.0
 grow_horizontal = 2
 grow_vertical = 0
