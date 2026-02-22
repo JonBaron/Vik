@@ -76,12 +76,31 @@ func _update_resources_bar() -> void:
 func _on_slot_toggled(active: bool, slot_node: Control) -> void:
 	var slot_id: String = slot_node.name
 	if not GameState.set_langhus_slot_active(slot_id, active):
-		if slot_node.has_method("set_active"):
-			slot_node.set_active(false)
+		if active:
+			# At capacity: swap – deactivate random active slot, activate clicked
+			var swapped_out: String = GameState.swap_to_langhus_slot(slot_id)
+			if swapped_out != "":
+				_sync_slot_ui(swapped_out, false)
+				_sync_slot_ui(slot_id, true)
+				_update_idle_display()
+			else:
+				if slot_node.has_method("set_active"):
+					slot_node.set_active(false)
+		else:
+			if slot_node.has_method("set_active"):
+				slot_node.set_active(false)
 	else:
 		if slot_node.has_method("set_active"):
 			slot_node.set_active(true)
 	_update_idle_display()
+
+
+func _sync_slot_ui(slot_id: String, active: bool) -> void:
+	if not is_instance_valid(_artboard):
+		return
+	var slot_node = _artboard.get_node_or_null(slot_id)
+	if slot_node and slot_node.has_method("set_active"):
+		slot_node.set_active(active)
 
 
 func _update_idle_display() -> void:

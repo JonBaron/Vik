@@ -65,6 +65,24 @@ func set_langhus_slot_active(slot_id: String, active: bool) -> bool:
 	return true
 
 
+## When at capacity: deactivate a random active slot and activate the new one. Returns the slot_id that was deactivated, or "" if swap failed.
+func swap_to_langhus_slot(new_slot_id: String) -> String:
+	if active_langhus_slots.get(new_slot_id, false):
+		return ""
+	if active_langhus_slots.size() < langhus_population:
+		return ""
+	var candidates: Array[String] = []
+	for sid in active_langhus_slots:
+		if sid != new_slot_id:
+			candidates.append(sid)
+	if candidates.is_empty():
+		return ""
+	var swap_out: String = candidates[randi() % candidates.size()]
+	active_langhus_slots.erase(swap_out)
+	active_langhus_slots[new_slot_id] = true
+	return swap_out
+
+
 func is_langhus_slot_active(slot_id: String) -> bool:
 	return active_langhus_slots.get(slot_id, false)
 
