@@ -24,6 +24,8 @@ var longhouse_scene = preload("res://game_rendering/world/assets/buildings/longh
 var smoke_scene = preload("res://Smoke_Project/Smoke_Scene.tscn")
 var langhus_instance: Control = null
 var event_modal_instance: Control = null
+var _event_modal_is_no_food: bool = false
+var _pending_game_over_reason: String = ""
 var help_dialog_instance: Window = null
 var _loading_screen_hidden_for_langhus: bool = false
 
@@ -67,6 +69,8 @@ func _ready() -> void:
 	GameState.request_ship_spawn.connect(_on_request_ship_spawn)
 	GameState.unit_moved.connect(_on_unit_moved)
 	GameState.on_ship_exit = _on_ship_exited
+	GameState.event_no_food.connect(_on_event_no_food)
+	GameState.game_over.connect(_on_game_over)
 	world_grid.terrain_generated.connect(_on_terrain_generated)
 
 	# EnTurnBtn: size and position are set in world.tscn only; edit in 2D scene editor.
@@ -457,6 +461,7 @@ func open_ship_event_modal(ship: Node) -> void:
 	var ev = unit.get("event")
 	if not ev or not (ev is Dictionary) or ev.is_empty():
 		return
+	_event_modal_is_no_food = false
 	event_modal_instance = event_modal_scene.instantiate()
 	event_modal_instance.closed.connect(close_ship_event_modal)
 	event_modal_instance.yes_pressed.connect(_on_ship_event_yes.bind(ship))
@@ -469,12 +474,17 @@ func open_ship_event_modal(ship: Node) -> void:
 
 
 func close_ship_event_modal() -> void:
+	var was_no_food: bool = _event_modal_is_no_food
 	if event_modal_instance:
 		event_modal_instance.queue_free()
 		event_modal_instance = null
+		_event_modal_is_no_food = false
 		var en_turn_btn = $UI/EnTurnBtn as BaseButton
 		if en_turn_btn:
 			en_turn_btn.grab_focus()
+	if was_no_food and _pending_game_over_reason != "":
+		_show_game_over_dialog(_pending_game_over_reason)
+		_pending_game_over_reason = ""
 
 
 func _on_ship_event_yes(ship: Node) -> void:
@@ -493,6 +503,41 @@ func _on_ship_event_no(ship: Node) -> void:
 	close_ship_event_modal()
 	# After event resolved: show oars, turn toward map edge, set exit_tile so next turn ship navigates out and despawns
 	_ship_event_choose_exit(ship)
+
+
+func _on_event_no_food(event_dict: Dictionary) -> void:
+	if event_modal_instance and is_instance_valid(event_modal_instance):
+		return
+	_event_modal_is_no_food = true
+	event_modal_instance = event_modal_scene.instantiate()
+	event_modal_instance.closed.connect(close_ship_event_modal)
+	event_modal_instance.yes_pressed.connect(close_ship_event_modal)
+	event_modal_instance.no_pressed.connect(close_ship_event_modal)
+	$UI.add_child(event_modal_instance)
+	event_modal_instance.set_title(event_dict.get("title", "Mangler mat"))
+	event_modal_instance.set_body(event_dict.get("body", ""))
+	event_modal_instance.set_event_type(event_dict.get("type", "GameOverNoFood"))
+
+
+func _on_game_over(reason: String) -> void:
+	_pending_game_over_reason = reason
+	if not (event_modal_instance and is_instance_valid(event_modal_instance)):
+		_show_game_over_dialog(reason)
+		_pending_game_over_reason = ""
+
+
+func _show_game_over_dialog(reason: String) -> void:
+	var dialog := AcceptDialog.new()
+	dialog.dialog_text = reason
+	dialog.title = "Game over"
+	dialog.confirmed.connect(func(): get_tree().change_scene_to_file("res://start_screen/start_screen.tscn"))
+	dialog.close_requested.connect(func(): get_tree().change_scene_to_file("res://start_screen/start_screen.tscn"))
+	var ui: CanvasLayer = get_node_or_null("UI") as CanvasLayer
+	if ui:
+		ui.add_child(dialog)
+	else:
+		add_child(dialog)
+	dialog.popup_centered()
 
 
 func _ship_event_choose_exit(ship: Node) -> void:

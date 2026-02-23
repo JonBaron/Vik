@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://i1l2c7w4majx" path="res://game_rendering/ui/event/event_modal.gd" id="1_script"]
 [ext_resource type="Texture2D" uid="uid://dp47e18qhw2rn" path="res://game_rendering/ui/event/assets/vik_hendelse_modal_background.png" id="2_bg"]
+[ext_resource type="Texture2D" uid="uid://clu0071excok3" path="res://game_rendering/ui/event/assets/event_game_over_no_food.tres" id="3_kctu5"]
 
 [node name="EventModal" type="Control" unique_id=35655006]
 layout_mode = 3
@@ -50,15 +51,29 @@ texture = ExtResource("2_bg")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="TitleLabel" type="Label" parent="CenterContainer/MainPanel" unique_id=1707952420]
+[node name="EventIllustration" type="TextureRect" parent="CenterContainer/MainPanel" unique_id=400000001]
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
-offset_left = 284.0
-offset_top = 298.0
-offset_right = -285.0
-offset_bottom = 336.0
+offset_left = 280.0
+offset_top = 83.0
+offset_right = -280.0
+offset_bottom = 409.0
 grow_horizontal = 2
+texture = ExtResource("3_kctu5")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TitleLabel" type="Label" parent="CenterContainer/MainPanel/EventIllustration" unique_id=1707952420]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 281.0
+offset_right = -1.0
+offset_bottom = 319.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.6)
 theme_override_font_sizes/font_size = 20
 text = "event title"
 horizontal_alignment = 1
@@ -69,9 +84,9 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 290.0
-offset_top = 332.0
-offset_right = -284.0
+offset_left = 295.0
+offset_top = 412.0
+offset_right = -291.0
 offset_bottom = -123.0
 grow_horizontal = 2
 grow_vertical = 2
@@ -108,7 +123,6 @@ text = "No"
 
 [node name="CloseButton" type="Button" parent="CenterContainer/MainPanel" unique_id=1902674312]
 layout_mode = 0
-anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -50.0

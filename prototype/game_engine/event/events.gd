@@ -3,12 +3,20 @@ class_name Events
 ## Event system for ship-arrived events (e.g. Trade). Generate in GameState when ship at goal; resolve in World on Yes/No.
 
 const Resources = preload("res://game_engine/economy/resources.gd")
+const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
 
 
 ## Generate a ship_arrived event for a unit that is at goal. Call from GameState.advance_turn for units at goal without event.
 ## Returns event dict: { type: String, title: String, body: String, data: Dictionary } or null if none generated.
+## 20% Raid, 20% WorkSeekers (take all food, +1 population, random slot), else Trade.
 static func generate_ship_arrived_event(unit: Dictionary) -> Dictionary:
-	# First event type: Trade – AI offers to swap 50% of one player resource for equal amount of another
+	var r := randf()
+	if r < 0.20:
+		var raid = _generate_raid_event()
+		if not raid.is_empty():
+			return raid
+	if r < 0.40:
+		return _generate_work_seekers_event()
 	var trade = _generate_trade_event()
 	if trade.is_empty():
 		return {}
@@ -53,6 +61,24 @@ static func _generate_trade_event() -> Dictionary:
 	}
 
 
+static func _generate_raid_event() -> Dictionary:
+	return {
+		"type": "Raiders",
+		"title": "Plyndrere",
+		"body": "Skipet viser seg å være plyndrere. De tar alt de kommer over.",
+		"data": {}
+	}
+
+
+static func _generate_work_seekers_event() -> Dictionary:
+	return {
+		"type": "WorkSeekers",
+		"title": "Folk søker ly",
+		"body": "Reisende kommer og ber om ly og mat. De spiser opp maten du har, men en av dem blir og arbeider i langhuset.",
+		"data": {}
+	}
+
+
 static func _resource_name(resource_id: String) -> String:
 	var rt = Resources.get_by_id(resource_id)
 	if rt:
@@ -66,7 +92,14 @@ static func apply_event_choice(unit: Dictionary, choice: String) -> void:
 	var ev = unit.get("event")
 	if not ev or not (ev is Dictionary) or ev.is_empty():
 		return
-	if ev.get("type") != "Trade":
+	var ev_type: String = ev.get("type", "")
+	if ev_type == "Raiders":
+		_apply_raid()
+		return
+	if ev_type == "WorkSeekers":
+		_apply_work_seekers()
+		return
+	if ev_type != "Trade":
 		return
 	if choice != "yes":
 		return
@@ -81,3 +114,30 @@ static func apply_event_choice(unit: Dictionary, choice: String) -> void:
 	GameState.remove_resource(from_id, amount)
 	GameState.add_resource(to_id, amount)
 	print("Events: Trade accepted – %d %s for %d %s" % [amount, from_id, amount, to_id])
+
+
+static func _apply_raid() -> void:
+	var all_resources: Array = Resources.get_all()
+	for rt in all_resources:
+		var amount: int = GameState.get_resource(rt.id)
+		if amount > 0:
+			GameState.remove_resource(rt.id, amount)
+	print("Events: Raid – all resources taken.")
+
+
+static func _apply_work_seekers() -> void:
+	# Take all food (crops)
+	var crops_amount: int = GameState.get_resource(ResourceConstants.Id.CROPS)
+	if crops_amount > 0:
+		GameState.remove_resource(ResourceConstants.Id.CROPS, crops_amount)
+	# +1 population
+	GameState.langhus_population += 1
+	# Set one random langhus slot to active (the new worker)
+	var slot_ids: Array = []
+	for sid in ResourceConstants.SLOT_TO_RESOURCE_ID:
+		slot_ids.append(sid)
+	var chosen_slot: String = ""
+	if not slot_ids.is_empty():
+		chosen_slot = slot_ids[randi() % slot_ids.size()]
+		GameState.set_langhus_slot_active(chosen_slot, true)
+	print("Events: Work seekers – food taken, +1 population, slot %s active." % chosen_slot)

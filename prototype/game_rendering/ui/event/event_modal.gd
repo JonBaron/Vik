@@ -1,11 +1,19 @@
 extends "res://game_rendering/ui/common/game_modal_overlay.gd"
-## Event modal: title, body text, Yes/No buttons. Closes only when Yes or No is pressed.
+## Event modal: title, body text, event illustration, Yes/No buttons. Closes only when Yes or No is pressed.
 
 signal yes_pressed()
 signal no_pressed()
 
+const EVENT_TEXTURES := {
+	"Trade": preload("res://game_rendering/ui/event/assets/event_trade.tres"),
+	"WorkSeekers": preload("res://game_rendering/ui/event/assets/event_work_seekers.tres"),
+	"Raiders": preload("res://game_rendering/ui/event/assets/event_raiders.tres"),
+	"GameOverNoFood": preload("res://game_rendering/ui/event/assets/event_game_over_no_food.tres"),
+}
+
 @onready var _title_label: Label = $CenterContainer/MainPanel/TitleLabel
 @onready var _body_label: Label = $CenterContainer/MainPanel/BodyLabel
+@onready var _event_illustration: TextureRect = $CenterContainer/MainPanel/EventIllustration
 @onready var _yes_button: Button = $CenterContainer/MainPanel/ButtonsContainer/YesButton
 @onready var _no_button: Button = $CenterContainer/MainPanel/ButtonsContainer/NoButton
 
@@ -50,3 +58,9 @@ func set_title(text: String) -> void:
 func set_body(text: String) -> void:
 	if _body_label:
 		_body_label.text = text
+
+
+func set_event_type(event_type: String) -> void:
+	var tex = EVENT_TEXTURES.get(event_type, EVENT_TEXTURES["Trade"])
+	if _event_illustration:
+		_event_illustration.texture = tex

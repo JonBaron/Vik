@@ -11,6 +11,10 @@ signal resources_changed(resource_id: String, amount: int)
 signal request_ship_spawn
 signal unit_moved(unit: Dictionary, old_tile_pos: Vector2i, new_tile_pos: Vector2i)
 signal langhus_slots_changed
+## Emitted when crops were insufficient; event dict has type "GameOverNoFood", title, body. Show event modal.
+signal event_no_food(event_dict: Dictionary)
+## Emitted when langhus_population reaches 0 (e.g. all died of hunger). reason: e.g. "Alle er døde av sult"
+signal game_over(reason: String)
 
 # Game time (turn-based: one turn = one season)
 var tick_count: int = 0
@@ -196,6 +200,37 @@ func advance_turn() -> void:
 		var resource_id: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(slot_id, "")
 		if resource_id != "":
 			add_resource(resource_id, LANGHUS_RESOURCES_PER_SLOT_PER_TURN)
+	
+	# Food consumption: each population consumes 1 crops per turn
+	var food_needed: int = langhus_population
+	var crops_id: String = ResourceConstants.Id.CROPS
+	var crops_available: int = get_resource(crops_id)
+	var food_consumed: int = mini(food_needed, crops_available)
+	if food_consumed > 0:
+		remove_resource(crops_id, food_consumed)
+	
+	# Not enough food: lose 1 population, show no-food event; if 0 population -> game over
+	if food_consumed < food_needed and langhus_population > 0:
+		langhus_population -= 1
+		# Deactivate slots if we now have more active than population
+		while active_langhus_slots.size() > langhus_population:
+			var slot_ids: Array = []
+			for sid in active_langhus_slots:
+				slot_ids.append(sid)
+			if slot_ids.is_empty():
+				break
+			var drop: String = slot_ids[randi() % slot_ids.size()]
+			active_langhus_slots.erase(drop)
+		langhus_slots_changed.emit()
+		var no_food_ev: Dictionary = {
+			"type": "GameOverNoFood",
+			"title": "Mangler mat",
+			"body": "Det var ikke nok mat. En i langhuset sultet ihjel.",
+			"data": {}
+		}
+		event_no_food.emit(no_food_ev)
+		if langhus_population <= 0:
+			game_over.emit("Alle er døde av sult")
 	
 	turn_advanced.emit(tick_count, season)
 

@@ -4,7 +4,7 @@ Purpose
 - Splash / main menu: playable start screen for a Viking Age strategy game.
 - In-game: bottom UI overlay (turn bar)—strip at bottom with turn, season, people slot, 9 resource slots, and Next turn button; background for labels/buttons added in Godot.
 - In-game: langhus (longhouse) settlement management UI and everything that happens there.
-- In-game: Hendelse (event) modal dialog—smaller than langhus, with illustration and space for dynamic text and choices.
+- In-game: Hendelse (event) modal dialog—smaller than langhus, general-purpose frame with space for event illustration (from sprite sheet), dynamic text and choices.
 
 Target resolution
 1920×1080 (16:9)
@@ -191,7 +191,7 @@ Quiet, prepared, waiting. A settlement ready for work, but not yet active.
 PART 3: HENDELSE (EVENT) MODAL UI
 ---
 
-Create a single background image for the in-game "Hendelse" (event) dialog. This is a modal overlay—like the langhus UI—but smaller than the langhus modal. Text, title, and buttons will be added in Godot from the game engine; the generated image must be empty of all text and buttons.
+Create a single background image for the in-game "Hendelse" (event) dialog. This is a **general-purpose event modal**—not tied to any specific event or illustration. It is a modal overlay (like the langhus UI) but smaller than the langhus modal. Text, title, event illustration, and buttons are added in Godot at runtime; the generated image must be **empty of all text, buttons, and narrative illustration**. The modal is a reusable frame; which event image to show is chosen from the event sprite sheet (Part 3b).
 
 **Background:** COMPLETELY BLACK (#000000). No transparency. Every pixel outside the modal frame is solid black.
 
@@ -202,12 +202,11 @@ Frame and size
 - Frame: carved wood, Oseberg style, same as the game logo (ornate intertwined serpents, wood texture). The frame is the visible border and inner panels only.
 - Size: modal is smaller than the langhus UI—e.g. about 55–65% of langhus modal width and height, so it reads clearly as a secondary dialog over the game.
 
-Layout (three clear areas, no text in the art)
+Layout (three clear areas, no text and no specific illustration in the art)
 
 1. **Top – illustration area**
-   - One large rectangle reserved for an illustration.
-   - **Content to draw:** A ship coming to the farmstead (skip som kommer til gårds)—e.g. a Viking ship approaching the shore or the longhouse, calm, period-appropriate. Painterly, same mood as the rest of the UI (Viking Age circa 700, no pixel art).
-   - This area is the only part with narrative illustration; the rest is empty panels.
+   - One large **empty** rectangle reserved for an event illustration.
+   - **Do not draw any specific scene or narrative image here.** This area is a placeholder only: same style as the rest of the frame (e.g. dark wood or muted panel), so that Godot can composite one of the event sprites (Part 3b) on top. No ship, no people, no single-event motif—just an empty panel with a clear border.
 
 2. **Middle – text area**
    - A distinct panel below the illustration: reserved for event body text.
@@ -218,11 +217,45 @@ Layout (three clear areas, no text in the art)
    - **Leave completely empty:** No buttons, no text, no icons in the art. Same panel style as the rest. Buttons and labels will be added in Godot.
 
 Rules
-- No text, no numbers, no button graphics, no tooltips in the image.
-- Only: frame (langhus-style), one illustration (ship coming to farmstead), and empty panels for text and lower content.
+- No text, no numbers, no button graphics, no tooltips, **and no narrative illustration** (no ship, no characters, no single-event image) in the modal art.
+- Only: frame (langhus-style), one **empty** illustration panel, and empty panels for text and lower content.
 - Aspect and proportions should allow the modal to sit centered over the game; exact pixel size can match your target (e.g. 16:9 or 4:3 for the modal content).
 
-**Regeneration prompt (concise):** Viking Age event modal UI, smaller than langhus. Background COMPLETELY BLACK (#000000), no transparency. Oseberg carved-wood frame like langhus. Top: single illustration—ship coming to the farmstead (skip til gårds), painterly, circa 700. Middle: empty panel for body text (game engine/Godot). Bottom: empty panel for choices/buttons. No text, no buttons in the art. Dark wood panels where text will go.
+**Regeneration prompt (concise):** Viking Age **general** event modal UI, smaller than langhus. Background COMPLETELY BLACK (#000000), no transparency. Oseberg carved-wood frame like langhus. Top: **empty** rectangle for event illustration (no image—placeholder only; event art from sprite sheet). Middle: empty panel for body text (game engine/Godot). Bottom: empty panel for choices/buttons. No text, no buttons, no narrative illustration in the art. Dark wood panels where text and event image will go.
+
+---
+PART 3b: EVENT ILLUSTRATION SPRITE SHEET (2×2)
+---
+
+Single sprite sheet with **four** event illustrations. Each illustration is shown in the event modal's top area (Part 3) when that event type is triggered. **Background: COMPLETELY BLACK (#000000). No transparency.** Same black-background rule as SPRITE SHEET STANDARD; grid is **2 rows × 2 columns** (4 cells).
+
+**Grid (event sheet):**
+- **Background:** COMPLETELY BLACK (#000000). No transparency. Every pixel outside the four illustrations is solid black.
+- **Layout:** 2 rows × 2 columns. 4 cells total. Same cell size, equal spacing.
+- Cells numbered left-to-right, top-to-bottom:
+  ```
+  Row 1: [1] [2]
+  Row 2: [3] [4]
+  ```
+- No drop shadows extending into the black area. No text or numbers on any illustration.
+
+Style
+- High-resolution 2D, painterly but clean, Viking Age circa 700. No pixel art. Same mood and palette as rest of Vik UI (see Viking colour palette). Calm, natural lighting where appropriate; dramatic only where the event calls for it (e.g. raiders, game over).
+
+Events to illustrate – one scene per cell
+
+| Cell | Event | Description |
+| 1 | **Trading ship visit** | Skip som kommer for handel—a ship arriving at the shore or farmstead for trade. Calm, welcoming; period-appropriate Viking vessel, no combat. |
+| 2 | **People seeking work** | Folk som søker arbeid—people (travelers, families, or workers) coming to the settlement seeking work, shelter, and food. Peaceful, hopeful mood. |
+| 3 | **Raiders** | Plyndrere—raiders attacking or plundering; they steal. More dramatic: armed figures, threat or conflict, period-appropriate. |
+| 4 | **Game over (no food)** | Gikk tom for mat—game over state: settlement has run out of food. Desolate, empty stores or hungry people; somber, conclusive mood. No fantasy; grounded Viking Age. |
+
+Layout and technical
+- Grid: 2 rows × 2 columns. Same cell size and spacing for all 4 cells. Each illustration fits within its cell; no overlap.
+- **Background: COMPLETELY BLACK (#000000) for entire sheet. No transparency.** No drop shadow beyond the drawn content.
+- No text or numbers in the art. Illustrations must read clearly when displayed in the event modal's illustration area.
+
+**Regeneration prompt (concise):** Viking Age event illustration sprite sheet. 2×2 grid. Background COMPLETELY BLACK (#000000), no transparency. Cell 1: trading ship visiting (skip for handel). Cell 2: people seeking work, shelter and food. Cell 3: raiders stealing (plyndrere). Cell 4: game over—ran out of food (gått tom for mat). Painterly, circa 700, same palette as Vik UI. No text.
 
 ---
 PART 4: LANGHUS FIGURE SPRITE SET (WORKER ROLES)
