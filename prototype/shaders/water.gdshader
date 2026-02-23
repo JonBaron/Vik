@@ -11,12 +11,13 @@ uniform vec4 foam_color : source_color = vec4(0.85, 0.92, 0.98, 0.95);
 uniform float metallic : hint_range(0.0, 1.0) = 0.3;
 uniform float roughness : hint_range(0.0, 1.0) = 0.1;
 
-// Wave parameters - multiple octaves for realistic waves
+// Wave parameters - spectrum-inspired cascades
 uniform float wave_speed : hint_range(0.0, 2.0) = 0.4;
 uniform float wave_height : hint_range(0.0, 3.0) = 0.25;
 uniform float wave_frequency : hint_range(0.001, 0.1) = 0.015;
+uniform float wind_direction : hint_range(-3.14159, 3.14159) = 0.2;  // radians, main wave direction
 
-// Small detail waves (ripples)
+// Small detail waves (ripples) - kept for compatibility, used in foam noise
 uniform float ripple_speed : hint_range(0.0, 5.0) = 1.2;
 uniform float ripple_scale : hint_range(0.0, 0.5) = 0.08;
 uniform float ripple_frequency : hint_range(0.01, 1.0) = 0.1;
@@ -43,7 +44,7 @@ uniform float grid_line_width : hint_range(0.001, 0.2) = 0.015;  // As fraction 
 varying vec3 world_pos;
 varying float wave_crest;
 
-// Simplex noise for natural wave patterns
+// Simplex noise (kept for foam detail in fragment)
 vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
 vec2 mod289v2(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
 vec3 permute(vec3 x) { return mod289(((x * 34.0) + 1.0) * x); }
@@ -72,60 +73,81 @@ float snoise(vec2 v) {
     return 130.0 * dot(m, g);
 }
 
-// Fractal Brownian Motion for natural waves
-float fbm_waves(vec2 pos, float time) {
-    float value = 0.0;
-    float amplitude = 1.0;
-    float frequency = 1.0;
-    
-    // 4 octaves of waves
-    for (int i = 0; i < 4; i++) {
-        value += amplitude * snoise(pos * frequency + vec2(time * 0.3, time * 0.2) * float(i + 1) * 0.5);
-        amplitude *= 0.5;
-        frequency *= 2.0;
+// Spectrum-inspired wave sum: N sinusoids with amplitude decay by frequency, wind direction + spread.
+// Returns height. Same wave parameters used for analytical derivatives.
+const int WAVE_COUNT = 10;
+float wave_sum(vec2 uv, float time, float wind_angle) {
+    float h = 0.0;
+    for (int i = 0; i < WAVE_COUNT; i++) {
+        float fi = float(i);
+        float angle = wind_angle + (fi - 4.5) * 0.12;  // spread around wind
+        float freq = 0.8 + fi * 0.25;
+        float amp = 1.0 / (1.0 + fi * 0.4);  // spectrum-like: amplitude decays with frequency
+        float phase = fi * 0.7 + fi * fi * 0.1;
+        vec2 k = freq * vec2(cos(angle), sin(angle));
+        float omega = sqrt(freq) * 1.4;  // dispersion-like
+        h += amp * sin(dot(k, uv) - omega * time + phase);
     }
-    return value;
+    return h;
+}
+
+// Analytical derivatives of wave_sum for normals (d/dx and d/dz).
+vec2 wave_sum_derivatives(vec2 uv, float time, float wind_angle) {
+    vec2 grad = vec2(0.0, 0.0);
+    for (int i = 0; i < WAVE_COUNT; i++) {
+        float fi = float(i);
+        float angle = wind_angle + (fi - 4.5) * 0.12;
+        float freq = 0.8 + fi * 0.25;
+        float amp = 1.0 / (1.0 + fi * 0.4);
+        float phase = fi * 0.7 + fi * fi * 0.1;
+        vec2 k = freq * vec2(cos(angle), sin(angle));
+        float omega = sqrt(freq) * 1.4;
+        float phi = dot(k, uv) - omega * time + phase;
+        grad += amp * cos(phi) * k;
+    }
+    return grad;
 }
 
 void vertex() {
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     
     float time = TIME * wave_speed;
-    vec2 wave_pos = world_pos.xz * wave_frequency;
+    float wind = wind_direction;
     
-    // Large rolling waves using FBM
-    float main_wave = fbm_waves(wave_pos, time) * wave_height;
+    // Cascade scales: more cycles = clearer, more distinct waves (not higher)
+    float scale_large = wave_frequency * 2.5;
+    float scale_medium = wave_frequency * 6.0;
+    float scale_small = wave_frequency * 18.0;
     
-    // Gerstner-style wave displacement for more realistic peaks
-    float gerstner1 = sin(world_pos.x * wave_frequency * 8.0 + time * 1.5) * 
-                      cos(world_pos.z * wave_frequency * 6.0 + time * 1.2) * wave_height * 0.4;
-    float gerstner2 = sin(world_pos.x * wave_frequency * 12.0 - time * 0.8 + world_pos.z * wave_frequency * 4.0) * wave_height * 0.2;
+    vec2 uv_large = world_pos.xz * scale_large;
+    vec2 uv_medium = world_pos.xz * scale_medium;
+    vec2 uv_small = world_pos.xz * scale_small;
     
-    // Small ripples
-    float ripples = snoise(world_pos.xz * ripple_frequency + vec2(TIME * ripple_speed, TIME * ripple_speed * 0.7)) * ripple_scale;
+    // Wave cascades: large swells + medium chop + small detail
+    float h_large = wave_sum(uv_large, time, wind);
+    float h_medium = wave_sum(uv_medium, time * 1.1, wind + 0.3);
+    float h_small = wave_sum(uv_small, time * 1.2, wind - 0.2);
     
-    // Combine all wave components
-    float total_height = main_wave + gerstner1 + gerstner2 + ripples;
+    float A_large = 1.0;
+    float A_medium = 0.5;
+    float A_small = 0.2;
+    float total_height_raw = A_large * h_large + A_medium * h_medium + A_small * h_small;
+    // Normalize so displacement is in [-wave_height, +wave_height] (e.g. wave_height=3 -> -3 to +3)
+    const float WAVE_SUM_RANGE = 2.8;  // approximate max of |total_height_raw|
+    float total_height = total_height_raw * (wave_height / WAVE_SUM_RANGE);
     VERTEX.y += total_height;
     
-    // Track wave crest for foam
-    wave_crest = clamp((gerstner1 + gerstner2) / (wave_height * 0.6) + 0.3, 0.0, 1.0);
+    // Normals from analytical derivatives (same normalization)
+    vec2 grad_large = wave_sum_derivatives(uv_large, time, wind) * (A_large * scale_large);
+    vec2 grad_medium = wave_sum_derivatives(uv_medium, time * 1.1, wind + 0.3) * (A_medium * scale_medium);
+    vec2 grad_small = wave_sum_derivatives(uv_small, time * 1.2, wind - 0.2) * (A_small * scale_small);
+    vec2 grad = (grad_large + grad_medium + grad_small) * (wave_height / WAVE_SUM_RANGE);
+    NORMAL = normalize(vec3(-grad.x, 1.0, -grad.y));
     
-    // Calculate normals from wave gradients
-    float epsilon = 0.5;
-    float height_x1 = fbm_waves((world_pos.xz + vec2(epsilon, 0.0)) * wave_frequency, time);
-    float height_x2 = fbm_waves((world_pos.xz - vec2(epsilon, 0.0)) * wave_frequency, time);
-    float height_z1 = fbm_waves((world_pos.xz + vec2(0.0, epsilon)) * wave_frequency, time);
-    float height_z2 = fbm_waves((world_pos.xz - vec2(0.0, epsilon)) * wave_frequency, time);
-    
-    float dx = (height_x1 - height_x2) * wave_height / (epsilon * 2.0);
-    float dz = (height_z1 - height_z2) * wave_height / (epsilon * 2.0);
-    
-    // Add ripple normals
-    dx += cos(world_pos.x * ripple_frequency * 10.0 + TIME * ripple_speed) * ripple_scale * 0.5;
-    dz += cos(world_pos.z * ripple_frequency * 8.0 + TIME * ripple_speed * 0.7) * ripple_scale * 0.5;
-    
-    NORMAL = normalize(vec3(-dx, 1.0, -dz));
+    // Foam on steep crests (gradient magnitude + height above baseline)
+    float gradient_strength = length(grad);
+    float crest_height = smoothstep(-0.3, 0.5, total_height_raw);
+    wave_crest = clamp(smoothstep(0.05, 0.25, gradient_strength) * (0.6 + 0.4 * crest_height), 0.0, 1.0);
 }
 
 void fragment() {
@@ -138,10 +160,8 @@ void fragment() {
     vec3 water_base = mix(deep_color.rgb, mid_color.rgb, depth_factor * 0.5);
     water_base = mix(water_base, shallow_color.rgb, fresnel * 0.3);
     
-    // Sun specular highlight (softer, less harsh)
+    // No specular flair/flash on water
     vec3 sun_dir = normalize(sun_direction);
-    vec3 reflect_dir = reflect(-VIEW, NORMAL);
-    float sun_spec = pow(max(dot(reflect_dir, sun_dir), 0.0), 64.0) * sun_intensity;
     
     // Subsurface scattering approximation (light through waves)
     float sss = pow(max(dot(VIEW, -sun_dir), 0.0), 2.0) * 0.15;
@@ -155,7 +175,6 @@ void fragment() {
     // Combine colors
     vec3 final_color = water_base;
     final_color += sss_color;
-    final_color += vec3(sun_spec);
     final_color = mix(final_color, foam_color.rgb, foam_mask);
     
     // Sky reflection tint
@@ -187,6 +206,5 @@ void fragment() {
         : 1.0;
     ALPHA = edge_alpha;
     
-    // Very subtle emission for sun reflection (no harsh flashes)
-    EMISSION = vec3(sun_spec * 0.1);
+    EMISSION = vec3(0.0);
 }

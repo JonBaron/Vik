@@ -462,9 +462,10 @@ func open_ship_event_modal(ship: Node) -> void:
 	event_modal_instance.yes_pressed.connect(_on_ship_event_yes.bind(ship))
 	event_modal_instance.no_pressed.connect(_on_ship_event_no.bind(ship))
 	$UI.add_child(event_modal_instance)
-	# Set text after add_child so @onready (_title_label, _body_label) are initialized in _ready()
+	# Set text and illustration after add_child so @onready nodes are initialized in _ready()
 	event_modal_instance.set_title(ev.get("title", ""))
 	event_modal_instance.set_body(ev.get("body", ""))
+	event_modal_instance.set_event_type(ev.get("type", "Trade"))
 
 
 func close_ship_event_modal() -> void:
@@ -628,6 +629,8 @@ func _on_request_ship_spawn() -> void:
 	var ship = ShipGenerator.create_ship_from_rom(rom, false, use_sail, not use_sail, 7)
 	_apply_random_ship_colors(ship)
 	ship.name = ShipNameGenerator.get_unique_name()
+	ship.set_meta("rib_count", rom * 2)
+	ship.set_script(preload("res://game_rendering/ship/ship_motion.gd") as GDScript)
 	_position_ship_at_tile(ship, tile_pos)
 	add_child(ship)
 	ship.add_to_group("world_ships")
@@ -663,7 +666,9 @@ func _tile_to_world_position(tile_pos: Vector2i) -> Vector3:
 	var tile_size = world_grid.TILE_SIZE
 	var center_x = (tile_pos.x + 0.5) * tile_size
 	var center_z = (tile_pos.y + 0.5) * tile_size
-	var y = 0.0  # Water surface
+	var y := 0.0
+	if terrain_renderer and terrain_renderer.has_method("get_water_height_at"):
+		y = terrain_renderer.get_water_height_at(center_x, center_z)
 	return Vector3(center_x, y, center_z)
 
 
@@ -711,10 +716,16 @@ func _animate_ship_movement(ship: Node3D, from_pos: Vector3, to_pos: Vector3, _d
 	tween.tween_property(ship, "rotation:y", final_rotation_y, SHIP_TURN_DURATION)
 	tween.tween_callback(_snap_ship_heading.bind(ship, target_rotation_y))
 	tween.tween_callback(_show_ship_stern_wake.bind(ship))
-	# Phase 2: move straight forward; show wake only during this phase
-	tween.tween_property(ship, "position", to_pos, SHIP_MOVE_DURATION)
+	# Phase 2: move straight forward (only XZ so ShipMotion can keep Y on water surface)
+	tween.tween_method(_set_ship_position_xz.bind(ship), from_pos, to_pos, SHIP_MOVE_DURATION)
 	
 	tween.finished.connect(_on_ship_movement_finished.bind(ship))
+
+
+func _set_ship_position_xz(lerped_pos: Vector3, ship_node: Node3D) -> void:
+	if is_instance_valid(ship_node):
+		ship_node.position.x = lerped_pos.x
+		ship_node.position.z = lerped_pos.z
 
 
 func _show_ship_stern_wake(ship: Node3D) -> void:

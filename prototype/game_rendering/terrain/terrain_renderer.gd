@@ -761,7 +761,174 @@ func _get_terrain_color(terrain_type: String) -> Color:
 			return Color(0.40, 0.42, 0.38)  # Nøytral grønngrå
 
 
-## Visual-only ocean beyond the playable map. Same center; extends to horizon. Deep/dangerous look so ships "disappear into the mist".
+## Wave formula (must match water.gdshader): spectrum-inspired sum of 10 sinusoids.
+func _wave_sum(uv: Vector2, time: float, wind_angle: float) -> float:
+	var h := 0.0
+	for i in range(10):
+		var fi := float(i)
+		var angle := wind_angle + (fi - 4.5) * 0.12
+		var freq := 0.8 + fi * 0.25
+		var amp := 1.0 / (1.0 + fi * 0.4)
+		var phase := fi * 0.7 + fi * fi * 0.1
+		var k := Vector2(cos(angle), sin(angle)) * freq
+		var omega := sqrt(freq) * 1.4
+		h += amp * sin(uv.dot(k) - omega * time + phase)
+	return h
+
+
+## Gradient of wave_sum (for ship pitch/roll from wave slope).
+func _wave_sum_derivatives(uv: Vector2, time: float, wind_angle: float) -> Vector2:
+	var grad := Vector2.ZERO
+	for i in range(10):
+		var fi := float(i)
+		var angle := wind_angle + (fi - 4.5) * 0.12
+		var freq := 0.8 + fi * 0.25
+		var amp := 1.0 / (1.0 + fi * 0.4)
+		var phase := fi * 0.7 + fi * fi * 0.1
+		var k := Vector2(cos(angle), sin(angle)) * freq
+		var omega := sqrt(freq) * 1.4
+		var phi := uv.dot(k) - omega * time + phase
+		grad += Vector2(amp * cos(phi) * k.x, amp * cos(phi) * k.y)
+	return grad
+
+
+## Returns world-space water surface height at (world_x, world_z). Used by ships for buoyancy.
+func get_water_height_at(world_x: float, world_z: float) -> float:
+	if not ocean_expanse_mesh_instance:
+		return WATER_LEVEL - 0.3
+	var mat := ocean_expanse_mesh_instance.material_override as ShaderMaterial
+	var wave_speed: float = 0.3
+	var wave_height: float = 1.5
+	var wave_frequency: float = 0.026
+	var wind_direction: float = 0.2
+	if mat and mat.shader:
+		var p: Variant = mat.get_shader_parameter("wave_speed")
+		if p != null: wave_speed = float(p)
+		p = mat.get_shader_parameter("wave_height")
+		if p != null: wave_height = float(p)
+		p = mat.get_shader_parameter("wave_frequency")
+		if p != null: wave_frequency = float(p)
+		p = mat.get_shader_parameter("wind_direction")
+		if p != null: wind_direction = float(p)
+	var time := Time.get_ticks_msec() / 1000.0 * wave_speed
+	var uv_large := Vector2(world_x, world_z) * (wave_frequency * 2.5)
+	var uv_medium := Vector2(world_x, world_z) * (wave_frequency * 6.0)
+	var uv_small := Vector2(world_x, world_z) * (wave_frequency * 18.0)
+	var h_large := _wave_sum(uv_large, time, wind_direction)
+	var h_medium := _wave_sum(uv_medium, time * 1.1, wind_direction + 0.3)
+	var h_small := _wave_sum(uv_small, time * 1.2, wind_direction - 0.2)
+	const WAVE_SUM_RANGE := 2.8
+	var total_raw := 1.0 * h_large + 0.5 * h_medium + 0.2 * h_small
+	var displacement := total_raw * (wave_height / WAVE_SUM_RANGE)
+	return (WATER_LEVEL - 0.3) + displacement
+
+
+## Returns wave slope (dx, dz) at (world_x, world_z) for ship pitch/roll. X = d(height)/d(world_x), Y = d(height)/d(world_z).
+func get_water_gradient_at(world_x: float, world_z: float) -> Vector2:
+	if not ocean_expanse_mesh_instance:
+		return Vector2.ZERO
+	var mat := ocean_expanse_mesh_instance.material_override as ShaderMaterial
+	var wave_speed: float = 0.3
+	var wave_height: float = 1.5
+	var wave_frequency: float = 0.026
+	var wind_direction: float = 0.2
+	if mat and mat.shader:
+		var p: Variant = mat.get_shader_parameter("wave_speed")
+		if p != null: wave_speed = float(p)
+		p = mat.get_shader_parameter("wave_height")
+		if p != null: wave_height = float(p)
+		p = mat.get_shader_parameter("wave_frequency")
+		if p != null: wave_frequency = float(p)
+		p = mat.get_shader_parameter("wind_direction")
+		if p != null: wind_direction = float(p)
+	var time := Time.get_ticks_msec() / 1000.0 * wave_speed
+	var scale_large := wave_frequency * 2.5
+	var scale_medium := wave_frequency * 6.0
+	var scale_small := wave_frequency * 18.0
+	var uv_large := Vector2(world_x, world_z) * scale_large
+	var uv_medium := Vector2(world_x, world_z) * scale_medium
+	var uv_small := Vector2(world_x, world_z) * scale_small
+	var g_large := _wave_sum_derivatives(uv_large, time, wind_direction) * (1.0 * scale_large)
+	var g_medium := _wave_sum_derivatives(uv_medium, time * 1.1, wind_direction + 0.3) * (0.5 * scale_medium)
+	var g_small := _wave_sum_derivatives(uv_small, time * 1.2, wind_direction - 0.2) * (0.2 * scale_small)
+	const WAVE_SUM_RANGE := 2.8
+	return (g_large + g_medium + g_small) * (wave_height / WAVE_SUM_RANGE)
+
+
+## Builds a 1D list of positions from 0 to extent with variable step: inner_step from 0 to inner_radius,
+## then mid_step to mid_radius, then outer_step to extent. Returns sorted unique positions including 0 and extent.
+func _ocean_grid_axis_positions(inner_radius: float, mid_radius: float, extent: float, inner_step: float) -> PackedFloat32Array:
+	var positions: PackedFloat32Array = []
+	var mid_step := inner_step * 2.0
+	var outer_step := inner_step * 4.0
+	var x: float = 0.0
+	positions.append(0.0)
+	while x < inner_radius:
+		x += inner_step
+		if x <= inner_radius:
+			positions.append(x)
+	x = inner_radius
+	while x < mid_radius:
+		x += mid_step
+		if x <= mid_radius:
+			positions.append(x)
+	x = mid_radius
+	while x < extent:
+		x += outer_step
+		if x <= extent:
+			positions.append(x)
+	if positions[positions.size() - 1] < extent - 0.01:
+		positions.append(extent)
+	return positions
+
+
+## Generates ocean mesh with variable LOD: high detail over tile world, 1/2 detail just outside, 1/4 detail toward horizon.
+func _create_ocean_variable_lod_mesh(world_size: float, ocean_half_extent: float, inner_subdiv: int) -> ArrayMesh:
+	var inner_radius := world_size * 0.5
+	var mid_radius := inner_radius + (ocean_half_extent - inner_radius) * 0.35
+	var inner_step := world_size / float(inner_subdiv)
+	var x_positions := _ocean_grid_axis_positions(inner_radius, mid_radius, ocean_half_extent, inner_step)
+	var z_positions := _ocean_grid_axis_positions(inner_radius, mid_radius, ocean_half_extent, inner_step)
+	# Mirror for full -extent to +extent (symmetric)
+	var x_list: PackedFloat32Array = []
+	for i in range(x_positions.size() - 1, -1, -1):
+		if x_positions[i] > 0.0:
+			x_list.append(-x_positions[i])
+	for v in x_positions:
+		x_list.append(v)
+	var z_list: PackedFloat32Array = []
+	for i in range(z_positions.size() - 1, -1, -1):
+		if z_positions[i] > 0.0:
+			z_list.append(-z_positions[i])
+	for v in z_positions:
+		z_list.append(v)
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	for z in z_list:
+		for x in x_list:
+			vertices.append(Vector3(x, 0.0, z))
+			normals.append(Vector3.UP)
+	var indices := PackedInt32Array()
+	var nx := x_list.size()
+	var nz := z_list.size()
+	for j in range(nz - 1):
+		for i in range(nx - 1):
+			var a := j * nx + i
+			var b := j * nx + (i + 1)
+			var c := (j + 1) * nx + (i + 1)
+			var d := (j + 1) * nx + i
+			indices.append_array([a, b, c, a, c, d])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var arr_mesh = ArrayMesh.new()
+	arr_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return arr_mesh
+
+
+## Visual-only ocean beyond the playable map. Same center; extends to horizon. Variable LOD: high detail over tile world, coarser toward horizon.
 func _create_ocean_expanse_mesh() -> MeshInstance3D:
 	var grid_size = world_grid.grid_size
 	var tile_size = world_grid.TILE_SIZE
@@ -771,12 +938,10 @@ func _create_ocean_expanse_mesh() -> MeshInstance3D:
 	var mesh_instance = MeshInstance3D.new()
 	mesh_instance.name = "OceanExpanse"
 	
-	var plane_mesh = PlaneMesh.new()
-	plane_mesh.size = Vector2(OCEAN_EXPANSE_SIZE, OCEAN_EXPANSE_SIZE)
-	plane_mesh.subdivide_width = 150
-	plane_mesh.subdivide_depth = 150
-	
-	mesh_instance.mesh = plane_mesh
+	var ocean_half := OCEAN_EXPANSE_SIZE * 0.5
+	var inner_subdiv := 120  # high detail over tile world (~world_size/120 spacing at center)
+	var ocean_mesh := _create_ocean_variable_lod_mesh(world_size, ocean_half, inner_subdiv)
+	mesh_instance.mesh = ocean_mesh
 	# Same center as playable map; only water surface now
 	mesh_instance.position = Vector3(world_size / 2, WATER_LEVEL - 0.3, world_size / 2)
 	
@@ -789,18 +954,18 @@ func _create_ocean_expanse_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("mid_color", Color(0.02, 0.06, 0.12, 0.92))
 		shader_mat.set_shader_parameter("shallow_color", Color(0.03, 0.10, 0.16, 0.88))
 		shader_mat.set_shader_parameter("foam_color", Color(0.5, 0.6, 0.7, 0.8))
-		shader_mat.set_shader_parameter("wave_speed", 0.25)
-		shader_mat.set_shader_parameter("wave_height", 0.35)
-		shader_mat.set_shader_parameter("wave_frequency", 0.008)
+		shader_mat.set_shader_parameter("wave_speed", 0.3)
+		shader_mat.set_shader_parameter("wave_height", 1.5)   # ~50% lower; displacement ~-1.5 to +1.5
+		shader_mat.set_shader_parameter("wave_frequency", 0.026)  # tighter waves (more per distance)
 		shader_mat.set_shader_parameter("ripple_speed", 0.6)
 		shader_mat.set_shader_parameter("ripple_scale", 0.04)
 		shader_mat.set_shader_parameter("ripple_frequency", 0.05)
-		shader_mat.set_shader_parameter("foam_amount", 0.04)
+		shader_mat.set_shader_parameter("foam_amount", 0.12)
 		shader_mat.set_shader_parameter("foam_sharpness", 4.0)
 		shader_mat.set_shader_parameter("metallic", 0.15)
 		shader_mat.set_shader_parameter("roughness", 0.25)
 		shader_mat.set_shader_parameter("sun_direction", Vector3(0.5, 0.707, 0.5))
-		shader_mat.set_shader_parameter("sun_intensity", 0.1)
+		shader_mat.set_shader_parameter("sun_intensity", 0.04)
 		# Radial opacity: opaque in play area + margin; outer ~25% of mesh fades to transparent
 		shader_mat.set_shader_parameter("fade_center", Vector2(world_size / 2.0, world_size / 2.0))
 		shader_mat.set_shader_parameter("fade_outer_radius", OCEAN_EXPANSE_SIZE / 2.0)
