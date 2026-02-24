@@ -9,6 +9,9 @@ const DEFAULT_GRID_SIZE: int = 32
 const GRID_SIZE_STEP: int = 4
 const GRID_SIZE_MIN: int = 8
 const GRID_SIZE_MAX: int = 48
+const WATER_ALPHA_STEP: float = 0.1
+const WATER_ALPHA_MIN: float = 0.1
+const WATER_ALPHA_MAX: float = 1.0
 
 var world_grid: WorldGrid
 var terrain_renderer: TerrainRenderer
@@ -16,7 +19,10 @@ var tile_size_label: Label
 var grid_size_label: Label
 var seed_label: Label
 var water_cb: CheckBox
+var grid_cb: CheckBox
+var water_alpha_label: Label
 var _world_seed: int = 0
+var _water_alpha: float = 0.78
 
 @onready var camera: Camera3D = $Camera3D
 
@@ -30,6 +36,7 @@ func _ready() -> void:
 	_update_tile_size_label()
 	_update_grid_size_label()
 	_update_seed_label()
+	_update_water_alpha_label()
 	print("TerrainGenTest: WASD move, scroll zoom, right-drag orbit, ESC back. Use UI for tile size, grid, seed, season.")
 
 
@@ -37,11 +44,15 @@ func _setup_environment() -> void:
 	var env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky = Sky.new()
-	var sky_mat = ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.35, 0.5, 0.75)
-	sky_mat.sky_horizon_color = Color(0.55, 0.68, 0.82)
-	sky_mat.ground_bottom_color = Color(0.88, 0.82, 0.72)
-	sky_mat.ground_horizon_color = Color(0.55, 0.68, 0.82)
+	var sky_shader = load("res://shaders/sky_multistep.gdshader") as Shader
+	var sky_mat = ShaderMaterial.new()
+	sky_mat.shader = sky_shader
+	# Multi-step colors (optional override; shader has defaults)
+	sky_mat.set_shader_parameter("color_top", Color(0.35, 0.5, 0.75))
+	sky_mat.set_shader_parameter("color_mid_sky", Color(0.45, 0.58, 0.78))
+	sky_mat.set_shader_parameter("color_horizon", Color(0.55, 0.68, 0.82))
+	sky_mat.set_shader_parameter("color_lower", Color(0.12, 0.18, 0.35))
+	sky_mat.set_shader_parameter("color_bottom", Color(0.02, 0.04, 0.12))
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -176,6 +187,36 @@ func _create_ui() -> void:
 	water_cb.toggled.connect(_on_water_toggled)
 	water_row.add_child(water_cb)
 
+	# Row 5b: Grid (terrain + water)
+	var grid_row = HBoxContainer.new()
+	grid_row.add_theme_constant_override("separation", 8)
+	vbox.add_child(grid_row)
+	grid_cb = CheckBox.new()
+	grid_cb.text = "Grid (terreng og vann)"
+	grid_cb.button_pressed = false
+	grid_cb.toggled.connect(_on_grid_toggled)
+	grid_row.add_child(grid_cb)
+
+	# Row 5c: Hav gjennomsiktighet (+ / -)
+	var water_alpha_row = HBoxContainer.new()
+	water_alpha_row.add_theme_constant_override("separation", 12)
+	vbox.add_child(water_alpha_row)
+	var wa_minus = Button.new()
+	wa_minus.text = "−"
+	wa_minus.custom_minimum_size = Vector2(44, 36)
+	wa_minus.pressed.connect(_on_water_alpha_minus)
+	water_alpha_row.add_child(wa_minus)
+	water_alpha_label = Label.new()
+	water_alpha_label.text = "Hav gjennomsiktighet: 78%"
+	water_alpha_label.add_theme_font_size_override("font_size", 18)
+	water_alpha_label.size = Vector2(220, 0)
+	water_alpha_row.add_child(water_alpha_label)
+	var wa_plus = Button.new()
+	wa_plus.text = "+"
+	wa_plus.custom_minimum_size = Vector2(44, 36)
+	wa_plus.pressed.connect(_on_water_alpha_plus)
+	water_alpha_row.add_child(wa_plus)
+
 	# Row 6: Med trær
 	var foliage_row = HBoxContainer.new()
 	foliage_row.add_theme_constant_override("separation", 8)
@@ -245,6 +286,36 @@ func _on_season(season_index: int) -> void:
 
 func _on_water_toggled(pressed: bool) -> void:
 	terrain_renderer.set_water_visible(pressed)
+	_apply_water_alpha()
+
+
+func _on_water_alpha_minus() -> void:
+	_water_alpha = clampf(_water_alpha - WATER_ALPHA_STEP, WATER_ALPHA_MIN, WATER_ALPHA_MAX)
+	_update_water_alpha_label()
+	_apply_water_alpha()
+
+
+func _on_water_alpha_plus() -> void:
+	_water_alpha = clampf(_water_alpha + WATER_ALPHA_STEP, WATER_ALPHA_MIN, WATER_ALPHA_MAX)
+	_update_water_alpha_label()
+	_apply_water_alpha()
+
+
+func _apply_water_alpha() -> void:
+	if not terrain_renderer:
+		return
+	var ocean = terrain_renderer.ocean_expanse_mesh_instance
+	if ocean and ocean.material_override is ShaderMaterial:
+		(ocean.material_override as ShaderMaterial).set_shader_parameter("water_alpha", _water_alpha)
+
+
+func _update_water_alpha_label() -> void:
+	if water_alpha_label:
+		water_alpha_label.text = "Hav gjennomsiktighet: %d%%" % int(round(_water_alpha * 100.0))
+
+
+func _on_grid_toggled(pressed: bool) -> void:
+	terrain_renderer.set_grid_visible(pressed)
 
 
 func _on_foliage_toggled(pressed: bool) -> void:
@@ -271,9 +342,12 @@ func _regenerate() -> void:
 	world_grid.generate_world(_world_seed)
 	await get_tree().process_frame
 	await terrain_renderer.generate_terrain()
-	# Reapply water visibility after mesh is recreated
+	# Reapply water visibility, grid, and water alpha after mesh is recreated
 	if water_cb:
 		terrain_renderer.set_water_visible(water_cb.button_pressed)
+	if grid_cb:
+		terrain_renderer.set_grid_visible(grid_cb.button_pressed)
+	_apply_water_alpha()
 
 
 func _go_to_start_screen() -> void:

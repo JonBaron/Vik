@@ -10,6 +10,7 @@ uniform vec4 foam_color : source_color = vec4(0.85, 0.92, 0.98, 0.95);
 // Material properties
 uniform float metallic : hint_range(0.0, 1.0) = 0.3;
 uniform float roughness : hint_range(0.0, 1.0) = 0.1;
+uniform float water_alpha : hint_range(0.0, 1.0) = 0.78;  // Overall water transparency (0 = invisible, 1 = opaque)
 
 // Wave parameters - spectrum-inspired cascades
 uniform float wave_speed : hint_range(0.0, 2.0) = 0.4;
@@ -30,10 +31,14 @@ uniform float foam_sharpness : hint_range(1.0, 20.0) = 8.0;
 uniform vec3 sun_direction = vec3(0.3, 0.8, 0.3);
 uniform float sun_intensity : hint_range(0.0, 1.0) = 0.25;
 
-// Radial opacity: inner area (game world + margin) = opaque, outer ~25% of mesh fades to transparent
-// Set fade_center to world center (XZ), fade_outer_radius to water mesh radius. Inner 75% stays opaque.
+// Inside vs outside tile map: outside map_radius = fully opaque (0 transparency). Inside = depth-based transparency.
 uniform vec2 fade_center = vec2(0.0, 0.0);
-uniform float fade_outer_radius : hint_range(0.0, 10000.0) = 0.0;
+uniform float map_radius : hint_range(0.0, 10000.0) = 512.0;  // Half of play area (world_size/2); outside this = opaque
+uniform float fade_outer_radius : hint_range(0.0, 10000.0) = 0.0;  // Unused; kept for compatibility
+// Depth fade: transparency decreases with view distance (deeper/further = more opaque). Wide range = smooth blend.
+uniform float depth_fade_near : hint_range(0.0, 500.0) = 50.0;   // Distance from camera where water is most transparent
+uniform float depth_fade_far : hint_range(100.0, 3000.0) = 1200.0; // Distance beyond which water is fully opaque (large = gradual)
+uniform float map_edge_blend : hint_range(0.0, 500.0) = 150.0;   // World units over which alpha blends from depth-based to 1.0 at map edge
 
 // Tile grid: line exactly at tile boundaries (toggle with T; default off)
 uniform bool show_grid = false;
@@ -41,7 +46,15 @@ uniform float tile_size : hint_range(0.1, 128.0) = 32.0;
 uniform vec4 grid_line_color : source_color = vec4(0.08, 0.12, 0.18, 0.7);  // Dark blue line on water
 uniform float grid_line_width : hint_range(0.001, 0.2) = 0.015;  // As fraction of tile
 
+// Depth-based light absorption (like GodotOceanWaves): red/green/blue absorbed at different depths.
+// Requires depth_texture and screen_texture (engine provides when available). Higher = that channel fades over longer distance.
+uniform bool use_depth_color_tint = false;  // Set true when depth/screen textures are provided (e.g. by engine or viewport)
+uniform vec3 depth_color_consumption = vec3(7.5, 22.0, 38.0);  // R, G, B: shallow→turquoise, deep→blue. Coastal: e.g. blue=18 for greener.
+uniform sampler2D depth_texture : hint_depth_texture, filter_linear;
+uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;
+
 varying vec3 world_pos;
+varying float view_depth;  // Water surface depth in view space (for depth-based tint)
 varying float wave_crest;
 
 // Simplex noise (kept for foam detail in fragment)
@@ -148,6 +161,9 @@ void vertex() {
     float gradient_strength = length(grad);
     float crest_height = smoothstep(-0.3, 0.5, total_height_raw);
     wave_crest = clamp(smoothstep(0.05, 0.25, gradient_strength) * (0.6 + 0.4 * crest_height), 0.0, 1.0);
+    // View-space depth for depth-based color absorption
+    vec4 view_pos = VIEW_MATRIX * vec4(world_pos, 1.0);
+    view_depth = view_pos.z;
 }
 
 void fragment() {
@@ -155,15 +171,36 @@ void fragment() {
     float fresnel = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 4.0);
     fresnel = clamp(fresnel, 0.1, 0.9);
     
-    // Depth-based color mixing (simulated - based on view angle)
-    float depth_factor = 1.0 - fresnel;
-    vec3 water_base = mix(deep_color.rgb, mid_color.rgb, depth_factor * 0.5);
-    water_base = mix(water_base, shallow_color.rgb, fresnel * 0.3);
+    // Base water color: either depth-based absorption (real depth buffer) or view-angle mix
+    vec3 water_base;
+    if (use_depth_color_tint) {
+        // Reconstruct seabed depth from depth buffer (opaque scene behind water)
+        float depth_tex = texture(depth_texture, SCREEN_UV).r;
+        vec4 ndc = vec4(SCREEN_UV * 2.0 - 1.0, depth_tex, 1.0);
+        vec4 view_pos_seabed = INV_PROJECTION_MATRIX * ndc;
+        view_pos_seabed /= view_pos_seabed.w;
+        float seabed_view_z = view_pos_seabed.z;
+        // Depth through water: positive when seabed is behind water surface
+        float water_depth = view_depth - seabed_view_z;
+        water_depth = max(0.0, water_depth);
+        // Light absorption: red fades first, then green, then blue (shallow=turquoise, deep=blue)
+        float smooth_red = 1.0 - smoothstep(0.0, depth_color_consumption.r, water_depth);
+        float smooth_green = 1.0 - smoothstep(0.0, depth_color_consumption.g, water_depth);
+        float smooth_blue = 1.0 - smoothstep(0.0, depth_color_consumption.b, water_depth);
+        vec3 absorption = vec3(smooth_red, smooth_green, smooth_blue);
+        vec3 screen_albedo = texture(screen_texture, SCREEN_UV).rgb;
+        float depth_visibility_range = max(depth_color_consumption.r, max(depth_color_consumption.g, depth_color_consumption.b));
+        float factor_translucency = 1.0 - smoothstep(0.0, depth_visibility_range, water_depth);
+        factor_translucency = clamp(factor_translucency, 0.35, 1.0);
+        vec3 depth_water_color = mix(screen_albedo, mid_color.rgb, factor_translucency);
+        water_base = max(absorption * depth_water_color, deep_color.rgb);
+    } else {
+        float depth_factor = 1.0 - fresnel;
+        water_base = mix(deep_color.rgb, mid_color.rgb, depth_factor * 0.5);
+        water_base = mix(water_base, shallow_color.rgb, fresnel * 0.3);
+    }
     
-    // No specular flair/flash on water
     vec3 sun_dir = normalize(sun_direction);
-    
-    // Subsurface scattering approximation (light through waves)
     float sss = pow(max(dot(VIEW, -sun_dir), 0.0), 2.0) * 0.15;
     vec3 sss_color = shallow_color.rgb * sss;
     
@@ -172,12 +209,10 @@ void fragment() {
     foam_mask += snoise(world_pos.xz * 0.5 + TIME * 0.1) * 0.1 * foam_amount;
     foam_mask = clamp(foam_mask, 0.0, 1.0);
     
-    // Combine colors
     vec3 final_color = water_base;
     final_color += sss_color;
     final_color = mix(final_color, foam_color.rgb, foam_mask);
     
-    // Sky reflection tint
     vec3 sky_color = vec3(0.5, 0.65, 0.8);
     final_color = mix(final_color, sky_color, fresnel * 0.25);
     
@@ -198,13 +233,15 @@ void fragment() {
     ROUGHNESS = mix(roughness, 0.8, foam_mask);
     SPECULAR = 0.3;
     
-    // Inner area (game world + margin) = fully opaque; outer ~25% of mesh fades to transparent
-    float dist = length(world_pos.xz - fade_center);
-    float inner_radius = fade_outer_radius * 0.75; // opaque from center to 75% of radius
-    float edge_alpha = (fade_outer_radius > 0.0)
-        ? smoothstep(fade_outer_radius, inner_radius, dist)
-        : 1.0;
-    ALPHA = edge_alpha;
+    // Smooth blend: transparent near camera -> opaque far away. At map edge, blend toward fully opaque over map_edge_blend.
+    float dist_from_center = length(world_pos.xz - fade_center);
+    vec3 cam_pos = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+    float dist_cam = length(world_pos - cam_pos);
+    float depth_factor = smoothstep(depth_fade_near, depth_fade_far, dist_cam);  // 0 near camera, 1 far away
+    float alpha_inner = mix(water_alpha, 1.0, depth_factor);  // Gradual: transparent -> opaque with distance
+    // Soft edge at map boundary: blend from alpha_inner to 1.0 over map_edge_blend units
+    float edge_t = smoothstep(map_radius - map_edge_blend, map_radius, dist_from_center);
+    ALPHA = mix(alpha_inner, 1.0, edge_t);
     
     EMISSION = vec3(0.0);
 }

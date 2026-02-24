@@ -11,6 +11,8 @@ uniform vec4 farmland_color : source_color = vec4(0.45, 0.35, 0.25, 1.0);  // Se
 // Height for water/shore and bog zones
 uniform float water_level : hint_range(-20.0, 20.0) = 0.0;  // Below this = under water (flat → beach_color, steep → rock)
 uniform float beach_band_height : hint_range(0.0, 30.0) = 4.0;  // Height above water_level over which sand blends to grass; grass starts at water_level + this
+uniform vec3 deep_water_color : source_color = vec3(0.02, 0.04, 0.12);  // Deep dark blue; terrain under water blends toward this with depth
+uniform float deep_water_depth_range : hint_range(1.0, 100.0) = 25.0;   // Depth (m) under water over which color goes to deep_water_color
 uniform float beach_height : hint_range(-10.0, 50.0) = 5.0;  // Used for bog zone lower bound
 uniform float bog_height : hint_range(0.0, 50.0) = 15.0;  // Bog zone between beach and grass
 
@@ -107,6 +109,13 @@ void fragment() {
 		flat_color = grass_color.rgb;
 	}
 	vec3 terrain_color = mix(flat_color, rock_color.rgb, rock_blend);
+	
+	// Under water: blend toward deep dark blue the deeper it gets
+	if (adjusted_height < water_level) {
+		float depth_under = water_level - adjusted_height;
+		float deep_t = smoothstep(0.0, deep_water_depth_range, depth_under);
+		terrain_color = mix(terrain_color, deep_water_color, deep_t);
+	}
 	
 	if (is_bog_zone) {
 		// Bog/myr - flat lowland areas

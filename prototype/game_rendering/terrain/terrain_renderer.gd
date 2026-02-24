@@ -373,26 +373,30 @@ func set_water_visible(visible: bool) -> void:
 		ocean_expanse_mesh_instance.visible = visible
 
 
-## Toggle tile grid overlay on terrain and water. Called by World on T key.
-func toggle_grid() -> void:
-	var new_value: bool = true
-	# Terrain
+## Set tile grid overlay on terrain and water. Use for UI toggle or after regenerate.
+func set_grid_visible(visible: bool) -> void:
 	if terrain_mesh_instance:
 		var terrain_mat = terrain_mesh_instance.material_override as ShaderMaterial
 		if terrain_mat and terrain_mat.shader:
-			var current: bool = terrain_mat.get_shader_parameter("show_grid")
-			new_value = not current
-			terrain_mat.set_shader_parameter("show_grid", new_value)
-	# Water (playable area)
+			terrain_mat.set_shader_parameter("show_grid", visible)
 	if water_mesh_instance:
 		var water_mat = water_mesh_instance.material_override as ShaderMaterial
 		if water_mat and water_mat.shader:
-			water_mat.set_shader_parameter("show_grid", new_value)
-	# Ocean expanse (beyond playable map)
+			water_mat.set_shader_parameter("show_grid", visible)
 	if ocean_expanse_mesh_instance:
 		var ocean_mat = ocean_expanse_mesh_instance.material_override as ShaderMaterial
 		if ocean_mat and ocean_mat.shader:
-			ocean_mat.set_shader_parameter("show_grid", new_value)
+			ocean_mat.set_shader_parameter("show_grid", visible)
+
+
+## Toggle tile grid overlay on terrain and water. Called by World on T key.
+func toggle_grid() -> void:
+	var current: bool = false
+	if terrain_mesh_instance:
+		var terrain_mat = terrain_mesh_instance.material_override as ShaderMaterial
+		if terrain_mat and terrain_mat.shader:
+			current = terrain_mat.get_shader_parameter("show_grid")
+	set_grid_visible(not current)
 
 
 func _create_terrain_mesh() -> MeshInstance3D:
@@ -476,7 +480,9 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		
 		shader_mat.set_shader_parameter("water_level", WATER_LEVEL)  # Below = under water (flat→beach, steep→rock)
 		shader_mat.set_shader_parameter("beach_band_height", 4.0)  # Height above water over which sand blends to grass
-		shader_mat.set_shader_parameter("beach_height", 5.0)   # Bog zone lower bound
+		shader_mat.set_shader_parameter("deep_water_color", Color(0.02, 0.04, 0.12))  # Terrain under water blends to deep dark blue
+		shader_mat.set_shader_parameter("deep_water_depth_range", 25.0)  # Depth (m) over which color goes to deep_water_color
+		shader_mat.set_shader_parameter("beach_height", 6.0)   # Bog zone lower bound
 		shader_mat.set_shader_parameter("bog_height", 18.0)    # Bog zone 5-18m (flat areas)
 		
 		shader_mat.set_shader_parameter("detail_scale", 0.08)
@@ -849,6 +855,7 @@ func _create_ocean_expanse_mesh() -> MeshInstance3D:
 		var shader_mat = ShaderMaterial.new()
 		shader_mat.shader = shader
 		# Deep, dark, dangerous water – where ships "vanish" into the fog
+		shader_mat.set_shader_parameter("water_alpha", 0.78)  # Slightly transparent so seabed/terrain shows through
 		shader_mat.set_shader_parameter("deep_color", Color(0.01, 0.03, 0.08, 0.95))
 		shader_mat.set_shader_parameter("mid_color", Color(0.02, 0.06, 0.12, 0.92))
 		shader_mat.set_shader_parameter("shallow_color", Color(0.03, 0.10, 0.16, 0.88))
@@ -865,9 +872,15 @@ func _create_ocean_expanse_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("roughness", 0.25)
 		shader_mat.set_shader_parameter("sun_direction", Vector3(0.5, 0.707, 0.5))
 		shader_mat.set_shader_parameter("sun_intensity", 0.04)
-		# Radial opacity: opaque in play area + margin; outer ~25% of mesh fades to transparent
+		# Inside map_radius = depth-based transparency; outside = fully opaque
 		shader_mat.set_shader_parameter("fade_center", Vector2(world_size / 2.0, world_size / 2.0))
-		shader_mat.set_shader_parameter("fade_outer_radius", OCEAN_EXPANSE_SIZE / 2.0)
+		shader_mat.set_shader_parameter("map_radius", world_size * 0.5)
+		shader_mat.set_shader_parameter("depth_fade_near", 50.0)
+		shader_mat.set_shader_parameter("depth_fade_far", 1200.0)  # Wide range = smooth transparent -> opaque
+		shader_mat.set_shader_parameter("map_edge_blend", 150.0)   # Soft blend at map boundary
+		# Depth-based light absorption: shallow=turquoise, deep=blue (depth/screen from engine after opaque pass)
+		shader_mat.set_shader_parameter("use_depth_color_tint", true)
+		shader_mat.set_shader_parameter("depth_color_consumption", Vector3(7.5, 22.0, 38.0))
 		# Tile grid on water (toggle with T; default off)
 		shader_mat.set_shader_parameter("show_grid", false)
 		shader_mat.set_shader_parameter("tile_size", tile_size)
