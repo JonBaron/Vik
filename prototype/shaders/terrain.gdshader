@@ -89,26 +89,33 @@ float fbm(vec2 p) {
 	return value;
 }
 
-// Six-way band blend for grass (t in 0..1). Smooth bands so regions get distinct greens.
+// Soft overlapping bumps (half_width) so transitions are smooth, no hard bands.
+float bump(float t, float center, float half_width) {
+	return smoothstep(center - half_width, center, t) * smoothstep(center + half_width, center, t);
+}
+
+// Six-way grass: wide overlaps so no visible banding.
 vec3 blend_grass_six(float t) {
-	float w0 = 1.0 - smoothstep(0.0, 0.2, t);
-	float w1 = smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.2, 0.4, t));
-	float w2 = smoothstep(0.2, 0.4, t) * (1.0 - smoothstep(0.4, 0.55, t));
-	float w3 = smoothstep(0.4, 0.55, t) * (1.0 - smoothstep(0.55, 0.7, t));
-	float w4 = smoothstep(0.55, 0.7, t) * (1.0 - smoothstep(0.7, 0.85, t));
-	float w5 = smoothstep(0.7, 0.85, t);
+	const float hw = 0.32;
+	float w0 = bump(t, 0.08, hw);
+	float w1 = bump(t, 0.26, hw);
+	float w2 = bump(t, 0.44, hw);
+	float w3 = bump(t, 0.58, hw);
+	float w4 = bump(t, 0.74, hw);
+	float w5 = bump(t, 0.92, hw);
 	float sum = w0 + w1 + w2 + w3 + w4 + w5;
 	sum = max(sum, 0.0001);
 	return (w0 * grass_color.rgb + w1 * grass_moss.rgb + w2 * grass_yellow_green.rgb
 		+ w3 * grass_straw.rgb + w4 * grass_heather.rgb + w5 * grass_bilberry.rgb) / sum;
 }
 
-// Four-way band blend for rock: dark, light, rust, moss.
+// Four-way rock: wide overlaps to avoid sharp stripes on cliffs.
 vec3 blend_rock_four(float t) {
-	float w0 = 1.0 - smoothstep(0.0, 0.28, t);
-	float w1 = smoothstep(0.0, 0.28, t) * (1.0 - smoothstep(0.28, 0.55, t));
-	float w2 = smoothstep(0.28, 0.55, t) * (1.0 - smoothstep(0.55, 0.82, t));
-	float w3 = smoothstep(0.55, 0.82, t);
+	const float hw = 0.38;
+	float w0 = bump(t, 0.18, hw);
+	float w1 = bump(t, 0.42, hw);
+	float w2 = bump(t, 0.64, hw);
+	float w3 = bump(t, 0.86, hw);
 	float sum = w0 + w1 + w2 + w3;
 	sum = max(sum, 0.0001);
 	return (w0 * rock_color.rgb + w1 * rock_light.rgb + w2 * rock_rust.rgb + w3 * rock_moss.rgb) / sum;
@@ -134,8 +141,14 @@ void fragment() {
 	// Base color: steep → rock (multi-tone); flat → grass (multi-tone) or beach
 	float rock_blend = smoothstep(slope_rock_threshold, slope_rock_threshold + 0.35, slope);
 	float grass_start = water_level + beach_band_height;
-	vec3 grass_region = blend_grass_six(fbm(world_pos.xz * grass_variation_scale));
-	vec3 rock_region = blend_rock_four(fbm(world_pos.xz * rock_variation_scale + 50.0));
+	// Include height in FBM input to break horizontal banding on cliffs (same xz at different y → different color).
+	vec2 grass_uv = world_pos.xz * grass_variation_scale + world_pos.y * 0.015;
+	vec2 rock_uv = world_pos.xz * rock_variation_scale + vec2(world_pos.y * 0.02, 0.0) + 50.0;
+	vec3 grass_region = blend_grass_six(fbm(grass_uv));
+	vec3 rock_region = blend_rock_four(fbm(rock_uv));
+	// Soften extremes: mix toward base color to avoid harsh white/dark patches.
+	grass_region = mix(grass_color.rgb, grass_region, 0.88);
+	rock_region = mix(rock_color.rgb, rock_region, 0.88);
 	vec3 flat_color;
 	if (adjusted_height < water_level) {
 		flat_color = beach_color.rgb;
