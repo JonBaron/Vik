@@ -1,6 +1,6 @@
 [gd_resource type="AtlasTexture" format=3 uid="uid://bblmkhw8h7dgg"]
 
-[ext_resource type="Texture2D" uid="uid://clu0071excok3" path="res://game_rendering/ui/event/assets/event_game_over_no_food.tres" id="1_7xw7m"]
+[ext_resource type="Texture2D" uid="uid://bibccqfcj5111" path="res://game_rendering/ui/event/assets/EventImages.png" id="1_7xw7m"]
 
 [resource]
 atlas = ExtResource("1_7xw7m")
