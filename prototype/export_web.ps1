@@ -66,9 +66,14 @@ Write-Host "  Project: $ProjectDir"
 Write-Host "  Output:  $ExportOutput"
 Write-Host ""
 
+$ExportHtmlPath = Join-Path (Split-Path -Parent (Split-Path -Parent $ProjectDir)) "Vik-web\index.html"
 try {
-& $Godot --headless --path $ProjectDir --export-release $PresetName $ExportOutput
-$exitCode = $LASTEXITCODE
+    & $Godot --headless --path $ProjectDir --export-release $PresetName $ExportOutput
+    $exitCode = $LASTEXITCODE
+    # Godot headless may not set exit code on success; treat success if index.html was written
+    if ($null -eq $exitCode -or $exitCode -eq '') {
+        $exitCode = if (Test-Path $ExportHtmlPath) { 0 } else { 1 }
+    }
 } finally {
     if ($restoreLogging -and (Test-Path $ProjectGodotBak)) {
         Move-Item -Path $ProjectGodotBak -Destination $ProjectGodot -Force
@@ -103,4 +108,4 @@ if ($exitCode -eq 0) {
     Write-Host "Export failed (exit code $exitCode)." -ForegroundColor Red
     Write-Host "If preset is missing: In Godot Editor go to Project → Export → Add → Web, then run again."
 }
-exit $exitCode
+exit [int]$exitCode
