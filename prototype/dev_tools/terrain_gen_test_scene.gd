@@ -15,6 +15,7 @@ var terrain_renderer: TerrainRenderer
 var tile_size_label: Label
 var grid_size_label: Label
 var seed_label: Label
+var water_cb: CheckBox
 var _world_seed: int = 0
 
 @onready var camera: Camera3D = $Camera3D
@@ -73,6 +74,7 @@ func _create_world_and_terrain() -> void:
 	tr.set_script(terrain_script)
 	tr.world_grid_path = NodePath("../WorldGrid")
 	tr.skip_foliage = true
+	tr.show_water = false  # Default off for terrain-only view
 	tr.world_grid = world_grid
 	add_child(tr)
 	terrain_renderer = tr as TerrainRenderer
@@ -164,7 +166,17 @@ func _create_ui() -> void:
 		btn.pressed.connect(_on_season.bind(i))
 		row4.add_child(btn)
 
-	# Row 5: Med trær
+	# Row 5: Vann (default off)
+	var water_row = HBoxContainer.new()
+	water_row.add_theme_constant_override("separation", 8)
+	vbox.add_child(water_row)
+	water_cb = CheckBox.new()
+	water_cb.text = "Vann"
+	water_cb.button_pressed = false
+	water_cb.toggled.connect(_on_water_toggled)
+	water_row.add_child(water_cb)
+
+	# Row 6: Med trær
 	var foliage_row = HBoxContainer.new()
 	foliage_row.add_theme_constant_override("separation", 8)
 	vbox.add_child(foliage_row)
@@ -231,6 +243,10 @@ func _on_season(season_index: int) -> void:
 		terrain_renderer.apply_season(season_index, true)
 
 
+func _on_water_toggled(pressed: bool) -> void:
+	terrain_renderer.set_water_visible(pressed)
+
+
 func _on_foliage_toggled(pressed: bool) -> void:
 	terrain_renderer.skip_foliage = not pressed
 
@@ -255,6 +271,9 @@ func _regenerate() -> void:
 	world_grid.generate_world(_world_seed)
 	await get_tree().process_frame
 	await terrain_renderer.generate_terrain()
+	# Reapply water visibility after mesh is recreated
+	if water_cb:
+		terrain_renderer.set_water_visible(water_cb.button_pressed)
 
 
 func _go_to_start_screen() -> void:

@@ -5,6 +5,8 @@ extends Node3D
 @export var world_grid_path: NodePath = NodePath("../WorldGrid")
 ## When true, only terrain and water meshes are generated (no trees, rocks, crops).
 @export var skip_foliage: bool = false
+## When false, water mesh is not shown (e.g. for terrain-only dev view). Mesh is still created so it can be toggled on.
+@export var show_water: bool = true
 
 var world_grid: WorldGrid
 
@@ -171,6 +173,7 @@ func generate_terrain(progress_callback: Callable = Callable()) -> void:
 	# Single water: ocean expanse (covers play area and extends to horizon)
 	var t2 = Time.get_ticks_msec()
 	ocean_expanse_mesh_instance = _create_ocean_expanse_mesh()
+	ocean_expanse_mesh_instance.visible = show_water
 	add_child(ocean_expanse_mesh_instance)
 	print("  Water mesh: %.2fs" % ((Time.get_ticks_msec() - t2) / 1000.0))
 	if skip_foliage:
@@ -472,6 +475,13 @@ func _set_terrain_colors(mat: ShaderMaterial, colors: Dictionary) -> void:
 func _set_water_colors(mat: ShaderMaterial, colors: Dictionary) -> void:
 	for key in colors:
 		mat.set_shader_parameter(key, colors[key])
+
+
+## Show or hide water mesh (e.g. for terrain-only dev view). No need to regenerate.
+func set_water_visible(visible: bool) -> void:
+	show_water = visible
+	if ocean_expanse_mesh_instance:
+		ocean_expanse_mesh_instance.visible = visible
 
 
 ## Toggle tile grid overlay on terrain and water. Called by World on T key.
