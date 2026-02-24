@@ -474,7 +474,9 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("rock_color", Color(0.26, 0.24, 0.22))  # Darker fjell
 		shader_mat.set_shader_parameter("farmland_color", Color(0.45, 0.35, 0.25))  # Vår/plowed default
 		
-		shader_mat.set_shader_parameter("beach_height", 5.0)   # Sand up to 5m
+		shader_mat.set_shader_parameter("water_level", WATER_LEVEL)  # Below = under water (flat→beach, steep→rock)
+		shader_mat.set_shader_parameter("beach_band_height", 4.0)  # Height above water over which sand blends to grass
+		shader_mat.set_shader_parameter("beach_height", 5.0)   # Bog zone lower bound
 		shader_mat.set_shader_parameter("bog_height", 18.0)    # Bog zone 5-18m (flat areas)
 		
 		shader_mat.set_shader_parameter("detail_scale", 0.08)
