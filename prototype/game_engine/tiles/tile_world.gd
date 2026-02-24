@@ -171,7 +171,7 @@ func _determine_terrain_type(elevation: float, moisture: float, forest: float) -
 	elif elevation < 0.05:
 		return Tiles.Coast.Id
 	elif elevation < 0.1:
-		return Tiles.Beach.Id
+		return Tiles.Coast.Id
 	elif elevation < 0.2:
 		if moisture > 0.5:
 			return Tiles.Bog.Id
@@ -302,8 +302,8 @@ func _carve_small_inlets() -> void:
 			terrain[pos.x][pos.y] = Tiles.Coast.Id
 
 
-## Ensure at least one water path (deep_sea/coast) from map edge to the start area, connecting to its fixed beach tiles.
-## Uses boundary tiles adjacent to Beach tiles in the 5x5 so the fjord meets the shore.
+## Ensure at least one water path (deep_sea/coast) from map edge to the start area, connecting to its fixed shore tiles.
+## Uses boundary tiles adjacent to shore (bottom row) tiles in the 5x5 so the fjord meets the land.
 func _ensure_fjord_to_start_area() -> void:
 	var boundary = _get_start_area_beach_adjacent_boundary_tiles()
 	if boundary.is_empty():
@@ -343,7 +343,7 @@ func _ensure_fjord_to_start_area() -> void:
 	print("TileWorld: Carved guaranteed fjord to start area (%d tiles)" % path.size())
 
 
-## Boundary tiles (outside 5x5) that are adjacent to Beach tiles in the fixed 5x5. Fjord will connect to these.
+## Boundary tiles (outside 5x5) that are adjacent to shore (bottom row Meadow) tiles in the fixed 5x5. Fjord will connect to these.
 func _get_start_area_beach_adjacent_boundary_tiles() -> Array[Vector2i]:
 	var tiles_5x5 = StartingAreaTiles.get_tiles_5x5() as Array
 	var ox = _start_5x5_origin_x
@@ -352,7 +352,7 @@ func _get_start_area_beach_adjacent_boundary_tiles() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	for i in range(5):
 		for j in range(5):
-			if tiles_5x5[i][j] != Tiles.Beach.Id:
+			if i != 4 or tiles_5x5[i][j] != Tiles.Meadow.Id:
 				continue
 			var gx = ox + i
 			var gy = oy + j
@@ -375,7 +375,7 @@ static func _add_boundary_tile(pos: Vector2i, seen: Dictionary, out: Array) -> v
 	out.append(pos)
 
 
-## All tiles just outside the 5x5 (adjacent to it). Fallback when no beach in start area.
+## All tiles just outside the 5x5 (adjacent to it). Fallback when no shore row in start area.
 func _get_start_area_boundary_tiles() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var ox = _start_5x5_origin_x
@@ -442,7 +442,7 @@ func _validate_map() -> bool:
 			var t = terrain[x][y]
 			counts[t] = counts.get(t, 0) + 1
 	var valid = true
-	var requirements = {Tiles.HardWoodForest.Id: 3, Tiles.SoftWoodForest.Id: 3, Tiles.Bog.Id: 2, Tiles.Meadow.Id: 2, Tiles.Beach.Id: 1}
+	var requirements = {Tiles.HardWoodForest.Id: 3, Tiles.SoftWoodForest.Id: 3, Tiles.Bog.Id: 2, Tiles.Meadow.Id: 2}
 	for terrain_type in requirements:
 		if counts.get(terrain_type, 0) < requirements[terrain_type]:
 			push_warning("TileWorld: Not enough %s tiles" % terrain_type)

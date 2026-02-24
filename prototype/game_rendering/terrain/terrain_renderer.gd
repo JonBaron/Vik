@@ -479,7 +479,7 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		
 		shader_mat.set_shader_parameter("detail_scale", 0.08)
 		shader_mat.set_shader_parameter("detail_strength", 0.25)
-		shader_mat.set_shader_parameter("slope_rock_threshold", 0.28)  # Flat = grass, steep = rock (no height effect)
+		shader_mat.set_shader_parameter("slope_rock_threshold", 0.1)  # Flat = grass, steep = rock (no height effect)
 		shader_mat.set_shader_parameter("bog_flatness_threshold", 0.12)  # Bog only on flat terrain
 		# Map edge fade: blend seabed into horizon (match WorldEnvironment ground_horizon_color)
 		shader_mat.set_shader_parameter("world_size", grid_size * tile_size)
@@ -640,8 +640,6 @@ func _get_terrain_color(terrain_type: String) -> Color:
 			return Color(0.12, 0.22, 0.28)  # Mørk blågrønn fjord
 		Tiles.Coast.Id:
 			return Color(0.15, 0.26, 0.30)  # Litt lysere fjord
-		Tiles.Beach.Id:
-			return Color(0.52, 0.50, 0.44)  # Gråbrun stein/sand
 		Tiles.HardWoodForest.Id:
 			return Color(0.22, 0.34, 0.22)  # Løvskog - litt lysere grønn
 		Tiles.SoftWoodForest.Id:
