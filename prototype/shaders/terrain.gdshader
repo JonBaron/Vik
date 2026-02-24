@@ -5,7 +5,15 @@ render_mode blend_mix, depth_prepass_alpha, cull_back, diffuse_burley, specular_
 uniform vec4 beach_color : source_color = vec4(0.76, 0.70, 0.50, 1.0);
 uniform vec4 bog_color : source_color = vec4(0.45, 0.38, 0.25, 1.0);  // Brown bog/myr color
 uniform vec4 grass_color : source_color = vec4(0.25, 0.40, 0.18, 1.0);
-uniform vec4 rock_color : source_color = vec4(0.24, 0.22, 0.20, 1.0);  // Dark rock/fjell
+uniform vec4 grass_moss : source_color = vec4(0.22, 0.38, 0.20, 1.0);  // Mosegrønt
+uniform vec4 grass_yellow_green : source_color = vec4(0.38, 0.48, 0.18, 1.0);  // Gul-grønt
+uniform vec4 grass_straw : source_color = vec4(0.52, 0.50, 0.28, 1.0);  // Gress-gult / strå
+uniform vec4 grass_heather : source_color = vec4(0.28, 0.35, 0.22, 1.0);  // Lyng-grønt
+uniform vec4 grass_bilberry : source_color = vec4(0.20, 0.32, 0.24, 1.0);  // Blåbærlyng-grønt
+uniform vec4 rock_color : source_color = vec4(0.24, 0.22, 0.20, 1.0);  // Dark rock/fjell (base)
+uniform vec4 rock_light : source_color = vec4(0.45, 0.44, 0.42, 1.0);  // Lys grå
+uniform vec4 rock_rust : source_color = vec4(0.38, 0.28, 0.22, 1.0);  // Brun/rust
+uniform vec4 rock_moss : source_color = vec4(0.28, 0.34, 0.26, 1.0);  // Mose på stein
 uniform vec4 farmland_color : source_color = vec4(0.45, 0.35, 0.25, 1.0);  // Season-driven: plowed soil / crop
 
 // Height for water/shore and bog zones
@@ -21,6 +29,8 @@ uniform float detail_scale : hint_range(0.01, 1.0) = 0.1;
 uniform float detail_strength : hint_range(0.0, 1.0) = 0.3;
 uniform float slope_rock_threshold : hint_range(0.0, 1.0) = 0.15;  // Slope above this → rock (0=flat, 1=vertical); low = more visible on smooth meshes
 uniform float bog_flatness_threshold : hint_range(0.0, 0.5) = 0.15;  // How flat for bog
+uniform float grass_variation_scale : hint_range(0.005, 0.1) = 0.02;  // FBM scale for grass color regions
+uniform float rock_variation_scale : hint_range(0.01, 0.08) = 0.03;  // FBM scale for rock color regions
 
 // Roughness
 uniform float base_roughness : hint_range(0.0, 1.0) = 0.85;
@@ -79,6 +89,31 @@ float fbm(vec2 p) {
 	return value;
 }
 
+// Six-way band blend for grass (t in 0..1). Smooth bands so regions get distinct greens.
+vec3 blend_grass_six(float t) {
+	float w0 = 1.0 - smoothstep(0.0, 0.2, t);
+	float w1 = smoothstep(0.0, 0.2, t) * (1.0 - smoothstep(0.2, 0.4, t));
+	float w2 = smoothstep(0.2, 0.4, t) * (1.0 - smoothstep(0.4, 0.55, t));
+	float w3 = smoothstep(0.4, 0.55, t) * (1.0 - smoothstep(0.55, 0.7, t));
+	float w4 = smoothstep(0.55, 0.7, t) * (1.0 - smoothstep(0.7, 0.85, t));
+	float w5 = smoothstep(0.7, 0.85, t);
+	float sum = w0 + w1 + w2 + w3 + w4 + w5;
+	sum = max(sum, 0.0001);
+	return (w0 * grass_color.rgb + w1 * grass_moss.rgb + w2 * grass_yellow_green.rgb
+		+ w3 * grass_straw.rgb + w4 * grass_heather.rgb + w5 * grass_bilberry.rgb) / sum;
+}
+
+// Four-way band blend for rock: dark, light, rust, moss.
+vec3 blend_rock_four(float t) {
+	float w0 = 1.0 - smoothstep(0.0, 0.28, t);
+	float w1 = smoothstep(0.0, 0.28, t) * (1.0 - smoothstep(0.28, 0.55, t));
+	float w2 = smoothstep(0.28, 0.55, t) * (1.0 - smoothstep(0.55, 0.82, t));
+	float w3 = smoothstep(0.55, 0.82, t);
+	float sum = w0 + w1 + w2 + w3;
+	sum = max(sum, 0.0001);
+	return (w0 * rock_color.rgb + w1 * rock_light.rgb + w2 * rock_rust.rgb + w3 * rock_moss.rgb) / sum;
+}
+
 void fragment() {
 	float height = world_pos.y;
 	
@@ -96,19 +131,21 @@ void fragment() {
 					   && adjusted_height > beach_height && adjusted_height < bog_height 
 					   && slope < bog_flatness_threshold;
 	
-	// Base color: steep → always rock; flat: under water = beach, then smooth sand→grass band, then grass
+	// Base color: steep → rock (multi-tone); flat → grass (multi-tone) or beach
 	float rock_blend = smoothstep(slope_rock_threshold, slope_rock_threshold + 0.35, slope);
 	float grass_start = water_level + beach_band_height;
+	vec3 grass_region = blend_grass_six(fbm(world_pos.xz * grass_variation_scale));
+	vec3 rock_region = blend_rock_four(fbm(world_pos.xz * rock_variation_scale + 50.0));
 	vec3 flat_color;
 	if (adjusted_height < water_level) {
 		flat_color = beach_color.rgb;
 	} else if (adjusted_height < grass_start) {
 		float t = smoothstep(water_level, grass_start, adjusted_height);
-		flat_color = mix(beach_color.rgb, grass_color.rgb, t);
+		flat_color = mix(beach_color.rgb, grass_region, t);
 	} else {
-		flat_color = grass_color.rgb;
+		flat_color = grass_region;
 	}
-	vec3 terrain_color = mix(flat_color, rock_color.rgb, rock_blend);
+	vec3 terrain_color = mix(flat_color, rock_region, rock_blend);
 	
 	// Under water: blend toward deep dark blue the deeper it gets
 	if (adjusted_height < water_level) {
@@ -125,7 +162,7 @@ void fragment() {
 		terrain_color = mix(dark_bog, light_bog, bog_detail);
 		float tuft_noise = fbm(world_pos.xz * 0.5);
 		if (tuft_noise > 0.6) {
-			terrain_color = mix(terrain_color, grass_color.rgb * 0.8, (tuft_noise - 0.6) * 2.0);
+			terrain_color = mix(terrain_color, grass_region * 0.8, (tuft_noise - 0.6) * 2.0);
 		}
 	}
 	
