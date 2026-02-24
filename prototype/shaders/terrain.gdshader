@@ -146,9 +146,9 @@ void fragment() {
 	vec2 rock_uv = world_pos.xz * rock_variation_scale + vec2(world_pos.y * 0.02, 0.0) + 50.0;
 	vec3 grass_region = blend_grass_six(fbm(grass_uv));
 	vec3 rock_region = blend_rock_four(fbm(rock_uv));
-	// Soften extremes: mix toward base color to avoid harsh white/dark patches.
-	grass_region = mix(grass_color.rgb, grass_region, 0.88);
-	rock_region = mix(rock_color.rgb, rock_region, 0.88);
+	// Light damp toward base only to avoid harsh white patches; keep variation visible.
+	grass_region = mix(grass_color.rgb, grass_region, 0.97);
+	rock_region = mix(rock_color.rgb, rock_region, 0.97);
 	vec3 flat_color;
 	if (adjusted_height < water_level) {
 		flat_color = beach_color.rgb;
