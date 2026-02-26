@@ -1,7 +1,7 @@
 extends RefCounted
 class_name AiShipController
 ## AI ship movement: process one turn for all AI units. Uses world_grid for water/path checks.
-## Call from GameState.advance_turn() with world_grid, ai_players, occupied array, and unit_moved callback.
+## Moved from game_engine/ai. Call from game_ai or GameState.advance_turn().
 
 ## Process one AI turn: for each unit, find destination (forward only, path clear), update position, call on_unit_moved.
 ## world_grid: Node with get_water_tiles_in_radius, get_adjacent_water_tiles, is_path_clear, grid_size.

@@ -84,7 +84,8 @@ func _update_resources_bar() -> void:
 
 
 func _on_slot_clicked(slot_node: Control) -> void:
-	GameState.on_langhus_slot_clicked(slot_node.name)
+	var player_id: String = GameState.get_current_human_player_id()
+	GameState.perform_action(player_id, "langhus_slot_click", {"slot_id": slot_node.name})
 
 
 func _refresh_slots_from_game_state() -> void:

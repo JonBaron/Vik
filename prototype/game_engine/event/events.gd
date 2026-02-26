@@ -7,33 +7,37 @@ const ResourceConstants = preload("res://game_engine/economy/resource_constants.
 
 
 ## Generate a ship_arrived event for a unit that is at goal. Call from GameState.advance_turn for units at goal without event.
-## Returns event dict: { type: String, title: String, body: String, data: Dictionary } or null if none generated.
-## 20% Raid, 20% WorkSeekers (take all food, +1 population, random slot), else Trade.
-static func generate_ship_arrived_event(unit: Dictionary) -> Dictionary:
+## target_player_id: the player whose base the ship arrived at (receives the event).
+## Returns event dict: { type, title, body, data, target_player_id }.
+static func generate_ship_arrived_event(unit: Dictionary, target_player_id: String = "human") -> Dictionary:
 	var r := randf()
+	var ev: Dictionary
 	if r < 0.20:
-		var raid = _generate_raid_event()
-		if not raid.is_empty():
-			return raid
+		ev = _generate_raid_event()
+		if not ev.is_empty():
+			ev["target_player_id"] = target_player_id
+			return ev
 	if r < 0.40:
-		return _generate_work_seekers_event()
-	var trade = _generate_trade_event()
-	if trade.is_empty():
-		return {}
-	return trade
+		ev = _generate_work_seekers_event(target_player_id)
+		if not ev.is_empty():
+			return ev
+	ev = _generate_trade_event(target_player_id)
+	if not ev.is_empty():
+		return ev
+	return {}
 
 
-static func _generate_trade_event() -> Dictionary:
+static func _generate_trade_event(target_player_id: String) -> Dictionary:
 	var all_resources: Array = Resources.get_all()
 	if all_resources.is_empty():
 		return {}
 	var resource_ids: Array[String] = []
 	for rt in all_resources:
 		resource_ids.append(rt.id)
-	# Pick a resource the player has (amount > 0)
+	# Pick a resource the target player has (amount > 0)
 	var player_amounts: Array[Dictionary] = []
 	for rid in resource_ids:
-		var amount: int = GameState.get_resource(rid)
+		var amount: int = GameState.get_player_resource(target_player_id, rid)
 		if amount > 0:
 			player_amounts.append({"id": rid, "amount": amount})
 	if player_amounts.is_empty():
@@ -57,7 +61,8 @@ static func _generate_trade_event() -> Dictionary:
 		"type": "Trade",
 		"title": title,
 		"body": body,
-		"data": {"resource_from": resource_from, "resource_to": resource_to, "amount": half}
+		"data": {"resource_from": resource_from, "resource_to": resource_to, "amount": half},
+		"target_player_id": target_player_id
 	}
 
 
@@ -70,12 +75,13 @@ static func _generate_raid_event() -> Dictionary:
 	}
 
 
-static func _generate_work_seekers_event() -> Dictionary:
+static func _generate_work_seekers_event(target_player_id: String) -> Dictionary:
 	return {
 		"type": "WorkSeekers",
 		"title": "Folk søker ly",
 		"body": "Reisende kommer og ber om ly og mat. De spiser opp maten du har, men en av dem blir og arbeider i langhuset.",
-		"data": {}
+		"data": {},
+		"target_player_id": target_player_id
 	}
 
 
@@ -87,17 +93,21 @@ static func _resource_name(resource_id: String) -> String:
 
 
 ## Apply the player's choice (yes/no) for the unit's event. Sets unit["event_resolved"] = true.
-static func apply_event_choice(unit: Dictionary, choice: String) -> void:
+## target_player_id: the player whose base the ship arrived at (from event.target_player_id).
+static func apply_event_choice(unit: Dictionary, choice: String, target_player_id: String = "human") -> void:
 	unit["event_resolved"] = true
 	var ev = unit.get("event")
 	if not ev or not (ev is Dictionary) or ev.is_empty():
 		return
+	var tid: String = ev.get("target_player_id", target_player_id)
+	if tid.is_empty():
+		tid = target_player_id
 	var ev_type: String = ev.get("type", "")
 	if ev_type == "Raiders":
-		_apply_raid()
+		_apply_raid(tid)
 		return
 	if ev_type == "WorkSeekers":
-		_apply_work_seekers()
+		_apply_work_seekers(tid)
 		return
 	if ev_type != "Trade":
 		return
@@ -109,29 +119,29 @@ static func apply_event_choice(unit: Dictionary, choice: String) -> void:
 	var amount: int = int(data.get("amount", 0))
 	if from_id.is_empty() or to_id.is_empty() or amount <= 0:
 		return
-	if GameState.get_resource(from_id) < amount:
+	if GameState.get_player_resource(tid, from_id) < amount:
 		return
-	GameState.remove_resource(from_id, amount)
-	GameState.add_resource(to_id, amount)
-	print("Events: Trade accepted – %d %s for %d %s" % [amount, from_id, amount, to_id])
+	GameState.remove_player_resource(tid, from_id, amount)
+	GameState.add_player_resource(tid, to_id, amount)
+	print("Events: Trade accepted – %d %s for %d %s (player %s)" % [amount, from_id, amount, to_id, tid])
 
 
-static func _apply_raid() -> void:
+static func _apply_raid(target_player_id: String) -> void:
 	var all_resources: Array = Resources.get_all()
 	for rt in all_resources:
-		var amount: int = GameState.get_resource(rt.id)
+		var amount: int = GameState.get_player_resource(target_player_id, rt.id)
 		if amount > 0:
-			GameState.remove_resource(rt.id, amount)
-	print("Events: Raid – all resources taken.")
+			GameState.remove_player_resource(target_player_id, rt.id, amount)
+	print("Events: Raid – all resources taken (player %s)." % target_player_id)
 
 
-static func _apply_work_seekers() -> void:
+static func _apply_work_seekers(target_player_id: String) -> void:
 	# Take all food (crops)
-	var crops_amount: int = GameState.get_resource(ResourceConstants.Id.CROPS)
+	var crops_amount: int = GameState.get_player_resource(target_player_id, ResourceConstants.Id.CROPS)
 	if crops_amount > 0:
-		GameState.remove_resource(ResourceConstants.Id.CROPS, crops_amount)
+		GameState.remove_player_resource(target_player_id, ResourceConstants.Id.CROPS, crops_amount)
 	# +1 population
-	GameState.langhus_population += 1
+	GameState.set_player_langhus_population(target_player_id, GameState.get_player_langhus_population(target_player_id) + 1)
 	# Set one random langhus slot to active (the new worker)
 	var slot_ids: Array = []
 	for sid in ResourceConstants.SLOT_TO_RESOURCE_ID:
@@ -140,4 +150,4 @@ static func _apply_work_seekers() -> void:
 	if not slot_ids.is_empty():
 		chosen_slot = slot_ids[randi() % slot_ids.size()]
 		GameState.set_langhus_slot_active(chosen_slot, true)
-	print("Events: Work seekers – food taken, +1 population, slot %s active." % chosen_slot)
+	print("Events: Work seekers – food taken, +1 population, slot %s active (player %s)." % [chosen_slot, target_player_id])

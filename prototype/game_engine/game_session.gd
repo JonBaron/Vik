@@ -40,8 +40,38 @@ func start_new_game(tile_world_node: Node) -> void:
 	set_tile_world(tile_world_node)
 	tile_world_node.set_grid_size(pending_new_game_grid_size)
 	tile_world_node.generate_world()
-	GameState.reset_for_new_game()
-	# Players: 1 human + placeholder for AI (this iteration: just ensure structure exists)
+	# Players: 1 human + optional AI. Populate before reset so GameState can init player data.
 	players.clear()
 	players.append({"id": "human", "is_human": true})
-	# AI players can be appended later
+	# AI players can be appended via add_player() or create_ai_only_session()
+	GameState.reset_for_new_game()
+
+
+## True if the session has at least one human player.
+func has_human_player() -> bool:
+	for p in players:
+		if p.get("is_human", false):
+			return true
+	return false
+
+
+## Add an AI player to the session. Call before start_new_game or before first turn.
+func add_player(player_id: String, is_human: bool = false) -> void:
+	for p in players:
+		if p.get("id", "") == player_id:
+			return
+	players.append({"id": player_id, "is_human": is_human})
+
+
+## Start a game with only AI players (no human). For observer/simulation mode.
+func create_ai_only_session(tile_world_node: Node, ai_count: int = 2) -> void:
+	if not tile_world_node.has_method("set_grid_size") or not tile_world_node.has_method("generate_world"):
+		push_error("GameSession: create_ai_only_session expects a tile world node")
+		return
+	set_tile_world(tile_world_node)
+	tile_world_node.set_grid_size(pending_new_game_grid_size)
+	tile_world_node.generate_world()
+	players.clear()
+	for i in ai_count:
+		players.append({"id": "ai_%d" % i, "is_human": false})
+	GameState.reset_for_new_game()

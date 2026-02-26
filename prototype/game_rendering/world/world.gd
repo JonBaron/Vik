@@ -2,7 +2,6 @@ extends Node3D
 ## World game controller: 3D game world, turn-based game, in-game UI.
 
 const Resources = preload("res://game_engine/economy/resources.gd")
-const Events = preload("res://game_engine/event/events.gd")
 
 var world_grid: WorldGrid
 var terrain_renderer: TerrainRenderer
@@ -115,6 +114,12 @@ func _ready() -> void:
 		await get_tree().process_frame
 		GameState.pending_action = ""
 		_load_saved_game()
+	elif GameState.pending_action == "ai_only_game":
+		GameState.pending_action = ""
+		_update_loading(20, "Genererer verden (AI-kun)...")
+		print("World: Starting AI-only game...")
+		await get_tree().process_frame
+		GameSession.create_ai_only_session(world_grid, 2)
 	else:
 		GameState.pending_action = ""
 		_update_loading(20, "Genererer verden...")
@@ -174,6 +179,10 @@ func _on_terrain_generated() -> void:
 	if en_turn_btn:
 		en_turn_btn.grab_focus()
 	_update_turn_info()
+	# AI-only: hide langhus button (no human to manage it)
+	var langhus_btn = get_node_or_null("UI/LanghusBtn") as Button
+	if langhus_btn:
+		langhus_btn.visible = GameSession.has_human_player()
 	print("World: Ready!")
 
 
@@ -189,7 +198,8 @@ func _advance_turn() -> void:
 		return
 	if langhus_instance and langhus_instance.visible:
 		return
-	GameState.advance_turn()
+	var player_id: String = GameState.get_turn_trigger_player_id()
+	GameState.perform_action(player_id, "advance_turn", {})
 
 
 func _on_en_turn_btn_hover(entered: bool) -> void:
@@ -216,11 +226,15 @@ func _update_resources_info() -> void:
 	var res_label = get_node_or_null("UI/ResourcesInfo") as Label
 	if not res_label:
 		return
+	var player_id: String = GameState.get_turn_trigger_player_id()
 	var parts: PackedStringArray = []
 	for rt in Resources.get_all():
-		var amount: int = GameState.get_resource(rt.id)
+		var amount: int = GameState.get_player_resource(player_id, rt.id)
 		parts.append("%s: %d" % [rt.name, amount])
-	res_label.text = "\n".join(parts)
+	var prefix: String = ""
+	if not GameSession.has_human_player():
+		prefix = "[%s] " % player_id
+	res_label.text = prefix + "\n".join(parts)
 
 
 func _create_langhus_marker() -> void:
@@ -482,6 +496,8 @@ func _on_help_pressed() -> void:
 
 
 func open_langhus() -> void:
+	if not GameSession.has_human_player():
+		return
 	if langhus_instance:
 		return
 	_langhus_opened_once = true
@@ -546,7 +562,8 @@ func close_ship_event_modal() -> void:
 func _on_ship_event_yes(ship: Node) -> void:
 	var unit = _get_unit_for_ship(ship)
 	if not unit.is_empty():
-		Events.apply_event_choice(unit, "yes")
+		var player_id: String = GameState.get_current_human_player_id()
+		GameState.perform_action(player_id, "resolve_event", {"unit": unit, "choice": "yes"})
 	close_ship_event_modal()
 	# After event resolved: show oars, turn toward map edge, set exit_tile so next turn ship navigates out and despawns
 	_ship_event_choose_exit(ship)
@@ -555,7 +572,8 @@ func _on_ship_event_yes(ship: Node) -> void:
 func _on_ship_event_no(ship: Node) -> void:
 	var unit = _get_unit_for_ship(ship)
 	if not unit.is_empty():
-		Events.apply_event_choice(unit, "no")
+		var player_id: String = GameState.get_current_human_player_id()
+		GameState.perform_action(player_id, "resolve_event", {"unit": unit, "choice": "no"})
 	close_ship_event_modal()
 	# After event resolved: show oars, turn toward map edge, set exit_tile so next turn ship navigates out and despawns
 	_ship_event_choose_exit(ship)

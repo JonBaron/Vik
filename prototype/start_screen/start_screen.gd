@@ -7,6 +7,7 @@ extends Control
 @onready var menu_buttons: Control = $MenuButtons
 @onready var new_game_btn: Button = $MenuButtons/NewGameBtn
 @onready var load_game_btn: Button = $MenuButtons/LoadGameBtn
+@onready var ai_only_btn: Button = $MenuButtons/AiOnlyBtn
 @onready var terrain_gen_test_btn: Button = $MenuButtons/TerrainGenTestBtn
 @onready var ship_test_btn: Button = $MenuButtons/ShipTestBtn
 @onready var figure_test_btn: Button = $MenuButtons/FigureTestBtn
@@ -22,6 +23,7 @@ func _ready() -> void:
 	_apply_theme()
 	new_game_btn.pressed.connect(_on_new_game)
 	load_game_btn.pressed.connect(_on_load_game)
+	ai_only_btn.pressed.connect(_on_ai_only)
 	terrain_gen_test_btn.pressed.connect(_on_terrain_gen_test)
 	ship_test_btn.pressed.connect(_on_ship_test)
 	figure_test_btn.pressed.connect(_on_figure_test)
@@ -74,6 +76,13 @@ func _on_new_game() -> void:
 
 func _on_load_game() -> void:
 	GameState.pending_action = "load_game"
+	_set_loading_visible(true)
+	await get_tree().process_frame
+	get_tree().change_scene_to_file("res://game_rendering/world/world.tscn")
+
+
+func _on_ai_only() -> void:
+	GameState.pending_action = "ai_only_game"
 	_set_loading_visible(true)
 	await get_tree().process_frame
 	get_tree().change_scene_to_file("res://game_rendering/world/world.tscn")

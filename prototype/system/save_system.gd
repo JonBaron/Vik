@@ -97,14 +97,7 @@ static func _serialize_world(world_grid: Node) -> Dictionary:
 
 static func apply_game_state(data: Dictionary) -> void:
 	if data.has("game_state"):
-		var gs = data.game_state
-		GameState.tick_count = gs.get("tick_count", 0)
-		GameState.season = gs.get("season", 0)
-		GameState.resources = gs.get("resources", {})
-		GameState.langhus_population = gs.get("langhus_population", 2)
-		GameState.active_langhus_slots = {}
-		for slot_id in gs.get("active_langhus_slots", []):
-			GameState.active_langhus_slots[slot_id] = true
+		GameState.apply_loaded_state(data.game_state)
 
 
 static func apply_world_data(world_grid: Node, data: Dictionary) -> void:
