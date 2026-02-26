@@ -44,7 +44,7 @@ func _setup_environment() -> void:
 	var env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky = Sky.new()
-	var sky_shader = load("res://shaders/sky_multistep.gdshader") as Shader
+	var sky_shader = load("res://game_rendering/shaders/sky_multistep.gdshader") as Shader
 	var sky_mat = ShaderMaterial.new()
 	sky_mat.shader = sky_shader
 	# Multi-step colors (optional override; shader has defaults)

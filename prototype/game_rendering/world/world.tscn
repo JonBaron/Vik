@@ -5,7 +5,7 @@
 [ext_resource type="Script" uid="uid://dvwentityview" path="res://game_rendering/world_entity_view.gd" id="4_entity"]
 [ext_resource type="Script" uid="uid://be7lfaf42xeow" path="res://game_rendering/world/world.gd" id="5_main"]
 [ext_resource type="Texture2D" uid="uid://icb1kdmadk25" path="res://game_rendering/world/assets/nextturn.png" id="6_nextturn"]
-[ext_resource type="Shader" path="res://shaders/sky_multistep.gdshader" id="7_sky_shader"]
+[ext_resource type="Shader" path="res://game_rendering/shaders/sky_multistep.gdshader" id="7_sky_shader"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
 shader = ExtResource("7_sky_shader")

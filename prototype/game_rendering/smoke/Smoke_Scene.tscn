@@ -1,7 +1,7 @@
 [gd_scene load_steps=33 format=3 uid="uid://bce761tpdiksy"]
 
-[ext_resource type="Shader" uid="uid://byk3dfkudeyxo" path="res://Smoke_Project/Stylized_Smoke_Shader.gdshader" id="1_0kvp7"]
-[ext_resource type="ArrayMesh" uid="uid://c03p1wq8x7grl" path="res://Smoke_Project/Mesh.tres" id="2_b5hk4"]
+[ext_resource type="Shader" uid="uid://byk3dfkudeyxo" path="res://game_rendering/smoke/Stylized_Smoke_Shader.gdshader" id="1_0kvp7"]
+[ext_resource type="ArrayMesh" uid="uid://c03p1wq8x7grl" path="res://game_rendering/smoke/Mesh.tres" id="2_b5hk4"]
 
 [sub_resource type="Curve" id="Curve_0kvp7"]
 _data = [Vector2(0, 1), 0.0, 0.0, 0, 0, Vector2(0.9073359, 0), 0.0, 0.0, 0, 0]

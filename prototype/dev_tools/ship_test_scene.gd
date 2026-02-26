@@ -870,7 +870,7 @@ func _get_wireframe_color_for_node(node: Node) -> Color:
 
 
 func _create_wireframe_material(color: Color) -> Material:
-	var shader = load("res://shaders/wireframe.gdshader")
+	var shader = load("res://game_rendering/shaders/wireframe.gdshader")
 	if shader:
 		var mat = ShaderMaterial.new()
 		mat.shader = shader

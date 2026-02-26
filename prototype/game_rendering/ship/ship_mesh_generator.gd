@@ -1026,7 +1026,7 @@ static func create_hull_waterline_wake(design: ShipDesignParams, cd: ShipCurveDa
 	var wake_mi = MeshInstance3D.new()
 	wake_mi.name = "HullWaterlineWake"
 	wake_mi.mesh = mesh
-	var shader = load("res://shaders/hull_waterline_wake.gdshader") as Shader
+	var shader = load("res://game_rendering/shaders/hull_waterline_wake.gdshader") as Shader
 	if shader:
 		var mat = ShaderMaterial.new()
 		mat.shader = shader

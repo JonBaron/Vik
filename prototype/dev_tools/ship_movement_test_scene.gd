@@ -145,7 +145,7 @@ func _create_water() -> void:
 	mesh_instance.mesh = plane_mesh
 	mesh_instance.position = Vector3(WORLD_SIZE / 2, -0.3, WORLD_SIZE / 2)
 
-	var shader = load("res://shaders/water.gdshader")
+	var shader = load("res://game_rendering/shaders/water.gdshader")
 	if shader:
 		var shader_mat = ShaderMaterial.new()
 		shader_mat.shader = shader

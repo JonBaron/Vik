@@ -515,7 +515,7 @@ func _create_terrain_mesh() -> MeshInstance3D:
 	mesh_instance.mesh = mesh
 	
 	# Try to load terrain shader for enhanced visuals
-	var shader = load("res://shaders/terrain.gdshader")
+	var shader = load("res://game_rendering/shaders/terrain.gdshader")
 	if shader:
 		var shader_mat = ShaderMaterial.new()
 		shader_mat.shader = shader
@@ -910,7 +910,7 @@ func _create_ocean_expanse_mesh() -> MeshInstance3D:
 	# Same center as playable map; only water surface now
 	mesh_instance.position = Vector3(world_size / 2, WATER_LEVEL - 0.3, world_size / 2)
 	
-	var shader = load("res://shaders/water.gdshader")
+	var shader = load("res://game_rendering/shaders/water.gdshader")
 	if shader:
 		var shader_mat = ShaderMaterial.new()
 		shader_mat.shader = shader
@@ -975,7 +975,7 @@ func _create_water_mesh() -> MeshInstance3D:
 	mesh_instance.position = Vector3(world_size / 2, WATER_LEVEL - 0.3, world_size / 2)
 	
 	# Try to load water shader for animated waves
-	var shader = load("res://shaders/water.gdshader")
+	var shader = load("res://game_rendering/shaders/water.gdshader")
 	if shader:
 		var shader_mat = ShaderMaterial.new()
 		shader_mat.shader = shader
