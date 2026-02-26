@@ -341,3 +341,65 @@ Style & technical
 
 **Regeneration prompt:** Viking Age resource icon sprite sheet. 2 rows × 5 columns. Background COMPLETELY BLACK (#000000), no transparency. Cells 1–9: lumber, crops, wool, bog_iron, honor (ære = silver/arm ring), planks, cloth, iron, ship_parts. Cell 10 empty. Same cell size and padding. Painterly, Oseberg aesthetic. No text.
 
+---
+PART 6: NAUST (BOATHOUSE / SHIPYARD) UI
+---
+
+Create image: Viking Naust (Boathouse) Settlement UI – Empty / Idle State
+
+Version: v1.0
+Purpose: Playable in-game management UI for the naust (skipsbyggeri / boathouse); idle state showing an empty ship frame under construction. Same visual style as the langhus UI (Part 2): Oseberg-inspired wood, painterly, Viking Age circa 700. This is the UI the player uses to choose ship size, propulsion (sail vs oars), and start construction.
+
+Aspect ratio: 16:9 (1920×1080 target).
+
+**Background:** COMPLETELY BLACK (#000000). No transparency. Every pixel outside the drawn UI is solid black.
+
+Style & quality
+High-resolution 2D strategy game interface, painterly but clean, realistic Viking Age setting around year 700.
+Not pixel art. Not isometric. Designed as a playable management UI.
+UI frame/panels: carved wood, Oseberg style – same as the game logo and langhus UI (ornate intertwined serpents, wood texture).
+
+Main composition
+The entire upper part of the screen shows a Viking boathouse (naust) viewed from the side and slightly above, with a cut-out section so the interior is visible.
+The boathouse is a long, low wooden building with a wide opening facing the sea. The building sits at the water's edge, on a beach or rocky shore.
+
+Inside the naust (interactive slots)
+The interior shows a ship frame under construction – the keel laid on wooden blocks, ribs partially assembled. The ship is skeletal and unfinished (no planking, no sail).
+
+Three ship-size choice slots:
+- Left slot: small ship silhouette (færing – 2 rowing benches per side). Outline only, same standing-silhouette style as langhus worker slots.
+- Centre slot: medium ship silhouette (snekke – 4 rowing benches per side).
+- Right slot: large ship silhouette (langskip / knarr – 6–8 rowing benches per side).
+Each size slot shows the outline of a ship viewed from the side, same size and shape. They are empty selection slots; highlighting/active state is added in Godot.
+
+Two propulsion choice slots (below or beside the ship-size slots):
+- Sail slot: outline of a square Viking sail (furled or unfurled). Empty placeholder.
+- Oars slot: outline of a pair of oars crossed. Empty placeholder.
+One empty silhouette per slot; no text or labels in the art.
+
+**Figure slots (naust UI):** All slots (ship size and propulsion) must be the same shape and size as each other. Each slot shows only the outline of the relevant item (ship profile or sail/oars) as a semi-transparent silhouette. Use one consistent slot border (Oseberg carved-wood frame) for every slot so items can be highlighted in Godot.
+
+One area reserved for construction progress (lower section of the interior):
+- An empty horizontal bar or panel. Progress indicator will be placed in Godot (text + fill bar). Leave completely empty in the art – just a clear panel with Oseberg border.
+- One empty area below the progress bar for the "Bygg skip" (Build ship) button. Leave completely empty; the button is added in Godot.
+
+Lower UI (below the naust scene)
+- Left: area for any idle info or naust status. No figures, no silhouettes – empty panel only.
+
+Lowest part of UI – resource bar (always visible)
+The bottom section is a dedicated resource strip – same style and height as the langhus resource bar:
+- **Exactly 6 empty boxes** (resource slots), one per construction resource: planks, iron, ship_parts, honor, cloth, crops.
+- Same Oseberg / dark wood style as the rest. Each box has space for a resource icon and an amount label (added in Godot).
+- The boxes clearly show two values (current amount / required amount); leave clear space for both – the exact layout (icon left, two numbers right, or stacked) is consistent across all 6 boxes.
+
+Naust rules
+- **No text anywhere in the background layout.** No labels ("Bygg skip", "Seil", "Årer"), no numbers, no tooltips. All text and amounts are added in Godot.
+- No floating numbers or tooltips in the art.
+- Only silhouettes at ship-size and propulsion slots, plus empty resource boxes, indicate interaction.
+- Layout must allow clear drop/selection zones in Godot and a consistent place for resource quantities in the bottom bar.
+
+Mood
+Sea air, anticipation of a voyage. A boathouse ready to receive a keel. Quiet industry, not celebration.
+
+**Regeneration prompt (concise):** Viking Age naust (boathouse / skipsbyggeri) management UI. Background COMPLETELY BLACK (#000000), no transparency. Same Oseberg carved-wood style as langhus UI. Upper section: naust building cut open, interior shows skeletal ship frame (keel and ribs, unfinished). Three equal ship-size selection slots (small/medium/large ship silhouettes). Two propulsion slots (sail silhouette, oars silhouette). Empty progress bar panel. Empty button area. Lower: 6 resource slots (planks, iron, ship_parts, honor, cloth, crops) in same style as langhus resource bar. No text, no numbers, no labels. 16:9, painterly, Viking Age circa 700.
+
