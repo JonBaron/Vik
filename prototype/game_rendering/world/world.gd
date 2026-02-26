@@ -38,6 +38,10 @@ var _ship_movement_tweens: Dictionary = {}
 ## When true, spawn one ship on water after terrain is ready (new game only; set false when loading).
 var _spawn_initial_ship: bool = true
 
+## Clickable hint: show "?" above langhus/ships until player has clicked. Green with border.
+var _langhus_opened_once: bool = false
+const CLICKABLE_HINT_NAME: String = "ClickableHint"
+
 
 func _ready() -> void:
 	_show_loading_screen()
@@ -239,6 +243,9 @@ func _create_langhus_marker() -> void:
 	add_child(node)
 	langhus_marker = node
 	_add_clickable_area(node, Vector3(25, 15, 20))  # Box in local space for longhouse
+	var hint = _create_clickable_hint_label()
+	hint.position = Vector3(0, 18, 0)  # Above longhouse roof
+	node.add_child(hint)
 	var smoke = smoke_scene.instantiate() as Node3D
 	smoke.name = "LanghusSmoke"
 	smoke.position = Vector3(center_x, height + 13.0, center_z)
@@ -259,7 +266,52 @@ func _add_clickable_area(parent: Node3D, box_size: Vector3) -> void:
 	parent.add_child(body)
 
 
+## Creates a green "?" Label3D with border as hint that this object is clickable.
+func _create_clickable_hint_label() -> Label3D:
+	var label = Label3D.new()
+	label.name = CLICKABLE_HINT_NAME
+	label.text = "?"
+	label.font_size = 900
+	label.outline_size = 200
+	label.modulate = Color(0.3, 0.90, 0.35)  # Green (base; pulsed in _update_clickable_hint_visibility)
+	label.outline_modulate = Color(0.0, 0.0, 0.0)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return label
+
+
+## Pulsing green for clickable hint (sparks curiosity). Oscillates between dimmer and brighter.
+func _get_pulse_green_color() -> Color:
+	var t = Time.get_ticks_msec() / 1000.0
+	var s = (sin(t * 2.0) + 1.0) * 0.5  # 0..1, ~1 Hz
+	var r = lerpf(0.25, 0.5, s)
+	var g = lerpf(0.82, 1.0, s)
+	var b = lerpf(0.28, 0.45, s)
+	return Color(r, g, b)
+
+
+## Show "?" above langhus and ships that are clickable and not yet opened; hide after first click.
+func _update_clickable_hint_visibility() -> void:
+	if langhus_marker and is_instance_valid(langhus_marker):
+		var hint = langhus_marker.get_node_or_null(CLICKABLE_HINT_NAME)
+		if hint:
+			hint.visible = not _langhus_opened_once
+			if hint.visible:
+				hint.modulate = _get_pulse_green_color()
+	for ship in get_tree().get_nodes_in_group("world_ships"):
+		if not is_instance_valid(ship):
+			continue
+		var hint = ship.get_node_or_null(CLICKABLE_HINT_NAME)
+		if hint:
+			var show_ship_hint: bool = _is_ship_at_goal(ship) and _ship_has_unresolved_event(ship) and ship.get_meta("event_modal_opened_once", false) == false
+			hint.visible = show_ship_hint
+			if hint.visible:
+				hint.modulate = _get_pulse_green_color()
+
+
 func _process(_delta: float) -> void:
+	_update_clickable_hint_visibility()
 	_update_tile_hover()
 
 
@@ -432,6 +484,8 @@ func _on_help_pressed() -> void:
 func open_langhus() -> void:
 	if langhus_instance:
 		return
+	_langhus_opened_once = true
+	_update_clickable_hint_visibility()
 	langhus_instance = langhus_scene.instantiate()
 	langhus_instance.closed.connect(close_langhus)
 	$UI.add_child(langhus_instance)
@@ -461,6 +515,8 @@ func open_ship_event_modal(ship: Node) -> void:
 	var ev = unit.get("event")
 	if not ev or not (ev is Dictionary) or ev.is_empty():
 		return
+	ship.set_meta("event_modal_opened_once", true)
+	_update_clickable_hint_visibility()
 	_event_modal_is_no_food = false
 	event_modal_instance = event_modal_scene.instantiate()
 	event_modal_instance.closed.connect(close_ship_event_modal)
@@ -604,6 +660,7 @@ func _on_ship_exited(unit: Dictionary) -> void:
 func new_game() -> void:
 	print("World: Starting new game...")
 	_spawn_initial_ship = true
+	_langhus_opened_once = false
 	GameState.tick_count = 0
 	GameState.season = 1  # Start in spring (Vår)
 	ShipNameGenerator.reset()
@@ -691,6 +748,10 @@ func _on_request_ship_spawn() -> void:
 	ship.set_meta("propulsion_sail", use_sail)
 	var box_size = Vector3(dims.length, dims.beam * 1.5, dims.beam * 1.5)
 	_add_clickable_area(ship, box_size)
+	var ship_hint = _create_clickable_hint_label()
+	ship_hint.position = Vector3(0, dims.beam * 1.2, 0)  # Above ship
+	ship_hint.visible = false  # Visibility driven by _update_clickable_hint_visibility()
+	ship.add_child(ship_hint)
 	GameState.register_ai_player_with_unit(ship, tile_pos)
 	var prop_str: String = "seil" if use_sail else "årer"
 	print("  -> Ship spawned at (%d, %d) (%s)" % [tile_pos.x, tile_pos.y, prop_str])

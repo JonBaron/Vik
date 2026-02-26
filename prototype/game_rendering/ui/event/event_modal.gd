@@ -11,7 +11,7 @@ const EVENT_TEXTURES := {
 	"GameOverNoFood": preload("res://game_rendering/ui/event/assets/event_game_over_no_food.tres"),
 }
 
-@onready var _title_label: Label = $CenterContainer/MainPanel/TitleLabel
+@onready var _title_label: Label = $CenterContainer/MainPanel/EventIllustration/TitleLabel
 @onready var _body_label: Label = $CenterContainer/MainPanel/BodyLabel
 @onready var _event_illustration: TextureRect = $CenterContainer/MainPanel/EventIllustration
 @onready var _yes_button: Button = $CenterContainer/MainPanel/ButtonsContainer/YesButton
