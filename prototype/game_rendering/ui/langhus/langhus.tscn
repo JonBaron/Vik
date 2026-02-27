@@ -92,74 +92,92 @@ mouse_filter = 2
 [node name="SlotLumber" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=803925551 instance=ExtResource("5_slot_lumber")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 527.0
-offset_top = 410.5
-offset_right = 585.0
-offset_bottom = 503.5
+offset_left = 654.0
+offset_top = 303.5
+offset_right = 712.0
+offset_bottom = 396.5
+scale = Vector2(1.0534194, 1.0534194)
+
+[node name="SlotLumber" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard/SlotLumber" unique_id=1330659173 instance=ExtResource("5_slot_lumber")]
+layout_mode = 0
+anchors_preset = 0
+offset_left = 24.681507
+offset_top = -10.442174
+offset_right = 82.6815
+offset_bottom = 82.55782
+scale = Vector2(1.0534194, 1.0534194)
 
 [node name="SlotFarmer" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=750177361 instance=ExtResource("6_slot_farmer")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 511.0
-offset_top = 516.5
-offset_right = 570.0
-offset_bottom = 612.5
+offset_left = 558.0
+offset_top = 431.5
+offset_right = 617.0
+offset_bottom = 527.5
+
+[node name="SlotFarmer" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard/SlotFarmer" unique_id=155753363 instance=ExtResource("6_slot_farmer")]
+layout_mode = 0
+anchors_preset = 0
+offset_left = 32.0
+offset_top = 5.0
+offset_right = 91.0
+offset_bottom = 101.0
 
 [node name="SlotWeaver" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=1146001515 instance=ExtResource("7_slot_weaver")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 862.0
-offset_top = 423.5
-offset_right = 928.0
-offset_bottom = 507.5
+offset_left = 911.0
+offset_top = 504.5
+offset_right = 977.0
+offset_bottom = 588.5
 
 [node name="SlotJarl" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=220506007 instance=ExtResource("8_slot_jarl")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 1077.0
-offset_top = 439.5
-offset_right = 1134.0
-offset_bottom = 543.5
+offset_left = 1136.0
+offset_top = 388.5
+offset_right = 1193.0
+offset_bottom = 492.5
 
 [node name="SlotCarpenter" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=1780260750 instance=ExtResource("9_slot_carpenter")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 992.0
-offset_top = 430.5
-offset_right = 1061.0
-offset_bottom = 522.5
+offset_left = 1077.0
+offset_top = 507.5
+offset_right = 1146.0
+offset_bottom = 599.5
 
 [node name="SlotHearder" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=1119777071 instance=ExtResource("10_slot_hearder")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 713.0
-offset_top = 588.5
-offset_right = 774.0
-offset_bottom = 680.5
+offset_left = 593.0
+offset_top = 665.5
+offset_right = 654.0
+offset_bottom = 757.5
 
 [node name="SlotBogiron" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=32621295 instance=ExtResource("11_slot_bogiron")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 998.0
-offset_top = 669.5
-offset_right = 1055.0
-offset_bottom = 756.5
+offset_left = 1403.0
+offset_top = 276.5
+offset_right = 1460.0
+offset_bottom = 363.5
 
 [node name="SlotSmith" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=1153740290 instance=ExtResource("12_slot_smith")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 1112.0
-offset_top = 655.5
-offset_right = 1182.0
-offset_bottom = 739.5
+offset_left = 1422.0
+offset_top = 455.5
+offset_right = 1492.0
+offset_bottom = 539.5
 
 [node name="SlotShipbuilder" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=830496284 instance=ExtResource("13_slot_shipbuilder")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 1364.0
-offset_top = 503.5
-offset_right = 1440.0
-offset_bottom = 590.5
+offset_left = 1328.0
+offset_top = 586.5
+offset_right = 1404.0
+offset_bottom = 673.5
 
 [node name="ResourcesBar" type="MarginContainer" parent="CenterContainer/MainPanel" unique_id=1902674313]
 layout_mode = 1
@@ -167,12 +185,13 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 43.0
-offset_top = -124.0
-offset_right = -49.0
-offset_bottom = -12.0
+offset_left = 268.0
+offset_top = -90.99994
+offset_right = 176.0
+offset_bottom = 21.000061
 grow_horizontal = 2
 grow_vertical = 0
+scale = Vector2(0.57074547, 0.5924904)
 theme_override_constants/margin_left = 8
 theme_override_constants/margin_top = 10
 theme_override_constants/margin_right = 8
@@ -370,10 +389,10 @@ anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -382.0
-offset_top = -259.0
-offset_right = -66.0
-offset_bottom = -169.0
+offset_left = -308.0
+offset_top = -171.0
+offset_right = 8.0
+offset_bottom = -98.0
 grow_horizontal = 0
 grow_vertical = 0
 theme_override_constants/separation = 4
@@ -453,10 +472,10 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -50.0
-offset_top = 8.0
-offset_right = -8.0
-offset_bottom = 48.0
+offset_left = -58.0
+offset_top = 12.0
+offset_right = -16.0
+offset_bottom = 52.0
 grow_horizontal = 0
 theme_override_font_sizes/font_size = 22
 text = "X"
