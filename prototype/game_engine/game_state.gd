@@ -5,6 +5,7 @@ const Resources = preload("res://game_engine/economy/resources.gd")
 const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
 const AiShipController = preload("res://game_engine/ai/ai_ship_controller.gd")
 const Events = preload("res://game_engine/event/events.gd")
+const JarlNameGenerator = preload("res://game_engine/ai/jarl_name_generator.gd")
 
 signal turn_advanced(tick_count: int, season: int)
 signal resources_changed(resource_id: String, amount: int)
@@ -33,7 +34,9 @@ var active_langhus_slots: Dictionary = {}
 # World reference (set by WorldGrid)
 var world_grid = null
 
-# AI players: one per spawned ship; each has id and units list. Unit: { "node": Node3D, "tile_pos": Vector2i }
+# AI players (Jarls), each controlling many units (ships).
+# AI: { "id": String, "name": String, "units": Array }
+# Unit: { "node": Node3D, "tile_pos": Vector2i, "captain_name": String }
 var ai_players: Array = []
 # Callback for when a ship reaches map edge (set by World): Callable(unit: Dictionary). Called from process_ai_turn.
 var on_ship_exit: Callable = Callable()
@@ -166,7 +169,9 @@ func advance_turn() -> void:
 	print("--- Turn %d (%s, år %d) ---" % [tick_count, season_name, year])
 	
 	# Ship spawn: higher chance when fewer than 4 ships in session
-	var ship_count = ai_players.size()
+	var ship_count: int = 0
+	for ai in ai_players:
+		ship_count += ai.units.size()
 	var spawn_chance := 0.20
 	if ship_count < 4:
 		spawn_chance = 0.55  # 55% when below 4 ships
@@ -179,8 +184,8 @@ func advance_turn() -> void:
 	
 	var occupied = get_occupied_tile_positions()
 	var ships_moved = AiShipController.process_ai_turn(world_grid, ai_players, occupied, func(u, o, n): unit_moved.emit(u, o, n), on_ship_exit)
-	if ai_players.size() > 0:
-		print("  Ships moved: %d (total ships: %d)" % [ships_moved, ai_players.size()])
+	if ship_count > 0:
+		print("  Ships moved: %d (total ships: %d, jarls: %d)" % [ships_moved, ship_count, ai_players.size()])
 	else:
 		print("  Ships moved: 0 (no ships in play).")
 	
@@ -235,14 +240,28 @@ func advance_turn() -> void:
 	turn_advanced.emit(tick_count, season)
 
 
-func register_ai_player_with_unit(unit_node: Node, tile_pos: Vector2i) -> void:
-	var unit = {"node": unit_node, "tile_pos": tile_pos}
-	var ai_id = "ai_ship_%d" % ai_players.size()
-	ai_players.append({"id": ai_id, "units": [unit]})
+func register_ai_player_with_unit(unit_node: Node, tile_pos: Vector2i, captain_name: String = "") -> Dictionary:
+	var unit = {"node": unit_node, "tile_pos": tile_pos, "captain_name": captain_name}
+	var ai_index: int = _pick_ai_player_index_for_new_ship()
+	var ai: Dictionary = ai_players[ai_index]
+	ai.units.append(unit)
+	ai_players[ai_index] = ai
+	return ai
+
+
+func _pick_ai_player_index_for_new_ship() -> int:
+	if ai_players.is_empty() or randf() < 0.30:
+		var ai_id = "jarl_%d" % ai_players.size()
+		var ai_name: String = JarlNameGenerator.get_unique_name()
+		var new_ai: Dictionary = {"id": ai_id, "name": ai_name, "units": []}
+		ai_players.append(new_ai)
+		return ai_players.size() - 1
+	return randi() % ai_players.size()
 
 
 func clear_ai_players() -> void:
 	ai_players.clear()
+	JarlNameGenerator.reset()
 
 
 ## Remove a unit from ai_players (e.g. when ship reaches map edge and despawns). Finds the ai that contains this unit.
