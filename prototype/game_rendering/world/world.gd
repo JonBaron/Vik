@@ -3,6 +3,7 @@ extends Node3D
 
 const Resources = preload("res://game_engine/economy/resources.gd")
 const Events = preload("res://game_engine/event/events.gd")
+const CaptainNameGenerator = preload("res://game_engine/ship/captain_name_generator.gd")
 
 var world_grid: WorldGrid
 var terrain_renderer: TerrainRenderer
@@ -411,9 +412,17 @@ func _get_ship_hover_text(ship: Node) -> String:
 	var total_crew: int = ship.get_meta("total_crew")
 	var mast_height_m: float = length * 0.48
 	var type_name: String = ship.get_meta("ship_type") if ship.has_meta("ship_type") else ShipGenerator.get_ship_type_name(length)
-	return " ~ %s ~ \n\nSkipstype: %s\nLengde: %.1f m\nBredde: %.1f m\nLasterom: %d\nÅrepar: %d\nMannskap: %d\nMast: %.1f m" % [
+	var jarl_line: String = ""
+	if ship.has_meta("jarl_name"):
+		jarl_line = "\nJarl: %s" % ship.get_meta("jarl_name")
+	var captain_line: String = ""
+	if ship.has_meta("captain_name"):
+		captain_line = "\nKaptein: %s" % ship.get_meta("captain_name")
+	return " ~ %s ~ \n\nSkipstype: %s%s%s\nLengde: %.1f m\nBredde: %.1f m\nLasterom: %d\nÅrepar: %d\nMannskap: %d\nMast: %.1f m" % [
 		name_line,
 		type_name,
+		jarl_line,
+		captain_line,
 		length,
 		beam,
 		lasterom,
@@ -731,6 +740,8 @@ func _on_request_ship_spawn() -> void:
 	var ship = ShipGenerator.create_ship_from_rom(rom, false, use_sail, not use_sail, 7)
 	_apply_random_ship_colors(ship)
 	ship.name = ShipNameGenerator.get_unique_name()
+	var captain_name: String = CaptainNameGenerator.generate_name()
+	ship.set_meta("captain_name", captain_name)
 	ship.set_meta("rib_count", rom * 2)
 	ship.set_script(preload("res://game_rendering/ship/ship_motion.gd") as GDScript)
 	_position_ship_at_tile(ship, tile_pos)
@@ -752,9 +763,11 @@ func _on_request_ship_spawn() -> void:
 	ship_hint.position = Vector3(0, dims.beam * 1.2, 0)  # Above ship
 	ship_hint.visible = false  # Visibility driven by _update_clickable_hint_visibility()
 	ship.add_child(ship_hint)
-	GameState.register_ai_player_with_unit(ship, tile_pos)
+	var jarl: Dictionary = GameState.register_ai_player_with_unit(ship, tile_pos, captain_name)
+	var jarl_name: String = jarl.get("name", "Ukjent jarl")
+	ship.set_meta("jarl_name", jarl_name)
 	var prop_str: String = "seil" if use_sail else "årer"
-	print("  -> Ship spawned at (%d, %d) (%s)" % [tile_pos.x, tile_pos.y, prop_str])
+	print("  -> Ship spawned at (%d, %d) (%s). Jarl: %s, kaptein: %s" % [tile_pos.x, tile_pos.y, prop_str, jarl_name, captain_name])
 
 
 func _on_unit_moved(unit: Dictionary, old_tile_pos: Vector2i, new_tile_pos: Vector2i) -> void:
