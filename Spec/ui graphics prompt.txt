@@ -1,10 +1,11 @@
-Create images for Vik UI (Splash Screen + In-Game Overlay + Langhus + Event Dialog):
+Create graphics for Vik UI:
 
 Purpose
 - Splash / main menu: playable start screen for a Viking Age strategy game.
 - In-game: bottom UI overlay (turn bar)—strip at bottom with turn, season, people slot, 9 resource slots, and Next turn button; background for labels/buttons added in Godot.
 - In-game: langhus (longhouse) settlement management UI and everything that happens there.
 - In-game: Hendelse (event) modal dialog—smaller than langhus, general-purpose frame with space for event illustration (from sprite sheet), dynamic text and choices.
+- In-game: Sprite sheets; figures, resources
 
 Target resolution
 1920×1080 (16:9)
@@ -32,13 +33,16 @@ No numbers shown
 UI must feel functional, not cinematic
 Narrative state: quiet, anticipatory—a world waiting to begin.
 
-# Background for ALL generated images
+# Background for ALL generated images (except Splash Screen)
 
-**Every image generated from this spec MUST have a COMPLETELY BLACK background.** Hex #000000. No transparency, no alpha, no gradients. Every pixel outside the actual drawn content (UI element, scene, logo, etc.) must be solid black. This applies to: splash screen, menu button, turn bar overlay, langhus UI, event modal, figure sprite sheet, resource icon sheet.
+**Every image generated from this spec MUST have a COMPLETELY BLACK background**, except the Splash Screen (Part 1). Hex #000000. No transparency, no alpha, no gradients. Every pixel outside the actual drawn content (UI element, scene, logo, etc.) must be solid black. This applies to: menu button, turn bar overlay, langhus UI, event modal, figure sprite sheet, resource icon sheet.
 
-# SPRITE SHEET STANDARD (figures + resource icons)
+# SPRITE SHEET STANDARD (figures + resource icons + event illustrations)
 
-**All sprite sheet images (Part 4 and Part 5) MUST follow these rules:**
+**Spritesheets = visuals only. No text.**
+All sprite sheets (resource icons Part 5, figure sprites Part 4, event illustrations Part 3b) must contain **only** the drawn art—figures, icons, or illustrations. **No text, no numbers, no labels, no symbols, no captions.** Quantities and labels are added in Godot. If an AI adds text or numbers to a sprite sheet, the image is wrong.
+
+**All sprite sheet images (Part 3b, Part 4, Part 5) MUST follow these rules:**
 
 1. **Background:** COMPLETELY BLACK. Hex #000000. No transparency, no alpha, no gradients, no other colours. Every pixel outside the sprites is solid black.
 2. **Grid:** Exactly 2 rows × 5 columns. 10 cells total. Same cell size, equal spacing.
@@ -48,9 +52,9 @@ Narrative state: quiet, anticipatory—a world waiting to begin.
    Row 2: [6] [7] [8] [9] [10]
    ```
 4. **No drop shadows** that extend beyond sprites into the black area.
-5. **No text or numbers** on any sprite.
+5. **No text, numbers, or labels of any kind** on any sprite. Sprite sheets contain ONLY the visual art (figures, icons, illustrations). No text, no numbers, no symbols, no labels, no captions—ever.
 
-**DO NOT:** transparent background, grey background, gradient, vignette, different cell sizes, uneven spacing, 1 row, 3 columns, 4×3 grid—only 2 rows × 5 columns is valid. Background must be COMPLETELY BLACK (#000000).
+**DO NOT:** transparent background, grey background, gradient, vignette, different cell sizes, uneven spacing, 1 row, 3 columns, 4×3 grid—only 2 rows × 5 columns is valid. Background must be COMPLETELY BLACK (#000000). **DO NOT** add any text or numbers to resource sprites, event sprites, or figure sprites.
 
 # UI dialog frames (langhus, Hendelse, and any modal)
 
@@ -60,11 +64,15 @@ All in-game UI dialogs (langhus settlement UI, Hendelse event dialog, etc.) must
 PART 1: SPLASH SCREEN / MAIN MENU
 ---
 
+**For this part (Part 1 only):**
+- **Full screen:** Image must fill the entire 1920×1080 canvas. No letterboxing, no black bars.
+- **No black background:** Do NOT use black (#000000). The whole image is the painted scene (sky, fjord, coastline, logo). Any black background here is wrong.
+
 ## Generate UI background image with game logo
 
-Single static background image, 1920×1080 (16:9).
+Single static background image, **full screen** 1920×1080 (16:9). The image fills the entire screen; there is no letterboxing or black border.
 
-**Background:** COMPLETELY BLACK (#000000). No transparency. The full canvas is black; only the environment (fjord/coastline) and logo are drawn—any unused or outer area is solid black.
+**Background:** **Do NOT use a black background.** The splash screen must be full screen with the environment (fjord/coastline, sky, sea, hills) filling the entire canvas. No solid black areas, no black borders. The whole 1920×1080 image is the scene—sky, landscape, water, and logo. The background is the painted environment, not #000000.
 
 **Environment (for regeneration):**
 - Nordic coastline or fjord, calm sea, distant hills or forest
@@ -79,7 +87,9 @@ Single static background image, 1920×1080 (16:9).
 - Logo placed top center on background image
 - No other menu elements, text or UI on the background—only the logo
 
-**Regeneration prompt (concise):** High-resolution 2D game art, painterly but clean. Background COMPLETELY BLACK (#000000), no transparency. Nordic fjord/coastline, calm sea, distant hills and forest, subtle mist or clouds; Viking Age circa 700, no characters. Top center: logo "Vik" in Oseberg-style carved wood with serpent motifs, readable. Middle-lower area empty for menu. 16:9.
+**Regeneration prompt (concise):** High-resolution 2D game art, painterly but clean. **Full screen** 1920×1080—no black background; the entire image is the scene (Nordic fjord/coastline, calm sea, sky, distant hills and forest, subtle mist or clouds). Viking Age circa 700, no characters. Top center: logo "Vik" in Oseberg-style carved wood with serpent motifs, readable. Middle-lower area empty for menu. 16:9 full screen.
+
+**For this subpart (Menu button, turn bar):** Background outside the drawn UI must be COMPLETELY BLACK (#000000). No transparency.
 
 ### Generate Menu item Button
 
@@ -128,6 +138,25 @@ The image must clearly define distinct **visual regions** (e.g. by frames, panel
 PART 2: IN-GAME LANGHUS (LONGHOUSE) SETTLEMENT UI
 ---
 
+**For this part (Part 2 only):**
+- **Background:** COMPLETELY BLACK (#000000) outside the drawn UI.
+- **Worker slots:** Use exactly the slot counts in the table below. Do not add or remove slots per workstation.
+- **Resource bar (9 boxes):** Empty frames only. Do not draw any resource icons in the boxes; Godot places icons and numbers.
+
+**LANGHUS SLOT SUMMARY (exact counts – do not change):**
+| Location | Resource/area | Number of slots |
+|----------|----------------|-----------------|
+| Indoor   | Weaving loom (cloth)     | 1 |
+| Indoor   | Wood workbench (planks)  | 1 |
+| Indoor   | Chief/jarl throne (honor) | 1 |
+| Outdoor  | Forest edge (lumber)     | 2 |
+| Outdoor  | Wheat field (crops)      | 2 |
+| Outdoor  | Pasture (wool)           | 1 |
+| Outdoor  | Bog (bog_iron)           | 1 |
+| Outdoor  | Smithy (iron)            | 1 |
+| Outdoor  | Ship building (ship_parts)| 1 |
+| **Total worker slots** | | **11** |
+
 Create image: Viking Longhouse Settlement UI – Empty / Idle State
 
 Version: v1.1
@@ -147,34 +176,36 @@ The entire upper part of the screen shows a Viking longhouse settlement viewed f
 The longhouse is central and large, with a clear cut-out section so the interior is visible.
 
 Inside the longhouse (slots = workstations)
-- Central hearth with fire
-- Indoor work areas, each with one empty worker silhouette (drop/assignment slot). Each silhouette is the outline of a **standing figure, same pose as the figure sprites** (front-facing, upright)—not sitting, not bending.
-  - Weaving loom → cloth
-  - Wood workbench → planks (carpenter)
-  - Chief / jarl throne → honor (ære)
-- No active workers in empty state
-- One empty worker silhouette per work station; all in the same standing pose
+
+**Slot count per workstation (strict—do not add or remove slots):**
+- **Weaving loom** (cloth): **1 slot** — one empty worker silhouette
+- **Wood workbench** (planks / carpenter): **1 slot** — one empty worker silhouette
+- **Chief / jarl throne** (honor / ære): **1 slot** — one empty worker silhouette
+
+- Central hearth with fire (no slot)
+- Each work area has exactly the number of slots listed above. Each silhouette is the outline of a **standing figure, same pose as the figure sprites** (front-facing, upright)—not sitting, not bending.
+- No active workers in empty state. One empty worker silhouette per slot; all in the same standing pose.
 
 **Figure slots (langhus UI):** All slots where figures/workers are placed (indoor and outdoor) must be the same shape and size. Each slot shows the **outline of a figure in the same standing pose as the figure sprites**: standing straight, front-facing, full body. Do not draw silhouettes of sitting figures, bending figures, or figures in action poses—only the same upright, frontal standing outline used in the figure sprite set (Part 4). Use one consistent silhouette shape for every workstation so that any figure icon can be dropped into any slot and the UI looks uniform. The silhouettes on the langhus background define the exact outline that figure sprites must match.
 
 Outdoor work areas (around the longhouse)
-Clearly separated production areas integrated naturally into the landscape. Each area has one empty, semi-transparent human silhouette (worker slot). Same silhouette as indoors: **standing figure outline, same pose as the figure sprites** (front-facing, upright)—no sitting or action poses.
 
-Required areas (match resource system):
-- Forest edge with stacked logs → lumber
-- Wheat field / farmland → crops
-- Pasture / meadow → wool
-- Bog → bog_iron
-- Small smithy building → iron
-- Ship building area on the shoreline (frames, keel parts, tools) → ship_parts
-- One empty worker silhouette per work station (standing pose, same as figure sprites)
+Clearly separated production areas. Each area has empty worker silhouette(s) as below. Same silhouette as indoors: **standing figure outline, same pose as the figure sprites** (front-facing, upright)—no sitting or action poses.
+
+**Slot count per outdoor area (strict—do not add or remove slots):**
+- **Forest edge** (stacked logs, lumber): **2 slots** — two empty worker silhouettes
+- **Wheat field / farmland** (crops): **2 slots** — two empty worker silhouettes
+- **Pasture / meadow** (wool): **1 slot** — one empty worker silhouette
+- **Bog** (bog_iron): **1 slot** — one empty worker silhouette
+- **Small smithy** (iron): **1 slot** — one empty worker silhouette
+- **Ship building area** (shoreline, keel/frames, ship_parts): **1 slot** — one empty worker silhouette
 
 Lower UI (below the longhouse scene)
 - On the right: zone for idle workers. **No figure outlines or silhouettes in this area.** Leave it as an empty panel/zone only; idle worker figures will be placed there in Godot. Do not draw placeholder figures or outlines.
 
 Lowest part of UI – resource bar (always visible)
 The bottom section of the langhus UI is a dedicated resource strip:
-- **Exactly 9 empty boxes** (resource slots). Each box is a fixed slot: same size and style, in a single horizontal row (or two rows if needed). The boxes are empty placeholders; resource icons and amounts will be placed inside them in Godot.
+- **Exactly 9 empty boxes** (resource slots). Each box is a fixed slot: same size and style, in a single horizontal row (or two rows if needed). **Do not draw any resource icons in these boxes.** The boxes are empty placeholders (frames only); resource icons and amounts will be placed in Godot.
 - Each box has: (1) space for a resource icon (sprite), (2) a clear area reserved for the current amount (quantity) the player has. The amount will be overlaid in Godot (e.g. number or tally); the art must leave a consistent, readable space for it (e.g. right of the icon or below it).
 - Same Oseberg / dark wood style as the rest of the UI for the box frames.
 
@@ -190,6 +221,9 @@ Quiet, prepared, waiting. A settlement ready for work, but not yet active.
 ---
 PART 3: HENDELSE (EVENT) MODAL UI
 ---
+
+**For this part (Part 3 only):**
+- **Background:** COMPLETELY BLACK (#000000) outside the modal frame. No transparency.
 
 Create a single background image for the in-game "Hendelse" (event) dialog. This is a **general-purpose event modal**—not tied to any specific event or illustration. It is a modal overlay (like the langhus UI) but smaller than the langhus modal. Text, title, event illustration, and buttons are added in Godot at runtime; the generated image must be **empty of all text, buttons, and narrative illustration**. The modal is a reusable frame; which event image to show is chosen from the event sprite sheet (Part 3b).
 
@@ -227,6 +261,10 @@ Rules
 PART 3b: EVENT ILLUSTRATION SPRITE SHEET (2×2)
 ---
 
+**For this part (Part 3b only):**
+- **Background:** COMPLETELY BLACK (#000000). No transparency.
+- **No text on sprites:** This sheet must contain only illustrations. No text, no numbers, no labels, no captions on any cell. If you add text or numbers to the art, it is wrong.
+
 Single sprite sheet with **four** event illustrations. Each illustration is shown in the event modal's top area (Part 3) when that event type is triggered. **Background: COMPLETELY BLACK (#000000). No transparency.** Same black-background rule as SPRITE SHEET STANDARD; grid is **2 rows × 2 columns** (4 cells).
 
 **Grid (event sheet):**
@@ -261,6 +299,10 @@ Layout and technical
 PART 4: LANGHUS FIGURE SPRITE SET (WORKER ROLES)
 ---
 
+**For this part (Part 4 only):**
+- **Background:** COMPLETELY BLACK (#000000). No transparency.
+- **No text on sprites:** This sheet must contain only figures (visual art). No text, no numbers, no labels, no captions on any cell. If you add text or numbers to the art, it is wrong.
+
 Single sprite sheet with one figure per worker role. Figures are cut out in Godot and placed in langhus slot silhouettes. **Background: COMPLETELY BLACK (#000000). No transparency.** See SPRITE SHEET STANDARD.
 
 Target use
@@ -268,10 +310,9 @@ Target use
 - Slot silhouettes on the langhus UI background are all the same shape and size. Generated figures must match that silhouette: same pose (front-facing, standing, full body), same approximate proportions and outline, so they fit inside the slots without clipping or misalignment.
 
 Reference style (match closely)
-- Visual style and colours must match the reference figures in `Spec/people/men_front.png` and `Spec/people/women_front.png`:
-  - Painterly but clean, realistic Viking Age (circa 700), no pixel art.
-  - Colour palette: earth tones, muted greens, yellows, reds, blues, greys, browns (tunics, dresses, aprons, belts, boots in brown/dark grey).
-  - Figure form: same general shape as in the references—front-facing, standing, full body; consistent silhouette across all figures so any figure can be dropped into any slot.
+- Painterly but clean, realistic Viking Age (circa 700), no pixel art.
+- Colour palette: earth tones, muted greens, yellows, reds, blues, greys, browns (tunics, dresses, aprons, belts, boots in brown/dark grey).
+- Figure form: same general shape as in the references—front-facing, standing, full body; consistent silhouette across all figures so any figure can be dropped into any slot.
 - Use both male and female figures where it fits the role; vary tunic/dress colours within the same palette as the references.
 
 Pose and props (strict)
@@ -309,6 +350,10 @@ Layout and technical
 PART 5: RESOURCE ICON SPRITE SET (LANGHUS)
 ---
 
+**For this part (Part 5 only):**
+- **Background:** COMPLETELY BLACK (#000000). No transparency.
+- **No text on sprites:** This sheet must contain only icons (visual art). No text, no numbers, no labels, no captions on any cell. Quantities are added in Godot. If you add text or numbers to the art, it is wrong.
+
 Generate a set of small 2D icons (sprites) for each resource that can be produced or gathered in the langhus. One icon per resource; same style across the set so they work together in the resource bar.
 
 **CRITICAL – Layout (see SPRITE SHEET STANDARD):**
@@ -322,15 +367,15 @@ Icons will be placed inside the empty resource boxes in the langhus UI. They mus
 
 Resources to illustrate – one icon per cell
 | Cell | Resource | Description |
-| 1 | **lumber** | Logs / stacked timber (eik). |
+| 1 | **lumber** | Logs. |
 | 2 | **crops** | Grain, plants or flax bundle. |
 | 3 | **wool** | Fleece or raw wool. |
-| 4 | **bog_iron** | Lump of raw ore / myrmalm. |
-| 5 | **honor** | Ære—silver (sølv): arm ring, silver coin, or simple symbol of status in silver. |
-| 6 | **planks** | Wooden planks or board. |
+| 4 | **bog_iron** | Lump of raw ore (myrmalm). |
+| 5 | **honor** | Silver arm ring, silver coin. |
+| 6 | **planks** | Wooden planks. |
 | 7 | **cloth** | Bolt of woven cloth. |
-| 8 | **iron** | Ingot or small anvil / smithed piece. |
-| 9 | **ship_parts** | Keel piece, nail, or oar (one clear ship-building element). |
+| 8 | **iron** | Iron ingot. |
+| 9 | **ship_parts** | Oars, wood nails (one clear ship-building element). |
 | 10 | ** | (not implemented)). |
 
 Style & technical
@@ -344,6 +389,10 @@ Style & technical
 ---
 PART 6: NAUST (BOATHOUSE / SHIPYARD) UI
 ---
+
+**For this part (Part 6 only):**
+- **Background:** COMPLETELY BLACK (#000000) outside the drawn UI. No transparency.
+- **Resource bar (6 boxes):** Empty frames only. Do not draw any resource icons (planks, iron, ship_parts, etc.) inside the boxes. Godot places icons and numbers. Same as langhus: slots only, no icons in the art.
 
 Create image: Viking Naust (Boathouse) Settlement UI – Empty / Idle State
 
@@ -389,8 +438,8 @@ Lower UI (below the naust scene)
 Lowest part of UI – resource bar (always visible)
 The bottom section is a dedicated resource strip – same style and height as the langhus resource bar:
 - **Exactly 6 empty boxes** (resource slots), one per construction resource: planks, iron, ship_parts, honor, cloth, crops.
-- Same Oseberg / dark wood style as the rest. Each box has space for a resource icon and an amount label (added in Godot).
-- The boxes clearly show two values (current amount / required amount); leave clear space for both – the exact layout (icon left, two numbers right, or stacked) is consistent across all 6 boxes.
+- **Do not draw any resource icons inside the boxes.** Only empty frames/placeholders—resource icons and amount labels are added in Godot. Same Oseberg / dark wood style as the rest. Each box is just an empty slot with clear space for an icon and numbers (added in Godot).
+- Leave clear space in each box for icon and two values (current / required); the exact layout is consistent across all 6 boxes. No icons, no text, no numbers in the art.
 
 Naust rules
 - **No text anywhere in the background layout.** No labels ("Bygg skip", "Seil", "Årer"), no numbers, no tooltips. All text and amounts are added in Godot.
