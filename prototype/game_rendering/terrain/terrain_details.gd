@@ -117,7 +117,7 @@ func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_conta
 				var trees_per_tile: int = 0
 				if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id]:
 					trees_per_tile = randi_range(10, 20)
-				elif terrain_type in [Tiles.Meadow.Id, Tiles.Clearing.Id]:
+				elif terrain_type == Tiles.Meadow.Id:
 					trees_per_tile = randi_range(1, 5)
 				elif terrain_type == Tiles.Farmland.Id:
 					trees_per_tile = randi_range(0, 2)

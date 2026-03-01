@@ -25,7 +25,6 @@ const _TERRAIN_COLORS: Dictionary = {
 	"meadow": Color(0.45, 0.62, 0.35),
 	"farmland": Color(0.72, 0.62, 0.42),
 	"mountain": Color(0.45, 0.45, 0.48),
-	"clearing": Color(0.55, 0.68, 0.45),
 }
 
 

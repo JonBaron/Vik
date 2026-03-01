@@ -1,7 +1,7 @@
 class_name WorldGrid
 extends Node
 ## Tile world (GameEngine): logical grid for terrain.
-## Variable grid_size; fixed 5x5 start area at center; rest generated randomly.
+## Variable grid_size; langhus is placed on a Meadow tile adjacent to Coast after terrain generation.
 
 signal terrain_generated()
 
@@ -25,9 +25,8 @@ var coastline_noise: FastNoiseLite
 # Random seed
 var world_seed: int = 0
 
-# Center of the fixed 5x5 start area (top-left of 5x5)
-var _start_5x5_origin_x: int = 0
-var _start_5x5_origin_y: int = 0
+# Langhus tile: Meadow adjacent to Coast, set in generate_world()
+var _langhus_tile: Vector2i = Vector2i(-1, -1)
 
 
 func _ready() -> void:
@@ -55,21 +54,15 @@ func _initialize_grid() -> void:
 		for y in range(s):
 			terrain[x].append(Tiles.Meadow.Id)
 			heightmap[x].append(5.0)
-	# 5x5 start area centered
-	var half: int = s / 2
-	_start_5x5_origin_x = half - 2
-	_start_5x5_origin_y = half - 2
 
 
-func _is_in_start_5x5(x: int, y: int) -> bool:
-	var ox = _start_5x5_origin_x
-	var oy = _start_5x5_origin_y
-	return x >= ox and x < ox + 5 and y >= oy and y < oy + 5
+func _is_langhus_tile(x: int, y: int) -> bool:
+	return _langhus_tile.x >= 0 and x == _langhus_tile.x and y == _langhus_tile.y
 
 
-## Grid position of the center tile of the 5x5 start area (the Langhus tile).
+## Grid position of the Langhus tile (Meadow adjacent to Coast). Set after generate_world().
 func get_start_center_tile() -> Vector2i:
-	return Vector2i(_start_5x5_origin_x + 2, _start_5x5_origin_y + 2)
+	return _langhus_tile
 
 
 func generate_world(seed_value: int = 0) -> void:
@@ -81,10 +74,8 @@ func generate_world(seed_value: int = 0) -> void:
 	_setup_noise()
 	_generate_terrain()
 	_ensure_ocean_ring()
-	_carve_fjords()
 	_carve_small_inlets()
-	_apply_starting_area_5x5()
-	_ensure_fjord_to_start_area()
+	_place_langhus_tile()
 	_validate_map()
 	_calculate_heightmap()
 	_smooth_heightmap()
@@ -93,17 +84,36 @@ func generate_world(seed_value: int = 0) -> void:
 	print("TileWorld: Generated world %dx%d with seed %d" % [grid_size, grid_size, world_seed])
 
 
-func _apply_starting_area_5x5() -> void:
-	var tiles = StartingAreaTiles.get_tiles_5x5() as Array
-	var ox = _start_5x5_origin_x
-	var oy = _start_5x5_origin_y
-	for i in range(5):
-		for j in range(5):
-			var gx = ox + i
-			var gy = oy + j
-			if gx >= 0 and gx < grid_size and gy >= 0 and gy < grid_size:
-				terrain[gx][gy] = tiles[i][j]
-	print("TileWorld: Applied 5x5 start area at (%d, %d)" % [ox, oy])
+## Pick a Meadow tile adjacent to Coast for the Langhus. Prefer one near map center.
+func _place_langhus_tile() -> void:
+	var candidates: Array[Vector2i] = []
+	var center_x = (grid_size - 1) / 2.0
+	var center_y = (grid_size - 1) / 2.0
+	var dirs = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]
+	for x in range(grid_size):
+		for y in range(grid_size):
+			if terrain[x][y] != Tiles.Meadow.Id:
+				continue
+			for d in dirs:
+				var nx = x + d.x
+				var ny = y + d.y
+				if _is_valid_pos(Vector2i(nx, ny)) and terrain[nx][ny] == Tiles.Coast.Id:
+					candidates.append(Vector2i(x, y))
+					break
+	if candidates.is_empty():
+		_langhus_tile = Vector2i(grid_size / 2, grid_size / 2)
+		push_warning("TileWorld: No Meadow next to Coast; using center tile")
+		return
+	# Prefer candidate closest to center
+	var best = candidates[0]
+	var best_dist = sqrt((best.x - center_x) * (best.x - center_x) + (best.y - center_y) * (best.y - center_y))
+	for c in candidates:
+		var d = sqrt((c.x - center_x) * (c.x - center_x) + (c.y - center_y) * (c.y - center_y))
+		if d < best_dist:
+			best_dist = d
+			best = c
+	_langhus_tile = best
+	print("TileWorld: Langhus at Meadow (%d, %d) next to Coast" % [_langhus_tile.x, _langhus_tile.y])
 
 
 func _setup_noise() -> void:
@@ -139,7 +149,7 @@ func _generate_terrain() -> void:
 
 	for x in range(grid_size):
 		for y in range(grid_size):
-			if _is_in_start_5x5(x, y):
+			if _is_langhus_tile(x, y):
 				continue
 			var noise_elevation = elevation_noise.get_noise_2d(x, y)
 			var moisture = moisture_noise.get_noise_2d(x, y)
@@ -187,7 +197,7 @@ func _determine_terrain_type(elevation: float, moisture: float, forest: float) -
 		elif forest > -0.4:
 			return Tiles.SoftWoodForest.Id
 		else:
-			return Tiles.Meadow.Id  # Farmland only in starting area (starting_area_tiles.gd)
+			return Tiles.Meadow.Id
 	elif elevation < 0.55:
 		if forest > 0.0:
 			return Tiles.SoftWoodForest.Id
@@ -196,7 +206,7 @@ func _determine_terrain_type(elevation: float, moisture: float, forest: float) -
 		elif moisture < -0.3:
 			return Tiles.Meadow.Id
 		else:
-			return Tiles.Clearing.Id
+			return Tiles.Meadow.Id
 	elif elevation < 0.75:
 		if forest > -0.3:
 			return Tiles.SoftWoodForest.Id
@@ -270,11 +280,11 @@ func _carve_fjord_path(start: Vector2i, direction: Vector2i, length: int, width:
 			break
 		if terrain[pos.x][pos.y] == Tiles.Mountain.Id:
 			break
-		if _is_in_start_5x5(pos.x, pos.y):
+		if _is_langhus_tile(pos.x, pos.y):
 			continue
 		for w in range(-(width - 1), width):
 			var t = pos + perp * w
-			if _is_valid_pos(t) and not _is_in_start_5x5(t.x, t.y) and terrain[t.x][t.y] != Tiles.Mountain.Id:
+			if _is_valid_pos(t) and not _is_langhus_tile(t.x, t.y) and terrain[t.x][t.y] != Tiles.Mountain.Id:
 				terrain[t.x][t.y] = Tiles.Coast.Id
 
 
@@ -297,7 +307,7 @@ func _carve_small_inlets() -> void:
 				break
 			if terrain[pos.x][pos.y] in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
 				continue
-			if _is_in_start_5x5(pos.x, pos.y):
+			if _is_langhus_tile(pos.x, pos.y):
 				continue
 			terrain[pos.x][pos.y] = Tiles.Coast.Id
 
@@ -330,7 +340,7 @@ func _ensure_fjord_to_start_area() -> void:
 		return
 	var dirs = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]
 	for pos in path:
-		if _is_in_start_5x5(pos.x, pos.y):
+		if _is_langhus_tile(pos.x, pos.y):
 			continue
 		if terrain[pos.x][pos.y] == Tiles.Mountain.Id:
 			continue
@@ -338,32 +348,21 @@ func _ensure_fjord_to_start_area() -> void:
 		# Widen path by one tile each side for more ship space
 		for d in dirs:
 			var t = pos + d
-			if _is_valid_pos(t) and not _is_in_start_5x5(t.x, t.y) and terrain[t.x][t.y] != Tiles.Mountain.Id:
+			if _is_valid_pos(t) and not _is_langhus_tile(t.x, t.y) and terrain[t.x][t.y] != Tiles.Mountain.Id:
 				terrain[t.x][t.y] = Tiles.Coast.Id
 	print("TileWorld: Carved guaranteed fjord to start area (%d tiles)" % path.size())
 
 
-## Boundary tiles (outside 5x5) that are adjacent to shore (bottom row Meadow) tiles in the fixed 5x5. Fjord will connect to these.
+## Tiles adjacent to the Langhus tile. Fjord will connect to one of these if not already water.
 func _get_start_area_beach_adjacent_boundary_tiles() -> Array[Vector2i]:
-	var tiles_5x5 = StartingAreaTiles.get_tiles_5x5() as Array
-	var ox = _start_5x5_origin_x
-	var oy = _start_5x5_origin_y
-	var seen: Dictionary = {}
 	var out: Array[Vector2i] = []
-	for i in range(5):
-		for j in range(5):
-			if i != 4 or tiles_5x5[i][j] != Tiles.Meadow.Id:
-				continue
-			var gx = ox + i
-			var gy = oy + j
-			if i == 0 and ox - 1 >= 0:
-				_add_boundary_tile(Vector2i(ox - 1, gy), seen, out)
-			if i == 4 and ox + 5 < grid_size:
-				_add_boundary_tile(Vector2i(ox + 5, gy), seen, out)
-			if j == 0 and oy - 1 >= 0:
-				_add_boundary_tile(Vector2i(gx, oy - 1), seen, out)
-			if j == 4 and oy + 5 < grid_size:
-				_add_boundary_tile(Vector2i(gx, oy + 5), seen, out)
+	if _langhus_tile.x < 0:
+		return out
+	var dirs = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]
+	for d in dirs:
+		var t = _langhus_tile + d
+		if _is_valid_pos(t):
+			out.append(t)
 	return out
 
 
@@ -375,22 +374,9 @@ static func _add_boundary_tile(pos: Vector2i, seen: Dictionary, out: Array) -> v
 	out.append(pos)
 
 
-## All tiles just outside the 5x5 (adjacent to it). Fallback when no shore row in start area.
+## Tiles adjacent to the Langhus (same as beach-adjacent when start is single tile).
 func _get_start_area_boundary_tiles() -> Array[Vector2i]:
-	var out: Array[Vector2i] = []
-	var ox = _start_5x5_origin_x
-	var oy = _start_5x5_origin_y
-	for i in range(5):
-		if ox - 1 >= 0:
-			out.append(Vector2i(ox - 1, oy + i))
-		if ox + 5 < grid_size:
-			out.append(Vector2i(ox + 5, oy + i))
-	for j in range(5):
-		if oy - 1 >= 0:
-			out.append(Vector2i(ox + j, oy - 1))
-		if oy + 5 < grid_size:
-			out.append(Vector2i(ox + j, oy + 5))
-	return out
+	return _get_start_area_beach_adjacent_boundary_tiles()
 
 
 func _get_ocean_edge_tiles() -> Array[Vector2i]:
@@ -424,7 +410,7 @@ func _find_path_to_water(from: Vector2i, water_tiles: Array) -> Array:
 				continue
 			if terrain[n.x][n.y] == Tiles.Mountain.Id:
 				continue
-			if _is_in_start_5x5(n.x, n.y):
+			if _is_langhus_tile(n.x, n.y):
 				continue
 			seen[key] = true
 			var new_path: Array = path.duplicate()

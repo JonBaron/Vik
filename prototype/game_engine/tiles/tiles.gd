@@ -15,7 +15,6 @@ static var Bog: TileType
 static var Meadow: TileType
 static var Farmland: TileType
 static var Mountain: TileType
-static var Clearing: TileType
 
 static var _by_id: Dictionary = {}
 static var _all: Array[TileType] = []
@@ -85,16 +84,8 @@ static func _static_init() -> void:
 		"Bratte vestlandsfjell. Kan ikke bygges på eller krysses.",
 		["rocks", "snow_patches"], 0.2
 	)
-	Clearing = TileType.new(
-		"clearing", "Lysning", "Clearing", "open",
-		5.0, 30.0, true, true,
-		[], ["all_village_buildings"],
-		"grass_clearing",
-		"Åpen plass i skogen. Kan bygge de fleste bygninger.",
-		["stumps", "grass_tufts"], 0.1
-	)
 	_all.clear()
-	for t in [DeepSea, Coast, HardWoodForest, SoftWoodForest, Bog, Meadow, Farmland, Mountain, Clearing]:
+	for t in [DeepSea, Coast, HardWoodForest, SoftWoodForest, Bog, Meadow, Farmland, Mountain]:
 		_all.append(t)
 	for t in _all:
 		_by_id[t.Id] = t

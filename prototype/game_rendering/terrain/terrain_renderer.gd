@@ -720,8 +720,6 @@ func _get_terrain_color(terrain_type: String) -> Color:
 			return Color(0.48, 0.54, 0.36)  # Jorde - lysegrønn/gulgrønn
 		Tiles.Mountain.Id:
 			return Color(0.48, 0.48, 0.46)  # Fjell - grå
-		Tiles.Clearing.Id:
-			return Color(0.45, 0.50, 0.35)  # Lysning - lys grønn
 		_:
 			return Color(0.40, 0.42, 0.38)  # Nøytral grønngrå
 
