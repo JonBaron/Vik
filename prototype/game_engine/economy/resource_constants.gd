@@ -52,7 +52,9 @@ class Building:
 # --- Langhus slot name (node name) → resource id ---
 const SLOT_TO_RESOURCE_ID: Dictionary = {
 	"SlotLumber": Id.LUMBER,
+	"SlotLumber2": Id.LUMBER,
 	"SlotFarmer": Id.CROPS,
+	"SlotFarmer2": Id.CROPS,
 	"SlotWeaver": Id.CLOTH,
 	"SlotJarl": Id.HONOR,
 	"SlotCarpenter": Id.PLANKS,
