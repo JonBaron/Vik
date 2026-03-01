@@ -25,7 +25,7 @@ var _height_offset: float = 0.0
 
 # Constants
 const WATER_LEVEL: float = 0.0
-const TERRAIN_BLEND_MARGIN: float = 0.15  # Normalized 0-1: only this band near tile edge blends with smoothed height; inner zone uses raw heights (aligned steps)
+const TERRAIN_TRANSITION_MARGIN: float = 0.1  # Terrace model: 10% of tile at each edge is transition zone; 80% center is flat
 const SEASON_TRANSITION_DURATION: float = 2.0
 # Raycast onto terrain mesh (e.g. for foliage placement and surface queries)
 const FOLIAGE_RAY_ORIGIN_HEIGHT: float = 200.0
@@ -623,58 +623,83 @@ func _is_water_tile(ix: int, iy: int, grid_size: int) -> bool:
 	return t == Tiles.DeepSea.Id or t == Tiles.Coast.Id
 
 
+func _get_height_clamped(tx: int, ty: int, grid_size: int) -> float:
+	return world_grid.get_height_at(Vector2i(clampi(tx, 0, grid_size - 1), clampi(ty, 0, grid_size - 1)))
+
+
+## Terrace-based height: 80% flat tile center, 10% transition at each edge. No smooth bilinear.
 func _get_interpolated_height_raw(world_x: float, world_z: float, grid_size: int, tile_size: float) -> float:
-	# Convert world coordinates to tile coordinates
 	var tile_x = world_x / tile_size
 	var tile_y = world_z / tile_size
-	
-	# Get integer tile indices
-	var ix = int(tile_x)
-	var iy = int(tile_y)
-	
-	# Clamp to valid range
-	ix = clamp(ix, 0, grid_size - 1)
-	iy = clamp(iy, 0, grid_size - 1)
-	
-	# Get fractional parts for interpolation (0..1 within tile)
-	var fx = tile_x - float(ix)
-	var fy = tile_y - float(iy)
-	# Normalize so we're in [0,1) for the current tile (handle edge clamp)
-	var fx_clamped = clampf(fx, 0.0, 1.0)
-	var fy_clamped = clampf(fy, 0.0, 1.0)
+	var ix = clamp(int(tile_x), 0, grid_size - 1)
+	var iy = clamp(int(tile_y), 0, grid_size - 1)
+	var fx = clampf(tile_x - float(ix), 0.0, 1.0)
+	var fy = clampf(tile_y - float(iy), 0.0, 1.0)
+	var m = TERRAIN_TRANSITION_MARGIN
 
-	var r00 = world_grid.get_height_at(Vector2i(ix, iy))
-	var r10 = world_grid.get_height_at(Vector2i(min(ix + 1, grid_size - 1), iy))
-	var r01 = world_grid.get_height_at(Vector2i(ix, min(iy + 1, grid_size - 1)))
-	var r11 = world_grid.get_height_at(Vector2i(min(ix + 1, grid_size - 1), min(iy + 1, grid_size - 1)))
+	# Center terrace: flat at tile height
+	if fx >= m and fx <= 1.0 - m and fy >= m and fy <= 1.0 - m:
+		return _get_height_clamped(ix, iy, grid_size)
 
-	# At water/land corners use min of 4 heights to avoid land spike in water; at land-only corners use bilinear (no crater on peaks)
-	const CORNER_EPS: float = 0.001
-	var at_corner = (fx_clamped < CORNER_EPS or fx_clamped > 1.0 - CORNER_EPS) and (fy_clamped < CORNER_EPS or fy_clamped > 1.0 - CORNER_EPS)
-	var any_water = _is_water_tile(ix, iy, grid_size) or _is_water_tile(ix + 1, iy, grid_size) or _is_water_tile(ix, iy + 1, grid_size) or _is_water_tile(ix + 1, iy + 1, grid_size)
-	var h_corner = minf(minf(r00, r10), minf(r01, r11))
+	# Left edge only (no corners)
+	if fx < m and fy >= m and fy <= 1.0 - m:
+		return lerp(_get_height_clamped(ix - 1, iy, grid_size), _get_height_clamped(ix, iy, grid_size), fx / m)
+	# Right edge only
+	if fx > 1.0 - m and fy >= m and fy <= 1.0 - m:
+		return lerp(_get_height_clamped(ix, iy, grid_size), _get_height_clamped(ix + 1, iy, grid_size), (fx - (1.0 - m)) / m)
+	# Bottom edge only
+	if fy < m and fx >= m and fx <= 1.0 - m:
+		return lerp(_get_height_clamped(ix, iy - 1, grid_size), _get_height_clamped(ix, iy, grid_size), fy / m)
+	# Top edge only
+	if fy > 1.0 - m and fx >= m and fx <= 1.0 - m:
+		return lerp(_get_height_clamped(ix, iy, grid_size), _get_height_clamped(ix, iy + 1, grid_size), (fy - (1.0 - m)) / m)
 
-	var r0 = lerp(r00, r10, fx_clamped)
-	var r1 = lerp(r01, r11, fx_clamped)
-	var h_bilinear_raw = lerp(r0, r1, fy_clamped)
-	if at_corner and any_water:
-		h_bilinear_raw = h_corner
+	# Four corners: 2x2 bilinear in 10% zone; use min of 4 when any tile is water
+	var ix0 = ix - 1
+	var ix1 = ix
+	var iy0 = iy - 1
+	var iy1 = iy
+	var u = 0.0
+	var v = 0.0
+	if fx < m and fy < m:
+		ix0 = clampi(ix - 1, 0, grid_size - 1)
+		ix1 = ix
+		iy0 = clampi(iy - 1, 0, grid_size - 1)
+		iy1 = iy
+		u = fx / m
+		v = fy / m
+	elif fx > 1.0 - m and fy < m:
+		ix0 = ix
+		ix1 = clampi(ix + 1, 0, grid_size - 1)
+		iy0 = clampi(iy - 1, 0, grid_size - 1)
+		iy1 = iy
+		u = (fx - (1.0 - m)) / m
+		v = fy / m
+	elif fx < m and fy > 1.0 - m:
+		ix0 = clampi(ix - 1, 0, grid_size - 1)
+		ix1 = ix
+		iy0 = iy
+		iy1 = clampi(iy + 1, 0, grid_size - 1)
+		u = fx / m
+		v = (fy - (1.0 - m)) / m
+	else:
+		ix0 = ix
+		ix1 = clampi(ix + 1, 0, grid_size - 1)
+		iy0 = iy
+		iy1 = clampi(iy + 1, 0, grid_size - 1)
+		u = (fx - (1.0 - m)) / m
+		v = (fy - (1.0 - m)) / m
 
-	# Smoothed bilinear: softens steps at tile edges; at water/land corners also use min
-	var h00 = _get_smooth_height(ix, iy)
-	var h10 = _get_smooth_height(min(ix + 1, grid_size - 1), iy)
-	var h01 = _get_smooth_height(ix, min(iy + 1, grid_size - 1))
-	var h11 = _get_smooth_height(min(ix + 1, grid_size - 1), min(iy + 1, grid_size - 1))
-	var h0 = lerp(h00, h10, fx_clamped)
-	var h1 = lerp(h01, h11, fx_clamped)
-	var h_bilinear_smooth = lerp(h0, h1, fy_clamped)
-	if at_corner and any_water:
-		h_bilinear_smooth = minf(minf(h00, h10), minf(h01, h11))
-
-	# Edge-only: use raw (aligned steps) in inner zone; blend in smoothed only near tile edges so steps are softer
-	var edge_dist = minf(minf(fx_clamped, 1.0 - fx_clamped), minf(fy_clamped, 1.0 - fy_clamped))
-	var alpha = 1.0 - _smoothstep(0.0, TERRAIN_BLEND_MARGIN, edge_dist)  # 1 at edge, 0 in center
-	return (1.0 - alpha) * h_bilinear_raw + alpha * h_bilinear_smooth
+	var h00 = world_grid.get_height_at(Vector2i(ix0, iy0))
+	var h10 = world_grid.get_height_at(Vector2i(ix1, iy0))
+	var h01 = world_grid.get_height_at(Vector2i(ix0, iy1))
+	var h11 = world_grid.get_height_at(Vector2i(ix1, iy1))
+	var any_water = _is_water_tile(ix0, iy0, grid_size) or _is_water_tile(ix1, iy0, grid_size) or _is_water_tile(ix0, iy1, grid_size) or _is_water_tile(ix1, iy1, grid_size)
+	if any_water:
+		return minf(minf(h00, h10), minf(h01, h11))
+	var h0 = lerp(h00, h10, u)
+	var h1 = lerp(h01, h11, u)
+	return lerp(h0, h1, v)
 
 
 func _get_interpolated_height(world_x: float, world_z: float, grid_size: int, tile_size: float) -> float:
