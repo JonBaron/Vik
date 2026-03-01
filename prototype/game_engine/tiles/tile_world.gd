@@ -1,7 +1,7 @@
 class_name WorldGrid
 extends Node
 ## Tile world (GameEngine): logical grid for terrain.
-## Variable grid_size; langhus is placed on a Meadow tile adjacent to Coast after terrain generation.
+## Variable grid_size; settlements (one per player) are placed by GameSession.start_new_game on Meadow tiles adjacent to Coast.
 
 signal terrain_generated()
 
@@ -25,8 +25,9 @@ var coastline_noise: FastNoiseLite
 # Random seed
 var world_seed: int = 0
 
-# Langhus tile: Meadow adjacent to Coast, set in generate_world()
-var _langhus_tile: Vector2i = Vector2i(-1, -1)
+# Settlements: one tile per player (Meadow adjacent to Coast), set by GameSession after generate_world()
+var settlement_tiles: Array[Vector2i] = []
+var _human_settlement_index: int = 0
 
 
 func _ready() -> void:
@@ -57,12 +58,87 @@ func _initialize_grid() -> void:
 
 
 func _is_langhus_tile(x: int, y: int) -> bool:
-	return _langhus_tile.x >= 0 and x == _langhus_tile.x and y == _langhus_tile.y
+	var p = Vector2i(x, y)
+	for t in settlement_tiles:
+		if t == p:
+			return true
+	return false
 
 
-## Grid position of the Langhus tile (Meadow adjacent to Coast). Set after generate_world().
+## Grid position of the human player's settlement (Meadow adjacent to Coast). Set by GameSession after generate_world().
 func get_start_center_tile() -> Vector2i:
-	return _langhus_tile
+	if _human_settlement_index >= 0 and _human_settlement_index < settlement_tiles.size():
+		return settlement_tiles[_human_settlement_index]
+	if settlement_tiles.size() > 0:
+		return settlement_tiles[0]
+	return Vector2i(-1, -1)
+
+
+## Meadow tiles that have at least one Coast neighbor, sorted by distance to map center (nearest first).
+## Used by GameSession to place one settlement per player.
+func get_meadow_adjacent_to_coast_candidates() -> Array[Vector2i]:
+	var candidates: Array[Vector2i] = []
+	var center_x = (grid_size - 1) / 2.0
+	var center_y = (grid_size - 1) / 2.0
+	var dirs: Array[Vector2i] = []
+	dirs.append(Vector2i(0, -1))
+	dirs.append(Vector2i(0, 1))
+	dirs.append(Vector2i(1, 0))
+	dirs.append(Vector2i(-1, 0))
+	for x in range(grid_size):
+		for y in range(grid_size):
+			if terrain[x][y] != Tiles.Meadow.Id:
+				continue
+			for d in dirs:
+				var nx = x + d.x
+				var ny = y + d.y
+				if _is_valid_pos(Vector2i(nx, ny)) and terrain[nx][ny] == Tiles.Coast.Id:
+					candidates.append(Vector2i(x, y))
+					break
+	candidates.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var da = sqrt((a.x - center_x) * (a.x - center_x) + (a.y - center_y) * (a.y - center_y))
+		var db = sqrt((b.x - center_x) * (b.x - center_x) + (b.y - center_y) * (b.y - center_y))
+		return da < db
+	)
+	return candidates
+
+
+## From sorted candidates (e.g. get_meadow_adjacent_to_coast_candidates), pick up to count positions
+## that are at least min_radius tiles apart (Euclidean). Pads with grid center if fewer valid positions.
+## Used by GameSession.start_new_game and by tile_world_map_test to show chosen settlements.
+func pick_settlement_positions_from_candidates(candidates: Array, count: int, min_radius: float) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	var center_fallback = Vector2i(grid_size / 2, grid_size / 2)
+	for c in candidates:
+		if result.size() >= count:
+			break
+		var ok := true
+		for p in result:
+			var dx: float = c.x - p.x
+			var dy: float = c.y - p.y
+			if sqrt(dx * dx + dy * dy) < min_radius:
+				ok = false
+				break
+		if ok:
+			result.append(c)
+	while result.size() < count:
+		result.append(center_fallback)
+	return result
+
+
+## Set settlement tiles (one per player, same order as GameSession.players). human_index = index of human player.
+func set_settlements(positions: Array[Vector2i], human_index: int = 0) -> void:
+	settlement_tiles.clear()
+	for pos in positions:
+		settlement_tiles.append(pos)
+	_human_settlement_index = clampi(human_index, 0, maxi(0, settlement_tiles.size() - 1))
+
+
+## Settlement tile for player at index (same order as GameSession.players). Returns (-1,-1) if out of range.
+func get_settlement_tile(player_index: int) -> Vector2i:
+	if player_index < 0 or player_index >= settlement_tiles.size():
+		return Vector2i(-1, -1)
+	return settlement_tiles[player_index]
 
 
 func generate_world(seed_value: int = 0) -> void:
@@ -75,45 +151,12 @@ func generate_world(seed_value: int = 0) -> void:
 	_generate_terrain()
 	_ensure_ocean_ring()
 	_carve_small_inlets()
-	_place_langhus_tile()
 	_validate_map()
 	_calculate_heightmap()
 	_smooth_heightmap()
 
 	terrain_generated.emit()
 	print("TileWorld: Generated world %dx%d with seed %d" % [grid_size, grid_size, world_seed])
-
-
-## Pick a Meadow tile adjacent to Coast for the Langhus. Prefer one near map center.
-func _place_langhus_tile() -> void:
-	var candidates: Array[Vector2i] = []
-	var center_x = (grid_size - 1) / 2.0
-	var center_y = (grid_size - 1) / 2.0
-	var dirs = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]
-	for x in range(grid_size):
-		for y in range(grid_size):
-			if terrain[x][y] != Tiles.Meadow.Id:
-				continue
-			for d in dirs:
-				var nx = x + d.x
-				var ny = y + d.y
-				if _is_valid_pos(Vector2i(nx, ny)) and terrain[nx][ny] == Tiles.Coast.Id:
-					candidates.append(Vector2i(x, y))
-					break
-	if candidates.is_empty():
-		_langhus_tile = Vector2i(grid_size / 2, grid_size / 2)
-		push_warning("TileWorld: No Meadow next to Coast; using center tile")
-		return
-	# Prefer candidate closest to center
-	var best = candidates[0]
-	var best_dist = sqrt((best.x - center_x) * (best.x - center_x) + (best.y - center_y) * (best.y - center_y))
-	for c in candidates:
-		var d = sqrt((c.x - center_x) * (c.x - center_x) + (c.y - center_y) * (c.y - center_y))
-		if d < best_dist:
-			best_dist = d
-			best = c
-	_langhus_tile = best
-	print("TileWorld: Langhus at Meadow (%d, %d) next to Coast" % [_langhus_tile.x, _langhus_tile.y])
 
 
 func _setup_noise() -> void:
@@ -365,14 +408,19 @@ func _ensure_fjord_to_start_area() -> void:
 	print("TileWorld: Carved guaranteed fjord to start area (%d tiles)" % path.size())
 
 
-## Tiles adjacent to the Langhus tile. Fjord will connect to one of these if not already water.
+## Tiles adjacent to the human settlement. Fjord will connect to one of these if not already water.
 func _get_start_area_beach_adjacent_boundary_tiles() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
-	if _langhus_tile.x < 0:
+	var center = get_start_center_tile()
+	if center.x < 0:
 		return out
-	var dirs = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]
+	var dirs: Array[Vector2i] = []
+	dirs.append(Vector2i(0, -1))
+	dirs.append(Vector2i(0, 1))
+	dirs.append(Vector2i(1, 0))
+	dirs.append(Vector2i(-1, 0))
 	for d in dirs:
-		var t = _langhus_tile + d
+		var t = center + d
 		if _is_valid_pos(t):
 			out.append(t)
 	return out

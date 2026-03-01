@@ -155,29 +155,33 @@ func _on_map_draw() -> void:
 	var font_size = 12
 	var line_height = 14
 	var gs = world_grid.grid_size
+	# Chosen settlements (min 5 tiles apart) – same logic as GameSession.start_new_game
+	var settlement_candidates: Array = []
+	if world_grid.has_method("get_meadow_adjacent_to_coast_candidates") and world_grid.has_method("pick_settlement_positions_from_candidates"):
+		var cands: Array = world_grid.get_meadow_adjacent_to_coast_candidates()
+		settlement_candidates = world_grid.pick_settlement_positions_from_candidates(cands, 5, 5.0)
 	for x in range(gs):
 		for y in range(gs):
 			var px = x * CELL_SIZE_PX
 			var py = y * CELL_SIZE_PX
 			var rect = Rect2(px, py, CELL_SIZE_PX, CELL_SIZE_PX)
-			var terrain_id: String = world_grid.terrain[x][y]
-			var cell_color: Color = _TERRAIN_COLORS.get(terrain_id, Color(0.3, 0.3, 0.3))
+			var pos = Vector2i(x, y)
+			var is_settlement := false
+			for c in settlement_candidates:
+				if c == pos:
+					is_settlement = true
+					break
+			var cell_color: Color = Color(1.0, 1.0, 1.0) if is_settlement else (_TERRAIN_COLORS[world_grid.terrain[x][y]] if world_grid.terrain[x][y] in _TERRAIN_COLORS else Color(0.3, 0.3, 0.3))
 			map_control.draw_rect(rect, cell_color)
 			# Border so cells are visible
 			map_control.draw_rect(rect, Color(0.2, 0.2, 0.2, 0.5), false)
 			var height: float = world_grid.heightmap[x][y]
-			var tile_type = Tiles.get_by_id(terrain_id)
-			var name_short: String = tile_type.Name if tile_type else terrain_id
-			# Clip long names
-			if name_short.length() > 6:
-				name_short = name_short.substr(0, 5) + "…"
-			map_control.draw_string(font, Vector2(px + 2, py + line_height), name_short, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-			map_control.draw_string(font, Vector2(px + 2, py + line_height * 2), "%.0f" % height, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-			map_control.draw_string(font, Vector2(px + 2, py + line_height * 3), "(%d,%d)" % [x, y], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size - 2)
+			var height_text: String = "H:%d" % int(height)
+			map_control.draw_string(font, Vector2(px + 2, py + line_height), height_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 
 
 func _terrain_color(terrain_id: String) -> Color:
-	return _TERRAIN_COLORS.get(terrain_id, Color(0.3, 0.3, 0.3))
+	return _TERRAIN_COLORS[terrain_id] if terrain_id in _TERRAIN_COLORS else Color(0.3, 0.3, 0.3)
 
 
 func _on_grid_size_minus() -> void:

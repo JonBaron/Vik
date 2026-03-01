@@ -30,9 +30,9 @@ func clear_tile_world() -> void:
 	tile_world = null
 
 
-## Start a new game: set grid size on tile world, generate world, initialize players.
-## Call from World when starting new game; tile_world must already exist (e.g. node in scene).
-## Expects a node with set_grid_size() and generate_world() (e.g. WorldGrid / tile_world.gd).
+## Start a new game: set grid size on tile world, generate world, place one settlement per player, initialize players.
+## 4 AI players + 1 human. Call from World when starting new game; tile_world must already exist.
+## Expects a node with set_grid_size(), generate_world(), get_meadow_adjacent_to_coast_candidates(), set_settlements() (e.g. WorldGrid).
 func start_new_game(tile_world_node: Node) -> void:
 	if not tile_world_node.has_method("set_grid_size") or not tile_world_node.has_method("generate_world"):
 		push_error("GameSession: start_new_game expects a tile world node (set_grid_size, generate_world)")
@@ -40,10 +40,16 @@ func start_new_game(tile_world_node: Node) -> void:
 	set_tile_world(tile_world_node)
 	tile_world_node.set_grid_size(pending_new_game_grid_size)
 	tile_world_node.generate_world()
-	# Players: 1 human + optional AI. Populate before reset so GameState can init player data.
+	# Players: 1 human + 4 AI
 	players.clear()
 	players.append({"id": "human", "is_human": true})
-	# AI players can be appended via add_player() or create_ai_only_session()
+	for i in range(4):
+		players.append({"id": "ai_%d" % i, "is_human": false})
+	# Place one settlement per player on Meadow tiles adjacent to Coast; min 5 tiles apart
+	if tile_world_node.has_method("get_meadow_adjacent_to_coast_candidates") and tile_world_node.has_method("pick_settlement_positions_from_candidates") and tile_world_node.has_method("set_settlements"):
+		var candidates: Array = tile_world_node.get_meadow_adjacent_to_coast_candidates()
+		var positions: Array = tile_world_node.pick_settlement_positions_from_candidates(candidates, 5, 5.0)
+		tile_world_node.set_settlements(positions, 0)
 	GameState.reset_for_new_game()
 
 
