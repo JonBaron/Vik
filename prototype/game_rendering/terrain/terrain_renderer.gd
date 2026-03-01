@@ -616,6 +616,13 @@ func _get_smooth_height(x: int, y: int) -> float:
 	return lerp(base_height, smooth_total / smooth_count, 0.4)
 
 
+## True if the tile at (ix, iy) is water (DeepSea or Coast). Uses clamped indices; invalid pos returns false.
+func _is_water_tile(ix: int, iy: int, grid_size: int) -> bool:
+	var pos = Vector2i(clampi(ix, 0, grid_size - 1), clampi(iy, 0, grid_size - 1))
+	var t = world_grid.get_terrain_at(pos)
+	return t == Tiles.DeepSea.Id or t == Tiles.Coast.Id
+
+
 func _get_interpolated_height_raw(world_x: float, world_z: float, grid_size: int, tile_size: float) -> float:
 	# Convert world coordinates to tile coordinates
 	var tile_x = world_x / tile_size
@@ -641,18 +648,19 @@ func _get_interpolated_height_raw(world_x: float, world_z: float, grid_size: int
 	var r01 = world_grid.get_height_at(Vector2i(ix, min(iy + 1, grid_size - 1)))
 	var r11 = world_grid.get_height_at(Vector2i(min(ix + 1, grid_size - 1), min(iy + 1, grid_size - 1)))
 
-	# At tile corners use min of 4 meeting tiles so one tile cannot get a "spike" from a higher neighbor (tile = land or water)
+	# At water/land corners use min of 4 heights to avoid land spike in water; at land-only corners use bilinear (no crater on peaks)
 	const CORNER_EPS: float = 0.001
 	var at_corner = (fx_clamped < CORNER_EPS or fx_clamped > 1.0 - CORNER_EPS) and (fy_clamped < CORNER_EPS or fy_clamped > 1.0 - CORNER_EPS)
+	var any_water = _is_water_tile(ix, iy, grid_size) or _is_water_tile(ix + 1, iy, grid_size) or _is_water_tile(ix, iy + 1, grid_size) or _is_water_tile(ix + 1, iy + 1, grid_size)
 	var h_corner = minf(minf(r00, r10), minf(r01, r11))
 
 	var r0 = lerp(r00, r10, fx_clamped)
 	var r1 = lerp(r01, r11, fx_clamped)
 	var h_bilinear_raw = lerp(r0, r1, fy_clamped)
-	if at_corner:
+	if at_corner and any_water:
 		h_bilinear_raw = h_corner
 
-	# Smoothed bilinear: softens steps at tile edges; at corners also use min so mesh matches tile logic
+	# Smoothed bilinear: softens steps at tile edges; at water/land corners also use min
 	var h00 = _get_smooth_height(ix, iy)
 	var h10 = _get_smooth_height(min(ix + 1, grid_size - 1), iy)
 	var h01 = _get_smooth_height(ix, min(iy + 1, grid_size - 1))
@@ -660,7 +668,7 @@ func _get_interpolated_height_raw(world_x: float, world_z: float, grid_size: int
 	var h0 = lerp(h00, h10, fx_clamped)
 	var h1 = lerp(h01, h11, fx_clamped)
 	var h_bilinear_smooth = lerp(h0, h1, fy_clamped)
-	if at_corner:
+	if at_corner and any_water:
 		h_bilinear_smooth = minf(minf(h00, h10), minf(h01, h11))
 
 	# Edge-only: use raw (aligned steps) in inner zone; blend in smoothed only near tile edges so steps are softer
