@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3 uid="uid://bqtile_world_map_test"]
+
+[ext_resource type="Script" path="res://dev_tools/tile_world_map_test_scene.gd" id="1_main"]
+
+[node name="TileWorldMapTest" type="Node"]
+script = ExtResource("1_main")
