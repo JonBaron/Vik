@@ -341,6 +341,7 @@ func _carve_small_inlets() -> void:
 		used_starts[key] = true
 		var direction = _get_inland_direction(start)
 		var pos = start
+		var last_tip: Vector2i = Vector2i(-1, -1)
 		for step in range(randi_range(4, 7)):
 			pos += direction
 			if not _is_valid_pos(pos) or terrain[pos.x][pos.y] == Tiles.Mountain.Id:
@@ -350,6 +351,7 @@ func _carve_small_inlets() -> void:
 			if _is_langhus_tile(pos.x, pos.y):
 				continue
 			terrain[pos.x][pos.y] = Tiles.Coast.Id
+			last_tip = pos
 			# Set 2 more water tiles in a line: either horizontal or vertical
 			var offsets: Array[Vector2i] = []
 			if randf() < 0.5:
@@ -362,6 +364,18 @@ func _carve_small_inlets() -> void:
 				var t = pos + off
 				if _is_valid_pos(t) and terrain[t.x][t.y] != Tiles.Mountain.Id and not _is_langhus_tile(t.x, t.y):
 					terrain[t.x][t.y] = Tiles.Coast.Id
+		# Set Meadow around the tip of the inlet where there is no water
+		if last_tip != Vector2i(-1, -1):
+			var around: Array[Vector2i] = [
+				Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
+				Vector2i(-1, 0),           Vector2i(1, 0),
+				Vector2i(-1, 1),  Vector2i(0, 1),  Vector2i(1, 1)
+			]
+			for a in around:
+				var n = last_tip + a
+				if _is_valid_pos(n) and terrain[n.x][n.y] != Tiles.Mountain.Id and not _is_langhus_tile(n.x, n.y):
+					if terrain[n.x][n.y] not in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
+						terrain[n.x][n.y] = Tiles.Meadow.Id
 
 
 ## Ensure at least one water path (deep_sea/coast) from map edge to the start area, connecting to its fixed shore tiles.
