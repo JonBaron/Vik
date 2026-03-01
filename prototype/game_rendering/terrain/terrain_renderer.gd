@@ -632,27 +632,39 @@ func _get_interpolated_height_raw(world_x: float, world_z: float, grid_size: int
 	# Get fractional parts for interpolation (0..1 within tile)
 	var fx = tile_x - float(ix)
 	var fy = tile_y - float(iy)
-	
-	# Raw bilinear: tile corners without neighbor smoothing — matches at boundaries (shared corners), gives natural steps
+	# Normalize so we're in [0,1) for the current tile (handle edge clamp)
+	var fx_clamped = clampf(fx, 0.0, 1.0)
+	var fy_clamped = clampf(fy, 0.0, 1.0)
+
 	var r00 = world_grid.get_height_at(Vector2i(ix, iy))
 	var r10 = world_grid.get_height_at(Vector2i(min(ix + 1, grid_size - 1), iy))
 	var r01 = world_grid.get_height_at(Vector2i(ix, min(iy + 1, grid_size - 1)))
 	var r11 = world_grid.get_height_at(Vector2i(min(ix + 1, grid_size - 1), min(iy + 1, grid_size - 1)))
-	var r0 = lerp(r00, r10, fx)
-	var r1 = lerp(r01, r11, fx)
-	var h_bilinear_raw = lerp(r0, r1, fy)
-	
-	# Smoothed bilinear: softens steps at tile edges
+
+	# At tile corners use min of 4 meeting tiles so one tile cannot get a "spike" from a higher neighbor (tile = land or water)
+	const CORNER_EPS: float = 0.001
+	var at_corner = (fx_clamped < CORNER_EPS or fx_clamped > 1.0 - CORNER_EPS) and (fy_clamped < CORNER_EPS or fy_clamped > 1.0 - CORNER_EPS)
+	var h_corner = minf(minf(r00, r10), minf(r01, r11))
+
+	var r0 = lerp(r00, r10, fx_clamped)
+	var r1 = lerp(r01, r11, fx_clamped)
+	var h_bilinear_raw = lerp(r0, r1, fy_clamped)
+	if at_corner:
+		h_bilinear_raw = h_corner
+
+	# Smoothed bilinear: softens steps at tile edges; at corners also use min so mesh matches tile logic
 	var h00 = _get_smooth_height(ix, iy)
 	var h10 = _get_smooth_height(min(ix + 1, grid_size - 1), iy)
 	var h01 = _get_smooth_height(ix, min(iy + 1, grid_size - 1))
 	var h11 = _get_smooth_height(min(ix + 1, grid_size - 1), min(iy + 1, grid_size - 1))
-	var h0 = lerp(h00, h10, fx)
-	var h1 = lerp(h01, h11, fx)
-	var h_bilinear_smooth = lerp(h0, h1, fy)
-	
-	# Edge-only: use raw (aligned steps) in inner zone; blend in smoothed only near tile edges so steps are softer, not pulled down
-	var edge_dist = minf(minf(fx, 1.0 - fx), minf(fy, 1.0 - fy))
+	var h0 = lerp(h00, h10, fx_clamped)
+	var h1 = lerp(h01, h11, fx_clamped)
+	var h_bilinear_smooth = lerp(h0, h1, fy_clamped)
+	if at_corner:
+		h_bilinear_smooth = minf(minf(h00, h10), minf(h01, h11))
+
+	# Edge-only: use raw (aligned steps) in inner zone; blend in smoothed only near tile edges so steps are softer
+	var edge_dist = minf(minf(fx_clamped, 1.0 - fx_clamped), minf(fy_clamped, 1.0 - fy_clamped))
 	var alpha = 1.0 - _smoothstep(0.0, TERRAIN_BLEND_MARGIN, edge_dist)  # 1 at edge, 0 in center
 	return (1.0 - alpha) * h_bilinear_raw + alpha * h_bilinear_smooth
 
