@@ -76,11 +76,38 @@ static func _generate_raid_event() -> Dictionary:
 
 
 static func _generate_work_seekers_event(target_player_id: String) -> Dictionary:
+	# Resources they want in exchange for a worker (anything except food/crops)
+	var all_resources: Array = Resources.get_all()
+	var resource_ids: Array[String] = []
+	for rt in all_resources:
+		if rt.id != ResourceConstants.Id.CROPS:
+			resource_ids.append(rt.id)
+	if resource_ids.is_empty():
+		return {}
+	# What does the player have (non-food)?
+	var player_offers: Array[Dictionary] = []
+	for rid in resource_ids:
+		var amount: int = GameState.get_player_resource(target_player_id, rid)
+		if amount > 0:
+			var take_amount: int = maxi(1, amount / 2)
+			player_offers.append({"id": rid, "amount": take_amount})
+	if player_offers.is_empty():
+		return {}
+	# Pick 1–3 resource types to request (random subset)
+	var num_wanted: int = mini(player_offers.size(), 1 + randi() % 3)
+	var shuffled: Array = player_offers.duplicate()
+	shuffled.shuffle()
+	var requested: Array = shuffled.slice(0, num_wanted)
+	# Build description
+	var parts: Array[String] = []
+	for entry in requested:
+		parts.append("%d %s" % [entry.amount, _resource_name(entry.id)])
+	var body: String = "Reisende tilbyr seg å arbeide i langhuset ditt. De vil ha %s i bytte mot at en av dem blir. Vil du ta imot dem?" % [", ".join(parts)]
 	return {
 		"type": "WorkSeekers",
 		"title": "Folk søker ly",
-		"body": "Reisende kommer og ber om ly og mat. De spiser opp maten du har, men en av dem blir og arbeider i langhuset.",
-		"data": {},
+		"body": body,
+		"data": {"resources": requested},
 		"target_player_id": target_player_id
 	}
 
@@ -107,7 +134,7 @@ static func apply_event_choice(unit: Dictionary, choice: String, target_player_i
 		_apply_raid(tid)
 		return
 	if ev_type == "WorkSeekers":
-		_apply_work_seekers(tid)
+		_apply_work_seekers(tid, ev, choice)
 		return
 	if ev_type != "Trade":
 		return
@@ -135,11 +162,26 @@ static func _apply_raid(target_player_id: String) -> void:
 	print("Events: Raid – all resources taken (player %s)." % target_player_id)
 
 
-static func _apply_work_seekers(target_player_id: String) -> void:
-	# Take all food (crops)
-	var crops_amount: int = GameState.get_player_resource(target_player_id, ResourceConstants.Id.CROPS)
-	if crops_amount > 0:
-		GameState.remove_player_resource(target_player_id, ResourceConstants.Id.CROPS, crops_amount)
+static func _apply_work_seekers(target_player_id: String, ev: Dictionary, choice: String) -> void:
+	if choice != "yes":
+		return
+	var data: Dictionary = ev.get("data", {})
+	var resources: Array = data.get("resources", [])
+	# Verify player still has enough of each resource, then deduct
+	for entry in resources:
+		var rid: String = entry.get("id", "")
+		var amount: int = int(entry.get("amount", 0))
+		if rid.is_empty() or amount <= 0:
+			continue
+		var have: int = GameState.get_player_resource(target_player_id, rid)
+		if have < amount:
+			return
+	for entry in resources:
+		var rid: String = entry.get("id", "")
+		var amount: int = int(entry.get("amount", 0))
+		if rid.is_empty() or amount <= 0:
+			continue
+		GameState.remove_player_resource(target_player_id, rid, amount)
 	# +1 population
 	GameState.set_player_langhus_population(target_player_id, GameState.get_player_langhus_population(target_player_id) + 1)
 	# Set one random langhus slot to active (the new worker)
@@ -150,4 +192,4 @@ static func _apply_work_seekers(target_player_id: String) -> void:
 	if not slot_ids.is_empty():
 		chosen_slot = slot_ids[randi() % slot_ids.size()]
 		GameState.set_langhus_slot_active(chosen_slot, true)
-	print("Events: Work seekers – food taken, +1 population, slot %s active (player %s)." % [chosen_slot, target_player_id])
+	print("Events: Work seekers – resources given, +1 population, slot %s active (player %s)." % [chosen_slot, target_player_id])
