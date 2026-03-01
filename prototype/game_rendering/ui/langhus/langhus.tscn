@@ -89,6 +89,23 @@ size_flags_horizontal = 4
 size_flags_vertical = 4
 mouse_filter = 2
 
+[node name="SlotLumber2" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=1330659173 instance=ExtResource("5_slot_lumber")]
+layout_mode = 0
+anchors_preset = 0
+offset_left = 680.0
+offset_top = 292.5
+offset_right = 738.0
+offset_bottom = 385.5
+scale = Vector2(1.0534194, 1.0534194)
+
+[node name="SlotFarmer2" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=155753363 instance=ExtResource("6_slot_farmer")]
+layout_mode = 0
+anchors_preset = 0
+offset_left = 590.0
+offset_top = 436.5
+offset_right = 649.0
+offset_bottom = 532.5
+
 [node name="SlotLumber" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=803925551 instance=ExtResource("5_slot_lumber")]
 layout_mode = 0
 anchors_preset = 0
@@ -98,15 +115,6 @@ offset_right = 712.0
 offset_bottom = 396.5
 scale = Vector2(1.0534194, 1.0534194)
 
-[node name="SlotLumber" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard/SlotLumber" unique_id=1330659173 instance=ExtResource("5_slot_lumber")]
-layout_mode = 0
-anchors_preset = 0
-offset_left = 24.681507
-offset_top = -10.442174
-offset_right = 82.6815
-offset_bottom = 82.55782
-scale = Vector2(1.0534194, 1.0534194)
-
 [node name="SlotFarmer" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=750177361 instance=ExtResource("6_slot_farmer")]
 layout_mode = 0
 anchors_preset = 0
@@ -114,14 +122,6 @@ offset_left = 558.0
 offset_top = 431.5
 offset_right = 617.0
 offset_bottom = 527.5
-
-[node name="SlotFarmer" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard/SlotFarmer" unique_id=155753363 instance=ExtResource("6_slot_farmer")]
-layout_mode = 0
-anchors_preset = 0
-offset_left = 32.0
-offset_top = 5.0
-offset_right = 91.0
-offset_bottom = 101.0
 
 [node name="SlotWeaver" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=1146001515 instance=ExtResource("7_slot_weaver")]
 layout_mode = 0
