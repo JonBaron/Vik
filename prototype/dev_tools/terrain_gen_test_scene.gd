@@ -1,6 +1,6 @@
 extends Node3D
-## Dev tool: test landscape generation only (terrain + water, no meshes/trees).
-## + / - buttons change tile size (meters per tile); terrain is regenerated.
+## Dev tool: test TerrainRenderer with fixed tile patterns (no random generate_world).
+## Uses a fixed test grid: stripes, checkerboard, blocks, and island pattern per quadrant.
 
 const TILE_SIZE_STEP: float = 8.0
 const TILE_SIZE_MIN: float = 16.0
@@ -17,27 +17,23 @@ var world_grid: WorldGrid
 var terrain_renderer: TerrainRenderer
 var tile_size_label: Label
 var grid_size_label: Label
-var seed_label: Label
 var water_cb: CheckBox
 var grid_cb: CheckBox
 var water_alpha_label: Label
-var _world_seed: int = 0
 var _water_alpha: float = 0.78
 
 @onready var camera: Camera3D = $Camera3D
 
 
 func _ready() -> void:
-	_world_seed = randi()
 	_setup_environment()
 	_create_world_and_terrain()
 	_create_ui()
 	_regenerate()
 	_update_tile_size_label()
 	_update_grid_size_label()
-	_update_seed_label()
 	_update_water_alpha_label()
-	print("TerrainGenTest: WASD move, scroll zoom, right-drag orbit, ESC back. Use UI for tile size, grid, seed, season.")
+	print("TerrainGenTest: Fixed test patterns. WASD move, scroll zoom, right-drag orbit, ESC back.")
 
 
 func _setup_environment() -> void:
@@ -102,7 +98,7 @@ func _create_ui() -> void:
 	canvas.add_child(vbox)
 
 	var title = Label.new()
-	title.text = "Landskapsgenerering (uten trær/meshes)"
+	title.text = "Terrain renderer test (faste mønstre)"
 	title.add_theme_font_size_override("font_size", 18)
 	vbox.add_child(title)
 
@@ -146,22 +142,7 @@ func _create_ui() -> void:
 	grid_plus.pressed.connect(_on_grid_size_plus)
 	row2.add_child(grid_plus)
 
-	# Row 3: Seed + Ny seed
-	var row3 = HBoxContainer.new()
-	row3.add_theme_constant_override("separation", 12)
-	vbox.add_child(row3)
-	seed_label = Label.new()
-	seed_label.text = "Seed: 0"
-	seed_label.add_theme_font_size_override("font_size", 18)
-	seed_label.size = Vector2(180, 0)
-	row3.add_child(seed_label)
-	var new_seed_btn = Button.new()
-	new_seed_btn.text = "Ny seed"
-	new_seed_btn.custom_minimum_size = Vector2(100, 36)
-	new_seed_btn.pressed.connect(_on_new_seed)
-	row3.add_child(new_seed_btn)
-
-	# Row 4: Season
+	# Row 3: Season
 	var row4 = HBoxContainer.new()
 	row4.add_theme_constant_override("separation", 8)
 	vbox.add_child(row4)
@@ -222,7 +203,7 @@ func _create_ui() -> void:
 	foliage_row.add_theme_constant_override("separation", 8)
 	vbox.add_child(foliage_row)
 	var foliage_cb = CheckBox.new()
-	foliage_cb.text = "Med trær (regenerer ved +/- / Ny seed)"
+	foliage_cb.text = "Med trær (regenerer ved +/-)"
 	foliage_cb.button_pressed = false
 	foliage_cb.toggled.connect(_on_foliage_toggled)
 	foliage_row.add_child(foliage_cb)
@@ -270,12 +251,6 @@ func _on_grid_size_plus() -> void:
 	var s = clampi(world_grid.grid_size + GRID_SIZE_STEP, GRID_SIZE_MIN, GRID_SIZE_MAX)
 	world_grid.set_grid_size(s)
 	_update_grid_size_label()
-	_regenerate()
-
-
-func _on_new_seed() -> void:
-	_world_seed = randi()
-	_update_seed_label()
 	_regenerate()
 
 
@@ -332,14 +307,87 @@ func _update_grid_size_label() -> void:
 		grid_size_label.text = "Grid: %d×%d" % [world_grid.grid_size, world_grid.grid_size]
 
 
-func _update_seed_label() -> void:
-	if seed_label:
-		seed_label.text = "Seed: %d" % _world_seed
+## Default height per terrain type for test patterns (water below 0, land above).
+const _HEIGHT_DEEP_SEA: float = -50.0
+const _HEIGHT_COAST: float = -5.0
+const _HEIGHT_MEADOW: float = 5.0
+const _HEIGHT_FOREST: float = 15.0
+const _HEIGHT_BOG: float = 2.0
+const _HEIGHT_FARMLAND: float = 4.0
+const _HEIGHT_MOUNTAIN: float = 80.0
+
+
+func _set_tile(pos: Vector2i, terrain_id: String, height: float) -> void:
+	world_grid.set_terrain_at(pos, terrain_id)
+	world_grid.set_height_at(pos, height)
+
+
+func _build_fixed_test_terrain() -> void:
+	world_grid.set_grid_size(world_grid.grid_size)
+	var g := world_grid.grid_size
+	var half := g / 2
+	# NW: horizontal stripes (each type 2 rows)
+	var stripe_types: Array[String] = [
+		Tiles.DeepSea.Id, Tiles.Coast.Id, Tiles.Meadow.Id, Tiles.SoftWoodForest.Id,
+		Tiles.HardWoodForest.Id, Tiles.Bog.Id, Tiles.Farmland.Id, Tiles.Mountain.Id
+	]
+	var stripe_heights: Array[float] = [
+		_HEIGHT_DEEP_SEA, _HEIGHT_COAST, _HEIGHT_MEADOW, _HEIGHT_FOREST,
+		_HEIGHT_FOREST, _HEIGHT_BOG, _HEIGHT_FARMLAND, _HEIGHT_MOUNTAIN
+	]
+	for x in range(half):
+		for y in range(half):
+			var row := y
+			var idx := row / 2
+			if idx >= stripe_types.size():
+				idx = stripe_types.size() - 1
+			_set_tile(Vector2i(x, y), stripe_types[idx], stripe_heights[idx])
+	# NE: checkerboard Meadow / Coast
+	for x in range(half, g):
+		for y in range(half):
+			var id_val := (x + y) % 2
+			if id_val == 0:
+				_set_tile(Vector2i(x, y), Tiles.Meadow.Id, _HEIGHT_MEADOW)
+			else:
+				_set_tile(Vector2i(x, y), Tiles.Coast.Id, _HEIGHT_COAST)
+	# SW: 4x4 blocks of each type
+	var block_types: Array[String] = [
+		Tiles.DeepSea.Id, Tiles.Coast.Id, Tiles.Meadow.Id, Tiles.SoftWoodForest.Id,
+		Tiles.HardWoodForest.Id, Tiles.Bog.Id, Tiles.Farmland.Id, Tiles.Mountain.Id
+	]
+	var block_heights: Array[float] = [
+		_HEIGHT_DEEP_SEA, _HEIGHT_COAST, _HEIGHT_MEADOW, _HEIGHT_FOREST,
+		_HEIGHT_FOREST, _HEIGHT_BOG, _HEIGHT_FARMLAND, _HEIGHT_MOUNTAIN
+	]
+	for x in range(half):
+		for y in range(half, g):
+			var bx := x / 4
+			var by := (y - half) / 4
+			var idx := (bx + by * 4) % block_types.size()
+			_set_tile(Vector2i(x, y), block_types[idx], block_heights[idx])
+	# SE: island (DeepSea border, Coast ring, Meadow center, one Mountain)
+	var q := half
+	var c := q / 2
+	for x in range(half, g):
+		for y in range(half, g):
+			var lx := x - half
+			var ly := y - half
+			var edge := lx == 0 or lx == q - 1 or ly == 0 or ly == q - 1
+			var ring := lx <= 1 or lx >= q - 2 or ly <= 1 or ly >= q - 2
+			var center_tile := lx == c and ly == c
+			if edge:
+				_set_tile(Vector2i(x, y), Tiles.DeepSea.Id, _HEIGHT_DEEP_SEA)
+			elif ring:
+				_set_tile(Vector2i(x, y), Tiles.Coast.Id, _HEIGHT_COAST)
+			elif center_tile:
+				_set_tile(Vector2i(x, y), Tiles.Mountain.Id, _HEIGHT_MOUNTAIN)
+			else:
+				_set_tile(Vector2i(x, y), Tiles.Meadow.Id, _HEIGHT_MEADOW)
 
 
 func _regenerate() -> void:
 	terrain_renderer.clear_terrain()
-	world_grid.generate_world(_world_seed)
+	_build_fixed_test_terrain()
 	await get_tree().process_frame
 	await terrain_renderer.generate_terrain()
 	# Reapply water visibility, grid, and water alpha after mesh is recreated
