@@ -350,21 +350,14 @@ func _build_fixed_test_terrain() -> void:
 				_set_tile(Vector2i(x, y), Tiles.Meadow.Id, _HEIGHT_MEADOW)
 			else:
 				_set_tile(Vector2i(x, y), Tiles.Coast.Id, _HEIGHT_COAST)
-	# SW: 4x4 blocks of each type
-	var block_types: Array[String] = [
-		Tiles.DeepSea.Id, Tiles.Coast.Id, Tiles.Meadow.Id, Tiles.SoftWoodForest.Id,
-		Tiles.HardWoodForest.Id, Tiles.Bog.Id, Tiles.Farmland.Id, Tiles.Mountain.Id
-	]
-	var block_heights: Array[float] = [
-		_HEIGHT_DEEP_SEA, _HEIGHT_COAST, _HEIGHT_MEADOW, _HEIGHT_FOREST,
-		_HEIGHT_FOREST, _HEIGHT_BOG, _HEIGHT_FARMLAND, _HEIGHT_MOUNTAIN
-	]
+	# SW: stepped terrace (Meadow with height increasing every 2 rows) so terrace mesh is clearly visible
+	const STEP_HEIGHT: float = 10.0
 	for x in range(half):
 		for y in range(half, g):
-			var bx := x / 4
-			var by := (y - half) / 4
-			var idx := (bx + by * 4) % block_types.size()
-			_set_tile(Vector2i(x, y), block_types[idx], block_heights[idx])
+			var row_in_quad := y - half
+			var step_index := row_in_quad / 2
+			var h := _HEIGHT_MEADOW + step_index * STEP_HEIGHT
+			_set_tile(Vector2i(x, y), Tiles.Meadow.Id, h)
 	# SE: island (DeepSea border, Coast ring, Meadow center, one Mountain)
 	var q := half
 	var c := q / 2
