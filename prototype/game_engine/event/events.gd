@@ -9,7 +9,7 @@ const ResourceConstants = preload("res://game_engine/economy/resource_constants.
 ## Generate a ship_arrived event for a unit that is at goal. Call from GameState.advance_turn for units at goal without event.
 ## target_player_id: the player whose base the ship arrived at (receives the event).
 ## Returns event dict: { type, title, body, data, target_player_id }.
-static func generate_ship_arrived_event(unit: Dictionary, target_player_id: String = "human") -> Dictionary:
+static func generate_ship_arrived_event(_unit: Dictionary, target_player_id: String = "human") -> Dictionary:
 	var r := randf()
 	var ev: Dictionary
 	if r < 0.20:

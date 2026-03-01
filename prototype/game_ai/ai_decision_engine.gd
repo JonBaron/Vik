@@ -4,7 +4,6 @@ class_name AiDecisionEngine
 ## Simplified first iteration: mainly handles event resolution.
 
 const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
-const AiEventResolver = preload("res://game_ai/ai_event_resolver.gd")
 
 var _resolver: AiEventResolver
 

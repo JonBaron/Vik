@@ -3,9 +3,6 @@ class_name Resources
 ## Static registry of resource types. Aligned with langhus slots (SlotLumber → lumber, etc.).
 ## Raw: lumber, crops, wool, bog_iron. Produced: honor, planks, cloth, iron, ship_parts.
 
-const ResourceType = preload("res://game_engine/economy/resource_type.gd")
-const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
-
 static var _by_id: Dictionary = {}
 static var _all: Array = []
 

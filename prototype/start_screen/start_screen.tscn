@@ -111,7 +111,7 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
 text = "Last spill"
 
-[node name="AiOnlyBtn" type="Button" parent="MenuButtons"]
+[node name="AiOnlyBtn" type="Button" parent="MenuButtons" unique_id=1580594312]
 layout_mode = 0
 offset_left = 784.0
 offset_top = 691.0
@@ -128,10 +128,10 @@ text = "AI-kun (observatormodus)"
 
 [node name="TerrainGenTestBtn" type="Button" parent="MenuButtons" unique_id=290880151]
 layout_mode = 0
-offset_left = 1719.0
-offset_top = 587.0
-offset_right = 1896.0
-offset_bottom = 635.0
+offset_left = 12.0
+offset_top = -188.0
+offset_right = 192.0
+offset_bottom = -140.0
 theme_override_colors/font_color = Color(0.95, 0.9, 0.75, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
 theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
@@ -143,10 +143,10 @@ text = "Landskapstest"
 
 [node name="ShipTestBtn" type="Button" parent="MenuButtons" unique_id=290880147]
 layout_mode = 0
-offset_left = 1719.0
-offset_top = 642.0
-offset_right = 1891.0
-offset_bottom = 690.0
+offset_left = 12.0
+offset_top = -133.0
+offset_right = 184.0
+offset_bottom = -85.0
 theme_override_colors/font_color = Color(0.95, 0.9, 0.75, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
 theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
@@ -158,10 +158,10 @@ text = "Skipstest"
 
 [node name="FigureTestBtn" type="Button" parent="MenuButtons" unique_id=173286621]
 layout_mode = 0
-offset_left = 1718.0
-offset_top = 697.0
-offset_right = 1893.0
-offset_bottom = 745.0
+offset_left = 11.0
+offset_top = -78.0
+offset_right = 186.0
+offset_bottom = -30.0
 theme_override_colors/font_color = Color(0.95, 0.9, 0.75, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
 theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
@@ -173,10 +173,10 @@ text = "Figurtest"
 
 [node name="ShipMovementTestBtn" type="Button" parent="MenuButtons" unique_id=290880148]
 layout_mode = 0
-offset_left = 1719.0
-offset_top = 752.0
-offset_right = 1896.0
-offset_bottom = 800.0
+offset_left = 12.0
+offset_top = -23.0
+offset_right = 189.0
+offset_bottom = 25.0
 theme_override_colors/font_color = Color(0.95, 0.9, 0.75, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
 theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
@@ -188,10 +188,10 @@ text = "Skipbevegelse"
 
 [node name="NaturePackTestBtn" type="Button" parent="MenuButtons" unique_id=290880150]
 layout_mode = 0
-offset_left = 1719.0
-offset_top = 807.0
-offset_right = 1892.0
-offset_bottom = 855.0
+offset_left = 12.0
+offset_top = 32.0
+offset_right = 185.0
+offset_bottom = 80.0
 theme_override_colors/font_color = Color(0.95, 0.9, 0.75, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
 theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
@@ -201,12 +201,12 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
 text = "Nature Pack"
 
-[node name="TileWorldMapTestBtn" type="Button" parent="MenuButtons"]
+[node name="TileWorldMapTestBtn" type="Button" parent="MenuButtons" unique_id=244144012]
 layout_mode = 0
-offset_left = 1719.0
-offset_top = 862.0
-offset_right = 1910.0
-offset_bottom = 910.0
+offset_left = 12.0
+offset_top = 87.0
+offset_right = 203.0
+offset_bottom = 135.0
 theme_override_colors/font_color = Color(0.95, 0.9, 0.75, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
 theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)

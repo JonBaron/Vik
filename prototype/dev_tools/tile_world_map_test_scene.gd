@@ -139,7 +139,6 @@ func _create_map_view() -> void:
 	_update_map_size()
 	scroll_container.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
 	scroll_container.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_ALWAYS
-}
 
 
 func _update_map_size() -> void:
