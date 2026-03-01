@@ -310,6 +310,18 @@ func _carve_small_inlets() -> void:
 			if _is_langhus_tile(pos.x, pos.y):
 				continue
 			terrain[pos.x][pos.y] = Tiles.Coast.Id
+			# Set 2 more water tiles in a line: either horizontal or vertical
+			var offsets: Array[Vector2i] = []
+			if randf() < 0.5:
+				offsets.append(Vector2i(-1, 0))
+				offsets.append(Vector2i(1, 0))
+			else:
+				offsets.append(Vector2i(0, -1))
+				offsets.append(Vector2i(0, 1))
+			for off in offsets:
+				var t = pos + off
+				if _is_valid_pos(t) and terrain[t.x][t.y] != Tiles.Mountain.Id and not _is_langhus_tile(t.x, t.y):
+					terrain[t.x][t.y] = Tiles.Coast.Id
 
 
 ## Ensure at least one water path (deep_sea/coast) from map edge to the start area, connecting to its fixed shore tiles.
