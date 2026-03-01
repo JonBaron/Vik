@@ -26,6 +26,10 @@ var _height_offset: float = 0.0
 # Constants
 const WATER_LEVEL: float = 0.0
 const TERRAIN_TRANSITION_MARGIN: float = 0.1  # Terrace model: 10% of tile at each edge is transition zone; 80% center is flat
+## Below this max neighbor height diff (m): use bilinear (smooth slope, no flat center). Above TERRAIN_TERRACE_HEIGHT_THRESHOLD: terrace.
+const TERRAIN_SMOOTH_HEIGHT_THRESHOLD: float = 1.0
+## At or above this max neighbor height diff (m): use terrace (10%+80%+10%). Between the two thresholds: use terrace.
+const TERRAIN_TERRACE_HEIGHT_THRESHOLD: float = 4.0
 const SEASON_TRANSITION_DURATION: float = 2.0
 # Raycast onto terrain mesh (e.g. for foliage placement and surface queries)
 const FOLIAGE_RAY_ORIGIN_HEIGHT: float = 200.0
@@ -633,7 +637,23 @@ func _get_height_clamped(tx: int, ty: int, grid_size: int) -> float:
 	return world_grid.get_height_at(Vector2i(clampi(tx, 0, grid_size - 1), clampi(ty, 0, grid_size - 1)))
 
 
+## Max absolute height difference between tile (ix, iy) and its in-bounds neighbors. Used to choose terrace vs smooth slope.
+func _get_max_neighbor_height_diff(ix: int, iy: int, grid_size: int) -> float:
+	var h_cur = world_grid.get_height_at(Vector2i(ix, iy))
+	var max_diff: float = 0.0
+	if ix > 0:
+		max_diff = maxf(max_diff, abs(h_cur - world_grid.get_height_at(Vector2i(ix - 1, iy))))
+	if ix < grid_size - 1:
+		max_diff = maxf(max_diff, abs(h_cur - world_grid.get_height_at(Vector2i(ix + 1, iy))))
+	if iy > 0:
+		max_diff = maxf(max_diff, abs(h_cur - world_grid.get_height_at(Vector2i(ix, iy - 1))))
+	if iy < grid_size - 1:
+		max_diff = maxf(max_diff, abs(h_cur - world_grid.get_height_at(Vector2i(ix, iy + 1))))
+	return max_diff
+
+
 ## Terrace-based height: 80% flat tile center, 10% transition at each edge. No smooth bilinear.
+## When max neighbor height diff < TERRAIN_SMOOTH_HEIGHT_THRESHOLD: bilinear (smooth slope, no flat). Otherwise: terrace.
 func _get_interpolated_height_raw(world_x: float, world_z: float, grid_size: int, tile_size: float) -> float:
 	var tile_x = world_x / tile_size
 	var tile_y = world_z / tile_size
@@ -641,6 +661,19 @@ func _get_interpolated_height_raw(world_x: float, world_z: float, grid_size: int
 	var iy = clamp(int(tile_y), 0, grid_size - 1)
 	var fx = clampf(tile_x - float(ix), 0.0, 1.0)
 	var fy = clampf(tile_y - float(iy), 0.0, 1.0)
+
+	var max_diff = _get_max_neighbor_height_diff(ix, iy, grid_size)
+	if max_diff < TERRAIN_SMOOTH_HEIGHT_THRESHOLD:
+		# Smooth slope: bilinear over tile corners (50%+0%+50%, no flat center)
+		var h00 = _get_height_clamped(ix, iy, grid_size)
+		var h10 = _get_height_clamped(ix + 1, iy, grid_size)
+		var h01 = _get_height_clamped(ix, iy + 1, grid_size)
+		var h11 = _get_height_clamped(ix + 1, iy + 1, grid_size)
+		var any_water = _is_water_tile(ix, iy, grid_size) or _is_water_tile(ix + 1, iy, grid_size) or _is_water_tile(ix, iy + 1, grid_size) or _is_water_tile(ix + 1, iy + 1, grid_size)
+		if any_water:
+			return minf(minf(h00, h10), minf(h01, h11))
+		return lerp(lerp(h00, h10, fx), lerp(h01, h11, fx), fy)
+
 	var m = TERRAIN_TRANSITION_MARGIN
 
 	# Center terrace: flat at tile height
