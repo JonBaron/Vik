@@ -30,6 +30,9 @@ const TERRAIN_TRANSITION_MARGIN: float = 0.1  # Terrace model: 10% of tile at ea
 const TERRAIN_SMOOTH_HEIGHT_THRESHOLD: float = 1.0
 ## At or above this max neighbor height diff (m): use terrace (10%+80%+10%). Between the two thresholds: use terrace.
 const TERRAIN_TERRACE_HEIGHT_THRESHOLD: float = 4.0
+## Post-pass: Laplacian smoothing over vertex height grid. Iterations and blend strength (0=no smooth, 1=full average).
+const TERRAIN_MESH_SMOOTH_ITERATIONS: int = 2
+const TERRAIN_MESH_SMOOTH_STRENGTH: float = 0.45
 const SEASON_TRANSITION_DURATION: float = 2.0
 # Raycast onto terrain mesh (e.g. for foliage placement and surface queries)
 const FOLIAGE_RAY_ORIGIN_HEIGHT: float = 200.0
@@ -471,7 +474,19 @@ func _create_terrain_mesh() -> MeshInstance3D:
 	print("TerrainRenderer: Building mesh for %dx%d tiles with %dx%d subdivisions..." % [
 		grid_size, grid_size, SUBDIVISIONS, SUBDIVISIONS])
 	
-	# Generate vertices for each tile with subdivisions
+	var n = grid_size * SUBDIVISIONS + 1
+	var heights: Array = []
+	heights.resize(n)
+	for vx in range(n):
+		heights[vx] = []
+		heights[vx].resize(n)
+		for vz in range(n):
+			var wx = vx * sub_size
+			var wz = vz * sub_size
+			heights[vx][vz] = _get_interpolated_height(wx, wz, grid_size, tile_size)
+	_smooth_terrain_height_grid(heights, n, TERRAIN_MESH_SMOOTH_ITERATIONS, TERRAIN_MESH_SMOOTH_STRENGTH)
+	
+	# Generate vertices for each tile with subdivisions (use smoothed height grid)
 	for x in range(grid_size):
 		for y in range(grid_size):
 			var terrain_type = world_grid.get_terrain_at(Vector2i(x, y))
@@ -491,12 +506,13 @@ func _create_terrain_mesh() -> MeshInstance3D:
 					var wy0 = y * tile_size + sy * sub_size
 					var wx1 = wx0 + sub_size
 					var wy1 = wy0 + sub_size
-					
-					# Get interpolated heights at each corner
-					var h00 = _get_interpolated_height(wx0, wy0, grid_size, tile_size)
-					var h10 = _get_interpolated_height(wx1, wy0, grid_size, tile_size)
-					var h01 = _get_interpolated_height(wx0, wy1, grid_size, tile_size)
-					var h11 = _get_interpolated_height(wx1, wy1, grid_size, tile_size)
+					var vx0 = x * SUBDIVISIONS + sx
+					var vz0 = y * SUBDIVISIONS + sy
+					# Heights from smoothed grid
+					var h00: float = heights[vx0][vz0]
+					var h10: float = heights[vx0 + 1][vz0]
+					var h01: float = heights[vx0][vz0 + 1]
+					var h11: float = heights[vx0 + 1][vz0 + 1]
 					
 					# Steep quad: large height diff in sub-tile → shader shall use rock/fjell (COLOR.r = 1)
 					var max_h = maxf(maxf(abs(h00 - h10), abs(h00 - h01)), maxf(abs(h10 - h11), abs(h01 - h11)))
@@ -594,6 +610,28 @@ func _smoothstep(edge0: float, edge1: float, x: float) -> float:
 		return 1.0 if x >= edge1 else 0.0
 	var t = clampf((x - edge0) / (edge1 - edge0), 0.0, 1.0)
 	return t * t * (3.0 - 2.0 * t)
+
+
+## Laplacian smoothing over vertex height grid. Modifies grid in place using double buffer per iteration.
+## n = grid_size * SUBDIVISIONS + 1 (vertex count per axis). Interior only; edges unchanged.
+func _smooth_terrain_height_grid(heights: Array, n: int, iterations: int, strength: float) -> void:
+	if iterations <= 0 or strength <= 0.0:
+		return
+	for _iter in range(iterations):
+		var next_heights: Array = []
+		next_heights.resize(n)
+		for vx in range(n):
+			next_heights[vx] = []
+			next_heights[vx].resize(n)
+			for vz in range(n):
+				next_heights[vx][vz] = heights[vx][vz]
+		for vx in range(1, n - 1):
+			for vz in range(1, n - 1):
+				var avg = (heights[vx - 1][vz] + heights[vx + 1][vz] + heights[vx][vz - 1] + heights[vx][vz + 1]) / 4.0
+				next_heights[vx][vz] = lerp(heights[vx][vz], avg, strength)
+		for vx in range(n):
+			for vz in range(n):
+				heights[vx][vz] = next_heights[vx][vz]
 
 
 func _get_smooth_height(x: int, y: int) -> float:
