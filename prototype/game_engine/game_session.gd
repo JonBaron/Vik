@@ -45,11 +45,26 @@ func start_new_game(tile_world_node: Node) -> void:
 	players.append({"id": "human", "is_human": true})
 	for i in range(4):
 		players.append({"id": "ai_%d" % i, "is_human": false})
-	# Place one settlement per player on Meadow tiles adjacent to Coast; min 5 tiles apart
+	# Place one settlement per player on Meadow tiles adjacent to Coast; min 5 tiles apart. Only valid candidates (no center fallback).
 	if tile_world_node.has_method("get_meadow_adjacent_to_coast_candidates") and tile_world_node.has_method("pick_settlement_positions_from_candidates") and tile_world_node.has_method("set_settlements"):
 		var candidates: Array = tile_world_node.get_meadow_adjacent_to_coast_candidates()
 		var positions: Array = tile_world_node.pick_settlement_positions_from_candidates(candidates, 5, 5.0)
-		tile_world_node.set_settlements(positions, 0)
+		if positions.size() > 0:
+			# Number of players = number of valid settlement positions (1 human + rest AI)
+			players.clear()
+			players.append({"id": "human", "is_human": true})
+			for i in range(positions.size() - 1):
+				players.append({"id": "ai_%d" % i, "is_human": false})
+			tile_world_node.set_settlements(positions, 0)
+		else:
+			# No valid candidates: fallback to center and single player
+			players.clear()
+			players.append({"id": "human", "is_human": true})
+			var gs = tile_world_node.get("grid_size")
+			if gs == null:
+				gs = 32
+			var center = Vector2i(gs / 2, gs / 2)
+			tile_world_node.set_settlements([center], 0)
 	GameState.reset_for_new_game()
 
 

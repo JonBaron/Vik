@@ -104,11 +104,10 @@ func get_meadow_adjacent_to_coast_candidates() -> Array[Vector2i]:
 
 
 ## From sorted candidates (e.g. get_meadow_adjacent_to_coast_candidates), pick up to count positions
-## that are at least min_radius tiles apart (Euclidean). Pads with grid center if fewer valid positions.
+## that are at least min_radius tiles apart (Euclidean). Returns only valid candidates (no center fallback).
 ## Used by GameSession.start_new_game and by tile_world_map_test to show chosen settlements.
 func pick_settlement_positions_from_candidates(candidates: Array, count: int, min_radius: float) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
-	var center_fallback = Vector2i(grid_size / 2, grid_size / 2)
 	for c in candidates:
 		if result.size() >= count:
 			break
@@ -121,8 +120,6 @@ func pick_settlement_positions_from_candidates(candidates: Array, count: int, mi
 				break
 		if ok:
 			result.append(c)
-	while result.size() < count:
-		result.append(center_fallback)
 	return result
 
 
@@ -210,7 +207,7 @@ func _generate_terrain() -> void:
 
 
 func _ensure_ocean_ring() -> void:
-	var margin = 2
+	var margin = 1
 	for x in range(grid_size):
 		for y in range(grid_size):
 			var at_edge = x < margin or x >= grid_size - margin or y < margin or y >= grid_size - margin
