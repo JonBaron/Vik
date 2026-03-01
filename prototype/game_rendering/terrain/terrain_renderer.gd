@@ -494,6 +494,12 @@ func _create_terrain_mesh() -> MeshInstance3D:
 					var h01 = _get_interpolated_height(wx0, wy1, grid_size, tile_size)
 					var h11 = _get_interpolated_height(wx1, wy1, grid_size, tile_size)
 					
+					# Steep quad: large height diff in sub-tile → shader shall use rock/fjell (COLOR.r = 1)
+					var max_h = maxf(maxf(abs(h00 - h10), abs(h00 - h01)), maxf(abs(h10 - h11), abs(h01 - h11)))
+					var quad_color = color
+					if max_h / sub_size > 0.4:
+						quad_color.r = 1.0
+					
 					# World positions
 					var p00 = Vector3(wx0, h00, wy0)
 					var p10 = Vector3(wx1, h10, wy0)
@@ -506,8 +512,8 @@ func _create_terrain_mesh() -> MeshInstance3D:
 					var uv2_10 = _farmland_uv2(is_farmland, sx + 1, sy, SUBDIVISIONS)
 					var uv2_01 = _farmland_uv2(is_farmland, sx, sy + 1, SUBDIVISIONS)
 					var uv2_11 = _farmland_uv2(is_farmland, sx + 1, sy + 1, SUBDIVISIONS)
-					_add_triangle(surface_tool, p00, p10, p11, color, uv2_00, uv2_10, uv2_11)
-					_add_triangle(surface_tool, p00, p11, p01, color, uv2_00, uv2_11, uv2_01)
+					_add_triangle(surface_tool, p00, p10, p11, quad_color, uv2_00, uv2_10, uv2_11)
+					_add_triangle(surface_tool, p00, p11, p01, quad_color, uv2_00, uv2_11, uv2_01)
 	
 	surface_tool.generate_normals()
 	
@@ -547,7 +553,7 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		
 		shader_mat.set_shader_parameter("detail_scale", 0.08)
 		shader_mat.set_shader_parameter("detail_strength", 0.25)
-		shader_mat.set_shader_parameter("slope_rock_threshold", 0.1)  # Flat = grass, steep = rock (no height effect)
+		shader_mat.set_shader_parameter("slope_rock_threshold", 0.04)  # Lower so bratte overganger (terrasse) får fjellfarge selv med glatte normals
 		shader_mat.set_shader_parameter("bog_flatness_threshold", 0.12)  # Bog only on flat terrain
 		# Map edge fade: blend seabed into horizon (match WorldEnvironment ground_horizon_color)
 		shader_mat.set_shader_parameter("world_size", grid_size * tile_size)

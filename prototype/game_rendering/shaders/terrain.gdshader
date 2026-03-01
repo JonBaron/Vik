@@ -49,6 +49,7 @@ uniform float grid_line_width : hint_range(0.001, 0.2) = 0.015;  // As fraction 
 varying vec3 world_pos;
 varying vec3 world_normal;
 varying float is_bog_tile;  // From vertex color alpha: 1.0 = bog, 0.0 = not bog
+varying float is_steep;    // From vertex color red: 1.0 = steep terrace/cliff → force rock/fjell
 varying float is_farmland;  // From UV2.x: 1.0 = farmland tile
 varying float farmland_blend;  // From UV2.y: 1.0 = center, 0.0 = edge (blend toward neighbor)
 
@@ -56,6 +57,7 @@ void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	is_bog_tile = COLOR.a;  // Read tile type from vertex color alpha
+	is_steep = COLOR.r;     // Steep quad flag: mesh sets 1.0 on bratte overganger so shader always uses rock
 	is_farmland = (UV2.x > 0.5) ? 1.0 : 0.0;
 	farmland_blend = UV2.y;
 }
@@ -139,7 +141,9 @@ void fragment() {
 					   && slope < bog_flatness_threshold;
 	
 	// Base color: steep → rock (multi-tone); flat → grass (multi-tone) or beach
-	float rock_blend = smoothstep(slope_rock_threshold, slope_rock_threshold + 0.35, slope);
+	// Vertex is_steep (COLOR.r): mesh marks bratte terrasse-overganger so they always get fjellfarge
+	float rock_blend = smoothstep(slope_rock_threshold, slope_rock_threshold + 0.25, slope);
+	rock_blend = max(rock_blend, (is_steep > 0.5 ? 1.0 : 0.0));
 	float grass_start = water_level + beach_band_height;
 	// Include height in FBM input to break horizontal banding on cliffs (same xz at different y → different color).
 	vec2 grass_uv = world_pos.xz * grass_variation_scale + world_pos.y * 0.015;
