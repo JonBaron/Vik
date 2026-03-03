@@ -41,6 +41,11 @@ uniform vec2 fade_center = vec2(0.0, 0.0);
 uniform float map_radius : hint_range(0.0, 10000.0) = 512.0;     // Half of play area; water goes opaque outside this
 uniform float map_edge_blend : hint_range(0.0, 500.0) = 150.0;   // Blend zone in world units at map boundary
 
+// Ship wake + hull foam: positions/headings passed from world.gd each frame.
+// ship_data[i] = vec4(world_x, world_z, fwd_x, fwd_z)  fwd = normalized bow direction in XZ
+uniform int ship_count : hint_range(0, 8) = 0;
+uniform vec4 ship_data[8];
+
 // Tile grid: line exactly at tile boundaries (toggle with T; default off)
 uniform bool show_grid = false;
 uniform float tile_size : hint_range(0.1, 128.0) = 32.0;
@@ -120,6 +125,42 @@ vec2 wave_sum_derivatives(vec2 uv, float time, float wind_angle) {
     }
     return grad;
 }
+
+// Returns foam intensity [0,1] for hull + Kelvin V-wake of one ship.
+// ship: xy = world XZ position, zw = normalized bow direction in XZ plane.
+float ship_foam_contribution(vec4 ship, vec2 pos, float time) {
+    vec2 ship_xz = ship.xy;
+    vec2 fwd     = ship.zw;                    // bow direction
+    vec2 side    = vec2(-fwd.y, fwd.x);        // perpendicular (starboard)
+
+    vec2  to_pixel    = pos - ship_xz;
+    float dist        = length(to_pixel);
+    float fwd_dot     = dot(to_pixel, fwd);    // + ahead, - behind
+    float side_dot    = abs(dot(to_pixel, side));
+
+    // Hull foam: tight circle around hull, noise-broken edge
+    float hull_n = snoise(pos * 0.18 + time * 0.12) * 0.5 + 0.5;
+    float hull_r = 10.0 + hull_n * 6.0;       // 10–16 m radius
+    float hull   = smoothstep(hull_r, hull_r * 0.35, dist);
+
+    // Bow wave: small crescent ahead of hull
+    float bow_dist   = max(0.0, fwd_dot);
+    float bow_spread = bow_dist * 0.55;
+    float bow        = smoothstep(bow_spread + 5.0, bow_spread, side_dot)
+                     * smoothstep(18.0, 4.0, bow_dist);
+
+    // Kelvin wake (V-shape behind): half-angle ≈ 19.5°, tan ≈ 0.35
+    float wake_dist   = max(0.0, -fwd_dot);
+    float wake_spread = wake_dist * 0.35;
+    float wake_n      = snoise(pos * 0.09 - vec2(time * 0.08, 0.0)) * 0.5 + 0.5;
+    float wake_w      = wake_spread + 4.0 + wake_n * 5.0;  // noisy edge
+    float wake        = smoothstep(wake_w, wake_w * 0.3, side_dot)
+                      * smoothstep(6.0,  18.0, wake_dist)   // fade in
+                      * smoothstep(80.0, 28.0, wake_dist);  // fade out
+
+    return clamp(hull * 0.85 + bow * 0.65 + wake * 0.45, 0.0, 1.0);
+}
+
 
 void vertex() {
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -264,16 +305,25 @@ void fragment() {
 
     final_color = mix(final_color, foam_color.rgb, shore_foam_t * shore_foam_strength);
 
+    // --- Ship hull foam + Kelvin wake ---
+    float ship_foam_total = 0.0;
+    float t = TIME * wave_speed;
+    for (int i = 0; i < ship_count; i++) {
+        ship_foam_total = max(ship_foam_total, ship_foam_contribution(ship_data[i], world_pos.xz, t));
+    }
+    final_color = mix(final_color, foam_color.rgb, ship_foam_total);
+
     ALBEDO = final_color;
-    METALLIC = metallic * (1.0 - foam_mask) * (1.0 - shore_foam_t);
-    ROUGHNESS = mix(roughness, 0.85, max(foam_mask, shore_foam_t));
+    float all_foam = max(max(foam_mask, shore_foam_t), ship_foam_total);
+    METALLIC = metallic * (1.0 - all_foam);
+    ROUGHNESS = mix(roughness, 0.85, all_foam);
     SPECULAR = 0.3;
 
     // Uniform transparency inside play area; foam at shore is always opaque
     float dist_from_center = length(world_pos.xz - fade_center);
     float edge_t = smoothstep(map_radius - map_edge_blend, map_radius, dist_from_center);
     float base_alpha = mix(water_alpha, 1.0, edge_t);
-    ALPHA = mix(base_alpha, 1.0, shore_foam_t);  // foam is always fully opaque regardless of water_alpha
+    ALPHA = mix(base_alpha, 1.0, max(shore_foam_t, ship_foam_total));
     
     EMISSION = vec3(0.0);
 }

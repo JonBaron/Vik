@@ -40,8 +40,11 @@ var _spawn_initial_ship: bool = true
 ## Observer / AI-only mode: auto-advance turns every N seconds.
 var _observer_mode: bool = false
 var _observer_timer: Timer = null
-const OBSERVER_TURN_INTERVAL_SEC: float = 5.0
-const OBSERVER_MAX_TURNS: int = 300
+const OBSERVER_TURN_INTERVAL_SEC: float = 6.0
+const OBSERVER_MAX_TURNS: int = 100
+
+## Water material reference for ship wake/foam uniforms (set when terrain is ready).
+var _water_material: ShaderMaterial = null
 
 ## In-game observer log UI
 var _log_panel: PanelContainer = null
@@ -206,7 +209,39 @@ func _on_terrain_generated() -> void:
 	if _observer_mode:
 		_create_observer_log_ui()
 		_start_observer_timer()
+	# Grab water shader material so we can update ship wake uniforms each frame.
+	if terrain_renderer and terrain_renderer.ocean_expanse_mesh_instance:
+		var mi := terrain_renderer.ocean_expanse_mesh_instance as MeshInstance3D
+		if mi:
+			var mat := mi.get_surface_override_material(0)
+			if mat is ShaderMaterial:
+				_water_material = mat as ShaderMaterial
 	print("World: Ready!")
+
+
+func _process(_delta: float) -> void:
+	_update_ship_wake_uniforms()
+
+
+## Push ship positions/headings into the water shader for hull foam + wake.
+func _update_ship_wake_uniforms() -> void:
+	if not _water_material:
+		return
+	var ships := get_tree().get_nodes_in_group("world_ships")
+	var count := mini(ships.size(), 8)
+	var data := PackedVector4Array()
+	data.resize(8)
+	for i in 8:
+		data[i] = Vector4(0.0, 0.0, 1.0, 0.0)  # default: unused entry far away
+	for i in count:
+		var ship := ships[i] as Node3D
+		if not is_instance_valid(ship):
+			count -= 1
+			continue
+		var ry: float = ship.rotation.y
+		data[i] = Vector4(ship.position.x, ship.position.z, cos(ry), -sin(ry))
+	_water_material.set_shader_parameter("ship_count", count)
+	_water_material.set_shader_parameter("ship_data", data)
 
 
 func _on_turn_advanced(tick_count: int, _season: int) -> void:
