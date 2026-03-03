@@ -41,6 +41,7 @@ var _spawn_initial_ship: bool = true
 var _observer_mode: bool = false
 var _observer_timer: Timer = null
 const OBSERVER_TURN_INTERVAL_SEC: float = 5.0
+const OBSERVER_MAX_TURNS: int = 300
 
 ## In-game observer log UI
 var _log_panel: PanelContainer = null
@@ -241,6 +242,11 @@ func _start_observer_timer() -> void:
 
 func _on_observer_timer_tick() -> void:
 	if not _observer_mode:
+		return
+	if GameState.tick_count >= OBSERVER_MAX_TURNS:
+		_observer_timer.stop()
+		_observer_mode = false
+		ObserverLog.log("=== Observatormodus avsluttet etter %d runder ===" % OBSERVER_MAX_TURNS)
 		return
 	_advance_turn()
 
