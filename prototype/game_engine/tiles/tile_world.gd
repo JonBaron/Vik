@@ -152,14 +152,25 @@ func pick_settlement_positions_from_candidates(candidates: Array, count: int, mi
 
 ## Set settlement tiles (one per player, same order as GameSession.players).
 ## human_index = index of human player; pass -1 for AI-only sessions (no human settlement).
+## Converts a 3x3 area around each settlement to Meadow so the longhouse has flat ground.
 func set_settlements(positions: Array[Vector2i], human_index: int = 0) -> void:
 	settlement_tiles.clear()
 	for pos in positions:
 		settlement_tiles.append(pos)
+		_flatten_to_meadow(pos, 1)
 	if human_index < 0:
 		_human_settlement_index = -1
 	else:
 		_human_settlement_index = clampi(human_index, 0, maxi(0, settlement_tiles.size() - 1))
+
+
+## Convert all non-water tiles within `radius` tiles (Chebyshev/square) around `center` to Meadow.
+func _flatten_to_meadow(center: Vector2i, radius: int = 1) -> void:
+	for dx in range(-radius, radius + 1):
+		for dy in range(-radius, radius + 1):
+			var p := Vector2i(center.x + dx, center.y + dy)
+			if _is_valid_pos(p) and not _is_water(p):
+				terrain[p.x][p.y] = Tiles.Meadow.Id
 
 
 ## Settlement tile for player at index (same order as GameSession.players). Returns (-1,-1) if out of range.
