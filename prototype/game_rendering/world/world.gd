@@ -219,10 +219,6 @@ func _on_terrain_generated() -> void:
 	print("World: Ready!")
 
 
-func _process(_delta: float) -> void:
-	_update_ship_wake_uniforms()
-
-
 ## Push ship positions/headings into the water shader for hull foam + wake.
 func _update_ship_wake_uniforms() -> void:
 	if not _water_material:
@@ -504,6 +500,7 @@ func _update_clickable_hint_visibility() -> void:
 func _process(_delta: float) -> void:
 	_update_clickable_hint_visibility()
 	_update_tile_hover()
+	_update_ship_wake_uniforms()
 
 
 func _update_tile_hover() -> void:
