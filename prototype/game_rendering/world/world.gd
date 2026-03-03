@@ -112,16 +112,27 @@ func _ready() -> void:
 	if help_btn:
 		help_btn.pressed.connect(_on_help_pressed)
 
-	# Ship hover tooltip: panel + label (same data as ship_test infoboks, name first)
+	# Hover tooltip: shown for ships and longhouses in all modes
 	_ship_hover_panel = PanelContainer.new()
-	_ship_hover_panel.name = "ShipHoverPanel"
+	_ship_hover_panel.name = "HoverTooltipPanel"
 	_ship_hover_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ship_hover_panel.visible = false
 	_ship_hover_panel.z_index = 10
+	var tooltip_style := StyleBoxFlat.new()
+	tooltip_style.bg_color = Color(0.08, 0.06, 0.04, 0.88)
+	tooltip_style.border_color = Color(0.6, 0.5, 0.3, 1.0)
+	tooltip_style.set_border_width_all(1)
+	tooltip_style.set_corner_radius_all(4)
+	tooltip_style.content_margin_left = 10
+	tooltip_style.content_margin_right = 10
+	tooltip_style.content_margin_top = 8
+	tooltip_style.content_margin_bottom = 8
+	_ship_hover_panel.add_theme_stylebox_override("panel", tooltip_style)
 	_ship_hover_label = Label.new()
-	_ship_hover_label.name = "ShipHoverLabel"
+	_ship_hover_label.name = "HoverTooltipLabel"
 	_ship_hover_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ship_hover_label.add_theme_font_size_override("font_size", 14)
+	_ship_hover_label.add_theme_color_override("font_color", Color(0.95, 0.90, 0.78))
 	_ship_hover_panel.add_child(_ship_hover_label)
 	$UI.add_child(_ship_hover_panel)
 
@@ -512,41 +523,54 @@ func _update_tile_hover() -> void:
 	var to = from + camera.project_ray_normal(mouse_pos) * 2000
 	var space_state = get_world_3d().direct_space_state
 
-	# 1) Raycast clickables (langhus, ships) first – layer 2
-	# In observer mode there is no human player; nothing should be clickable.
-	if _observer_mode:
-		_set_cursor_hand(false)
-		current_hover_clickable = null
-		if _ship_hover_panel:
-			_ship_hover_panel.visible = false
+	# 1) Raycast clickables (langhus, ships) – layer 2
 	var query_clickable = PhysicsRayQueryParameters3D.create(from, to)
 	query_clickable.collision_mask = COLLISION_LAYER_CLICKABLE
 	var result_clickable = space_state.intersect_ray(query_clickable)
-	if not _observer_mode and result_clickable and result_clickable.collider is StaticBody3D:
+	if result_clickable and result_clickable.collider is StaticBody3D:
 		var body = result_clickable.collider as StaticBody3D
-		var clickable = body.get_parent()
-		var treat_as_clickable := true
-		if clickable.is_in_group("world_ships"):
-			treat_as_clickable = _is_ship_at_goal(clickable) and _ship_has_unresolved_event(clickable)
+		var hovered = body.get_parent()
+		# Hover effect + cursor only when actually clickable (not observer mode)
+		var treat_as_clickable := false
+		if not _observer_mode:
+			treat_as_clickable = true
+			if hovered.is_in_group("world_ships"):
+				treat_as_clickable = _is_ship_at_goal(hovered) and _ship_has_unresolved_event(hovered)
 		if treat_as_clickable:
-			current_hover_clickable = clickable
+			current_hover_clickable = hovered
 			current_hover_tile = Vector2i(-1, -1)
 			_set_cursor_hand(true)
-			if _prev_hover_clickable != current_hover_clickable:
-				_apply_hover_effect(_prev_hover_clickable, false)
-			_apply_hover_effect(current_hover_clickable, true)
-			_prev_hover_clickable = current_hover_clickable
-			if _ship_hover_panel and _ship_hover_label:
-				if clickable.is_in_group("world_ships"):
-					_ship_hover_label.text = _get_ship_hover_text(clickable)
-					var vp_size = get_viewport().get_visible_rect().size
-					_ship_hover_panel.position = mouse_pos + Vector2(vp_size.x * 0.01, 16)
-					_ship_hover_panel.visible = true
-				else:
-					_ship_hover_panel.visible = false
-			return
+		else:
+			current_hover_clickable = null
+			_set_cursor_hand(false)
+		if _prev_hover_clickable != hovered:
+			_apply_hover_effect(_prev_hover_clickable, false)
+		_apply_hover_effect(hovered, treat_as_clickable)
+		_prev_hover_clickable = hovered
+		# Tooltip: always shown when hovering any ship or langhus
+		if _ship_hover_panel and _ship_hover_label:
+			var tooltip_text := ""
+			if hovered.is_in_group("world_ships"):
+				tooltip_text = _get_ship_hover_text(hovered)
+			else:
+				tooltip_text = _get_langhus_hover_text(hovered)
+			if not tooltip_text.is_empty():
+				_ship_hover_label.text = tooltip_text
+				var vp_size = get_viewport().get_visible_rect().size
+				var tip_pos = mouse_pos + Vector2(16, 20)
+				# Clamp so tooltip stays within viewport
+				_ship_hover_panel.reset_size()
+				await get_tree().process_frame
+				var tip_size = _ship_hover_panel.size
+				tip_pos.x = minf(tip_pos.x, vp_size.x - tip_size.x - 8)
+				tip_pos.y = minf(tip_pos.y, vp_size.y - tip_size.y - 8)
+				_ship_hover_panel.position = tip_pos
+				_ship_hover_panel.visible = true
+			else:
+				_ship_hover_panel.visible = false
+		return
 
-	# Not over a clickable – clear hover and use terrain ray
+	# Not over a clickable – clear hover and hide tooltip
 	_set_cursor_hand(false)
 	current_hover_clickable = null
 	if _ship_hover_panel:
@@ -590,31 +614,111 @@ func _apply_hover_effect(node: Node, enter: bool) -> void:
 			n3d.scale = Vector3.ONE
 
 
-# Ship type: ShipGenerator.get_ship_type_name(); store on ship as meta("ship_type").
-
 func _get_ship_hover_text(ship: Node) -> String:
-	# Ship name first, then same infoboks data as ship_test.tscn
-	var name_line = ship.name
+	var name_line: String = ship.name
 	if not ship.has_meta("length"):
 		return name_line
 	var length: float = ship.get_meta("length")
 	var beam: float = ship.get_meta("beam")
-	var rom: int = ship.get_meta("rom")
 	var lasterom: int = ship.get_meta("lasterom")
 	var oar_pairs: int = ship.get_meta("oar_pairs")
 	var total_crew: int = ship.get_meta("total_crew")
 	var mast_height_m: float = length * 0.48
 	var type_name: String = ship.get_meta("ship_type") if ship.has_meta("ship_type") else ShipGenerator.get_ship_type_name(length)
-	return " ~ %s ~ \n\nSkipstype: %s\nLengde: %.1f m\nBredde: %.1f m\nLasterom: %d\nÅrepar: %d\nMannskap: %d\nMast: %.1f m" % [
-		name_line,
-		type_name,
-		length,
-		beam,
-		lasterom,
-		oar_pairs,
-		total_crew,
-		mast_height_m
+	var lines: Array[String] = [
+		" ~ %s ~ " % name_line,
+		"",
+		"Type:      %s" % type_name,
+		"Lengde:    %.1f m   Bredde: %.1f m" % [length, beam],
+		"Lasterom:  %d      Årepar: %d" % [lasterom, oar_pairs],
+		"Mannskap:  %d      Mast:   %.1f m" % [total_crew, mast_height_m],
 	]
+	# Cargo info from the unit dictionary
+	var unit := _find_unit_for_ship(ship)
+	if not unit.is_empty():
+		var cargo: Dictionary = unit.get("cargo", {})
+		var home_idx: int = unit.get("home_player_index", -1)
+		var home_name: String = GameState._ai_player_name(home_idx) if home_idx >= 0 else "?"
+		lines.append("")
+		lines.append("Høvding:   '%s'" % home_name)
+		if not cargo.is_empty():
+			var cargo_parts: Array[String] = []
+			for rid in cargo:
+				cargo_parts.append("%d %s" % [cargo[rid], rid])
+			lines.append("Last:      %s" % ", ".join(cargo_parts))
+		else:
+			lines.append("Last:      (tom)")
+		if unit.get("returning", false):
+			lines.append("Status:    → returnerer hjem")
+		elif unit.has("event"):
+			lines.append("Status:    ⚓ venter på hendelse")
+	return "\n".join(lines)
+
+
+func _find_unit_for_ship(ship: Node) -> Dictionary:
+	for ai in GameState.ai_players:
+		for u in ai.get("units", []):
+			if u.get("node") == ship:
+				return u
+	return {}
+
+
+func _get_langhus_hover_text(node: Node) -> String:
+	# Find which player owns this langhus
+	var player_idx := -1
+	for i in GameSession.players.size():
+		var p = GameSession.players[i]
+		if p.get("settlement") == node.get_meta("settlement_pos", Vector2i(-999, -999)):
+			player_idx = i
+			break
+	# Fallback: search by node position proximity to settlements
+	if player_idx < 0 and node is Node3D:
+		var node_xz := Vector2((node as Node3D).global_position.x, (node as Node3D).global_position.z)
+		var best_dist := 999.0
+		for i in GameSession.players.size():
+			var p = GameSession.players[i]
+			var spos: Vector2i = p.get("settlement", Vector2i(-999, -999))
+			if spos == Vector2i(-999, -999):
+				continue
+			var tile_size: float = world_grid.TILE_SIZE if world_grid else 32.0
+			var sxz := Vector2(spos.x * tile_size, spos.y * tile_size)
+			var d := node_xz.distance_to(sxz)
+			if d < best_dist:
+				best_dist = d
+				player_idx = i
+	var player_name: String
+	var player_id: String = ""
+	var is_human := false
+	if player_idx >= 0 and player_idx < GameSession.players.size():
+		var p = GameSession.players[player_idx]
+		player_id = p.get("id", "")
+		is_human = not p.get("is_ai", false)
+		player_name = p.get("name", player_id)
+	else:
+		player_name = "Ukjent"
+	var lines: Array[String] = [
+		" ~ Langhus ~",
+		"",
+		"Høvding:   '%s'" % player_name,
+	]
+	if not player_id.is_empty():
+		var pop: int = GameState.get_player_langhus_population(player_id)
+		lines.append("Befolkning: %d" % pop)
+		var player_data: Dictionary = GameState.get_player(player_id)
+		var slots: Dictionary = player_data.get("active_langhus_slots", {})
+		lines.append("Aktive slots: %d" % slots.size())
+		# Resources
+		var res: Dictionary = player_data.get("resources", {})
+		var res_parts: Array[String] = []
+		for rid in res:
+			if res[rid] > 0:
+				res_parts.append("%d %s" % [res[rid], rid])
+		if not res_parts.is_empty():
+			lines.append("")
+			lines.append("Lager:")
+			for part in res_parts:
+				lines.append("  %s" % part)
+	return "\n".join(lines)
 
 
 
