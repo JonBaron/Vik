@@ -38,6 +38,7 @@ func start_new_game(tile_world_node: Node) -> void:
 		push_error("GameSession: start_new_game expects a tile world node (set_grid_size, generate_world)")
 		return
 	set_tile_world(tile_world_node)
+	print("GameSession: new game grid size = ", pending_new_game_grid_size)
 	tile_world_node.set_grid_size(pending_new_game_grid_size)
 	tile_world_node.generate_world()
 	# Place one settlement per player on Meadow tiles adjacent to Coast; min 5 tiles apart. Only valid candidates (no center fallback).

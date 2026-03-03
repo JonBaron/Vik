@@ -5,7 +5,6 @@ extends Node3D
 const TILE_SIZE_STEP: float = 8.0
 const TILE_SIZE_MIN: float = 16.0
 const TILE_SIZE_MAX: float = 64.0
-const DEFAULT_GRID_SIZE: int = 32
 const GRID_SIZE_STEP: int = 4
 const GRID_SIZE_MIN: int = 16
 const GRID_SIZE_MAX: int = 128
@@ -72,7 +71,7 @@ func _create_world_and_terrain() -> void:
 	wg.set_script(tile_world_script)
 	add_child(wg)
 	world_grid = wg as WorldGrid
-	world_grid.set_grid_size(DEFAULT_GRID_SIZE)
+	world_grid.set_grid_size(WorldGrid.DEFAULT_GRID_SIZE)
 	world_grid.set_tile_size_meters(32.0)
 
 	var terrain_script = load("res://game_rendering/terrain/terrain_renderer.gd") as GDScript
@@ -132,7 +131,7 @@ func _create_ui() -> void:
 	grid_minus.pressed.connect(_on_grid_size_minus)
 	row2.add_child(grid_minus)
 	grid_size_label = Label.new()
-	grid_size_label.text = "Grid: 32×32"
+	grid_size_label.text = "Grid: %d×%d" % [WorldGrid.DEFAULT_GRID_SIZE, WorldGrid.DEFAULT_GRID_SIZE]
 	grid_size_label.add_theme_font_size_override("font_size", 18)
 	grid_size_label.size = Vector2(120, 0)
 	row2.add_child(grid_size_label)

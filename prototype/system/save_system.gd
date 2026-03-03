@@ -105,7 +105,7 @@ static func apply_world_data(world_grid: Node, data: Dictionary) -> void:
 		return
 	
 	var world = data.world
-	var grid_size = world.get("grid_size", 32)
+	var grid_size = world.get("grid_size", WorldGrid.DEFAULT_GRID_SIZE)
 	
 	# Initialize grid to saved size first (GameEngine state)
 	world_grid.set_grid_size(grid_size)

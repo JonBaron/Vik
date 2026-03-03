@@ -68,8 +68,8 @@ func _set_loading_visible(loading: bool) -> void:
 
 
 func _on_new_game() -> void:
-	# Grid size for new game
-	GameSession.pending_new_game_grid_size = 24
+	# Use default grid size from WorldGrid (no hardcoded 24)
+	GameSession.pending_new_game_grid_size = WorldGrid.DEFAULT_GRID_SIZE
 	GameState.pending_action = "new_game"
 	_set_loading_visible(true)
 	await get_tree().process_frame

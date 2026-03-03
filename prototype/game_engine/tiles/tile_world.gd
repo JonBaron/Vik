@@ -5,8 +5,11 @@ extends Node
 
 signal terrain_generated()
 
-# Variable grid size (set via set_grid_size; from NewGame or load)
-var grid_size: int = 32
+## Default grid size (single source of truth). Set once by GameSession at new game or from save.
+const DEFAULT_GRID_SIZE: int = 64
+
+# Variable grid size (set via set_grid_size; from GameSession or load)
+var grid_size: int = DEFAULT_GRID_SIZE
 # Meters per tile (variable for dev; default 32)
 var TILE_SIZE: float = 32.0
 

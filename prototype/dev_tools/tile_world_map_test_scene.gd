@@ -1,8 +1,8 @@
 extends Node
 ## Dev tool: 2D map view of WorldGrid (tile_world) for testing generate_world.
 ## Grid of cells colored by terrain type; each cell shows type, height. +/− change grid_size.
+## Default from WorldGrid; dev tool can test any size in [GRID_SIZE_MIN, GRID_SIZE_MAX].
 
-const DEFAULT_GRID_SIZE: int = 32
 const GRID_SIZE_STEP: int = 4
 const GRID_SIZE_MIN: int = 8
 const GRID_SIZE_MAX: int = 48
@@ -88,7 +88,7 @@ func _create_world_grid() -> void:
 	wg.set_script(tile_world_script)
 	add_child(wg)
 	world_grid = wg as WorldGrid
-	world_grid.set_grid_size(DEFAULT_GRID_SIZE)
+	world_grid.set_grid_size(WorldGrid.DEFAULT_GRID_SIZE)
 	world_grid.set_tile_size_meters(32.0)
 
 
@@ -144,7 +144,7 @@ func _create_ui() -> void:
 	grid_minus.pressed.connect(_on_grid_size_minus)
 	row1.add_child(grid_minus)
 	grid_size_label = Label.new()
-	grid_size_label.text = "Grid: 32×32"
+	grid_size_label.text = "Grid: %d×%d" % [WorldGrid.DEFAULT_GRID_SIZE, WorldGrid.DEFAULT_GRID_SIZE]
 	grid_size_label.add_theme_font_size_override("font_size", 18)
 	grid_size_label.size = Vector2(120, 0)
 	row1.add_child(grid_size_label)
