@@ -3,7 +3,6 @@ render_mode blend_mix, depth_prepass_alpha, cull_back, diffuse_burley, specular_
 
 // Terrain base colors
 uniform vec4 beach_color : source_color = vec4(0.76, 0.70, 0.50, 1.0);
-uniform vec4 bog_color : source_color = vec4(0.45, 0.38, 0.25, 1.0);
 uniform vec4 grass_color : source_color = vec4(0.25, 0.40, 0.18, 1.0);
 uniform vec4 grass_moss : source_color = vec4(0.22, 0.38, 0.20, 1.0);
 uniform vec4 grass_yellow_green : source_color = vec4(0.38, 0.48, 0.18, 1.0);
@@ -39,10 +38,6 @@ uniform float detail_strength : hint_range(0.0, 1.0) = 0.3;
 uniform float grass_variation_scale : hint_range(0.005, 0.1) = 0.02;
 uniform float rock_variation_scale : hint_range(0.01, 0.08) = 0.03;
 
-// Bog
-uniform float bog_height_low : hint_range(-10.0, 20.0) = 2.0;
-uniform float bog_height_high : hint_range(5.0, 50.0) = 14.0;
-uniform float bog_flatness_threshold : hint_range(0.0, 0.5) = 0.15;
 
 // Roughness
 uniform float base_roughness : hint_range(0.0, 1.0) = 0.85;
@@ -60,7 +55,6 @@ uniform float grid_line_width : hint_range(0.001, 0.2) = 0.015;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
-varying float is_bog_tile;
 varying float is_rocks_tile;
 varying float is_farmland;
 varying float farmland_blend;
@@ -68,7 +62,6 @@ varying float farmland_blend;
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
-	is_bog_tile = COLOR.a;
 	is_rocks_tile = COLOR.g;
 	is_farmland = (UV2.x > 0.5) ? 1.0 : 0.0;
 	farmland_blend = UV2.y;
@@ -176,17 +169,6 @@ void fragment() {
 		terrain_color = mix(terrain_color, deep_water_color, deep_t);
 	}
 
-	// --- Bog (only on bog-marked tiles) ---
-	if (is_bog_tile > 0.5 && effective_height > bog_height_low && effective_height < bog_height_high && slope < bog_flatness_threshold) {
-		float bog_detail = fbm(world_pos.xz * 0.15);
-		vec3 bog_mix = mix(bog_color.rgb * 0.75, bog_color.rgb * 1.15, bog_detail);
-		float tuft = fbm(world_pos.xz * 0.5);
-		if (tuft > 0.6) {
-			bog_mix = mix(bog_mix, grass_region * 0.8, (tuft - 0.6) * 2.0);
-		}
-		terrain_color = mix(terrain_color, bog_mix, 0.88);
-	}
-
 	// --- Farmland ---
 	if (is_farmland > 0.5) {
 		float farm_noise = fbm(world_pos.xz * 0.08);
@@ -222,9 +204,7 @@ void fragment() {
 	ALPHA = edge_alpha;
 
 	float roughness_value = base_roughness;
-	if (is_bog_tile > 0.5) {
-		roughness_value = 0.95;
-	} else if (is_farmland > 0.5) {
+	if (is_farmland > 0.5) {
 		roughness_value = 0.92;
 	} else {
 		roughness_value = base_roughness - slope * 0.2;
