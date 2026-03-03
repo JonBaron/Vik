@@ -23,9 +23,14 @@ uniform float ripple_speed : hint_range(0.0, 5.0) = 1.2;
 uniform float ripple_scale : hint_range(0.0, 0.5) = 0.08;
 uniform float ripple_frequency : hint_range(0.01, 1.0) = 0.1;
 
-// Foam parameters
+// Wave crest foam
 uniform float foam_amount : hint_range(0.0, 1.0) = 0.15;
 uniform float foam_sharpness : hint_range(1.0, 20.0) = 8.0;
+
+// Shoreline foam: white foam where water is shallow (depth texture required)
+uniform float shore_foam_depth : hint_range(0.0, 10.0) = 2.5;   // Water depth (m) at which foam begins
+uniform float shore_foam_strength : hint_range(0.0, 1.0) = 0.85; // Max foam opacity at shore edge
+uniform float shore_foam_noise_scale : hint_range(0.005, 0.2) = 0.06; // Noise scale for jagged foam edge
 
 // Sun/sky reflection (toned down to avoid harsh flashes)
 uniform vec3 sun_direction = vec3(0.3, 0.8, 0.3);
@@ -221,15 +226,35 @@ void fragment() {
         final_color = mix(final_color, grid_line_color.rgb, line_factor);
     }
     
+    // --- Shoreline foam: depth texture tells us how shallow the water is ---
+    // terrain was rendered opaque before water, so depth_texture holds terrain depth here.
+    float depth_raw = texture(depth_texture, SCREEN_UV).r;
+    vec4 ndc_shore = vec4(SCREEN_UV * 2.0 - 1.0, depth_raw, 1.0);
+    vec4 view_seabed = INV_PROJECTION_MATRIX * ndc_shore;
+    view_seabed /= view_seabed.w;
+    float seabed_z = view_seabed.z;                                  // view-space Z of terrain
+    float surface_z = (VIEW_MATRIX * vec4(world_pos, 1.0)).z;        // view-space Z of water surface
+    // water_depth_m > 0 means water surface is above terrain (normal); ≈ 0 at shoreline
+    float water_depth_m = max(0.0, surface_z - seabed_z);
+
+    // Noisy threshold so the foam edge is organic, not a clean line
+    float shore_noise = snoise(world_pos.xz * shore_foam_noise_scale + vec2(TIME * 0.18, 0.0)) * 0.5 + 0.5;
+    float foam_threshold = shore_foam_depth * (0.6 + 0.4 * shore_noise);
+    float shore_foam_t = 1.0 - smoothstep(0.0, foam_threshold, water_depth_m);
+    shore_foam_t = pow(shore_foam_t, 1.5);  // sharpen toward shore edge
+
+    final_color = mix(final_color, foam_color.rgb, shore_foam_t * shore_foam_strength);
+
     ALBEDO = final_color;
-    METALLIC = metallic * (1.0 - foam_mask);
-    ROUGHNESS = mix(roughness, 0.8, foam_mask);
+    METALLIC = metallic * (1.0 - foam_mask) * (1.0 - shore_foam_t);
+    ROUGHNESS = mix(roughness, 0.85, max(foam_mask, shore_foam_t));
     SPECULAR = 0.3;
-    
-    // Uniform transparency inside play area; blend to fully opaque at map edge
+
+    // Uniform transparency inside play area; foam at shore is always opaque
     float dist_from_center = length(world_pos.xz - fade_center);
     float edge_t = smoothstep(map_radius - map_edge_blend, map_radius, dist_from_center);
-    ALPHA = mix(water_alpha, 1.0, edge_t);
+    float base_alpha = mix(water_alpha, 1.0, edge_t);
+    ALPHA = mix(base_alpha, 1.0, shore_foam_t * shore_foam_strength);
     
     EMISSION = vec3(0.0);
 }
