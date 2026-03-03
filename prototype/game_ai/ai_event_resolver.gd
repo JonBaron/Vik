@@ -56,9 +56,7 @@ func _log_event_effect(ev_type: String, data: Dictionary, choice: String, target
 			else:
 				ObserverLog.log("    [Handel] %s nekter handel (%s)" % [display_name, r_from])
 		"Raiders":
-			var loot: int = int(data.get("loot_amount", 0))
-			var loot_res: String = data.get("loot_resource", "?")
-			ObserverLog.log("    [Raid] %s raidet — mister %d %s" % [display_name, loot, loot_res])
+			ObserverLog.log("    [Raid] %s ble raidet (ressurser logget av events.gd)" % display_name)
 		"WorkSeekers":
 			if choice == "yes":
 				ObserverLog.log("    [Arbeidssøkere] %s tar imot (+1 befolkning)" % display_name)

@@ -58,15 +58,23 @@ static func process_ai_turn(world_grid: Node, ai_players: Array, occupied: Array
 				if old_pos in goals:
 					continue  # Already at target, waiting for event to be generated
 
-			var ship_node := unit.node as Node3D
-			var heading_y: float = ship_node.rotation.y if ship_node else 0.0
-			var new_pos := _find_ship_destination(world_grid, old_pos, occupied, heading_y, goals)
-			var ship_name: String = unit.node.name if unit.get("node") else "?"
-			if new_pos.x < 0 or new_pos.y < 0:
-				print("  %s: ingen gyldig destinasjon fra (%d, %d) (ingen vann foran eller sti blokkert)" % [ship_name, old_pos.x, old_pos.y])
-				continue
+		var ship_node := unit.node as Node3D
+		var heading_y: float = ship_node.rotation.y if ship_node else 0.0
+		var new_pos := _find_ship_destination(world_grid, old_pos, occupied, heading_y, goals)
+		var ship_name: String = unit.node.name if unit.get("node") else "?"
+		if new_pos.x < 0 or new_pos.y < 0:
+			# Stuck: increment counter and reassign target after 3 turns without moving
+			unit["stuck_turns"] = unit.get("stuck_turns", 0) + 1
+			if unit["stuck_turns"] >= 3:
+				unit["stuck_turns"] = 0
+				var new_target := _pick_new_target(unit)
+				if new_target >= 0:
+					unit["target_player_index"] = new_target
+					ObserverLog.log("  [Skip] '%s' sitter fast — ny destinasjon: ai_%d" % [ship_name, new_target])
+			continue
+		unit["stuck_turns"] = 0
 
-			print("  %s: destinasjon (%d, %d) -> (%d, %d)%s" % [ship_name, old_pos.x, old_pos.y, new_pos.x, new_pos.y, " [returning]" if returning else ""])
+		print("  %s: destinasjon (%d, %d) -> (%d, %d)%s" % [ship_name, old_pos.x, old_pos.y, new_pos.x, new_pos.y, " [returning]" if returning else ""])
 			occupied.erase(old_pos)
 			unit.tile_pos = new_pos
 			occupied.append(new_pos)
@@ -203,3 +211,24 @@ static func _pick_best_toward_goals(candidates: Array, goal_water_tiles: Array) 
 			best_dist_sq = d
 			best = c
 	return best
+
+
+## Pick a new random target settlement index different from the ship's current home and current target.
+static func _pick_new_target(unit: Dictionary) -> int:
+	var home_idx: int = unit.get("home_player_index", -1)
+	var current_target: int = unit.get("target_player_index", -1)
+	var player_count: int = GameSession.players.size()
+	if player_count <= 1:
+		return -1
+	var options: Array[int] = []
+	for i in player_count:
+		if i != home_idx and i != current_target:
+			options.append(i)
+	if options.is_empty():
+		# Fall back to any index except home
+		for i in player_count:
+			if i != home_idx:
+				options.append(i)
+	if options.is_empty():
+		return -1
+	return options[randi() % options.size()]

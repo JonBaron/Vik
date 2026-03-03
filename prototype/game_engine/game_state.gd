@@ -422,43 +422,45 @@ func advance_turn() -> void:
 	# AI event resolution: AI players resolve their own events (e.g. when ship arrives at AI base)
 	AiDecisionEngine.new().process_all_ai_decisions()
 	
-	# Langhus: each active slot produces its resource per turn (for active player - human or first AI)
+	# Langhus production + food consumption for ALL players (not just the trigger player).
 	var active_player_id: String = get_turn_trigger_player_id()
-	for slot_id in active_langhus_slots:
-		var resource_id: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(slot_id, "")
-		if resource_id != "":
-			add_player_resource(active_player_id, resource_id, LANGHUS_RESOURCES_PER_SLOT_PER_TURN)
-	
-	# Food consumption: each population consumes 1 crops per turn
-	var food_needed: int = langhus_population
 	var crops_id: String = ResourceConstants.Id.CROPS
-	var crops_available: int = get_player_resource(active_player_id, crops_id)
-	var food_consumed: int = mini(food_needed, crops_available)
-	if food_consumed > 0:
-		remove_player_resource(active_player_id, crops_id, food_consumed)
-	
-	# Not enough food: lose 1 population, show no-food event; if 0 population -> game over
-	if food_consumed < food_needed and langhus_population > 0:
-		set_player_langhus_population(active_player_id, langhus_population - 1)
-		# Deactivate slots if we now have more active than population
-		while active_langhus_slots.size() > langhus_population:
-			var slot_ids: Array = []
-			for sid in active_langhus_slots:
-				slot_ids.append(sid)
-			if slot_ids.is_empty():
-				break
-			var drop: String = slot_ids[randi() % slot_ids.size()]
-			active_langhus_slots.erase(drop)
-		langhus_slots_changed.emit()
-		var no_food_ev: Dictionary = {
-			"type": "GameOverNoFood",
-			"title": "Mangler mat",
-			"body": "Det var ikke nok mat. En i langhuset sultet ihjel.",
-			"data": {}
-		}
-		event_no_food.emit(no_food_ev)
-		if langhus_population <= 0:
-			game_over.emit("Alle er døde av sult")
+	for pid in _players.keys():
+		var player = _players[pid]
+		var slots: Dictionary = player.get("active_langhus_slots", {})
+		var pop: int = player.get("langhus_population", 0)
+		# Production
+		for slot_id in slots:
+			var resource_id: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(slot_id, "")
+			if resource_id != "":
+				add_player_resource(pid, resource_id, LANGHUS_RESOURCES_PER_SLOT_PER_TURN)
+		# Food consumption
+		var food_needed: int = pop
+		var crops_available: int = get_player_resource(pid, crops_id)
+		var food_consumed: int = mini(food_needed, crops_available)
+		if food_consumed > 0:
+			remove_player_resource(pid, crops_id, food_consumed)
+		if food_consumed < food_needed and pop > 0:
+			set_player_langhus_population(pid, pop - 1)
+			# Drop slots if over population
+			while slots.size() > maxi(0, pop - 1):
+				var slot_ids_arr: Array = slots.keys()
+				if slot_ids_arr.is_empty():
+					break
+				slots.erase(slot_ids_arr[randi() % slot_ids_arr.size()])
+			# For human player, emit legacy signals
+			if pid == active_player_id:
+				langhus_slots_changed.emit()
+				var no_food_ev: Dictionary = {
+					"type": "GameOverNoFood",
+					"title": "Mangler mat",
+					"body": "Det var ikke nok mat. En i langhuset sultet ihjel.",
+					"data": {}
+				}
+				event_no_food.emit(no_food_ev)
+	# Game over only for human player (observer mode has no human to lose)
+	if langhus_population <= 0 and GameSession.has_human_player():
+		game_over.emit("Alle er døde av sult")
 	
 	turn_advanced.emit(tick_count, season)
 

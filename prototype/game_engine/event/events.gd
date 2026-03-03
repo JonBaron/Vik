@@ -155,11 +155,14 @@ static func apply_event_choice(unit: Dictionary, choice: String, target_player_i
 
 static func _apply_raid(target_player_id: String) -> void:
 	var all_resources: Array = Resources.get_all()
+	var loot_parts: Array[String] = []
 	for rt in all_resources:
 		var amount: int = GameState.get_player_resource(target_player_id, rt.id)
 		if amount > 0:
 			GameState.remove_player_resource(target_player_id, rt.id, amount)
-	print("Events: Raid – all resources taken (player %s)." % target_player_id)
+			loot_parts.append("%d %s" % [amount, rt.name])
+	var loot_str: String = ", ".join(loot_parts) if not loot_parts.is_empty() else "ingenting (tomt lager)"
+	ObserverLog.log("    [Raid] %s mistet: %s" % [target_player_id, loot_str])
 
 
 static func _apply_work_seekers(target_player_id: String, ev: Dictionary, choice: String) -> void:
