@@ -2,17 +2,18 @@ class_name CameraController
 extends Node3D
 ## Orbital camera controller for viewing the village
 
-@export var distance: float = 400.0  # Good overview for 1km map
+@export var distance: float = 400.0
 @export var min_distance: float = 30.0
-@export var max_distance: float = 1500.0  # Can see whole 1km map
+@export var max_distance: float = 1500.0
 @export var rotation_speed: float = 0.3
-@export var pan_speed: float = 150.0  # Panning for 1km map
+@export var pan_speed: float = 150.0
 @export var zoom_speed: float = 40.0
 @export var pitch: float = 50.0  # Degrees from horizontal
 @export var yaw: float = 45.0   # Rotation around Y axis
 
 var camera: Camera3D
 var focus_point: Vector3 = Vector3.ZERO
+var _map_size: float = 2048.0  # Updated by set_map_size() when world is ready
 
 
 func _ready() -> void:
@@ -25,8 +26,7 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	
-	# Set initial focus to center of map (32 tiles * 32m / 2 = 512m)
-	focus_point = Vector3(512, 0, 512)
+	focus_point = Vector3(_map_size * 0.5, 0, _map_size * 0.5)
 	
 	_update_camera_position()
 	
@@ -67,9 +67,8 @@ func _handle_input(delta: float) -> void:
 		var rotated = move.rotated(Vector3.UP, deg_to_rad(yaw))
 		focus_point += rotated * pan_speed * delta
 		
-		# Clamp to map bounds (0 to 1024m)
-		focus_point.x = clamp(focus_point.x, 0, 1024)
-		focus_point.z = clamp(focus_point.z, 0, 1024)
+		focus_point.x = clamp(focus_point.x, 0.0, _map_size)
+		focus_point.z = clamp(focus_point.z, 0.0, _map_size)
 
 
 func _input(event: InputEvent) -> void:
@@ -111,3 +110,9 @@ func _update_camera_position() -> void:
 
 func focus_on(world_pos: Vector3) -> void:
 	focus_point = world_pos
+
+
+func set_map_size(size: float) -> void:
+	_map_size = size
+	focus_point = Vector3(_map_size * 0.5, 0, _map_size * 0.5)
+	_update_camera_position()

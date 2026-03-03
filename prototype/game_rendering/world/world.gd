@@ -166,6 +166,10 @@ func _hide_loading_screen() -> void:
 func _on_terrain_generated() -> void:
 	_update_loading(40, "Bygger landskap...")
 	print("World: Terrain generated, creating 3D mesh...")
+	# Update camera bounds to match actual world size
+	var cam_ctrl := get_node_or_null("CameraController") as CameraController
+	if cam_ctrl and world_grid:
+		cam_ctrl.set_map_size(world_grid.grid_size * world_grid.TILE_SIZE)
 	await get_tree().process_frame
 	terrain_renderer.generate_terrain(Callable(self, "_update_loading"))
 	_update_loading(85, "Bygger...")
