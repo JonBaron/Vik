@@ -63,9 +63,9 @@ static func process_ai_turn(world_grid: Node, ai_players: Array, occupied: Array
 			var new_pos := _find_ship_destination(world_grid, old_pos, occupied, heading_y, goals)
 			var ship_name: String = unit.node.name if unit.get("node") else "?"
 			if new_pos.x < 0 or new_pos.y < 0:
-				# Stuck: increment counter and reassign target after 3 turns without moving
+				# Stuck: reassign target after 2 turns without moving
 				unit["stuck_turns"] = unit.get("stuck_turns", 0) + 1
-				if unit["stuck_turns"] >= 3:
+				if unit["stuck_turns"] >= 2:
 					unit["stuck_turns"] = 0
 					var new_target := _pick_new_target(unit)
 					if new_target >= 0:
@@ -163,7 +163,9 @@ static func _filter_safe_water_candidates(world_grid: Node, current_pos: Vector2
 
 
 ## Find a destination for a ship, trying ~5 tiles away first, then shorter distances as fallback.
-## Only considers tiles within 180° in front of the ship. Prefers candidate that minimizes distance to goal_water_tiles.
+## Pass 1: heading-constrained (normal sailing forward).
+## Pass 2: any direction + path-clear check (turn around / navigate out of bays).
+## Pass 3: any adjacent water tile, no constraints (last resort in tight fjords).
 static func _find_ship_destination(world_grid: Node, current_pos: Vector2i, occupied: Array, heading_y: float = 0.0, goal_water_tiles: Array = []) -> Vector2i:
 	var distances = [
 		{"min": 4.5, "max": 5.5},
@@ -173,25 +175,34 @@ static func _find_ship_destination(world_grid: Node, current_pos: Vector2i, occu
 		{"min": 0.5, "max": 1.5}
 	]
 
+	# Pass 1: prefer forward movement (heading within 180°)
 	for dist in distances:
-		var candidates = world_grid.get_water_tiles_in_radius(
-			current_pos, dist.min, dist.max, occupied
-		)
+		var candidates = world_grid.get_water_tiles_in_radius(current_pos, dist.min, dist.max, occupied)
+		var valid: Array[Vector2i] = _filter_safe_water_candidates(world_grid, current_pos, heading_y, occupied, candidates)
+		if not valid.is_empty():
+			return _pick_best_toward_goals(valid, goal_water_tiles)
 
-		var valid_candidates: Array[Vector2i] = _filter_safe_water_candidates(
-			world_grid, current_pos, heading_y, occupied, candidates
-		)
+	# Pass 2: allow any direction (U-turns / exiting bays), still require path clear
+	for dist in distances:
+		var candidates = world_grid.get_water_tiles_in_radius(current_pos, dist.min, dist.max, occupied)
+		var valid: Array[Vector2i] = []
+		for c in candidates:
+			if c in occupied:
+				continue
+			if not world_grid.is_path_clear(current_pos, c):
+				continue
+			valid.append(c)
+		valid = _filter_by_land_distance(world_grid, valid)
+		if not valid.is_empty():
+			return _pick_best_toward_goals(valid, goal_water_tiles)
 
-		if not valid_candidates.is_empty():
-			return _pick_best_toward_goals(valid_candidates, goal_water_tiles)
-
+	# Pass 3: any free adjacent water tile — last resort for very tight fjords
 	var adjacent = world_grid.get_adjacent_water_tiles(current_pos)
 	var free_adjacent: Array[Vector2i] = []
 	for p in adjacent:
-		if p not in occupied and _is_in_front(current_pos, p, heading_y):
+		if p not in occupied:
 			free_adjacent.append(p)
 	free_adjacent = _filter_by_land_distance(world_grid, free_adjacent)
-
 	if not free_adjacent.is_empty():
 		return _pick_best_toward_goals(free_adjacent, goal_water_tiles)
 
