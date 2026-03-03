@@ -19,8 +19,6 @@ uniform vec4 farmland_color : source_color = vec4(0.45, 0.35, 0.25, 1.0);
 uniform float water_level : hint_range(-20.0, 20.0) = 0.0;
 uniform float shore_low : hint_range(-20.0, 20.0) = -8.0;   // Below this → pure sand
 uniform float shore_high : hint_range(0.0, 40.0) = 14.0;    // Above this → pure grass
-uniform vec3 deep_water_color : source_color = vec3(0.02, 0.04, 0.12);
-uniform float deep_water_depth_range : hint_range(1.0, 100.0) = 25.0;
 
 // Slope → rock
 uniform float slope_rock_low : hint_range(0.0, 0.8) = 0.20;   // Slope below this → no rock
@@ -172,13 +170,7 @@ void fragment() {
 	vec3 base_color  = mix(rocky_color, flat_color, flatness);
 	vec3 terrain_color = mix(base_color, rock_region, rock_t);
 
-	// Under water: fade toward deep blue
-	float adjusted_height = height + fbm(world_pos.xz * detail_scale) * 3.0;
-	if (adjusted_height < water_level) {
-		float depth_under = water_level - adjusted_height;
-		float deep_t = smoothstep(0.0, deep_water_depth_range, depth_under);
-		terrain_color = mix(terrain_color, deep_water_color, deep_t);
-	}
+
 
 	// --- Farmland ---
 	if (is_farmland > 0.5) {
