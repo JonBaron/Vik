@@ -394,19 +394,17 @@ func advance_turn() -> void:
 						unit["event"] = ev
 						unit["event_resolved"] = false
 						var ev_type: String = ev.get("type", "?")
-						var ship_name: String = unit.get("name", "?")
-						ObserverLog.log("  [Hendelse] '%s' ankom '%s' → '%s'" % [ship_name, target_player_id, ev_type])
+						ObserverLog.log("  [Hendelse] '%s' ankom '%s' → '%s'" % [_unit_name(unit), target_player_id, ev_type])
 	
 	# Log current ship states
 	for ai in ai_players:
 		for unit in ai.units:
-			var ship_name: String = unit.get("name", "?")
 			var home_idx: int = unit.get("home_player_index", -1)
 			var returning: bool = unit.get("returning", false)
 			var ev_pending: bool = unit.get("event") != null and not unit.get("event_resolved", false)
 			var pos: Vector2i = unit.get("tile_pos", Vector2i(-1, -1))
 			var state := "returnerer" if returning else ("har hendelse" if ev_pending else "navigerer")
-			ObserverLog.log("  [Skip] '%s' pos=%s hjem=ai_%d · %s" % [ship_name, str(pos), home_idx, state])
+			ObserverLog.log("  [Skip] '%s' pos=%s hjem=ai_%d · %s" % [_unit_name(unit), str(pos), home_idx, state])
 	
 	# AI event resolution: AI players resolve their own events (e.g. when ship arrives at AI base)
 	AiDecisionEngine.new().process_all_ai_decisions()
@@ -454,13 +452,29 @@ func advance_turn() -> void:
 
 ## home_player_index: index into GameSession.players for the AI settlement this ship belongs to (-1 = unknown).
 func register_ai_player_with_unit(unit_node: Node, tile_pos: Vector2i, home_player_index: int = -1) -> void:
-	var unit = {"node": unit_node, "tile_pos": tile_pos, "home_player_index": home_player_index}
+	var unit = {
+		"node": unit_node,
+		"name": unit_node.name,
+		"tile_pos": tile_pos,
+		"home_player_index": home_player_index
+	}
 	var ai_id = "ai_ship_%d" % ai_players.size()
 	ai_players.append({"id": ai_id, "units": [unit]})
 
 
 func clear_ai_players() -> void:
 	ai_players.clear()
+
+
+## Get ship display name from unit dict, falling back to the node's name property.
+func _unit_name(unit: Dictionary) -> String:
+	var n: String = unit.get("name", "")
+	if not n.is_empty():
+		return n
+	var node = unit.get("node")
+	if node and is_instance_valid(node):
+		return node.name
+	return "?"
 
 
 ## Remove a unit from ai_players (e.g. when ship reaches map edge and despawns). Finds the ai that contains this unit.
