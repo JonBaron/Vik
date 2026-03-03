@@ -161,6 +161,15 @@ func get_settlement_tile(player_index: int) -> Vector2i:
 	return settlement_tiles[player_index]
 
 
+## Water tiles near a player's settlement, sorted by distance (closest first).
+## Convenience wrapper around get_water_tiles_in_radius for settlement-based ship routing.
+func get_water_tiles_near_settlement(player_index: int, min_r: float, max_r: float, exclude: Array = []) -> Array[Vector2i]:
+	var settlement := get_settlement_tile(player_index)
+	if settlement.x < 0:
+		return []
+	return get_water_tiles_in_radius(settlement, min_r, max_r, exclude)
+
+
 ## heightmap_config: optional dict to override HeightmapGenerator params (poisson_min_radius, metaball_base_radius, etc.)
 func generate_world(seed_value: int = 0, heightmap_config: Dictionary = {}) -> void:
 	if seed_value == 0:

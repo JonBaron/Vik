@@ -7,52 +7,64 @@ class_name AiShipController
 ## world_grid: Node with get_water_tiles_in_radius, get_adjacent_water_tiles, is_path_clear, grid_size.
 ## occupied: Array of Vector2i (modified in place as units move).
 ## on_unit_moved: Callable(unit, old_pos, new_pos) — e.g. GameState.unit_moved.emit.
-## on_ship_exit: Optional Callable(unit) — called when a unit with exit_tile has reached the map edge (caller despawns).
+## on_ship_exit: Optional Callable(unit) — called when a ship docks at home or reaches the map edge (caller despawns).
 ## Returns number of ships that moved.
 static func process_ai_turn(world_grid: Node, ai_players: Array, occupied: Array, on_unit_moved: Callable, on_ship_exit: Callable = Callable()) -> int:
 	if not world_grid:
 		print("  Advarsel: world_grid mangler, skip kan ikke velge destinasjon.")
 		return 0
-	var goal_water_tiles: Array = _get_goal_water_tiles(world_grid)
+	var human_goal_tiles: Array = _get_goal_water_tiles(world_grid)
 	var moved_count := 0
 
-	# Units that have exit_tile and are at map edge: notify and let caller remove/despawn (do not move).
+	# First pass: ships that have reached their dock destination or map edge → notify caller to despawn.
 	var to_exit: Array[Dictionary] = []
 	for ai in ai_players:
 		for unit in ai.units:
-			if not unit.get("exit_tile"):
-				continue
 			if not unit.get("node") or not is_instance_valid(unit.node):
 				continue
-			if _is_at_map_edge(unit.tile_pos, world_grid):
+			if unit.get("returning", false):
+				var home_idx: int = unit.get("home_player_index", -1)
+				if home_idx >= 0 and world_grid.has_method("get_water_tiles_near_settlement"):
+					var home_tiles: Array = world_grid.get_water_tiles_near_settlement(home_idx, 0.0, 4.0, [])
+					if unit.tile_pos in home_tiles:
+						to_exit.append(unit)
+						continue
+			# Safety fallback: ship somehow drifted to map edge while returning
+			elif _is_at_map_edge(unit.tile_pos, world_grid) and unit.get("exit_tile"):
 				to_exit.append(unit)
 	for unit in to_exit:
 		if on_ship_exit.is_valid():
 			on_ship_exit.call(unit)
 
+	# Second pass: move remaining ships.
 	for ai in ai_players:
 		for unit in ai.units:
 			if not unit.get("node") or not is_instance_valid(unit.node):
 				continue
 			var old_pos: Vector2i = unit.tile_pos
-			var use_exit_goal: bool = unit.get("exit_tile") != null
-			if use_exit_goal:
-				if _is_at_map_edge(old_pos, world_grid):
-					continue  # Already handled in to_exit; caller will remove unit
-			else:
-				if old_pos in goal_water_tiles:
-					continue
-			var ship_node = unit.node as Node3D
-			var heading_y: float = ship_node.rotation.y if ship_node else 0.0
-			var goals: Array = [unit.exit_tile] if use_exit_goal else goal_water_tiles
+			var returning: bool = unit.get("returning", false)
+			var home_idx: int = unit.get("home_player_index", -1)
 
-			var new_pos = _find_ship_destination(world_grid, old_pos, occupied, heading_y, goals)
+			# Determine goal tiles based on ship state
+			var goals: Array
+			if returning and home_idx >= 0 and world_grid.has_method("get_water_tiles_near_settlement"):
+				goals = world_grid.get_water_tiles_near_settlement(home_idx, 0.0, 4.0, [])
+				if old_pos in goals:
+					continue  # Already docked (handled in to_exit above)
+			else:
+				goals = human_goal_tiles
+				if old_pos in goals:
+					continue  # Already at human settlement, waiting for event
+
+			var ship_node := unit.node as Node3D
+			var heading_y: float = ship_node.rotation.y if ship_node else 0.0
+			var new_pos := _find_ship_destination(world_grid, old_pos, occupied, heading_y, goals)
 			var ship_name: String = unit.node.name if unit.get("node") else "?"
 			if new_pos.x < 0 or new_pos.y < 0:
 				print("  %s: ingen gyldig destinasjon fra (%d, %d) (ingen vann foran eller sti blokkert)" % [ship_name, old_pos.x, old_pos.y])
 				continue
 
-			print("  %s: destinasjon (%d, %d) -> (%d, %d)" % [ship_name, old_pos.x, old_pos.y, new_pos.x, new_pos.y])
+			print("  %s: destinasjon (%d, %d) -> (%d, %d)%s" % [ship_name, old_pos.x, old_pos.y, new_pos.x, new_pos.y, " [returning]" if returning else ""])
 			occupied.erase(old_pos)
 			unit.tile_pos = new_pos
 			occupied.append(new_pos)
@@ -68,7 +80,7 @@ static func _is_at_map_edge(tile_pos: Vector2i, world_grid: Node) -> bool:
 	return tile_pos.x == 0 or tile_pos.x == gs - 1 or tile_pos.y == 0 or tile_pos.y == gs - 1
 
 
-## Water tiles near the human player's settlement. Ships aim for these and stop when on one.
+## Water tiles near the human player's settlement. Traveling ships aim for these and stop when on one.
 static func _get_goal_water_tiles(world_grid: Node) -> Array:
 	if not world_grid.has_method("get_human_settlement_tile") or not world_grid.has_method("get_water_tiles_in_radius"):
 		return []

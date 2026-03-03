@@ -439,8 +439,9 @@ func advance_turn() -> void:
 	turn_advanced.emit(tick_count, season)
 
 
-func register_ai_player_with_unit(unit_node: Node, tile_pos: Vector2i) -> void:
-	var unit = {"node": unit_node, "tile_pos": tile_pos}
+## home_player_index: index into GameSession.players for the AI settlement this ship belongs to (-1 = unknown).
+func register_ai_player_with_unit(unit_node: Node, tile_pos: Vector2i, home_player_index: int = -1) -> void:
+	var unit = {"node": unit_node, "tile_pos": tile_pos, "home_player_index": home_player_index}
 	var ai_id = "ai_ship_%d" % ai_players.size()
 	ai_players.append({"id": ai_id, "units": [unit]})
 

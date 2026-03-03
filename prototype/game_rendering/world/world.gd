@@ -648,33 +648,32 @@ func _ship_event_choose_exit(ship: Node) -> void:
 	var unit = _get_unit_for_ship(ship)
 	if unit.is_empty():
 		return
-	if not world_grid or not world_grid.has_method("get_nearest_edge_water_tile"):
+	# Mark ship as returning to its home settlement instead of exiting the map
+	unit["returning"] = true
+	unit.erase("exit_tile")
+	# Work out a rough heading toward the home settlement for the turn animation
+	var ship_node := ship as Node3D
+	if not ship_node or not world_grid:
 		return
-	var exit_tile: Vector2i = world_grid.get_nearest_edge_water_tile(unit.tile_pos)
-	if exit_tile.x < 0 or exit_tile.y < 0:
-		return
-	unit["exit_tile"] = exit_tile
-	var ship_node = ship as Node3D
-	if not ship_node:
-		return
-	var from_pos = _tile_to_world_position(unit.tile_pos)
-	var to_pos = _tile_to_world_position(exit_tile)
-	var direction = Vector3(to_pos.x - from_pos.x, 0.0, to_pos.z - from_pos.z)
+	var home_idx: int = unit.get("home_player_index", -1)
+	var home_tile: Vector2i = world_grid.get_settlement_tile(home_idx) if home_idx >= 0 else Vector2i(-1, -1)
+	var target_pos := _tile_to_world_position(home_tile) if home_tile.x >= 0 else _tile_to_world_position(unit.tile_pos)
+	var from_pos := _tile_to_world_position(unit.tile_pos)
+	var direction := Vector3(target_pos.x - from_pos.x, 0.0, target_pos.z - from_pos.z)
 	if direction.length_squared() < 0.01:
 		_set_ship_oars_sail_visible(ship_node, false)
 		return
-	var target_rotation_y = atan2(-direction.z, direction.x)
+	var target_rotation_y := atan2(-direction.z, direction.x)
 	if ship_node in _ship_movement_tweens:
 		var t = _ship_movement_tweens[ship_node]
 		if t and is_instance_valid(t):
 			t.kill()
 		_ship_movement_tweens.erase(ship_node)
-	var current_rotation = ship_node.rotation.y
-	var rotation_diff = fmod(target_rotation_y - current_rotation + PI, TAU) - PI
-	var final_rotation_y = current_rotation + rotation_diff
-	var tween = create_tween()
+	var current_rotation := ship_node.rotation.y
+	var rotation_diff := fmod(target_rotation_y - current_rotation + PI, TAU) - PI
+	var tween := create_tween()
 	_ship_movement_tweens[ship_node] = tween
-	tween.tween_property(ship_node, "rotation:y", final_rotation_y, SHIP_TURN_DURATION)
+	tween.tween_property(ship_node, "rotation:y", current_rotation + rotation_diff, SHIP_TURN_DURATION)
 	tween.tween_callback(_snap_ship_heading.bind(ship_node, target_rotation_y))
 	tween.finished.connect(_on_ship_turn_to_exit_finished.bind(ship_node))
 	_set_ship_oars_sail_visible(ship_node, false)
@@ -768,11 +767,18 @@ func _on_request_ship_spawn() -> void:
 	if not world_grid:
 		print("  -> No ship spawned (no world grid).")
 		return
-	var occupied = GameState.get_occupied_tile_positions()
-	var tile_pos = world_grid.get_random_edge_deep_sea_tile(occupied)
-	if tile_pos.x < 0 or tile_pos.y < 0:
-		print("  -> No ship spawned (no valid edge tile).")
+	# Pick an AI settlement player that does not already have a ship at sea
+	var ai_indices := _get_ai_players_without_active_ships()
+	if ai_indices.is_empty():
+		print("  -> No ship spawned (all AI players already have a ship at sea).")
 		return
+	var home_idx: int = ai_indices[randi() % ai_indices.size()]
+	var occupied = GameState.get_occupied_tile_positions()
+	var water_tiles := world_grid.get_water_tiles_near_settlement(home_idx, 1.0, 4.0, occupied)
+	if water_tiles.is_empty():
+		print("  -> No ship spawned (no water tiles near AI settlement %d)." % home_idx)
+		return
+	var tile_pos: Vector2i = water_tiles[randi() % water_tiles.size()]
 	var rom = randi_range(2, 8)
 	# Random propulsion: either sail or oars
 	var use_sail: bool = true
@@ -800,9 +806,28 @@ func _on_request_ship_spawn() -> void:
 	ship_hint.position = Vector3(0, dims.beam * 1.2, 0)  # Above ship
 	ship_hint.visible = false  # Visibility driven by _update_clickable_hint_visibility()
 	ship.add_child(ship_hint)
-	GameState.register_ai_player_with_unit(ship, tile_pos)
+	GameState.register_ai_player_with_unit(ship, tile_pos, home_idx)
 	var prop_str: String = "seil" if use_sail else "årer"
-	print("  -> Ship spawned at (%d, %d) (%s)" % [tile_pos.x, tile_pos.y, prop_str])
+	print("  -> Ship spawned at (%d, %d) (%s) for AI player %d" % [tile_pos.x, tile_pos.y, prop_str, home_idx])
+
+
+## Returns indices into GameSession.players for AI players that have no ship currently at sea.
+func _get_ai_players_without_active_ships() -> Array[int]:
+	# Collect home_player_index values for all ships currently at sea
+	var active_home_indices: Array[int] = []
+	for ai in GameState.ai_players:
+		for unit in ai.units:
+			var idx: int = unit.get("home_player_index", -1)
+			if idx >= 0 and idx not in active_home_indices:
+				active_home_indices.append(idx)
+	# Return AI (non-human) settlement indices not in that set
+	var result: Array[int] = []
+	for i in range(GameSession.players.size()):
+		if GameSession.players[i].get("is_human", false):
+			continue
+		if i not in active_home_indices:
+			result.append(i)
+	return result
 
 
 func _on_unit_moved(unit: Dictionary, old_tile_pos: Vector2i, new_tile_pos: Vector2i) -> void:
@@ -946,7 +971,7 @@ func _set_ship_oars_sail_visible(ship: Node3D, at_goal: bool) -> void:
 
 
 ## After each turn, hide oars and sail on ships that are at goal (water near langhus); show on others.
-## Units with exit_tile are leaving, so always show oars/sail for them.
+## Ships that are returning home are still underway, so always show oars/sail for them.
 func _update_ships_arrival_visibility() -> void:
 	var goal_tiles = _get_goal_water_tiles()
 	for ai in GameState.ai_players:
@@ -954,7 +979,7 @@ func _update_ships_arrival_visibility() -> void:
 			var node = unit.get("node")
 			if not node or not is_instance_valid(node):
 				continue
-			var at_goal: bool = (unit.tile_pos in goal_tiles) and not unit.get("exit_tile")
+			var at_goal: bool = (unit.tile_pos in goal_tiles) and not unit.get("returning", false)
 			_set_ship_oars_sail_visible(node as Node3D, at_goal)
 
 
