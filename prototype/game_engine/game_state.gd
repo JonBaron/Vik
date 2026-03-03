@@ -463,7 +463,21 @@ func advance_turn() -> void:
 	# Game over only for human player (observer mode has no human to lose)
 	if langhus_population <= 0 and GameSession.has_human_player():
 		game_over.emit("Alle er døde av sult")
-	
+
+	# Log resource snapshot for every player
+	for pid in _players.keys():
+		var player = _players[pid]
+		var pop: int = player.get("langhus_population", 0)
+		var slots_count: int = player.get("active_langhus_slots", {}).size()
+		var res: Dictionary = player.get("resources", {})
+		var non_zero: Array[String] = []
+		for rid in res:
+			if res[rid] > 0:
+				non_zero.append("%s:%d" % [rid, res[rid]])
+		var res_str: String = ", ".join(non_zero) if not non_zero.is_empty() else "tomt"
+		var display: String = _player_display_name(pid)
+		ObserverLog.log("  [Ressurser] %s · folk=%d slots=%d · %s" % [display, pop, slots_count, res_str])
+
 	turn_advanced.emit(tick_count, season)
 
 
@@ -493,6 +507,14 @@ func _unit_name(unit: Dictionary) -> String:
 	if node and is_instance_valid(node):
 		return node.name
 	return "?"
+
+
+## Display name for any player_id — looks up Norse name from GameSession, falls back to player_id.
+func _player_display_name(player_id: String) -> String:
+	for p in GameSession.players:
+		if p.get("id", "") == player_id:
+			return p.get("name", player_id)
+	return player_id
 
 
 ## Get the Norse name of an AI player by home_player_index (matches GameSession.players index).
