@@ -26,6 +26,11 @@ uniform float deep_water_depth_range : hint_range(1.0, 100.0) = 25.0;
 uniform float slope_rock_low : hint_range(0.0, 0.8) = 0.20;   // Slope below this → no rock
 uniform float slope_rock_high : hint_range(0.1, 1.0) = 0.55;  // Slope above this → full rock
 
+// Sand gate: sand only appears on surfaces flatter than this slope (~10°)
+// Non-flat low areas use rock color instead of sand
+uniform float sand_flat_max : hint_range(0.0, 0.4) = 0.17;    // Slope above this → no sand (rock replaces it)
+uniform float sand_flat_min : hint_range(0.0, 0.2) = 0.03;    // Slope below this → full sand allowed
+
 // Domain warp: shifts XZ position so all transitions follow organic blobs, not tile edges
 uniform float warp_scale : hint_range(0.003, 0.05) = 0.018;     // ~1/warp_scale = blob size in meters
 uniform float warp_displacement : hint_range(0.0, 80.0) = 45.0; // Max position shift in world meters
@@ -157,9 +162,15 @@ void fragment() {
 		rock_t = clamp(rock_t + 0.45, 0.0, 1.0);
 	}
 
-	// --- Compose flat color then blend in rock ---
-	vec3 flat_color = mix(beach_color.rgb, grass_region, beach_t);
-	vec3 terrain_color = mix(flat_color, rock_region, rock_t);
+	// --- Compose base color: sand only on flat surfaces, rock elsewhere at low height ---
+	// flatness = 1 on surfaces ≤ ~10°, fades to 0 on steeper slopes
+	float flatness = smoothstep(sand_flat_max, sand_flat_min, slope);
+	// Flat  surfaces: sand↔grass transition by warped height (beach as now)
+	// Angled surfaces: rock↔grass transition (no sand – low non-flat areas are rocky)
+	vec3 flat_color  = mix(beach_color.rgb, grass_region, beach_t);
+	vec3 rocky_color = mix(rock_region,     grass_region, beach_t);
+	vec3 base_color  = mix(rocky_color, flat_color, flatness);
+	vec3 terrain_color = mix(base_color, rock_region, rock_t);
 
 	// Under water: fade toward deep blue
 	float adjusted_height = height + fbm(world_pos.xz * detail_scale) * 3.0;
