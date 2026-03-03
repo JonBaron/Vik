@@ -13,10 +13,9 @@ static func process_ai_turn(world_grid: Node, ai_players: Array, occupied: Array
 	if not world_grid:
 		print("  Advarsel: world_grid mangler, skip kan ikke velge destinasjon.")
 		return 0
-	var human_goal_tiles: Array = _get_goal_water_tiles(world_grid)
 	var moved_count := 0
 
-	# First pass: ships that have reached their dock destination or map edge → notify caller to despawn.
+	# First pass: ships that have reached their dock destination → notify caller to despawn.
 	var to_exit: Array[Dictionary] = []
 	for ai in ai_players:
 		for unit in ai.units:
@@ -29,7 +28,6 @@ static func process_ai_turn(world_grid: Node, ai_players: Array, occupied: Array
 					if unit.tile_pos in home_tiles:
 						to_exit.append(unit)
 						continue
-			# Safety fallback: ship somehow drifted to map edge while returning
 			elif _is_at_map_edge(unit.tile_pos, world_grid) and unit.get("exit_tile"):
 				to_exit.append(unit)
 	for unit in to_exit:
@@ -40,6 +38,9 @@ static func process_ai_turn(world_grid: Node, ai_players: Array, occupied: Array
 	for ai in ai_players:
 		for unit in ai.units:
 			if not unit.get("node") or not is_instance_valid(unit.node):
+				continue
+			# Skip ships that are waiting for an event to be resolved
+			if unit.get("event") and not unit.get("event_resolved", false):
 				continue
 			var old_pos: Vector2i = unit.tile_pos
 			var returning: bool = unit.get("returning", false)
@@ -52,9 +53,10 @@ static func process_ai_turn(world_grid: Node, ai_players: Array, occupied: Array
 				if old_pos in goals:
 					continue  # Already docked (handled in to_exit above)
 			else:
-				goals = human_goal_tiles
+				# Navigate toward the assigned target settlement
+				goals = _get_goal_water_tiles_for_unit(world_grid, unit)
 				if old_pos in goals:
-					continue  # Already at human settlement, waiting for event
+					continue  # Already at target, waiting for event to be generated
 
 			var ship_node := unit.node as Node3D
 			var heading_y: float = ship_node.rotation.y if ship_node else 0.0
@@ -80,12 +82,19 @@ static func _is_at_map_edge(tile_pos: Vector2i, world_grid: Node) -> bool:
 	return tile_pos.x == 0 or tile_pos.x == gs - 1 or tile_pos.y == 0 or tile_pos.y == gs - 1
 
 
-## Water tiles near the human player's settlement. Traveling ships aim for these and stop when on one.
-static func _get_goal_water_tiles(world_grid: Node) -> Array:
-	if not world_grid.has_method("get_human_settlement_tile") or not world_grid.has_method("get_water_tiles_in_radius"):
-		return []
-	var langhus_tile: Vector2i = world_grid.get_human_settlement_tile()
-	return world_grid.get_water_tiles_in_radius(langhus_tile, 1.0, 5.0, [])
+## Water tiles near this unit's target settlement. Falls back to human settlement if no target assigned.
+static func _get_goal_water_tiles_for_unit(world_grid: Node, unit: Dictionary) -> Array:
+	var target_idx: int = unit.get("target_player_index", -1)
+	if target_idx >= 0 and world_grid.has_method("get_water_tiles_near_settlement"):
+		var tiles := world_grid.get_water_tiles_near_settlement(target_idx, 1.0, 5.0, [])
+		if not tiles.is_empty():
+			return tiles
+	# Fallback: human settlement (for normal play where target_idx may not be set)
+	if world_grid.has_method("get_human_settlement_tile") and world_grid.has_method("get_water_tiles_in_radius"):
+		var langhus_tile: Vector2i = world_grid.get_human_settlement_tile()
+		if langhus_tile.x >= 0:
+			return world_grid.get_water_tiles_in_radius(langhus_tile, 1.0, 5.0, [])
+	return []
 
 
 ## Squared distance from pos to nearest tile in goals (avoids sqrt when comparing).

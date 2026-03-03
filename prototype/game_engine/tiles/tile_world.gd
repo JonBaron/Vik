@@ -180,6 +180,16 @@ func get_settlement_tile(player_index: int) -> Vector2i:
 	return settlement_tiles[player_index]
 
 
+## Returns the index of the settlement whose water radius (1–5 tiles) contains `pos`.
+## Returns -1 if no settlement is near. Used to determine which player a ship is visiting.
+func get_settlement_player_at_tile(pos: Vector2i, search_radius: float = 5.0) -> int:
+	for i in settlement_tiles.size():
+		var water := get_water_tiles_in_radius(settlement_tiles[i], 0.0, search_radius, [])
+		if pos in water:
+			return i
+	return -1
+
+
 ## Water tiles near a player's settlement, sorted by distance (closest first).
 ## Convenience wrapper around get_water_tiles_in_radius for settlement-based ship routing.
 func get_water_tiles_near_settlement(player_index: int, min_r: float, max_r: float, exclude: Array = []) -> Array[Vector2i]:

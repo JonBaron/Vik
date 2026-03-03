@@ -918,10 +918,18 @@ func _on_request_ship_spawn() -> void:
 	ship_hint.position = Vector3(0, dims.beam * 1.2, 0)  # Above ship
 	ship_hint.visible = false  # Visibility driven by _update_clickable_hint_visibility()
 	ship.add_child(ship_hint)
-	GameState.register_ai_player_with_unit(ship, tile_pos, home_idx)
+	# Pick a target settlement that is not the ship's home.
+	# In normal play this will be the human player (index 0). In AI-only mode, any other AI.
+	var all_indices: Array[int] = []
+	for i in GameSession.players.size():
+		if i != home_idx:
+			all_indices.append(i)
+	var target_idx: int = all_indices[randi() % all_indices.size()] if not all_indices.is_empty() else home_idx
+	GameState.register_ai_player_with_unit(ship, tile_pos, home_idx, target_idx)
 	var prop_str: String = "seil" if use_sail else "årer"
 	var chieftain: String = GameState._ai_player_name(home_idx)
-	ObserverLog.log("  -> Skip '%s' (%s) spawnet ved (%d, %d) for høvding '%s'" % [ship.name, prop_str, tile_pos.x, tile_pos.y, chieftain])
+	var target_name: String = GameState._ai_player_name(target_idx)
+	ObserverLog.log("  -> Skip '%s' (%s) spawnet ved (%d, %d) · høvding '%s' → mål '%s'" % [ship.name, prop_str, tile_pos.x, tile_pos.y, chieftain, target_name])
 
 
 ## Returns indices into GameSession.players for AI players that have no ship currently at sea.

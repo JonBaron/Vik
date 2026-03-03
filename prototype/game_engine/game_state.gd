@@ -215,6 +215,8 @@ func perform_action(player_id: String, action: String, data: Dictionary = {}) ->
 				var target_id: String = unit.get("event", {}).get("target_player_id", HUMAN_ID)
 				ObserverLog.log("  [Løser] spiller='%s' hendelse='%s' valg='%s' mål='%s'" % [player_id, ev_type, choice, target_id])
 				Events.apply_event_choice(unit, choice, target_id)
+				# Ship heads home after event is resolved (works for both AI and human paths)
+				unit["returning"] = true
 				ok = true
 				if game_log:
 					var unit_id: String = "?"
@@ -382,19 +384,30 @@ func advance_turn() -> void:
 	else:
 		ObserverLog.log("  Skip: ingen i spill")
 	
-	# Ship-arrived events: for units at goal (water near langhus) without an event, generate one (e.g. Trade)
-	var goal_tiles: Array = _get_goal_water_tiles()
-	var target_player_id: String = get_turn_trigger_player_id()
+	# Ship-arrived events: detect which settlement each ship is near and trigger an event for that owner.
 	for ai in ai_players:
 		for unit in ai.units:
-			if not unit.get("event") and not unit.get("event_resolved", false):
-				if unit.tile_pos in goal_tiles:
-					var ev = Events.generate_ship_arrived_event(unit, target_player_id)
-					if not ev.is_empty():
-						unit["event"] = ev
-						unit["event_resolved"] = false
-						var ev_type: String = ev.get("type", "?")
-						ObserverLog.log("  [Hendelse] '%s' ankom '%s' → '%s'" % [_unit_name(unit), target_player_id, ev_type])
+			if unit.get("event") or unit.get("event_resolved", false) or unit.get("returning", false):
+				continue
+			var home_idx: int = unit.get("home_player_index", -1)
+			var near_idx: int = -1
+			if world_grid and world_grid.has_method("get_settlement_player_at_tile"):
+				near_idx = world_grid.get_settlement_player_at_tile(unit.tile_pos, 5.0)
+			# Only trigger if the ship is near a settlement it didn't come from
+			if near_idx < 0 or near_idx == home_idx:
+				continue
+			var target_player_id: String = ""
+			if near_idx < GameSession.players.size():
+				target_player_id = GameSession.players[near_idx].get("id", "")
+			if target_player_id.is_empty():
+				continue
+			var ev = Events.generate_ship_arrived_event(unit, target_player_id)
+			if not ev.is_empty():
+				unit["event"] = ev
+				unit["event_resolved"] = false
+				var ev_type: String = ev.get("type", "?")
+				var target_name: String = GameSession.players[near_idx].get("name", target_player_id)
+				ObserverLog.log("  [Hendelse] '%s' ankom '%s' → '%s'" % [_unit_name(unit), target_name, ev_type])
 	
 	# Log current ship states
 	for ai in ai_players:
@@ -451,12 +464,13 @@ func advance_turn() -> void:
 
 
 ## home_player_index: index into GameSession.players for the AI settlement this ship belongs to (-1 = unknown).
-func register_ai_player_with_unit(unit_node: Node, tile_pos: Vector2i, home_player_index: int = -1) -> void:
+func register_ai_player_with_unit(unit_node: Node, tile_pos: Vector2i, home_player_index: int = -1, target_player_index: int = -1) -> void:
 	var unit = {
 		"node": unit_node,
 		"name": unit_node.name,
 		"tile_pos": tile_pos,
-		"home_player_index": home_player_index
+		"home_player_index": home_player_index,
+		"target_player_index": target_player_index,
 	}
 	var ai_id = "ai_ship_%d" % ai_players.size()
 	ai_players.append({"id": ai_id, "units": [unit]})
