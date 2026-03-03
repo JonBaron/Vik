@@ -86,7 +86,7 @@ static func _is_at_map_edge(tile_pos: Vector2i, world_grid: Node) -> bool:
 static func _get_goal_water_tiles_for_unit(world_grid: Node, unit: Dictionary) -> Array:
 	var target_idx: int = unit.get("target_player_index", -1)
 	if target_idx >= 0 and world_grid.has_method("get_water_tiles_near_settlement"):
-		var tiles := world_grid.get_water_tiles_near_settlement(target_idx, 1.0, 5.0, [])
+		var tiles: Array = world_grid.get_water_tiles_near_settlement(target_idx, 1.0, 5.0, [])
 		if not tiles.is_empty():
 			return tiles
 	# Fallback: human settlement (for normal play where target_idx may not be set)
