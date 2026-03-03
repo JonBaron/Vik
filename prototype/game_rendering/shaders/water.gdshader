@@ -254,7 +254,7 @@ void fragment() {
     float dist_from_center = length(world_pos.xz - fade_center);
     float edge_t = smoothstep(map_radius - map_edge_blend, map_radius, dist_from_center);
     float base_alpha = mix(water_alpha, 1.0, edge_t);
-    ALPHA = mix(base_alpha, 1.0, shore_foam_t * shore_foam_strength);
+    ALPHA = mix(base_alpha, 1.0, shore_foam_t);  // foam is always fully opaque regardless of water_alpha
     
     EMISSION = vec3(0.0);
 }
