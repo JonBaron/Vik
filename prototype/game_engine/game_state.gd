@@ -213,6 +213,7 @@ func perform_action(player_id: String, action: String, data: Dictionary = {}) ->
 			if not unit.is_empty() and choice != "":
 				var ev_type: String = unit.get("event", {}).get("type", "unknown")
 				var target_id: String = unit.get("event", {}).get("target_player_id", HUMAN_ID)
+				print("  [resolve_event] player='%s' event='%s' choice='%s' target='%s'" % [player_id, ev_type, choice, target_id])
 				Events.apply_event_choice(unit, choice, target_id)
 				ok = true
 				if game_log:
@@ -394,6 +395,20 @@ func advance_turn() -> void:
 					if not ev.is_empty():
 						unit["event"] = ev
 						unit["event_resolved"] = false
+						var ev_type: String = ev.get("type", "?")
+						var ship_name: String = unit.get("name", "?")
+						print("  [Event] Ship '%s' arrived at settlement '%s' → event '%s'" % [ship_name, target_player_id, ev_type])
+	
+	# Log current ship states
+	for ai in ai_players:
+		for unit in ai.units:
+			var ship_name: String = unit.get("name", "?")
+			var home_idx: int = unit.get("home_player_index", -1)
+			var returning: bool = unit.get("returning", false)
+			var ev_pending: bool = unit.get("event") != null and not unit.get("event_resolved", false)
+			var pos: Vector2i = unit.get("tile_pos", Vector2i(-1, -1))
+			print("  [Ship] '%s' pos=%s home_player=%d returning=%s event_pending=%s" % [
+				ship_name, str(pos), home_idx, str(returning), str(ev_pending)])
 	
 	# AI event resolution: AI players resolve their own events (e.g. when ship arrives at AI base)
 	AiDecisionEngine.new().process_all_ai_decisions()

@@ -37,6 +37,11 @@ var _ship_movement_tweens: Dictionary = {}
 ## When true, spawn one ship on water after terrain is ready (new game only; set false when loading).
 var _spawn_initial_ship: bool = true
 
+## Observer / AI-only mode: auto-advance turns every N seconds.
+var _observer_mode: bool = false
+var _observer_timer: Timer = null
+const OBSERVER_TURN_INTERVAL_SEC: float = 5.0
+
 ## Clickable hint: show "?" above langhus/ships until player has clicked. Green with border.
 var _langhus_opened_once: bool = false
 const CLICKABLE_HINT_NAME: String = "ClickableHint"
@@ -119,10 +124,11 @@ func _ready() -> void:
 		_load_saved_game()
 	elif GameState.pending_action == "ai_only_game":
 		GameState.pending_action = ""
+		_observer_mode = true
 		_update_loading(20, "Genererer verden (AI-kun)...")
 		print("World: Starting AI-only game...")
 		await get_tree().process_frame
-		GameSession.create_ai_only_session(world_grid, 2)
+		GameSession.create_ai_only_session(world_grid, 3)
 	else:
 		GameState.pending_action = ""
 		_update_loading(20, "Genererer verden...")
@@ -190,6 +196,9 @@ func _on_terrain_generated() -> void:
 	var langhus_btn = get_node_or_null("UI/LanghusBtn") as Button
 	if langhus_btn:
 		langhus_btn.visible = GameSession.has_human_player()
+	# Observer mode: auto-advance turns on a timer
+	if _observer_mode:
+		_start_observer_timer()
 	print("World: Ready!")
 
 
@@ -207,6 +216,25 @@ func _advance_turn() -> void:
 		return
 	var player_id: String = GameState.get_turn_trigger_player_id()
 	GameState.perform_action(player_id, "advance_turn", {})
+
+
+func _start_observer_timer() -> void:
+	if _observer_timer and is_instance_valid(_observer_timer):
+		_observer_timer.queue_free()
+	_observer_timer = Timer.new()
+	_observer_timer.name = "ObserverTimer"
+	_observer_timer.wait_time = OBSERVER_TURN_INTERVAL_SEC
+	_observer_timer.autostart = false
+	_observer_timer.timeout.connect(_on_observer_timer_tick)
+	add_child(_observer_timer)
+	_observer_timer.start()
+	print("World: Observer mode — auto-advancing turns every %.1fs" % OBSERVER_TURN_INTERVAL_SEC)
+
+
+func _on_observer_timer_tick() -> void:
+	if not _observer_mode:
+		return
+	_advance_turn()
 
 
 func _on_en_turn_btn_hover(entered: bool) -> void:

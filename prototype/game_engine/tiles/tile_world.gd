@@ -85,34 +85,38 @@ func get_human_settlement_tile() -> Vector2i:
 	return Vector2i(-1, -1)
 
 
-## Meadow tiles within 2 tiles of a Coast tile, sorted by distance to map center (nearest first).
-## Includes direct coast neighbors AND meadow tiles one step further inland.
-## Used by GameSession to place one settlement per player.
+## Any non-water tile within 2 tiles of any water tile (Coast or DeepSea), sorted nearest map center first.
+## Replaces the old meadow-only version; accepts all land tile types so settlements can be placed anywhere near the sea.
 func get_meadow_adjacent_to_coast_candidates() -> Array[Vector2i]:
+	return get_land_near_coast_candidates()
+
+
+## Any non-water tile within 2 tiles of any water tile (Coast or DeepSea), sorted nearest map center first.
+## Used by GameSession to place one settlement per player.
+func get_land_near_coast_candidates() -> Array[Vector2i]:
 	var candidates: Array[Vector2i] = []
-	var center_x = (grid_size - 1) / 2.0
-	var center_y = (grid_size - 1) / 2.0
+	var center_x := (grid_size - 1) / 2.0
+	var center_y := (grid_size - 1) / 2.0
 	var dirs: Array[Vector2i] = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]
 
 	for x in range(grid_size):
 		for y in range(grid_size):
-			if terrain[x][y] != Tiles.Meadow.Id:
+			if _is_water(Vector2i(x, y)):
 				continue
 			var found := false
-			# Check all tiles within Manhattan distance 2 for a Coast tile
+			# Check within Manhattan distance 2 for any water tile
 			for d1 in dirs:
 				if found:
 					break
 				var n1 := Vector2i(x + d1.x, y + d1.y)
 				if not _is_valid_pos(n1):
 					continue
-				if terrain[n1.x][n1.y] == Tiles.Coast.Id:
+				if _is_water(n1):
 					found = true
 					break
-				# One step further
 				for d2 in dirs:
 					var n2 := Vector2i(n1.x + d2.x, n1.y + d2.y)
-					if _is_valid_pos(n2) and terrain[n2.x][n2.y] == Tiles.Coast.Id:
+					if _is_valid_pos(n2) and _is_water(n2):
 						found = true
 						break
 			if found:
@@ -146,12 +150,16 @@ func pick_settlement_positions_from_candidates(candidates: Array, count: int, mi
 	return result
 
 
-## Set settlement tiles (one per player, same order as GameSession.players). human_index = index of human player.
+## Set settlement tiles (one per player, same order as GameSession.players).
+## human_index = index of human player; pass -1 for AI-only sessions (no human settlement).
 func set_settlements(positions: Array[Vector2i], human_index: int = 0) -> void:
 	settlement_tiles.clear()
 	for pos in positions:
 		settlement_tiles.append(pos)
-	_human_settlement_index = clampi(human_index, 0, maxi(0, settlement_tiles.size() - 1))
+	if human_index < 0:
+		_human_settlement_index = -1
+	else:
+		_human_settlement_index = clampi(human_index, 0, maxi(0, settlement_tiles.size() - 1))
 
 
 ## Settlement tile for player at index (same order as GameSession.players). Returns (-1,-1) if out of range.

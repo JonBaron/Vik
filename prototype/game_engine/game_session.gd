@@ -32,7 +32,7 @@ func clear_tile_world() -> void:
 
 ## Start a new game: set grid size on tile world, generate world, place one settlement per player, initialize players.
 ## 4 AI players + 1 human. Call from World when starting new game; tile_world must already exist.
-## Expects a node with set_grid_size(), generate_world(), get_meadow_adjacent_to_coast_candidates(), set_settlements() (e.g. WorldGrid).
+## Expects a node with set_grid_size(), generate_world(), get_land_near_coast_candidates(), set_settlements() (e.g. WorldGrid).
 func start_new_game(tile_world_node: Node) -> void:
 	if not tile_world_node.has_method("set_grid_size") or not tile_world_node.has_method("generate_world"):
 		push_error("GameSession: start_new_game expects a tile world node (set_grid_size, generate_world)")
@@ -41,30 +41,56 @@ func start_new_game(tile_world_node: Node) -> void:
 	print("GameSession: new game grid size = ", pending_new_game_grid_size)
 	tile_world_node.set_grid_size(pending_new_game_grid_size)
 	tile_world_node.generate_world()
-	# Place one settlement per player on Meadow tiles adjacent to Coast; min 5 tiles apart. Only valid candidates (no center fallback).
-	if tile_world_node.has_method("get_meadow_adjacent_to_coast_candidates") and tile_world_node.has_method("pick_settlement_positions_from_candidates") and tile_world_node.has_method("set_settlements"):
-		var candidates: Array[Vector2i] = tile_world_node.get_meadow_adjacent_to_coast_candidates()
-		var positions: Array[Vector2i] = tile_world_node.pick_settlement_positions_from_candidates(candidates, 5, 5.0)
-		if positions.size() > 0:
-			_set_players_for_positions(positions)
-			tile_world_node.set_settlements(positions, 0)
-		else:
-			var gs = tile_world_node.get("grid_size")
-			if gs == null:
-				gs = WorldGrid.DEFAULT_GRID_SIZE
-			var center = Vector2i(gs / 2, gs / 2)
-			var fallback_positions: Array[Vector2i] = []
-			fallback_positions.append(center)
-			_set_players_for_positions(fallback_positions)
-			tile_world_node.set_settlements(fallback_positions, 0)
-	# Emit after set_settlements so World places langhus at the chosen settlement tile (same as white markers in tile world map test).
+	var positions := _pick_settlements(tile_world_node, 4)
+	_set_players_for_positions(positions, false)
+	tile_world_node.set_settlements(positions, 0)
+	# Emit after set_settlements so World places langhus at the chosen settlement tile.
 	if tile_world_node.has_signal("terrain_generated"):
 		tile_world_node.terrain_generated.emit()
 	GameState.reset_for_new_game()
 
 
-func _set_players_for_positions(positions: Array[Vector2i]) -> void:
+## Pick up to `count` settlement positions from land tiles near coast, with progressive radius fallback.
+func _pick_settlements(tile_world_node: Node, count: int) -> Array[Vector2i]:
+	if not tile_world_node.has_method("get_land_near_coast_candidates") \
+			or not tile_world_node.has_method("pick_settlement_positions_from_candidates") \
+			or not tile_world_node.has_method("set_settlements"):
+		push_warning("GameSession: tile world missing required settlement methods, using center fallback")
+		var gs: int = tile_world_node.get("grid_size") if tile_world_node.get("grid_size") != null else WorldGrid.DEFAULT_GRID_SIZE
+		var center := Vector2i(gs / 2, gs / 2)
+		var fallback: Array[Vector2i] = [center]
+		return fallback
+
+	var candidates: Array[Vector2i] = tile_world_node.get_land_near_coast_candidates()
+	print("GameSession: land-near-coast candidates = ", candidates.size())
+
+	# Try progressively smaller min_radius until we find enough settlements
+	var gs: int = tile_world_node.get("grid_size") if tile_world_node.get("grid_size") != null else WorldGrid.DEFAULT_GRID_SIZE
+	var radii: Array[float] = [float(gs) / 3.0, float(gs) / 4.0, float(gs) / 6.0, 3.0, 1.0]
+	for r in radii:
+		var positions: Array[Vector2i] = tile_world_node.pick_settlement_positions_from_candidates(candidates, count, r)
+		if positions.size() >= count:
+			print("GameSession: placed %d/%d settlements (min_radius=%.1f)" % [positions.size(), count, r])
+			return positions
+		if positions.size() > 0:
+			print("GameSession: placed %d/%d settlements with min_radius=%.1f, trying lower" % [positions.size(), count, r])
+
+	# Last resort: return as many as possible with radius 1
+	var last: Array[Vector2i] = tile_world_node.pick_settlement_positions_from_candidates(candidates, count, 1.0)
+	push_warning("GameSession: could only place %d/%d settlements, using %d" % [last.size(), count, last.size()])
+	if last.size() == 0:
+		var center := Vector2i(gs / 2, gs / 2)
+		last.append(center)
+	return last
+
+
+## Set up players array from settlement positions. all_ai=true makes all players AI (observer mode).
+func _set_players_for_positions(positions: Array[Vector2i], all_ai: bool = false) -> void:
 	players.clear()
+	if all_ai:
+		for i in positions.size():
+			players.append({"id": "ai_%d" % i, "is_human": false})
+		return
 	if positions.size() <= 1:
 		players.append({"id": "human", "is_human": true})
 		return
@@ -90,16 +116,16 @@ func add_player(player_id: String, is_human: bool = false) -> void:
 
 
 ## Start a game with only AI players (no human). For observer/simulation mode.
-func create_ai_only_session(tile_world_node: Node, ai_count: int = 2) -> void:
+func create_ai_only_session(tile_world_node: Node, ai_count: int = 3) -> void:
 	if not tile_world_node.has_method("set_grid_size") or not tile_world_node.has_method("generate_world"):
 		push_error("GameSession: create_ai_only_session expects a tile world node")
 		return
 	set_tile_world(tile_world_node)
 	tile_world_node.set_grid_size(pending_new_game_grid_size)
 	tile_world_node.generate_world()
-	players.clear()
-	for i in ai_count:
-		players.append({"id": "ai_%d" % i, "is_human": false})
+	var positions := _pick_settlements(tile_world_node, ai_count)
+	_set_players_for_positions(positions, true)
+	tile_world_node.set_settlements(positions, -1)
 	if tile_world_node.has_signal("terrain_generated"):
 		tile_world_node.terrain_generated.emit()
 	GameState.reset_for_new_game()

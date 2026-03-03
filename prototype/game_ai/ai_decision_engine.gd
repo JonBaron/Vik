@@ -25,7 +25,10 @@ func process_ai_decisions(player_id: String) -> void:
 			var target_id: String = ev.get("target_player_id", "")
 			if target_id != player_id:
 				continue
+			var ev_type: String = ev.get("type", "?")
+			var ship_name: String = unit.get("name", "?")
 			var choice = _resolver.resolve_event(unit, target_id)
+			print("  [AI Decision] player='%s' ship='%s' event='%s' → choice='%s'" % [player_id, ship_name, ev_type, choice])
 			GameState.perform_action(player_id, "resolve_event", {"unit": unit, "choice": choice})
 			return  # One event per AI per turn
 
