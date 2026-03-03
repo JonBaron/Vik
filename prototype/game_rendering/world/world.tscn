@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://3kkhljuh5voj" path="res://game_rendering/camera/camera_controller.gd" id="3_camera"]
 [ext_resource type="Script" uid="uid://dvwentityview" path="res://game_rendering/world_entity_view.gd" id="4_entity"]
 [ext_resource type="Script" uid="uid://be7lfaf42xeow" path="res://game_rendering/world/world.gd" id="5_main"]
+[ext_resource type="Script" path="res://game_rendering/world/minimap.gd" id="5_minimap"]
 [ext_resource type="Texture2D" uid="uid://icb1kdmadk25" path="res://game_rendering/world/assets/nextturn.png" id="6_nextturn"]
 [ext_resource type="Shader" path="res://game_rendering/shaders/sky_multistep.gdshader" id="7_sky_shader"]
 
@@ -110,6 +111,17 @@ scale = Vector2(0.19714582, 0.19714582)
 mouse_default_cursor_shape = 2
 texture_normal = ExtResource("6_nextturn")
 stretch_mode = 5
+
+[node name="Minimap" type="Control" parent="UI"]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -212.0
+offset_top = 80.0
+offset_right = -20.0
+offset_bottom = 272.0
+grow_horizontal = 0
+script = ExtResource("5_minimap")
 
 [node name="ControlsHint" type="Label" parent="UI" unique_id=1083928295]
 anchors_preset = 2

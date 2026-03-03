@@ -62,6 +62,9 @@ func _ready() -> void:
 	GameSession.add_child(tw)
 	world_grid = GameSession.get_tile_world() as WorldGrid
 	terrain_renderer.world_grid = world_grid
+	var minimap = get_node_or_null("UI/Minimap")
+	if minimap and "world_grid" in minimap:
+		minimap.world_grid = world_grid
 
 	if not world_grid:
 		push_error("World: Tile world (GameEngine) not ready!")
