@@ -227,14 +227,32 @@ void fragment() {
     }
     
     // --- Shoreline foam: depth texture tells us how shallow the water is ---
-    // terrain was rendered opaque before water, so depth_texture holds terrain depth here.
+    // terrain was rendered opaque before water, so depth_texture holds terrain/object depth here.
     float depth_raw = texture(depth_texture, SCREEN_UV).r;
+
+    // Reconstruct view-space position of whatever is behind the water surface
     vec4 ndc_shore = vec4(SCREEN_UV * 2.0 - 1.0, depth_raw, 1.0);
     vec4 view_seabed = INV_PROJECTION_MATRIX * ndc_shore;
     view_seabed /= view_seabed.w;
-    float seabed_z = view_seabed.z;                                  // view-space Z of terrain
-    float surface_z = (VIEW_MATRIX * vec4(world_pos, 1.0)).z;        // view-space Z of water surface
-    // water_depth_m > 0 means water surface is above terrain (normal); ≈ 0 at shoreline
+
+    // Reconstruct world-space Y of the depth-buffer object (terrain, ship, tree, etc.)
+    vec4 world_seabed_pos = INV_VIEW_MATRIX * view_seabed;
+    float seabed_world_y = world_seabed_pos.y;
+
+    // Guard 1: far plane / no geometry (water mesh edge, open sky) — depth_raw near 1.0
+    float not_far_plane = 1.0 - smoothstep(0.98, 1.0, depth_raw);
+
+    // Guard 2: object is above water surface.
+    // True shoreline terrain is at world Y ≈ [-30, +0.5] (underwater to just above water).
+    // Ships, trees, and elevated land are at world Y >> water surface → no foam.
+    // world_pos.y is the animated water surface height (~0 + wave offset).
+    float seabed_above_surface = seabed_world_y - world_pos.y;
+    float above_water_mask = 1.0 - smoothstep(0.3, 1.5, seabed_above_surface);
+
+    float foam_valid = not_far_plane * above_water_mask;
+
+    float seabed_z = view_seabed.z;
+    float surface_z = (VIEW_MATRIX * vec4(world_pos, 1.0)).z;
     float water_depth_m = max(0.0, surface_z - seabed_z);
 
     // Noisy threshold so the foam edge is organic, not a clean line
@@ -242,6 +260,7 @@ void fragment() {
     float foam_threshold = shore_foam_depth * (0.6 + 0.4 * shore_noise);
     float shore_foam_t = 1.0 - smoothstep(0.0, foam_threshold, water_depth_m);
     shore_foam_t = pow(shore_foam_t, 1.5);  // sharpen toward shore edge
+    shore_foam_t *= foam_valid;             // suppress foam on ships, trees, and mesh edge
 
     final_color = mix(final_color, foam_color.rgb, shore_foam_t * shore_foam_strength);
 
