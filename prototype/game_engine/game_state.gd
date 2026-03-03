@@ -471,7 +471,7 @@ func get_occupied_tile_positions() -> Array:
 
 
 func _get_goal_water_tiles() -> Array:
-	if not world_grid or not world_grid.has_method("get_start_center_tile") or not world_grid.has_method("get_water_tiles_in_radius"):
+	if not world_grid or not world_grid.has_method("get_human_settlement_tile") or not world_grid.has_method("get_water_tiles_in_radius"):
 		return []
-	var center: Vector2i = world_grid.get_start_center_tile()
+	var center: Vector2i = world_grid.get_human_settlement_tile()
 	return world_grid.get_water_tiles_in_radius(center, 1.0, 5.0, [])

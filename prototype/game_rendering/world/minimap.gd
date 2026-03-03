@@ -45,8 +45,8 @@ func _draw() -> void:
 			var rect = Rect2(x * cell_w, screen_y, cell_w, cell_h)
 			draw_rect(rect, col)
 	# Hvit prikk for settlement (langhus) – samme tile som i 3D
-	if world_grid.has_method("get_start_center_tile"):
-		var sc = world_grid.get_start_center_tile()
+	if world_grid.has_method("get_human_settlement_tile"):
+		var sc = world_grid.get_human_settlement_tile()
 		if sc.x >= 0 and sc.x < gs and sc.y >= 0 and sc.y < gs:
 			var cx = (sc.x + 0.5) * cell_w
 			var cy = (gs - 1 - sc.y + 0.5) * cell_h

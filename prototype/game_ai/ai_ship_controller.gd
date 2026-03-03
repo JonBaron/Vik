@@ -68,11 +68,11 @@ static func _is_at_map_edge(tile_pos: Vector2i, world_grid: Node) -> bool:
 	return tile_pos.x == 0 or tile_pos.x == gs - 1 or tile_pos.y == 0 or tile_pos.y == gs - 1
 
 
-## Water tiles near langhus (start center). Ships aim for these and stop when on one.
+## Water tiles near the human player's settlement. Ships aim for these and stop when on one.
 static func _get_goal_water_tiles(world_grid: Node) -> Array:
-	if not world_grid.has_method("get_start_center_tile") or not world_grid.has_method("get_water_tiles_in_radius"):
+	if not world_grid.has_method("get_human_settlement_tile") or not world_grid.has_method("get_water_tiles_in_radius"):
 		return []
-	var langhus_tile: Vector2i = world_grid.get_start_center_tile()
+	var langhus_tile: Vector2i = world_grid.get_human_settlement_tile()
 	return world_grid.get_water_tiles_in_radius(langhus_tile, 1.0, 5.0, [])
 
 

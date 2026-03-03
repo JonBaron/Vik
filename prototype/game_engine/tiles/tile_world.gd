@@ -6,7 +6,7 @@ extends Node
 signal terrain_generated()
 
 ## Default grid size (single source of truth). Set once by GameSession at new game or from save.
-const DEFAULT_GRID_SIZE: int = 50
+const DEFAULT_GRID_SIZE: int = 40
 
 # Variable grid size (set via set_grid_size; from GameSession or load)
 var grid_size: int = DEFAULT_GRID_SIZE
@@ -76,8 +76,8 @@ func _is_langhus_tile(x: int, y: int) -> bool:
 	return false
 
 
-## Grid position of the human player's settlement (Meadow adjacent to Coast). Set by GameSession after generate_world().
-func get_start_center_tile() -> Vector2i:
+## Grid position of the human player's settlement tile. Set by GameSession via set_settlement_tiles().
+func get_human_settlement_tile() -> Vector2i:
 	if _human_settlement_index >= 0 and _human_settlement_index < settlement_tiles.size():
 		return settlement_tiles[_human_settlement_index]
 	if settlement_tiles.size() > 0:

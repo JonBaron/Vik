@@ -509,7 +509,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _handle_tile_click(tile_pos: Vector2i) -> void:
-	if tile_pos == world_grid.get_start_center_tile():
+	if tile_pos == world_grid.get_human_settlement_tile():
 		open_langhus()
 		return
 	print("Clicked tile: (%d, %d)" % [tile_pos.x, tile_pos.y])
@@ -921,11 +921,11 @@ func _ship_has_unresolved_event(ship_node: Node) -> bool:
 	return unit.get("event") != null and not unit.get("event_resolved", false)
 
 
-## Water tiles near langhus (start center). Ships at these tiles have "arrived" and hide oars/sail.
+## Water tiles near the human player's settlement. Ships at these tiles have "arrived" and hide oars/sail.
 func _get_goal_water_tiles() -> Array:
-	if not world_grid or not world_grid.has_method("get_start_center_tile") or not world_grid.has_method("get_water_tiles_in_radius"):
+	if not world_grid or not world_grid.has_method("get_human_settlement_tile") or not world_grid.has_method("get_water_tiles_in_radius"):
 		return []
-	var langhus_tile: Vector2i = world_grid.get_start_center_tile()
+	var langhus_tile: Vector2i = world_grid.get_human_settlement_tile()
 	return world_grid.get_water_tiles_in_radius(langhus_tile, 1.0, 5.0, [])
 
 

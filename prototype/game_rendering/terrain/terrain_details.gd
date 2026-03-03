@@ -98,7 +98,7 @@ func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_conta
 	var grid_size = world_grid.grid_size
 	var tile_size = world_grid.TILE_SIZE
 	var placed = 0
-	var langhus_tile: Vector2i = world_grid.get_start_center_tile()
+	var langhus_tile: Vector2i = world_grid.get_human_settlement_tile()
 
 	for x in range(grid_size):
 		for y in range(grid_size):
