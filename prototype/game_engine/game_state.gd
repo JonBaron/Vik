@@ -213,7 +213,7 @@ func perform_action(player_id: String, action: String, data: Dictionary = {}) ->
 			if not unit.is_empty() and choice != "":
 				var ev_type: String = unit.get("event", {}).get("type", "unknown")
 				var target_id: String = unit.get("event", {}).get("target_player_id", HUMAN_ID)
-				print("  [resolve_event] player='%s' event='%s' choice='%s' target='%s'" % [player_id, ev_type, choice, target_id])
+				ObserverLog.log("  [Løser] spiller='%s' hendelse='%s' valg='%s' mål='%s'" % [player_id, ev_type, choice, target_id])
 				Events.apply_event_choice(unit, choice, target_id)
 				ok = true
 				if game_log:
@@ -363,7 +363,7 @@ func advance_turn() -> void:
 	var season_names: Array[String] = ["Vinter", "Vår", "Sommer", "Høst"]
 	var season_name: String = season_names[clampi(season, 0, 3)]
 	var year: int = tick_count / 4 + 1
-	print("--- Turn %d (%s, år %d) ---" % [tick_count, season_name, year])
+	ObserverLog.log("─── Runde %d · %s, år %d ───" % [tick_count, season_name, year])
 	
 	# Ship spawn: higher chance when fewer than 4 ships in session
 	var ship_count = ai_players.size()
@@ -372,17 +372,15 @@ func advance_turn() -> void:
 		spawn_chance = 0.55  # 55% when below 4 ships
 	var spawn_requested = randf() < spawn_chance
 	if spawn_requested:
-		print("  Spawn: requested.")
+		ObserverLog.log("  Skip: forsøker å spawne...")
 		request_ship_spawn.emit()
-	else:
-		print("  Spawn: no (not this turn).")
 	
 	var occupied = get_occupied_tile_positions()
 	var ships_moved = AiShipController.process_ai_turn(world_grid, ai_players, occupied, func(u, o, n): unit_moved.emit(u, o, n), on_ship_exit)
 	if ai_players.size() > 0:
-		print("  Ships moved: %d (total ships: %d)" % [ships_moved, ai_players.size()])
+		ObserverLog.log("  Skip: %d bevegde seg (totalt %d)" % [ships_moved, ai_players.size()])
 	else:
-		print("  Ships moved: 0 (no ships in play).")
+		ObserverLog.log("  Skip: ingen i spill")
 	
 	# Ship-arrived events: for units at goal (water near langhus) without an event, generate one (e.g. Trade)
 	var goal_tiles: Array = _get_goal_water_tiles()
@@ -397,7 +395,7 @@ func advance_turn() -> void:
 						unit["event_resolved"] = false
 						var ev_type: String = ev.get("type", "?")
 						var ship_name: String = unit.get("name", "?")
-						print("  [Event] Ship '%s' arrived at settlement '%s' → event '%s'" % [ship_name, target_player_id, ev_type])
+						ObserverLog.log("  [Hendelse] '%s' ankom '%s' → '%s'" % [ship_name, target_player_id, ev_type])
 	
 	# Log current ship states
 	for ai in ai_players:
@@ -407,8 +405,8 @@ func advance_turn() -> void:
 			var returning: bool = unit.get("returning", false)
 			var ev_pending: bool = unit.get("event") != null and not unit.get("event_resolved", false)
 			var pos: Vector2i = unit.get("tile_pos", Vector2i(-1, -1))
-			print("  [Ship] '%s' pos=%s home_player=%d returning=%s event_pending=%s" % [
-				ship_name, str(pos), home_idx, str(returning), str(ev_pending)])
+			var state := "returnerer" if returning else ("har hendelse" if ev_pending else "navigerer")
+			ObserverLog.log("  [Skip] '%s' pos=%s hjem=ai_%d · %s" % [ship_name, str(pos), home_idx, state])
 	
 	# AI event resolution: AI players resolve their own events (e.g. when ship arrives at AI base)
 	AiDecisionEngine.new().process_all_ai_decisions()

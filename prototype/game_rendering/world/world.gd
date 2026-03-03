@@ -42,6 +42,11 @@ var _observer_mode: bool = false
 var _observer_timer: Timer = null
 const OBSERVER_TURN_INTERVAL_SEC: float = 5.0
 
+## In-game observer log UI
+var _log_panel: PanelContainer = null
+var _log_label: RichTextLabel = null
+var _log_toggle_btn: Button = null
+
 ## Clickable hint: show "?" above langhus/ships until player has clicked. Green with border.
 var _langhus_opened_once: bool = false
 const CLICKABLE_HINT_NAME: String = "ClickableHint"
@@ -196,8 +201,9 @@ func _on_terrain_generated() -> void:
 	var langhus_btn = get_node_or_null("UI/LanghusBtn") as Button
 	if langhus_btn:
 		langhus_btn.visible = GameSession.has_human_player()
-	# Observer mode: auto-advance turns on a timer
+	# Observer mode: auto-advance turns on a timer + log UI
 	if _observer_mode:
+		_create_observer_log_ui()
 		_start_observer_timer()
 	print("World: Ready!")
 
@@ -235,6 +241,76 @@ func _on_observer_timer_tick() -> void:
 	if not _observer_mode:
 		return
 	_advance_turn()
+
+
+func _create_observer_log_ui() -> void:
+	var ui := $UI as CanvasLayer
+
+	# Toggle button — top-left corner, visible always in observer mode
+	_log_toggle_btn = Button.new()
+	_log_toggle_btn.name = "LogToggleBtn"
+	_log_toggle_btn.text = "Logg"
+	_log_toggle_btn.focus_mode = Control.FOCUS_NONE
+	_log_toggle_btn.custom_minimum_size = Vector2(100, 40)
+	_log_toggle_btn.offset_left = 15.0
+	_log_toggle_btn.offset_top = 70.0
+	_log_toggle_btn.offset_right = 115.0
+	_log_toggle_btn.offset_bottom = 110.0
+	_log_toggle_btn.add_theme_font_size_override("font_size", 16)
+	_log_toggle_btn.pressed.connect(_on_log_toggle)
+	ui.add_child(_log_toggle_btn)
+
+	# Log panel — large transparent overlay, left side
+	_log_panel = PanelContainer.new()
+	_log_panel.name = "ObserverLogPanel"
+	_log_panel.anchor_left = 0.0
+	_log_panel.anchor_top = 0.0
+	_log_panel.anchor_right = 0.0
+	_log_panel.anchor_bottom = 0.0
+	_log_panel.offset_left = 15.0
+	_log_panel.offset_top = 120.0
+	_log_panel.offset_right = 620.0
+	_log_panel.offset_bottom = 900.0
+	_log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.0, 0.0, 0.0, 0.45)
+	panel_style.set_corner_radius_all(6)
+	panel_style.set_content_margin_all(8)
+	_log_panel.add_theme_stylebox_override("panel", panel_style)
+	_log_panel.visible = false
+	ui.add_child(_log_panel)
+
+	# RichTextLabel inside panel
+	_log_label = RichTextLabel.new()
+	_log_label.name = "ObserverLogLabel"
+	_log_label.bbcode_enabled = false
+	_log_label.scroll_following = true
+	_log_label.selection_enabled = false
+	_log_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_log_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_log_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_log_label.add_theme_font_size_override("normal_font_size", 13)
+	_log_label.add_theme_color_override("default_color", Color(0.95, 0.92, 0.80))
+	_log_panel.add_child(_log_label)
+
+	# Populate with any lines already buffered before UI was ready
+	var existing := ObserverLog.get_all()
+	if not existing.is_empty():
+		_log_label.text = existing
+
+	# Connect to future log messages
+	ObserverLog.message_logged.connect(_on_observer_log_message)
+
+
+func _on_log_toggle() -> void:
+	if _log_panel:
+		_log_panel.visible = not _log_panel.visible
+		_log_toggle_btn.text = "Logg ▲" if _log_panel.visible else "Logg ▼"
+
+
+func _on_observer_log_message(msg: String) -> void:
+	if _log_label:
+		_log_label.text += msg + "\n"
 
 
 func _on_en_turn_btn_hover(entered: bool) -> void:

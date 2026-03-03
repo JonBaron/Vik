@@ -37,7 +37,7 @@ func _resolve_trade(unit: Dictionary, target_player_id: String) -> String:
 		return "no"
 	var have: int = GameState.get_player_resource(target_player_id, resource_from)
 	if have < amount:
-		print("    [Trade] %s has %d %s, needs %d → refuse" % [target_player_id, have, resource_from, amount])
+		ObserverLog.log("    [Handel] %s har %d %s, trenger %d → nekter" % [target_player_id, have, resource_from, amount])
 		return "no"
 	if have >= amount * 2:
 		return "yes"
@@ -51,17 +51,17 @@ func _log_event_effect(ev_type: String, data: Dictionary, choice: String, target
 			var r_to: String = data.get("resource_to", "?")
 			var amount: int = int(data.get("amount", 0))
 			if choice == "yes":
-				print("    [Trade effect] %s gives %d %s, receives %d %s" % [target_player_id, amount, r_from, amount, r_to])
+				ObserverLog.log("    [Handel] %s gir %d %s, får %d %s" % [target_player_id, amount, r_from, amount, r_to])
 			else:
-				print("    [Trade effect] %s refused trade (%s)" % [target_player_id, r_from])
+				ObserverLog.log("    [Handel] %s nekter handel (%s)" % [target_player_id, r_from])
 		"Raiders":
 			var loot: int = int(data.get("loot_amount", 0))
 			var loot_res: String = data.get("loot_resource", "?")
-			print("    [Raiders effect] %s raided — loses %d %s" % [target_player_id, loot, loot_res])
+			ObserverLog.log("    [Raid] %s raidet — mister %d %s" % [target_player_id, loot, loot_res])
 		"WorkSeekers":
 			if choice == "yes":
-				print("    [WorkSeekers effect] %s accepts workers (+1 population)" % target_player_id)
+				ObserverLog.log("    [Arbeids­søkere] %s tar imot (+1 befolkning)" % target_player_id)
 			else:
-				print("    [WorkSeekers effect] %s refused work seekers" % target_player_id)
+				ObserverLog.log("    [Arbeids­søkere] %s avviser søkerne" % target_player_id)
 		_:
-			print("    [Event '%s'] %s → %s (no known effect logged)" % [ev_type, target_player_id, choice])
+			ObserverLog.log("    [Hendelse '%s'] %s → %s" % [ev_type, target_player_id, choice])
