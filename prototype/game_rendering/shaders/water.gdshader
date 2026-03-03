@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_always, cull_back, diffuse_burley, specular_schlick_ggx;
+render_mode blend_mix, depth_draw_disabled, cull_back, diffuse_burley, specular_schlick_ggx;
 
 // Water colors - Nordic fjord palette
 uniform vec4 deep_color : source_color = vec4(0.02, 0.08, 0.15, 0.85);
@@ -10,7 +10,7 @@ uniform vec4 foam_color : source_color = vec4(0.85, 0.92, 0.98, 0.95);
 // Material properties
 uniform float metallic : hint_range(0.0, 1.0) = 0.3;
 uniform float roughness : hint_range(0.0, 1.0) = 0.1;
-uniform float water_alpha : hint_range(0.0, 1.0) = 0.78;  // Overall water transparency (0 = invisible, 1 = opaque)
+uniform float water_alpha : hint_range(0.0, 1.0) = 0.60;  // Overall water transparency (0 = invisible, 1 = opaque)
 
 // Wave parameters - spectrum-inspired cascades
 uniform float wave_speed : hint_range(0.0, 2.0) = 0.4;
@@ -31,14 +31,10 @@ uniform float foam_sharpness : hint_range(1.0, 20.0) = 8.0;
 uniform vec3 sun_direction = vec3(0.3, 0.8, 0.3);
 uniform float sun_intensity : hint_range(0.0, 1.0) = 0.25;
 
-// Inside vs outside tile map: outside map_radius = fully opaque (0 transparency). Inside = depth-based transparency.
+// Map edge: blend to fully opaque outside the play area
 uniform vec2 fade_center = vec2(0.0, 0.0);
-uniform float map_radius : hint_range(0.0, 10000.0) = 512.0;  // Half of play area (world_size/2); outside this = opaque
-uniform float fade_outer_radius : hint_range(0.0, 10000.0) = 0.0;  // Unused; kept for compatibility
-// Depth fade: transparency decreases with view distance (deeper/further = more opaque). Wide range = smooth blend.
-uniform float depth_fade_near : hint_range(0.0, 500.0) = 50.0;   // Distance from camera where water is most transparent
-uniform float depth_fade_far : hint_range(100.0, 3000.0) = 1200.0; // Distance beyond which water is fully opaque (large = gradual)
-uniform float map_edge_blend : hint_range(0.0, 500.0) = 150.0;   // World units over which alpha blends from depth-based to 1.0 at map edge
+uniform float map_radius : hint_range(0.0, 10000.0) = 512.0;     // Half of play area; water goes opaque outside this
+uniform float map_edge_blend : hint_range(0.0, 500.0) = 150.0;   // Blend zone in world units at map boundary
 
 // Tile grid: line exactly at tile boundaries (toggle with T; default off)
 uniform bool show_grid = false;
@@ -54,7 +50,6 @@ uniform sampler2D depth_texture : hint_depth_texture, filter_linear;
 uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;
 
 varying vec3 world_pos;
-varying float view_depth;  // Water surface depth in view space (for depth-based tint)
 varying float wave_crest;
 
 // Simplex noise (kept for foam detail in fragment)
@@ -161,9 +156,6 @@ void vertex() {
     float gradient_strength = length(grad);
     float crest_height = smoothstep(-0.3, 0.5, total_height_raw);
     wave_crest = clamp(smoothstep(0.05, 0.25, gradient_strength) * (0.6 + 0.4 * crest_height), 0.0, 1.0);
-    // View-space depth for depth-based color absorption
-    vec4 view_pos = VIEW_MATRIX * vec4(world_pos, 1.0);
-    view_depth = view_pos.z;
 }
 
 void fragment() {
@@ -180,8 +172,9 @@ void fragment() {
         vec4 view_pos_seabed = INV_PROJECTION_MATRIX * ndc;
         view_pos_seabed /= view_pos_seabed.w;
         float seabed_view_z = view_pos_seabed.z;
+        float surface_view_z = (VIEW_MATRIX * vec4(world_pos, 1.0)).z;
         // Depth through water: positive when seabed is behind water surface
-        float water_depth = view_depth - seabed_view_z;
+        float water_depth = surface_view_z - seabed_view_z;
         water_depth = max(0.0, water_depth);
         // Light absorption: red fades first, then green, then blue (shallow=turquoise, deep=blue)
         float smooth_red = 1.0 - smoothstep(0.0, depth_color_consumption.r, water_depth);
@@ -233,15 +226,10 @@ void fragment() {
     ROUGHNESS = mix(roughness, 0.8, foam_mask);
     SPECULAR = 0.3;
     
-    // Smooth blend: transparent near camera -> opaque far away. At map edge, blend toward fully opaque over map_edge_blend.
+    // Uniform transparency inside play area; blend to fully opaque at map edge
     float dist_from_center = length(world_pos.xz - fade_center);
-    vec3 cam_pos = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-    float dist_cam = length(world_pos - cam_pos);
-    float depth_factor = smoothstep(depth_fade_near, depth_fade_far, dist_cam);  // 0 near camera, 1 far away
-    float alpha_inner = mix(water_alpha, 1.0, depth_factor);  // Gradual: transparent -> opaque with distance
-    // Soft edge at map boundary: blend from alpha_inner to 1.0 over map_edge_blend units
     float edge_t = smoothstep(map_radius - map_edge_blend, map_radius, dist_from_center);
-    ALPHA = mix(alpha_inner, 1.0, edge_t);
+    ALPHA = mix(water_alpha, 1.0, edge_t);
     
     EMISSION = vec3(0.0);
 }
