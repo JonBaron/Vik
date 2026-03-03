@@ -208,11 +208,13 @@ func _on_terrain_generated() -> void:
 	print("World: Ready!")
 
 
-func _on_turn_advanced(_tick_count: int, _season: int) -> void:
+func _on_turn_advanced(tick_count: int, _season: int) -> void:
 	_update_turn_info()
 	if terrain_renderer and terrain_renderer.terrain_mesh_instance:
 		terrain_renderer.apply_season(GameState.season, true)
 	_update_ships_arrival_visibility()
+	if _observer_mode:
+		ObserverLog.take_turn_screenshot(tick_count)
 
 
 func _advance_turn() -> void:
