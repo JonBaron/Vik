@@ -404,7 +404,7 @@ func advance_turn() -> void:
 			var ev_pending: bool = unit.get("event") != null and not unit.get("event_resolved", false)
 			var pos: Vector2i = unit.get("tile_pos", Vector2i(-1, -1))
 			var state := "returnerer" if returning else ("har hendelse" if ev_pending else "navigerer")
-			ObserverLog.log("  [Skip] '%s' pos=%s hjem=ai_%d · %s" % [_unit_name(unit), str(pos), home_idx, state])
+			ObserverLog.log("  [Skip] '%s' (hjem: %s) pos=%s · %s" % [_unit_name(unit), _ai_player_name(home_idx), str(pos), state])
 	
 	# AI event resolution: AI players resolve their own events (e.g. when ship arrives at AI base)
 	AiDecisionEngine.new().process_all_ai_decisions()
@@ -475,6 +475,13 @@ func _unit_name(unit: Dictionary) -> String:
 	if node and is_instance_valid(node):
 		return node.name
 	return "?"
+
+
+## Get the Norse name of an AI player by home_player_index (matches GameSession.players index).
+func _ai_player_name(home_player_index: int) -> String:
+	if home_player_index < 0 or home_player_index >= GameSession.players.size():
+		return "ai_%d" % home_player_index
+	return GameSession.players[home_player_index].get("name", "ai_%d" % home_player_index)
 
 
 ## Remove a unit from ai_players (e.g. when ship reaches map edge and despawns). Finds the ai that contains this unit.

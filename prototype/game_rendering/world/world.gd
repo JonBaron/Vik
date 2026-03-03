@@ -920,7 +920,8 @@ func _on_request_ship_spawn() -> void:
 	ship.add_child(ship_hint)
 	GameState.register_ai_player_with_unit(ship, tile_pos, home_idx)
 	var prop_str: String = "seil" if use_sail else "årer"
-	print("  -> Ship spawned at (%d, %d) (%s) for AI player %d" % [tile_pos.x, tile_pos.y, prop_str, home_idx])
+	var chieftain: String = GameState._ai_player_name(home_idx)
+	ObserverLog.log("  -> Skip '%s' (%s) spawnet ved (%d, %d) for høvding '%s'" % [ship.name, prop_str, tile_pos.x, tile_pos.y, chieftain])
 
 
 ## Returns indices into GameSession.players for AI players that have no ship currently at sea.

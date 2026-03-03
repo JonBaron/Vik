@@ -45,23 +45,32 @@ func _resolve_trade(unit: Dictionary, target_player_id: String) -> String:
 
 
 func _log_event_effect(ev_type: String, data: Dictionary, choice: String, target_player_id: String) -> void:
+	var display_name := _display_name(target_player_id)
 	match ev_type:
 		"Trade":
 			var r_from: String = data.get("resource_from", "?")
 			var r_to: String = data.get("resource_to", "?")
 			var amount: int = int(data.get("amount", 0))
 			if choice == "yes":
-				ObserverLog.log("    [Handel] %s gir %d %s, får %d %s" % [target_player_id, amount, r_from, amount, r_to])
+				ObserverLog.log("    [Handel] %s gir %d %s, får %d %s" % [display_name, amount, r_from, amount, r_to])
 			else:
-				ObserverLog.log("    [Handel] %s nekter handel (%s)" % [target_player_id, r_from])
+				ObserverLog.log("    [Handel] %s nekter handel (%s)" % [display_name, r_from])
 		"Raiders":
 			var loot: int = int(data.get("loot_amount", 0))
 			var loot_res: String = data.get("loot_resource", "?")
-			ObserverLog.log("    [Raid] %s raidet — mister %d %s" % [target_player_id, loot, loot_res])
+			ObserverLog.log("    [Raid] %s raidet — mister %d %s" % [display_name, loot, loot_res])
 		"WorkSeekers":
 			if choice == "yes":
-				ObserverLog.log("    [Arbeids­søkere] %s tar imot (+1 befolkning)" % target_player_id)
+				ObserverLog.log("    [Arbeidssøkere] %s tar imot (+1 befolkning)" % display_name)
 			else:
-				ObserverLog.log("    [Arbeids­søkere] %s avviser søkerne" % target_player_id)
+				ObserverLog.log("    [Arbeidssøkere] %s avviser søkerne" % display_name)
 		_:
-			ObserverLog.log("    [Hendelse '%s'] %s → %s" % [ev_type, target_player_id, choice])
+			ObserverLog.log("    [Hendelse '%s'] %s → %s" % [ev_type, display_name, choice])
+
+
+## Map player_id (e.g. "ai_0", "human") to display name using GameSession.players.
+func _display_name(player_id: String) -> String:
+	for p in GameSession.players:
+		if p.get("id", "") == player_id:
+			return p.get("name", player_id)
+	return player_id

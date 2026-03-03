@@ -5,11 +5,20 @@ extends Node
 # Tile world (WorldGrid) - created when World scene loads, added as child
 var tile_world: Node = null
 
-# Players: 1 human + optional AI. Each entry: { "id": string, "is_human": bool, ... }
+# Players: 1 human + optional AI. Each entry: { "id": string, "is_human": bool, "name": string }
 var players: Array = []
 
 # Set by start screen when user clicks New Game. Default from WorldGrid; set once in start_new_game.
 var pending_new_game_grid_size: int = WorldGrid.DEFAULT_GRID_SIZE
+
+# Norse names pool for AI chieftains. Shuffled each new game so names are varied.
+const _NORSE_NAMES: Array[String] = [
+	"Ulfr", "Björn", "Gunnar", "Sigurðr", "Hákon", "Leifr", "Ragnarr", "Þórr",
+	"Óláfr", "Eiríkr", "Ivarr", "Ketill", "Egill", "Helgi", "Sveinn", "Ásmundr",
+	"Flóki", "Hallvarðr", "Rúnólfr", "Skúli", "Þorsteinn", "Víðarr", "Yngvarr", "Álvir",
+	"Brandr", "Dagfinnr", "Eindriði", "Fróði", "Grímr", "Hrólfr",
+]
+var _name_pool: Array[String] = []
 
 
 func get_tile_world() -> Node:
@@ -87,16 +96,28 @@ func _pick_settlements(tile_world_node: Node, count: int) -> Array[Vector2i]:
 ## Set up players array from settlement positions. all_ai=true makes all players AI (observer mode).
 func _set_players_for_positions(positions: Array[Vector2i], all_ai: bool = false) -> void:
 	players.clear()
+	_shuffle_name_pool()
 	if all_ai:
 		for i in positions.size():
-			players.append({"id": "ai_%d" % i, "is_human": false})
+			players.append({"id": "ai_%d" % i, "is_human": false, "name": _next_ai_name()})
 		return
 	if positions.size() <= 1:
-		players.append({"id": "human", "is_human": true})
+		players.append({"id": "human", "is_human": true, "name": "Spiller"})
 		return
-	players.append({"id": "human", "is_human": true})
+	players.append({"id": "human", "is_human": true, "name": "Spiller"})
 	for i in range(positions.size() - 1):
-		players.append({"id": "ai_%d" % i, "is_human": false})
+		players.append({"id": "ai_%d" % i, "is_human": false, "name": _next_ai_name()})
+
+
+func _shuffle_name_pool() -> void:
+	_name_pool = _NORSE_NAMES.duplicate()
+	_name_pool.shuffle()
+
+
+func _next_ai_name() -> String:
+	if _name_pool.is_empty():
+		_shuffle_name_pool()
+	return _name_pool.pop_back()
 
 
 ## True if the session has at least one human player.
