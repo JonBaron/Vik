@@ -473,10 +473,16 @@ func _update_tile_hover() -> void:
 	var space_state = get_world_3d().direct_space_state
 
 	# 1) Raycast clickables (langhus, ships) first – layer 2
+	# In observer mode there is no human player; nothing should be clickable.
+	if _observer_mode:
+		_set_cursor_hand(false)
+		current_hover_clickable = null
+		if _ship_hover_panel:
+			_ship_hover_panel.visible = false
 	var query_clickable = PhysicsRayQueryParameters3D.create(from, to)
 	query_clickable.collision_mask = COLLISION_LAYER_CLICKABLE
 	var result_clickable = space_state.intersect_ray(query_clickable)
-	if result_clickable and result_clickable.collider is StaticBody3D:
+	if not _observer_mode and result_clickable and result_clickable.collider is StaticBody3D:
 		var body = result_clickable.collider as StaticBody3D
 		var clickable = body.get_parent()
 		var treat_as_clickable := true
@@ -659,6 +665,8 @@ func close_langhus() -> void:
 
 
 func open_ship_event_modal(ship: Node) -> void:
+	if not GameSession.has_human_player():
+		return
 	if event_modal_instance and is_instance_valid(event_modal_instance):
 		return
 	var unit = _get_unit_for_ship(ship)
