@@ -52,29 +52,29 @@ static func process_ai_turn(world_grid: Node, ai_players: Array, occupied: Array
 				goals = world_grid.get_water_tiles_near_settlement(home_idx, 0.0, 4.0, [])
 				if old_pos in goals:
 					continue  # Already docked (handled in to_exit above)
-			else:
+				else:
 				# Navigate toward the assigned target settlement
 				goals = _get_goal_water_tiles_for_unit(world_grid, unit)
 				if old_pos in goals:
 					continue  # Already at target, waiting for event to be generated
 
-		var ship_node := unit.node as Node3D
-		var heading_y: float = ship_node.rotation.y if ship_node else 0.0
-		var new_pos := _find_ship_destination(world_grid, old_pos, occupied, heading_y, goals)
-		var ship_name: String = unit.node.name if unit.get("node") else "?"
-		if new_pos.x < 0 or new_pos.y < 0:
-			# Stuck: increment counter and reassign target after 3 turns without moving
-			unit["stuck_turns"] = unit.get("stuck_turns", 0) + 1
-			if unit["stuck_turns"] >= 3:
-				unit["stuck_turns"] = 0
-				var new_target := _pick_new_target(unit)
-				if new_target >= 0:
-					unit["target_player_index"] = new_target
-					ObserverLog.log("  [Skip] '%s' sitter fast — ny destinasjon: ai_%d" % [ship_name, new_target])
-			continue
-		unit["stuck_turns"] = 0
+			var ship_node := unit.node as Node3D
+			var heading_y: float = ship_node.rotation.y if ship_node else 0.0
+			var new_pos := _find_ship_destination(world_grid, old_pos, occupied, heading_y, goals)
+			var ship_name: String = unit.node.name if unit.get("node") else "?"
+			if new_pos.x < 0 or new_pos.y < 0:
+				# Stuck: increment counter and reassign target after 3 turns without moving
+				unit["stuck_turns"] = unit.get("stuck_turns", 0) + 1
+				if unit["stuck_turns"] >= 3:
+					unit["stuck_turns"] = 0
+					var new_target := _pick_new_target(unit)
+					if new_target >= 0:
+						unit["target_player_index"] = new_target
+						ObserverLog.log("  [Skip] '%s' sitter fast — ny destinasjon: ai_%d" % [ship_name, new_target])
+				continue
+			unit["stuck_turns"] = 0
 
-		print("  %s: destinasjon (%d, %d) -> (%d, %d)%s" % [ship_name, old_pos.x, old_pos.y, new_pos.x, new_pos.y, " [returning]" if returning else ""])
+			print("  %s: destinasjon (%d, %d) -> (%d, %d)%s" % [ship_name, old_pos.x, old_pos.y, new_pos.x, new_pos.y, " [returning]" if returning else ""])
 			occupied.erase(old_pos)
 			unit.tile_pos = new_pos
 			occupied.append(new_pos)
