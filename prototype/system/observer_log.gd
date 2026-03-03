@@ -2,7 +2,7 @@ extends Node
 ## Autoload: shared log buffer for in-game observer log UI.
 ## Call ObserverLog.log(msg) anywhere — it both prints to Godot output AND
 ## emits message_logged so the in-game log panel can update.
-## In debug builds, also writes to C:/Source/JonTech/Vik-code/ai-logg/<timestamp>.log
+## In debug builds on non-web platforms, also writes to C:/Source/JonTech/Vik-code/ai-logg/<timestamp>.log
 ## Screenshots per turn are saved to a subfolder with the same name as the log file.
 
 ## Emitted for every new log line. World.gd connects this to update the UI panel.
@@ -21,8 +21,13 @@ var _file: FileAccess = null
 var _screenshot_dir: String = ""
 
 
+## True only when file I/O is safe: debug build AND not running in a browser.
+func _can_write_files() -> bool:
+	return OS.is_debug_build() and OS.get_name() != "Web"
+
+
 func _ready() -> void:
-	if OS.is_debug_build():
+	if _can_write_files():
 		_open_log_file()
 
 
@@ -68,7 +73,7 @@ func _open_log_file() -> void:
 ## Save a screenshot to the turn-screenshot subfolder. Call each turn in observer mode.
 ## tick: the current turn number (used for filename). Must be awaited by caller or called as fire-and-forget coroutine.
 func take_turn_screenshot(tick: int) -> void:
-	if not OS.is_debug_build() or _screenshot_dir.is_empty():
+	if not _can_write_files() or _screenshot_dir.is_empty():
 		return
 	DirAccess.make_dir_recursive_absolute(_screenshot_dir)
 	await RenderingServer.frame_post_draw
