@@ -241,32 +241,55 @@ func _update_resources_info() -> void:
 
 
 func _create_langhus_marker() -> void:
+	# Clear existing longhouse markers/smoke (human + AI)
 	var old = get_node_or_null("LanghusMarker")
 	if old:
 		old.queue_free()
 	var old_smoke = get_node_or_null("LanghusSmoke")
 	if old_smoke:
 		old_smoke.queue_free()
-	var center = world_grid.get_start_center_tile()
+	for child in get_children():
+		if child is Node3D and (child.name.begins_with("LanghusMarkerAI_") or child.name.begins_with("LanghusSmokeAI_")):
+			child.queue_free()
+
+	if not world_grid:
+		return
+
 	var tile_size = world_grid.TILE_SIZE
-	var center_x = (center.x + 0.5) * tile_size
-	var center_z = (center.y + 0.5) * tile_size
-	# Use actual terrain mesh surface so longhouse sits on ground (grid height can differ from interpolated mesh)
-	var height = terrain_renderer.get_terrain_surface_height_at(center_x, center_z)
-	var node = longhouse_scene.instantiate() as Node3D
-	node.name = "LanghusMarker"
-	node.position = Vector3(center_x, height, center_z)
-	node.scale = Vector3.ONE * (tile_size / 30.0)
-	add_child(node)
-	langhus_marker = node
-	_add_clickable_area(node, Vector3(25, 15, 20))  # Box in local space for longhouse
-	var hint = _create_clickable_hint_label()
-	hint.position = Vector3(0, 18, 0)  # Above longhouse roof
-	node.add_child(hint)
-	var smoke = smoke_scene.instantiate() as Node3D
-	smoke.name = "LanghusSmoke"
-	smoke.position = Vector3(center_x, height + 13.0, center_z)
-	add_child(smoke)
+
+	# Find human player index (fallback to 0)
+	var human_index: int = 0
+	for i in range(GameSession.players.size()):
+		var p = GameSession.players[i]
+		if p.get("is_human", false):
+			human_index = i
+			break
+
+	# One langhus per player (human + AI), at each settlement tile
+	for i in range(GameSession.players.size()):
+		var tile: Vector2i = world_grid.get_settlement_tile(i)
+		if tile.x < 0 or tile.y < 0:
+			continue
+		var center_x = (tile.x + 0.5) * tile_size
+		var center_z = (tile.y + 0.5) * tile_size
+		# Use actual terrain mesh surface so longhouse sits on ground (grid height can differ from interpolated mesh)
+		var height = terrain_renderer.get_terrain_surface_height_at(center_x, center_z)
+		var node = longhouse_scene.instantiate() as Node3D
+		var is_human: bool = (i == human_index)
+		node.name = "LanghusMarker" if is_human else "LanghusMarkerAI_%d" % i
+		node.position = Vector3(center_x, height, center_z)
+		node.scale = Vector3.ONE * (tile_size / 30.0)
+		add_child(node)
+		if is_human:
+			langhus_marker = node
+			_add_clickable_area(node, Vector3(25, 15, 20))  # Box in local space for longhouse
+			var hint = _create_clickable_hint_label()
+			hint.position = Vector3(0, 18, 0)  # Above longhouse roof
+			node.add_child(hint)
+		var smoke = smoke_scene.instantiate() as Node3D
+		smoke.name = "LanghusSmoke" if is_human else "LanghusSmokeAI_%d" % i
+		smoke.position = Vector3(center_x, height + 13.0, center_z)
+		add_child(smoke)
 
 
 func _add_clickable_area(parent: Node3D, box_size: Vector3) -> void:
