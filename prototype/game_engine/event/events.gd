@@ -186,13 +186,16 @@ static func _apply_work_seekers(target_player_id: String, ev: Dictionary, choice
 			continue
 		GameState.remove_player_resource(target_player_id, rid, amount)
 	# +1 population
-	GameState.set_player_langhus_population(target_player_id, GameState.get_player_langhus_population(target_player_id) + 1)
-	# Set one random langhus slot to active (the new worker)
+	var old_pop: int = GameState.get_player_langhus_population(target_player_id)
+	GameState.set_player_langhus_population(target_player_id, old_pop + 1)
+	# Activate one new langhus slot for the new worker (using the correct player)
 	var slot_ids: Array = []
 	for sid in ResourceConstants.SLOT_TO_RESOURCE_ID:
-		slot_ids.append(sid)
+		if not GameState.get_player(target_player_id).get("active_langhus_slots", {}).has(sid):
+			slot_ids.append(sid)
 	var chosen_slot: String = ""
 	if not slot_ids.is_empty():
 		chosen_slot = slot_ids[randi() % slot_ids.size()]
-		GameState.set_langhus_slot_active(chosen_slot, true)
-	print("Events: Work seekers – resources given, +1 population, slot %s active (player %s)." % [chosen_slot, target_player_id])
+		GameState.set_player_langhus_slot_active(target_player_id, chosen_slot, true)
+	var new_pop: int = old_pop + 1
+	ObserverLog.log("    [Arbeidssøkere] %s: befolkning %d → %d, ny slot: %s" % [target_player_id, old_pop, new_pop, chosen_slot if chosen_slot != "" else "ingen ledig"])

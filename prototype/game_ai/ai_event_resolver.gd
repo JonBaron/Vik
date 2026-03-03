@@ -59,7 +59,7 @@ func _log_event_effect(ev_type: String, data: Dictionary, choice: String, target
 			ObserverLog.log("    [Raid] %s ble raidet (ressurser logget av events.gd)" % display_name)
 		"WorkSeekers":
 			if choice == "yes":
-				ObserverLog.log("    [Arbeidssøkere] %s tar imot (+1 befolkning)" % display_name)
+				ObserverLog.log("    [Arbeidssøkere] %s tar imot arbeidere" % display_name)
 			else:
 				ObserverLog.log("    [Arbeidssøkere] %s avviser søkerne" % display_name)
 		_:

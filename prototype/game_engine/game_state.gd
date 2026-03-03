@@ -116,25 +116,26 @@ func set_player_langhus_population(player_id: String, value: int) -> void:
 
 func reset_for_new_game() -> void:
 	_ensure_players_from_session()
+	# Give every player the two starter slots and population 2
+	for pid in _players.keys():
+		var p = _players[pid]
+		var slots: Dictionary = p.get("active_langhus_slots", {})
+		slots.clear()
+		slots["SlotFarmer"] = true
+		slots["SlotLumber"] = true
+		p["active_langhus_slots"] = slots
+		p["langhus_population"] = 2
+	# Keep legacy aliases pointing at human (or first AI) player
 	var human = get_player(HUMAN_ID)
 	if not human.is_empty():
-		active_langhus_slots.clear()
-		active_langhus_slots["SlotFarmer"] = true
-		active_langhus_slots["SlotLumber"] = true
-		human["langhus_population"] = 2
+		resources = human.get("resources", {})
+		active_langhus_slots = human.get("active_langhus_slots", {})
 		langhus_population = 2
-	else:
-		# AI-only: use first player for legacy resources/slots (for advance_turn)
-		var first_id = _players.keys()[0] if _players.size() > 0 else ""
-		if not first_id.is_empty():
-			var p = _players[first_id]
-			resources = p.get("resources", {})
-			active_langhus_slots = p.get("active_langhus_slots", {})
-			active_langhus_slots.clear()
-			active_langhus_slots["SlotFarmer"] = true
-			active_langhus_slots["SlotLumber"] = true
-			p["langhus_population"] = 2
-			langhus_population = 2
+	elif _players.size() > 0:
+		var first_p = _players[_players.keys()[0]]
+		resources = first_p.get("resources", {})
+		active_langhus_slots = first_p.get("active_langhus_slots", {})
+		langhus_population = 2
 	langhus_slots_changed.emit()
 	if game_log:
 		game_log.open_session()
@@ -256,14 +257,15 @@ func set_langhus_slot_active(slot_id: String, active: bool) -> bool:
 
 func set_player_langhus_slot_active(player_id: String, slot_id: String, active: bool) -> bool:
 	var p = get_player(player_id)
-	var slots = p.get("active_langhus_slots", {})
-	if slots.is_empty():
+	if p.is_empty():
 		return false
+	var slots: Dictionary = p.get("active_langhus_slots", {})
 	var pop: int = get_player_langhus_population(player_id)
 	if active:
 		if slots.size() >= pop and not slots.get(slot_id, false):
-			return false
+			return false  # At capacity
 		slots[slot_id] = true
+		p["active_langhus_slots"] = slots
 	else:
 		slots.erase(slot_id)
 	if player_id == get_current_human_player_id():
