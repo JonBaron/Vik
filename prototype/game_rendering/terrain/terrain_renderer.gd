@@ -23,6 +23,9 @@ var terrain_details: TerrainDetails
 # Height offset so mesh mean matches tile mean (computed once per terrain generation)
 var _height_offset: float = 0.0
 
+# Micro-noise for organic surface detail
+var _surface_noise: FastNoiseLite = null
+
 # Constants
 const WATER_LEVEL: float = 0.0
 const TERRAIN_TRANSITION_MARGIN: float = 0.1  # Terrace model: 10% of tile at each edge is transition zone; 80% center is flat
@@ -33,6 +36,10 @@ const TERRAIN_TERRACE_HEIGHT_THRESHOLD: float = 4.0
 ## Post-pass: Laplacian smoothing over vertex height grid. Iterations and blend strength (0=no smooth, 1=full average).
 const TERRAIN_MESH_SMOOTH_ITERATIONS: int = 2
 const TERRAIN_MESH_SMOOTH_STRENGTH: float = 0.45
+## Surface micro-noise added after smoothing to break up the perfectly flat terraces.
+const TERRAIN_SURFACE_NOISE_AMPLITUDE: float = 0.8   # metres; max bump height
+const TERRAIN_SURFACE_NOISE_FREQUENCY: float = 0.055 # 1/period; ~18m wavelength
+const TERRAIN_SURFACE_NOISE_MIN_HEIGHT: float = 1.8  # below this (near water) noise fades to 0
 const SEASON_TRANSITION_DURATION: float = 2.0
 # Raycast onto terrain mesh (e.g. for foliage placement and surface queries)
 const FOLIAGE_RAY_ORIGIN_HEIGHT: float = 200.0
@@ -119,6 +126,11 @@ func generate_terrain(progress_callback: Callable = Callable()) -> void:
 		progress_callback.call(42, "Bygger terrengmesh...")
 	# Preserve mean height: offset so mesh average matches tile grid average
 	_height_offset = _compute_height_offset()
+	# Initialize surface micro-noise (seeded from world so it's reproducible)
+	_surface_noise = FastNoiseLite.new()
+	_surface_noise.noise_type = FastNoiseLite.TYPE_PERLIN
+	_surface_noise.frequency = TERRAIN_SURFACE_NOISE_FREQUENCY
+	_surface_noise.seed = world_grid.world_seed
 	# Generate terrain mesh
 	var t1 = Time.get_ticks_msec()
 	terrain_mesh_instance = _create_terrain_mesh()
@@ -485,6 +497,7 @@ func _create_terrain_mesh() -> MeshInstance3D:
 			var wz = vz * sub_size
 			heights[vx][vz] = _get_interpolated_height(wx, wz, grid_size, tile_size)
 	_smooth_terrain_height_grid(heights, n, TERRAIN_MESH_SMOOTH_ITERATIONS, TERRAIN_MESH_SMOOTH_STRENGTH)
+	_apply_surface_noise(heights, n, sub_size)
 	
 	# Generate vertices for each tile with subdivisions (use smoothed height grid)
 	for x in range(grid_size):
@@ -492,11 +505,11 @@ func _create_terrain_mesh() -> MeshInstance3D:
 			var terrain_type = world_grid.get_terrain_at(Vector2i(x, y))
 		
 			# Color based on terrain type
-			# Use alpha channel to encode terrain info for shader:
-			# Alpha = 1.0 for bog/wetland tiles, 0.0 for others
+			# Encode terrain info for shader: Alpha = bog, R = steep quad, G = rocks tile
 			var color = _get_terrain_color(terrain_type)
 			var is_bog_tile = terrain_type == Tiles.Bog.Id
 			color.a = 1.0 if is_bog_tile else 0.0
+			color.g = 1.0 if terrain_type == Tiles.Rocks.Id else 0.0  # Shader: is_rocks_tile → force rock/fjell
 			
 			# Create subdivided mesh within this tile
 			for sx in range(SUBDIVISIONS):
@@ -618,6 +631,24 @@ func _smoothstep(edge0: float, edge1: float, x: float) -> float:
 
 ## Laplacian smoothing over vertex height grid. Modifies grid in place using double buffer per iteration.
 ## n = grid_size * SUBDIVISIONS + 1 (vertex count per axis). Interior only; edges unchanged.
+## Adds small organic micro-noise to break up perfectly flat terraces.
+## Fades to zero at and below TERRAIN_SURFACE_NOISE_MIN_HEIGHT so the waterline stays clean.
+func _apply_surface_noise(heights: Array, n: int, sub_size: float) -> void:
+	if not _surface_noise:
+		return
+	for vx in range(n):
+		for vz in range(n):
+			var h: float = heights[vx][vz]
+			if h <= TERRAIN_SURFACE_NOISE_MIN_HEIGHT:
+				continue
+			# Fade from 0 at min_height to full at min_height + 4 m
+			var fade: float = clampf((h - TERRAIN_SURFACE_NOISE_MIN_HEIGHT) / 4.0, 0.0, 1.0)
+			var wx: float = vx * sub_size
+			var wz: float = vz * sub_size
+			var noise_val: float = _surface_noise.get_noise_2d(wx, wz)
+			heights[vx][vz] = h + noise_val * TERRAIN_SURFACE_NOISE_AMPLITUDE * fade
+
+
 func _smooth_terrain_height_grid(heights: Array, n: int, iterations: int, strength: float) -> void:
 	if iterations <= 0 or strength <= 0.0:
 		return
