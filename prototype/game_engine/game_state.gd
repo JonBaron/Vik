@@ -382,7 +382,7 @@ func advance_turn() -> void:
 	var occupied = get_occupied_tile_positions()
 	var ships_moved = AiShipController.process_ai_turn(world_grid, ai_players, occupied, func(u, o, n): unit_moved.emit(u, o, n), on_ship_exit)
 	if ai_players.size() > 0:
-		ObserverLog.log("  Skip: %d bevegde seg (totalt %d)" % [ships_moved, ai_players.size()])
+		ObserverLog.log("  Skip: %d/%d bevegde seg" % [ships_moved, ai_players.size()])
 	else:
 		ObserverLog.log("  Skip: ingen i spill")
 	
