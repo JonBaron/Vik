@@ -1,16 +1,20 @@
 extends Node3D
-## Dev tool: test TerrainRenderer with fixed tile patterns (no random generate_world).
-## Uses a fixed test grid: stripes, checkerboard, blocks, and island pattern per quadrant.
+## Dev tool: test TerrainRenderer. Choose fixed tile patterns or random generated world.
+## Fixed: stripes, checkerboard, terrace, island per quadrant. Generated: HeightmapGenerator like main game.
 
 const TILE_SIZE_STEP: float = 8.0
 const TILE_SIZE_MIN: float = 16.0
 const TILE_SIZE_MAX: float = 64.0
+const GRID_SIZE_DEFAULT: int = 32   # Half of WorldGrid.DEFAULT_GRID_SIZE for fast initial load
 const GRID_SIZE_STEP: int = 4
 const GRID_SIZE_MIN: int = 16
 const GRID_SIZE_MAX: int = 128
 const WATER_ALPHA_STEP: float = 0.1
 const WATER_ALPHA_MIN: float = 0.1
 const WATER_ALPHA_MAX: float = 1.0
+
+const LANDSCAPE_FIXED: int = 0
+const LANDSCAPE_GENERATED: int = 1
 
 var world_grid: WorldGrid
 var terrain_renderer: TerrainRenderer
@@ -20,6 +24,10 @@ var water_cb: CheckBox
 var grid_cb: CheckBox
 var water_alpha_label: Label
 var _water_alpha: float = 0.9
+var _landscape_option: OptionButton
+var _seed_label: Label
+var _ny_seed_btn: Button
+var _last_generated_seed: int = 0
 
 @onready var camera: Camera3D = $Camera3D
 
@@ -71,7 +79,7 @@ func _create_world_and_terrain() -> void:
 	wg.set_script(tile_world_script)
 	add_child(wg)
 	world_grid = wg as WorldGrid
-	world_grid.set_grid_size(WorldGrid.DEFAULT_GRID_SIZE)
+	world_grid.set_grid_size(GRID_SIZE_DEFAULT)
 	world_grid.set_tile_size_meters(32.0)
 
 	var terrain_script = load("res://game_rendering/terrain/terrain_renderer.gd") as GDScript
@@ -97,9 +105,33 @@ func _create_ui() -> void:
 	canvas.add_child(vbox)
 
 	var title = Label.new()
-	title.text = "Terrain renderer test (faste mønstre)"
+	title.text = "Terrain renderer test"
 	title.add_theme_font_size_override("font_size", 18)
 	vbox.add_child(title)
+
+	# Row 0: Landskap – fixed or generated
+	var landscape_row = HBoxContainer.new()
+	landscape_row.add_theme_constant_override("separation", 12)
+	vbox.add_child(landscape_row)
+	var landscape_lbl = Label.new()
+	landscape_lbl.text = "Landskap:"
+	landscape_lbl.add_theme_font_size_override("font_size", 16)
+	landscape_row.add_child(landscape_lbl)
+	_landscape_option = OptionButton.new()
+	_landscape_option.add_item("Faste mønstre", LANDSCAPE_FIXED)
+	_landscape_option.add_item("Generert kart", LANDSCAPE_GENERATED)
+	_landscape_option.selected = LANDSCAPE_FIXED
+	_landscape_option.item_selected.connect(_on_landscape_mode_changed)
+	landscape_row.add_child(_landscape_option)
+	_seed_label = Label.new()
+	_seed_label.add_theme_font_size_override("font_size", 14)
+	_seed_label.visible = false
+	landscape_row.add_child(_seed_label)
+	_ny_seed_btn = Button.new()
+	_ny_seed_btn.text = "Ny seed"
+	_ny_seed_btn.visible = false
+	_ny_seed_btn.pressed.connect(_on_ny_seed)
+	landscape_row.add_child(_ny_seed_btn)
 
 	# Row 1: Tile size
 	var row1 = HBoxContainer.new()
@@ -131,7 +163,7 @@ func _create_ui() -> void:
 	grid_minus.pressed.connect(_on_grid_size_minus)
 	row2.add_child(grid_minus)
 	grid_size_label = Label.new()
-	grid_size_label.text = "Grid: %d×%d" % [WorldGrid.DEFAULT_GRID_SIZE, WorldGrid.DEFAULT_GRID_SIZE]
+	grid_size_label.text = "Grid: %d×%d" % [GRID_SIZE_DEFAULT, GRID_SIZE_DEFAULT]
 	grid_size_label.add_theme_font_size_override("font_size", 18)
 	grid_size_label.size = Vector2(120, 0)
 	row2.add_child(grid_size_label)
@@ -307,13 +339,14 @@ func _update_grid_size_label() -> void:
 
 
 ## Default height per terrain type for test patterns (water below 0, land above).
-const _HEIGHT_DEEP_SEA: float = -50.0
-const _HEIGHT_COAST: float = -5.0
-const _HEIGHT_MEADOW: float = 5.0
-const _HEIGHT_FOREST: float = 15.0
-const _HEIGHT_BOG: float = 2.0
-const _HEIGHT_FARMLAND: float = 4.0
-const _HEIGHT_ROCKS: float = 80.0
+## Kept modest so connecting geometry between tiles isn't too steep (less gray grid lines).
+const _HEIGHT_DEEP_SEA: float = -30.0
+const _HEIGHT_COAST: float = -2.0
+const _HEIGHT_MEADOW: float = 2.0
+const _HEIGHT_FOREST: float = 8.0
+const _HEIGHT_BOG: float = 1.5
+const _HEIGHT_FARMLAND: float = 3.0
+const _HEIGHT_ROCKS: float = 40.0
 
 
 func _set_tile(pos: Vector2i, terrain_id: String, height: float) -> void:
@@ -379,7 +412,21 @@ func _build_fixed_test_terrain() -> void:
 
 func _regenerate() -> void:
 	terrain_renderer.clear_terrain()
-	_build_fixed_test_terrain()
+	var use_generated: bool = _landscape_option.selected == LANDSCAPE_GENERATED
+	if use_generated:
+		_last_generated_seed = randi()
+		world_grid.generate_world(_last_generated_seed, {})
+		if _seed_label:
+			_seed_label.text = "Seed: %d" % _last_generated_seed
+			_seed_label.visible = true
+		if _ny_seed_btn:
+			_ny_seed_btn.visible = true
+	else:
+		_build_fixed_test_terrain()
+		if _seed_label:
+			_seed_label.visible = false
+		if _ny_seed_btn:
+			_ny_seed_btn.visible = false
 	await get_tree().process_frame
 	await terrain_renderer.generate_terrain()
 	# Reapply water visibility, grid, and water alpha after mesh is recreated
@@ -388,6 +435,15 @@ func _regenerate() -> void:
 	if grid_cb:
 		terrain_renderer.set_grid_visible(grid_cb.button_pressed)
 	_apply_water_alpha()
+
+
+func _on_landscape_mode_changed(_index: int) -> void:
+	_regenerate()
+
+
+func _on_ny_seed() -> void:
+	if _landscape_option.selected == LANDSCAPE_GENERATED:
+		_regenerate()
 
 
 func _go_to_start_screen() -> void:
