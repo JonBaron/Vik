@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_disabled, cull_back, diffuse_burley, specular_schlick_ggx;
+render_mode blend_mix, depth_draw_never, cull_back, diffuse_burley, specular_schlick_ggx;
 
 // Water colors - Nordic fjord palette
 uniform vec4 deep_color : source_color = vec4(0.02, 0.08, 0.15, 0.85);
