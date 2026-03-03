@@ -7,8 +7,8 @@ const TILE_SIZE_MIN: float = 16.0
 const TILE_SIZE_MAX: float = 64.0
 const DEFAULT_GRID_SIZE: int = 32
 const GRID_SIZE_STEP: int = 4
-const GRID_SIZE_MIN: int = 8
-const GRID_SIZE_MAX: int = 48
+const GRID_SIZE_MIN: int = 16
+const GRID_SIZE_MAX: int = 128
 const WATER_ALPHA_STEP: float = 0.1
 const WATER_ALPHA_MIN: float = 0.1
 const WATER_ALPHA_MAX: float = 1.0
@@ -20,7 +20,7 @@ var grid_size_label: Label
 var water_cb: CheckBox
 var grid_cb: CheckBox
 var water_alpha_label: Label
-var _water_alpha: float = 0.78
+var _water_alpha: float = 0.9
 
 @onready var camera: Camera3D = $Camera3D
 
@@ -314,7 +314,7 @@ const _HEIGHT_MEADOW: float = 5.0
 const _HEIGHT_FOREST: float = 15.0
 const _HEIGHT_BOG: float = 2.0
 const _HEIGHT_FARMLAND: float = 4.0
-const _HEIGHT_MOUNTAIN: float = 80.0
+const _HEIGHT_ROCKS: float = 80.0
 
 
 func _set_tile(pos: Vector2i, terrain_id: String, height: float) -> void:
@@ -329,11 +329,11 @@ func _build_fixed_test_terrain() -> void:
 	# NW: horizontal stripes (each type 2 rows)
 	var stripe_types: Array[String] = [
 		Tiles.DeepSea.Id, Tiles.Coast.Id, Tiles.Meadow.Id, Tiles.SoftWoodForest.Id,
-		Tiles.HardWoodForest.Id, Tiles.Bog.Id, Tiles.Farmland.Id, Tiles.Mountain.Id
+		Tiles.HardWoodForest.Id, Tiles.Bog.Id, Tiles.Farmland.Id, Tiles.Rocks.Id
 	]
 	var stripe_heights: Array[float] = [
 		_HEIGHT_DEEP_SEA, _HEIGHT_COAST, _HEIGHT_MEADOW, _HEIGHT_FOREST,
-		_HEIGHT_FOREST, _HEIGHT_BOG, _HEIGHT_FARMLAND, _HEIGHT_MOUNTAIN
+		_HEIGHT_FOREST, _HEIGHT_BOG, _HEIGHT_FARMLAND, _HEIGHT_ROCKS
 	]
 	for x in range(half):
 		for y in range(half):
@@ -358,7 +358,7 @@ func _build_fixed_test_terrain() -> void:
 			var step_index := row_in_quad / 2
 			var h := _HEIGHT_MEADOW + step_index * STEP_HEIGHT
 			_set_tile(Vector2i(x, y), Tiles.Meadow.Id, h)
-	# SE: island (DeepSea border, Coast ring, Meadow center, one Mountain)
+	# SE: island (DeepSea border, Coast ring, Meadow center, one Rocks)
 	var q := half
 	var c := q / 2
 	for x in range(half, g):
@@ -373,7 +373,7 @@ func _build_fixed_test_terrain() -> void:
 			elif ring:
 				_set_tile(Vector2i(x, y), Tiles.Coast.Id, _HEIGHT_COAST)
 			elif center_tile:
-				_set_tile(Vector2i(x, y), Tiles.Mountain.Id, _HEIGHT_MOUNTAIN)
+				_set_tile(Vector2i(x, y), Tiles.Rocks.Id, _HEIGHT_ROCKS)
 			else:
 				_set_tile(Vector2i(x, y), Tiles.Meadow.Id, _HEIGHT_MEADOW)
 

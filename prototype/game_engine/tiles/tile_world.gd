@@ -12,6 +12,7 @@ var TILE_SIZE: float = 32.0
 
 # Terrain from height (sjø nivå = 0). Heightmap from HeightmapGenerator.
 const DEEP_SEA_HEIGHT_THRESHOLD: float = -50.0
+var _heightmap_config: Dictionary = {}
 ## Only heights above this count as Coast (shallow water); below this is DeepSea.
 const COAST_HEIGHT_MAX: float = -15.0
 ## Land with height below this (and adjacent to water) becomes Rocks (skerries). Meters above water.
@@ -145,14 +146,16 @@ func get_settlement_tile(player_index: int) -> Vector2i:
 	return settlement_tiles[player_index]
 
 
-func generate_world(seed_value: int = 0) -> void:
+## heightmap_config: optional dict to override HeightmapGenerator params (poisson_min_radius, metaball_base_radius, etc.)
+func generate_world(seed_value: int = 0, heightmap_config: Dictionary = {}) -> void:
 	if seed_value == 0:
 		seed_value = randi()
 	world_seed = seed_value
 	seed(world_seed)
 
+	_heightmap_config = heightmap_config
 	_setup_noise()
-	var raw = HeightmapGenerator.generate_heightmap(grid_size, world_seed)
+	var raw = HeightmapGenerator.generate_heightmap(grid_size, world_seed, heightmap_config)
 	for x in range(grid_size):
 		for y in range(grid_size):
 			heightmap[x][y] = raw[x][y]
@@ -185,7 +188,8 @@ func _generate_terrain() -> void:
 			if _is_langhus_tile(x, y):
 				continue
 			var h = heightmap[x][y]
-			if h <= DEEP_SEA_HEIGHT_THRESHOLD:
+			var deep_thresh: float = _heightmap_config.get("deep_sea_threshold", DEEP_SEA_HEIGHT_THRESHOLD)
+			if h <= deep_thresh:
 				terrain[x][y] = Tiles.DeepSea.Id
 			elif h < COAST_HEIGHT_MAX:
 				terrain[x][y] = Tiles.DeepSea.Id

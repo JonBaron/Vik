@@ -14,7 +14,7 @@ static var SoftWoodForest: TileType
 static var Bog: TileType
 static var Meadow: TileType
 static var Farmland: TileType
-static var Mountain: TileType
+static var Rocks: TileType
 
 static var _by_id: Dictionary = {}
 static var _all: Array[TileType] = []
@@ -25,21 +25,21 @@ static func _static_init() -> void:
 		return
 	DeepSea = TileType.new(
 		"deep_sea", "Dyphav", "Deep Sea", "water",
-		-200.0, -50.0, false, false,
+		false, false,
 		["fish"], [],
 		"water_deep",
 		"Dypt hav. Kan ikke bygges på, men gir tilgang til fiske med båt."
 	)
 	Coast = TileType.new(
 		"coast", "Kystfarvann", "Coastal Waters", "water",
-		-50.0, -2.0, false, false,
+		false, false,
 		["fish"], [],
 		"water_shallow",
 		"Grunt kystvann. Fiske uten båt mulig."
 	)
 	HardWoodForest = TileType.new(
 		"hard_wood_forest", "Eikeskog", "Oak Forest", "forest",
-		8.0, 60.0, true, true,
+		true, true,
 		["lumber"], ["forest_camp", "foraging_ground", "charcoal_kiln"],
 		"grass_forest",
 		"Tett skog med eik og ask. Gir eiketømmer og naturlige kroker til spant.",
@@ -47,7 +47,7 @@ static func _static_init() -> void:
 	)
 	SoftWoodForest = TileType.new(
 		"soft_wood_forest", "Barskog", "Pine Forest", "forest",
-		20.0, 100.0, true, true,
+		true, true,
 		["lumber"], ["forest_camp", "tar_kiln", "charcoal_kiln"],
 		"grass_pine",
 		"Skog med furu og gran. Gir tømmer til brensel, tjære og generell konstruksjon.",
@@ -55,7 +55,7 @@ static func _static_init() -> void:
 	)
 	Bog = TileType.new(
 		"bog", "Myr", "Bog", "wetland",
-		1.0, 8.0, true, true,
+		true, true,
 		["bog_iron"], ["bog_iron_pit"],
 		"mud_wet",
 		"Våtmark med myrmalm. Eneste kilde til jernproduksjon.",
@@ -63,7 +63,7 @@ static func _static_init() -> void:
 	)
 	Meadow = TileType.new(
 		"meadow", "Eng", "Meadow", "open",
-		2.0, 20.0, true, true,
+		true, true,
 		["crops", "wool"], ["sheep_pasture", "flax_field", "longhouse", "village"],
 		"grass_meadow",
 		"Åpen eng. Perfekt for beite og dyrking av lin.",
@@ -71,21 +71,21 @@ static func _static_init() -> void:
 	)
 	Farmland = TileType.new(
 		"farmland", "Åkerland", "Farmland", "open",
-		2.0, 15.0, true, true,
+		true, true,
 		["crops"], ["farm", "flax_field", "grain_field", "barn"],
 		"dirt_farmland",
 		"Fruktbar jord egnet for jordbruk."
 	)
-	Mountain = TileType.new(
-		"mountain", "Fjell", "Mountain", "elevated",
-		65.0, 130.0, false, false,
+	Rocks = TileType.new(
+		"rocks", "Skjær", "Rocks", "elevated",
+		false, false,
 		["stone", "ore"], [],
 		"rock_mountain",
-		"Bratte vestlandsfjell. Kan ikke bygges på eller krysses.",
-		["rocks", "snow_patches"], 0.2
+		"Utsatt stein: skjær ved sjøen eller bart fjell over tregrensen. Ingen vegetasjon.",
+		["rocks"], 0.2
 	)
 	_all.clear()
-	for t in [DeepSea, Coast, HardWoodForest, SoftWoodForest, Bog, Meadow, Farmland, Mountain]:
+	for t in [DeepSea, Coast, HardWoodForest, SoftWoodForest, Bog, Meadow, Farmland, Rocks]:
 		_all.append(t)
 	for t in _all:
 		_by_id[t.Id] = t

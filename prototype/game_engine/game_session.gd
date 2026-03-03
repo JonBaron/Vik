@@ -9,7 +9,7 @@ var tile_world: Node = null
 var players: Array = []
 
 # Set by start screen when user clicks New Game (grid size for new world). This iteration: fixed 32.
-var pending_new_game_grid_size: int = 32
+var pending_new_game_grid_size: int = 64
 
 
 func get_tile_world() -> Node:
@@ -47,8 +47,8 @@ func start_new_game(tile_world_node: Node) -> void:
 		players.append({"id": "ai_%d" % i, "is_human": false})
 	# Place one settlement per player on Meadow tiles adjacent to Coast; min 5 tiles apart. Only valid candidates (no center fallback).
 	if tile_world_node.has_method("get_meadow_adjacent_to_coast_candidates") and tile_world_node.has_method("pick_settlement_positions_from_candidates") and tile_world_node.has_method("set_settlements"):
-		var candidates: Array = tile_world_node.get_meadow_adjacent_to_coast_candidates()
-		var positions: Array = tile_world_node.pick_settlement_positions_from_candidates(candidates, 5, 5.0)
+		var candidates: Array[Vector2i] = tile_world_node.get_meadow_adjacent_to_coast_candidates()
+		var positions: Array[Vector2i] = tile_world_node.pick_settlement_positions_from_candidates(candidates, 5, 5.0)
 		if positions.size() > 0:
 			# Number of players = number of valid settlement positions (1 human + rest AI)
 			players.clear()
@@ -64,7 +64,12 @@ func start_new_game(tile_world_node: Node) -> void:
 			if gs == null:
 				gs = 32
 			var center = Vector2i(gs / 2, gs / 2)
-			tile_world_node.set_settlements([center], 0)
+			var fallback_positions: Array[Vector2i] = []
+			fallback_positions.append(center)
+			tile_world_node.set_settlements(fallback_positions, 0)
+	# Emit after set_settlements so World places langhus at the chosen settlement tile (same as white markers in tile world map test).
+	if tile_world_node.has_signal("terrain_generated"):
+		tile_world_node.terrain_generated.emit()
 	GameState.reset_for_new_game()
 
 
@@ -95,4 +100,6 @@ func create_ai_only_session(tile_world_node: Node, ai_count: int = 2) -> void:
 	players.clear()
 	for i in ai_count:
 		players.append({"id": "ai_%d" % i, "is_human": false})
+	if tile_world_node.has_signal("terrain_generated"):
+		tile_world_node.terrain_generated.emit()
 	GameState.reset_for_new_game()

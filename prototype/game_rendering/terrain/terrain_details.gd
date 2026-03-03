@@ -123,8 +123,8 @@ func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_conta
 					trees_per_tile = randi_range(0, 2)
 				elif terrain_type == Tiles.Bog.Id:
 					trees_per_tile = randi_range(2, 5)
-				elif terrain_type == Tiles.Mountain.Id:
-					trees_per_tile = randi_range(0, 4)
+				elif terrain_type == Tiles.Rocks.Id:
+					trees_per_tile = 0
 				else:
 					if randf() < density:
 						trees_per_tile = randi_range(0, 4)

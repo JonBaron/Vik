@@ -6,8 +6,6 @@ var Id: String
 var Name: String
 var NameEn: String
 var Category: String
-var HeightMin: float
-var HeightMax: float
 var Traversable: bool
 var Buildable: bool
 var Resources: Array
@@ -24,8 +22,6 @@ func _init(
 	p_name: String,
 	p_name_en: String,
 	p_category: String,
-	p_height_min: float,
-	p_height_max: float,
 	p_traversable: bool,
 	p_buildable: bool,
 	p_resources: Array,
@@ -40,8 +36,6 @@ func _init(
 	Name = p_name
 	NameEn = p_name_en
 	Category = p_category
-	HeightMin = p_height_min
-	HeightMax = p_height_max
 	Traversable = p_traversable
 	Buildable = p_buildable
 	Resources = p_resources.duplicate()
@@ -59,8 +53,6 @@ func to_dict() -> Dictionary:
 		"name": Name,
 		"name_en": NameEn,
 		"category": Category,
-		"height_min": HeightMin,
-		"height_max": HeightMax,
 		"traversable": Traversable,
 		"buildable": Buildable,
 		"resources": Resources.duplicate(),

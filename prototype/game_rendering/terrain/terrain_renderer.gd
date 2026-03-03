@@ -574,6 +574,10 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("detail_scale", 0.08)
 		shader_mat.set_shader_parameter("detail_strength", 0.25)
 		shader_mat.set_shader_parameter("slope_rock_threshold", 0.04)  # Lower so bratte overganger (terrasse) får fjellfarge selv med glatte normals
+		shader_mat.set_shader_parameter("slope_rock_blend_width", 0.35)  # Wider = softer grass↔rock transition
+		shader_mat.set_shader_parameter("beach_grass_blend_width", 14.0)  # Height range for fuzzy sand↔grass
+		shader_mat.set_shader_parameter("beach_transition_noise", 0.6)  # Extra noise for patchy sand/grass
+		shader_mat.set_shader_parameter("transition_noise_strength", 0.4)  # Noise to break up sharp boundaries
 		shader_mat.set_shader_parameter("bog_flatness_threshold", 0.12)  # Bog only on flat terrain
 		# Map edge fade: blend seabed into horizon (match WorldEnvironment ground_horizon_color)
 		shader_mat.set_shader_parameter("world_size", grid_size * tile_size)
@@ -840,8 +844,8 @@ func _get_terrain_color(terrain_type: String) -> Color:
 			return Color(0.42, 0.52, 0.32)  # Eng - frisk grønn
 		Tiles.Farmland.Id:
 			return Color(0.48, 0.54, 0.36)  # Jorde - lysegrønn/gulgrønn
-		Tiles.Mountain.Id:
-			return Color(0.48, 0.48, 0.46)  # Fjell - grå
+		Tiles.Rocks.Id:
+			return Color(0.48, 0.48, 0.46)  # Rocks - grå
 		_:
 			return Color(0.40, 0.42, 0.38)  # Nøytral grønngrå
 
