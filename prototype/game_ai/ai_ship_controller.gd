@@ -52,7 +52,7 @@ static func process_ai_turn(world_grid: Node, ai_players: Array, occupied: Array
 				goals = world_grid.get_water_tiles_near_settlement(home_idx, 0.0, 4.0, [])
 				if old_pos in goals:
 					continue  # Already docked (handled in to_exit above)
-				else:
+			if goals.is_empty():
 				# Navigate toward the assigned target settlement
 				goals = _get_goal_water_tiles_for_unit(world_grid, unit)
 				if old_pos in goals:
