@@ -162,7 +162,8 @@ static func _apply_raid(target_player_id: String) -> void:
 			GameState.remove_player_resource(target_player_id, rt.id, amount)
 			loot_parts.append("%d %s" % [amount, rt.name])
 	var loot_str: String = ", ".join(loot_parts) if not loot_parts.is_empty() else "ingenting (tomt lager)"
-	ObserverLog.log("    [Raid] %s mistet: %s" % [target_player_id, loot_str])
+	var raid_name: String = _display_name(target_player_id)
+	ObserverLog.log("    [Raid] '%s' mistet: %s" % [raid_name, loot_str])
 
 
 static func _apply_work_seekers(target_player_id: String, ev: Dictionary, choice: String) -> void:
@@ -198,4 +199,12 @@ static func _apply_work_seekers(target_player_id: String, ev: Dictionary, choice
 		chosen_slot = slot_ids[randi() % slot_ids.size()]
 		GameState.set_player_langhus_slot_active(target_player_id, chosen_slot, true)
 	var new_pop: int = old_pop + 1
-	ObserverLog.log("    [Arbeidssøkere] %s: befolkning %d → %d, ny slot: %s" % [target_player_id, old_pop, new_pop, chosen_slot if chosen_slot != "" else "ingen ledig"])
+	var ws_name: String = _display_name(target_player_id)
+	ObserverLog.log("    [Arbeidssøkere] '%s': befolkning %d → %d, ny slot: %s" % [ws_name, old_pop, new_pop, chosen_slot if chosen_slot != "" else "ingen ledig"])
+
+
+static func _display_name(player_id: String) -> String:
+	for p in GameSession.players:
+		if p.get("id", "") == player_id:
+			return p.get("name", player_id)
+	return player_id

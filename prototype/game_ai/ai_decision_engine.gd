@@ -30,7 +30,8 @@ func process_ai_decisions(player_id: String) -> void:
 			var home_idx: int = unit.get("home_player_index", -1)
 			var chieftain: String = GameState._ai_player_name(home_idx)
 			var choice = _resolver.resolve_event(unit, target_id)
-			ObserverLog.log("  [AI] %s sitt skip '%s' · hendelse='%s' → '%s'" % [chieftain, ship_name, ev_type, choice])
+			var host_name: String = GameState._player_display_name(target_id)
+			ObserverLog.log("  [AI] '%s' sitt skip '%s' besøkte '%s' · hendelse='%s' → '%s'" % [chieftain, ship_name, host_name, ev_type, choice])
 			GameState.perform_action(player_id, "resolve_event", {"unit": unit, "choice": choice})
 			return  # One event per AI per turn
 

@@ -216,7 +216,10 @@ func perform_action(player_id: String, action: String, data: Dictionary = {}) ->
 			if not unit.is_empty() and choice != "":
 				var ev_type: String = unit.get("event", {}).get("type", "unknown")
 				var target_id: String = unit.get("event", {}).get("target_player_id", HUMAN_ID)
-				ObserverLog.log("  [Løser] spiller='%s' hendelse='%s' valg='%s' mål='%s'" % [player_id, ev_type, choice, target_id])
+				var home_idx_r: int = unit.get("home_player_index", -1)
+				var resolver_name: String = _player_display_name(player_id)
+				var sender_name_r: String = _ai_player_name(home_idx_r)
+				ObserverLog.log("  [Løser] '%s' svarte '%s' på '%s' fra '%s'" % [resolver_name, choice, ev_type, sender_name_r])
 				Events.apply_event_choice(unit, choice, target_id)
 				# Ship heads home after event is resolved (works for both AI and human paths)
 				unit["returning"] = true
@@ -411,7 +414,8 @@ func advance_turn() -> void:
 				unit["event_resolved"] = false
 				var ev_type: String = ev.get("type", "?")
 				var target_name: String = GameSession.players[near_idx].get("name", target_player_id)
-				ObserverLog.log("  [Hendelse] '%s' ankom '%s' → '%s'" % [_unit_name(unit), target_name, ev_type])
+				var sender_name: String = _ai_player_name(home_idx)
+				ObserverLog.log("  [Hendelse] '%s' sitt skip '%s' ankom '%s' sitt langhus → '%s'" % [sender_name, _unit_name(unit), target_name, ev_type])
 	
 	# Log current ship states
 	for ai in ai_players:
@@ -421,7 +425,7 @@ func advance_turn() -> void:
 			var ev_pending: bool = unit.get("event") != null and not unit.get("event_resolved", false)
 			var pos: Vector2i = unit.get("tile_pos", Vector2i(-1, -1))
 			var state := "returnerer" if returning else ("har hendelse" if ev_pending else "navigerer")
-			ObserverLog.log("  [Skip] '%s' (hjem: %s) pos=%s · %s" % [_unit_name(unit), _ai_player_name(home_idx), str(pos), state])
+			ObserverLog.log("  [Skip] '%s' (hjem: '%s') pos=%s · %s" % [_unit_name(unit), _ai_player_name(home_idx), str(pos), state])
 	
 	# AI event resolution: AI players resolve their own events (e.g. when ship arrives at AI base)
 	AiDecisionEngine.new().process_all_ai_decisions()
@@ -478,7 +482,7 @@ func advance_turn() -> void:
 				non_zero.append("%s:%d" % [rid, res[rid]])
 		var res_str: String = ", ".join(non_zero) if not non_zero.is_empty() else "tomt"
 		var display: String = _player_display_name(pid)
-		ObserverLog.log("  [Ressurser] %s · folk=%d slots=%d · %s" % [display, pop, slots_count, res_str])
+		ObserverLog.log("  [Ressurser] '%s' · folk=%d slots=%d · %s" % [display, pop, slots_count, res_str])
 
 	turn_advanced.emit(tick_count, season)
 
