@@ -6,7 +6,7 @@ extends Node
 signal terrain_generated()
 
 ## Default grid size (single source of truth). Set once by GameSession at new game or from save.
-const DEFAULT_GRID_SIZE: int = 64
+const DEFAULT_GRID_SIZE: int = 50
 
 # Variable grid size (set via set_grid_size; from GameSession or load)
 var grid_size: int = DEFAULT_GRID_SIZE
@@ -85,30 +85,42 @@ func get_start_center_tile() -> Vector2i:
 	return Vector2i(-1, -1)
 
 
-## Meadow tiles that have at least one Coast neighbor, sorted by distance to map center (nearest first).
+## Meadow tiles within 2 tiles of a Coast tile, sorted by distance to map center (nearest first).
+## Includes direct coast neighbors AND meadow tiles one step further inland.
 ## Used by GameSession to place one settlement per player.
 func get_meadow_adjacent_to_coast_candidates() -> Array[Vector2i]:
 	var candidates: Array[Vector2i] = []
 	var center_x = (grid_size - 1) / 2.0
 	var center_y = (grid_size - 1) / 2.0
-	var dirs: Array[Vector2i] = []
-	dirs.append(Vector2i(0, -1))
-	dirs.append(Vector2i(0, 1))
-	dirs.append(Vector2i(1, 0))
-	dirs.append(Vector2i(-1, 0))
+	var dirs: Array[Vector2i] = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]
+
 	for x in range(grid_size):
 		for y in range(grid_size):
 			if terrain[x][y] != Tiles.Meadow.Id:
 				continue
-			for d in dirs:
-				var nx = x + d.x
-				var ny = y + d.y
-				if _is_valid_pos(Vector2i(nx, ny)) and terrain[nx][ny] == Tiles.Coast.Id:
-					candidates.append(Vector2i(x, y))
+			var found := false
+			# Check all tiles within Manhattan distance 2 for a Coast tile
+			for d1 in dirs:
+				if found:
 					break
+				var n1 := Vector2i(x + d1.x, y + d1.y)
+				if not _is_valid_pos(n1):
+					continue
+				if terrain[n1.x][n1.y] == Tiles.Coast.Id:
+					found = true
+					break
+				# One step further
+				for d2 in dirs:
+					var n2 := Vector2i(n1.x + d2.x, n1.y + d2.y)
+					if _is_valid_pos(n2) and terrain[n2.x][n2.y] == Tiles.Coast.Id:
+						found = true
+						break
+			if found:
+				candidates.append(Vector2i(x, y))
+
 	candidates.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-		var da = sqrt((a.x - center_x) * (a.x - center_x) + (a.y - center_y) * (a.y - center_y))
-		var db = sqrt((b.x - center_x) * (b.x - center_x) + (b.y - center_y) * (b.y - center_y))
+		var da := sqrt((a.x - center_x) * (a.x - center_x) + (a.y - center_y) * (a.y - center_y))
+		var db := sqrt((b.x - center_x) * (b.x - center_x) + (b.y - center_y) * (b.y - center_y))
 		return da < db
 	)
 	return candidates
