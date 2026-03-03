@@ -489,15 +489,47 @@ func advance_turn() -> void:
 
 ## home_player_index: index into GameSession.players for the AI settlement this ship belongs to (-1 = unknown).
 func register_ai_player_with_unit(unit_node: Node, tile_pos: Vector2i, home_player_index: int = -1, target_player_index: int = -1) -> void:
+	var lasterom: int = unit_node.get_meta("lasterom", 4) if is_instance_valid(unit_node) else 4
+	var cargo_capacity: int = maxi(1, lasterom / 2)
 	var unit = {
 		"node": unit_node,
 		"name": unit_node.name,
 		"tile_pos": tile_pos,
 		"home_player_index": home_player_index,
 		"target_player_index": target_player_index,
+		"cargo": {},           # Resources carried by the ship
+		"cargo_capacity": cargo_capacity,
 	}
+	_load_ship_cargo(unit, home_player_index)
 	var ai_id = "ai_ship_%d" % ai_players.size()
 	ai_players.append({"id": ai_id, "units": [unit]})
+
+
+## Load the ship's cargo from the home player's most abundant resource (up to cargo_capacity).
+## Removes the goods from the player's stock — they receive them back when the ship docks.
+func _load_ship_cargo(unit: Dictionary, player_idx: int) -> void:
+	if player_idx < 0 or player_idx >= GameSession.players.size():
+		return
+	var player_id: String = GameSession.players[player_idx].get("id", "")
+	if player_id.is_empty():
+		return
+	var capacity: int = unit.get("cargo_capacity", 1)
+	var res: Dictionary = get_player(player_id).get("resources", {})
+	# Find most abundant resource
+	var best_rid: String = ""
+	var best_amount: int = 0
+	for rid in res:
+		if res[rid] > best_amount:
+			best_amount = res[rid]
+			best_rid = rid
+	if best_rid.is_empty() or best_amount <= 0:
+		ObserverLog.log("  [Last] '%s' sitt skip avgår uten last (tomt lager)" % _ai_player_name(player_idx))
+		return
+	# Load half of best resource, capped at capacity
+	var load_amount: int = mini(mini(maxi(1, best_amount / 2), capacity), best_amount)
+	remove_player_resource(player_id, best_rid, load_amount)
+	unit["cargo"][best_rid] = load_amount
+	ObserverLog.log("  [Last] '%s' sitt skip laster %d %s (rom %d)" % [_ai_player_name(player_idx), load_amount, best_rid, capacity])
 
 
 func clear_ai_players() -> void:

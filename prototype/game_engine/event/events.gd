@@ -9,7 +9,7 @@ const ResourceConstants = preload("res://game_engine/economy/resource_constants.
 ## Generate a ship_arrived event for a unit that is at goal. Call from GameState.advance_turn for units at goal without event.
 ## target_player_id: the player whose base the ship arrived at (receives the event).
 ## Returns event dict: { type, title, body, data, target_player_id }.
-static func generate_ship_arrived_event(_unit: Dictionary, target_player_id: String = "human") -> Dictionary:
+static func generate_ship_arrived_event(unit: Dictionary, target_player_id: String = "human") -> Dictionary:
 	var r := randf()
 	var ev: Dictionary
 	if r < 0.20:
@@ -21,47 +21,58 @@ static func generate_ship_arrived_event(_unit: Dictionary, target_player_id: Str
 		ev = _generate_work_seekers_event(target_player_id)
 		if not ev.is_empty():
 			return ev
-	ev = _generate_trade_event(target_player_id)
+	ev = _generate_trade_event(unit, target_player_id)
 	if not ev.is_empty():
 		return ev
 	return {}
 
 
-static func _generate_trade_event(target_player_id: String) -> Dictionary:
+## Trade event: ship offers its cargo; target settlement gives their most abundant resource in return.
+## cargo_resource / cargo_amount come from the ship (unit["cargo"]).
+## want_resource is what the ship wants from the target (target's most abundant, different from cargo).
+static func _generate_trade_event(unit: Dictionary, target_player_id: String) -> Dictionary:
+	# What does the ship carry?
+	var cargo: Dictionary = unit.get("cargo", {})
+	var cargo_resource: String = ""
+	var cargo_amount: int = 0
+	for rid in cargo:
+		if cargo[rid] > 0:
+			cargo_resource = rid
+			cargo_amount = cargo[rid]
+			break
+	if cargo_resource.is_empty() or cargo_amount <= 0:
+		return {}  # Ship has nothing to trade
+	# What does the target have to offer in exchange (most abundant, not same as cargo)?
 	var all_resources: Array = Resources.get_all()
-	if all_resources.is_empty():
-		return {}
-	var resource_ids: Array[String] = []
+	var target_offers: Array[Dictionary] = []
 	for rt in all_resources:
-		resource_ids.append(rt.id)
-	# Pick a resource the target player has (amount > 0)
-	var player_amounts: Array[Dictionary] = []
-	for rid in resource_ids:
-		var amount: int = GameState.get_player_resource(target_player_id, rid)
-		if amount > 0:
-			player_amounts.append({"id": rid, "amount": amount})
-	if player_amounts.is_empty():
+		if rt.id == cargo_resource:
+			continue
+		var amount: int = GameState.get_player_resource(target_player_id, rt.id)
+		if amount >= 2:
+			target_offers.append({"id": rt.id, "amount": amount})
+	if target_offers.is_empty():
 		return {}
-	var from_entry: Dictionary = player_amounts[randi() % player_amounts.size()]
-	var resource_from: String = from_entry.id
-	var half: int = maxi(1, from_entry.amount / 2)
-	# Pick a different resource to offer
-	var others: Array[String] = []
-	for rid in resource_ids:
-		if rid != resource_from:
-			others.append(rid)
-	if others.is_empty():
-		return {}
-	var resource_to: String = others[randi() % others.size()]
-	var name_from: String = _resource_name(resource_from)
-	var name_to: String = _resource_name(resource_to)
-	var title: String = "Handel"
-	var body: String = "Fremmede tilbyr å bytte %d %s mot %d %s. Vil du bytte?" % [half, name_from, half, name_to]
+	target_offers.sort_custom(func(a, b): return a.amount > b.amount)
+	var want_resource: String = target_offers[0].id
+	var want_amount: int = mini(cargo_amount, maxi(1, target_offers[0].amount / 2))
+	var name_cargo: String = _resource_name(cargo_resource)
+	var name_want: String = _resource_name(want_resource)
+	var body: String = "Fremmede tilbyr %d %s fra skipet sitt mot %d %s. Vil du bytte?" % [cargo_amount, name_cargo, want_amount, name_want]
 	return {
 		"type": "Trade",
-		"title": title,
+		"title": "Handel",
 		"body": body,
-		"data": {"resource_from": resource_from, "resource_to": resource_to, "amount": half},
+		"data": {
+			"cargo_resource": cargo_resource,  # What ship offers (from cargo)
+			"cargo_amount": cargo_amount,
+			"want_resource": want_resource,    # What ship wants (from target)
+			"want_amount": want_amount,
+			# Legacy aliases so ai_event_resolver still works
+			"resource_from": want_resource,
+			"resource_to": cargo_resource,
+			"amount": want_amount,
+		},
 		"target_player_id": target_player_id
 	}
 
@@ -131,36 +142,46 @@ static func apply_event_choice(unit: Dictionary, choice: String, target_player_i
 		tid = target_player_id
 	var ev_type: String = ev.get("type", "")
 	if ev_type == "Raiders":
-		_apply_raid(tid)
+		_apply_raid(unit, tid)
 		return
 	if ev_type == "WorkSeekers":
 		_apply_work_seekers(tid, ev, choice)
 		return
-	if ev_type != "Trade":
+	if ev_type != "Trade" or choice != "yes":
 		return
-	if choice != "yes":
+	var data: Dictionary = ev.get("data", {})
+	var cargo_res: String = data.get("cargo_resource", "")
+	var cargo_amt: int = int(data.get("cargo_amount", 0))
+	var want_res: String = data.get("want_resource", "")
+	var want_amt: int = int(data.get("want_amount", 0))
+	if cargo_res.is_empty() or want_res.is_empty() or cargo_amt <= 0 or want_amt <= 0:
 		return
-	var data = ev.get("data", {})
-	var from_id: String = data.get("resource_from", "")
-	var to_id: String = data.get("resource_to", "")
-	var amount: int = int(data.get("amount", 0))
-	if from_id.is_empty() or to_id.is_empty() or amount <= 0:
+	# Target must have enough to give
+	if GameState.get_player_resource(tid, want_res) < want_amt:
 		return
-	if GameState.get_player_resource(tid, from_id) < amount:
-		return
-	GameState.remove_player_resource(tid, from_id, amount)
-	GameState.add_player_resource(tid, to_id, amount)
-	print("Events: Trade accepted – %d %s for %d %s (player %s)" % [amount, from_id, amount, to_id, tid])
+	# Target gives want_res, receives cargo_res from ship
+	GameState.remove_player_resource(tid, want_res, want_amt)
+	GameState.add_player_resource(tid, cargo_res, cargo_amt)
+	# Ship cargo: remove cargo_res, add want_res
+	var cargo: Dictionary = unit.get("cargo", {})
+	cargo.erase(cargo_res)
+	cargo[want_res] = cargo.get(want_res, 0) + want_amt
+	unit["cargo"] = cargo
+	ObserverLog.log("    [Handel] skip gir %d %s, tar %d %s" % [cargo_amt, cargo_res, want_amt, want_res])
 
 
-static func _apply_raid(target_player_id: String) -> void:
+## Raid: steal all resources from target, add them to the ship's cargo.
+static func _apply_raid(unit: Dictionary, target_player_id: String) -> void:
 	var all_resources: Array = Resources.get_all()
 	var loot_parts: Array[String] = []
+	var cargo: Dictionary = unit.get("cargo", {})
 	for rt in all_resources:
 		var amount: int = GameState.get_player_resource(target_player_id, rt.id)
 		if amount > 0:
 			GameState.remove_player_resource(target_player_id, rt.id, amount)
+			cargo[rt.id] = cargo.get(rt.id, 0) + amount
 			loot_parts.append("%d %s" % [amount, rt.name])
+	unit["cargo"] = cargo
 	var loot_str: String = ", ".join(loot_parts) if not loot_parts.is_empty() else "ingenting (tomt lager)"
 	var raid_name: String = _display_name(target_player_id)
 	ObserverLog.log("    [Raid] '%s' mistet: %s" % [raid_name, loot_str])

@@ -30,16 +30,16 @@ func resolve_event(unit: Dictionary, target_player_id: String) -> String:
 func _resolve_trade(unit: Dictionary, target_player_id: String) -> String:
 	var ev = unit.get("event", {})
 	var data = ev.get("data", {})
-	var resource_from: String = data.get("resource_from", "")
-	var resource_to: String = data.get("resource_to", "")
-	var amount: int = int(data.get("amount", 0))
-	if resource_from.is_empty() or resource_to.is_empty() or amount <= 0:
+	# New cargo-based trade: target must pay want_resource
+	var want_res: String = data.get("want_resource", data.get("resource_from", ""))
+	var want_amt: int = int(data.get("want_amount", data.get("amount", 0)))
+	if want_res.is_empty() or want_amt <= 0:
 		return "no"
-	var have: int = GameState.get_player_resource(target_player_id, resource_from)
-	if have < amount:
-		ObserverLog.log("    [Handel] '%s' har %d %s, trenger %d → nekter" % [_display_name(target_player_id), have, resource_from, amount])
+	var have: int = GameState.get_player_resource(target_player_id, want_res)
+	if have < want_amt:
+		ObserverLog.log("    [Handel] '%s' har %d %s, trenger %d → nekter" % [_display_name(target_player_id), have, want_res, want_amt])
 		return "no"
-	if have >= amount * 2:
+	if have >= want_amt * 2:
 		return "yes"
 	return "yes" if randf() < 0.5 else "no"
 
@@ -48,13 +48,14 @@ func _log_event_effect(ev_type: String, data: Dictionary, choice: String, target
 	var display_name := _display_name(target_player_id)
 	match ev_type:
 		"Trade":
-			var r_from: String = data.get("resource_from", "?")
-			var r_to: String = data.get("resource_to", "?")
-			var amount: int = int(data.get("amount", 0))
+			var cargo_res: String = data.get("cargo_resource", data.get("resource_to", "?"))
+			var want_res: String = data.get("want_resource", data.get("resource_from", "?"))
+			var cargo_amt: int = int(data.get("cargo_amount", data.get("amount", 0)))
+			var want_amt: int = int(data.get("want_amount", data.get("amount", 0)))
 			if choice == "yes":
-				ObserverLog.log("    [Handel] '%s' gir %d %s, får %d %s" % [display_name, amount, r_from, amount, r_to])
+				ObserverLog.log("    [Handel] '%s' gir %d %s, får %d %s" % [display_name, want_amt, want_res, cargo_amt, cargo_res])
 			else:
-				ObserverLog.log("    [Handel] '%s' nekter handel (%s)" % [display_name, r_from])
+				ObserverLog.log("    [Handel] '%s' nekter handel (%s)" % [display_name, want_res])
 		"Raiders":
 			ObserverLog.log("    [Raid] '%s' ble raidet" % display_name)
 		"WorkSeekers":

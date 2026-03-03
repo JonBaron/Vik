@@ -845,6 +845,20 @@ func _get_unit_for_ship(ship_node: Node) -> Dictionary:
 
 
 func _on_ship_exited(unit: Dictionary) -> void:
+	# Deliver cargo to home player's stock before despawning
+	var cargo: Dictionary = unit.get("cargo", {})
+	var home_idx: int = unit.get("home_player_index", -1)
+	if not cargo.is_empty() and home_idx >= 0 and home_idx < GameSession.players.size():
+		var player_id: String = GameSession.players[home_idx].get("id", "")
+		if not player_id.is_empty():
+			var parts: Array[String] = []
+			for rid in cargo:
+				var qty: int = cargo[rid]
+				if qty > 0:
+					GameState.add_player_resource(player_id, rid, qty)
+					parts.append("%d %s" % [qty, rid])
+			if not parts.is_empty():
+				ObserverLog.log("  [Hjemkomst] '%s' losser last: %s" % [GameState._ai_player_name(home_idx), ", ".join(parts)])
 	var node = unit.get("node")
 	if node and is_instance_valid(node):
 		if node in _ship_movement_tweens:
