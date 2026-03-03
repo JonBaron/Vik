@@ -44,11 +44,12 @@ const WARP_STRENGTH: float = 4.0         ## Tiles; domain warp for main island o
 const COAST_NOISE: float = 0.20          ## FBM added to field → wiggles waterline
 
 # ── Meadow / eng (flat buildable lowland) ────────────────────────────────────
-const MEADOW_SLOPE_THRESH: float = 1.0   ## Max height diff (m) with any 4-neighbour
+const MEADOW_SLOPE_THRESH: float = 1.5   ## Max height diff (m) with any 4-neighbour
 const MEADOW_H_MIN: float = 0.5
 const MEADOW_H_MAX: float = 18.0
 const MEADOW_TARGET: float = 4.5
-const MEADOW_FLATTEN: float = 0.55
+const MEADOW_FLATTEN: float = 0.75       ## Blend per pass (higher = harder flatten per iteration)
+const MEADOW_FLATTEN_ITERS: int = 3      ## Number of flatten passes (runs again after final smooth)
 
 # ── Coast ridged detail ────────────────────────────────────────────────────────
 const RIDGED_FREQ: float = 0.09
@@ -90,6 +91,7 @@ static func get_default_config() -> Dictionary:
 		"meadow_h_max": MEADOW_H_MAX,
 		"meadow_target": MEADOW_TARGET,
 		"meadow_flatten": MEADOW_FLATTEN,
+		"meadow_flatten_iters": MEADOW_FLATTEN_ITERS,
 		"ridged_freq": RIDGED_FREQ,
 		"coast_detail_r": COAST_DETAIL_R,
 		"detail_amp": DETAIL_AMP,
@@ -134,6 +136,7 @@ static func generate_heightmap(grid_size: int, world_seed: int, config: Dictiona
 	var meadow_h_max: float      = _cfg(config, "meadow_h_max",        MEADOW_H_MAX)
 	var meadow_target: float     = _cfg(config, "meadow_target",       MEADOW_TARGET)
 	var meadow_flatten: float    = _cfg(config, "meadow_flatten",      MEADOW_FLATTEN)
+	var meadow_iters: int        = int(_cfg(config, "meadow_flatten_iters", MEADOW_FLATTEN_ITERS))
 	var ridged_freq: float       = _cfg(config, "ridged_freq",         RIDGED_FREQ)
 	var coast_r: float           = _cfg(config, "coast_detail_r",      COAST_DETAIL_R)
 	var detail_amp: float        = _cfg(config, "detail_amp",          DETAIL_AMP)
@@ -306,11 +309,17 @@ static func generate_heightmap(grid_size: int, world_seed: int, config: Dictiona
 				heightmap[x][y] += ridged.get_noise_2d(fx + wx, fy + wy) * mask * detail_amp
 
 	# ── 5. Meadow flatten (flat lowland → eng for buildings) ────────────────────
-	_apply_meadow_flatten(heightmap, is_water, grid_size,
-		meadow_slope, meadow_h_min, meadow_h_max, meadow_target, meadow_flatten)
+	# Multiple passes: each pass pushes qualifying tiles closer to target.
+	for _i in range(meadow_iters):
+		_apply_meadow_flatten(heightmap, is_water, grid_size,
+			meadow_slope, meadow_h_min, meadow_h_max, meadow_target, meadow_flatten)
 
 	# ── 6. Final smooth ──────────────────────────────────────────────────────────
 	_smooth_heightmap(heightmap, is_water, grid_size, smooth_iters)
+
+	# ── 7. Post-smooth flatten pass: restore flatness that smooth partially undid ─
+	_apply_meadow_flatten(heightmap, is_water, grid_size,
+		meadow_slope, meadow_h_min, meadow_h_max, meadow_target, meadow_flatten)
 
 	return heightmap
 
