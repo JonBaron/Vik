@@ -143,26 +143,28 @@ func reset_for_new_game() -> void:
 
 func _ensure_players_from_session() -> void:
 	if GameSession and GameSession.players.size() > 0:
+		# Rebuild _players entirely from session so stale entries (e.g. "human"
+		# left over from _init_players when launching in AI-only mode) are removed.
+		_players.clear()
 		for p in GameSession.players:
 			var pid: String = p.get("id", "")
 			if pid.is_empty():
 				continue
-			if not _players.has(pid):
-				var res: Dictionary = {}
-				for rt in Resources.get_all():
-					res[rt.id] = 0
-				if pid == HUMAN_ID:
-					res["stone"] = 20
-				_players[pid] = {
-					"id": pid,
-					"is_human": p.get("is_human", false),
-					"resources": res,
-					"langhus_population": 2,
-					"active_langhus_slots": {},
-					"bases": [],
-					"ships": [],
-					"land_units": []
-				}
+			var res: Dictionary = {}
+			for rt in Resources.get_all():
+				res[rt.id] = 0
+			if pid == HUMAN_ID:
+				res["stone"] = 20
+			_players[pid] = {
+				"id": pid,
+				"is_human": p.get("is_human", false),
+				"resources": res,
+				"langhus_population": 2,
+				"active_langhus_slots": {},
+				"bases": [],
+				"ships": [],
+				"land_units": []
+			}
 	else:
 		_init_players()
 
