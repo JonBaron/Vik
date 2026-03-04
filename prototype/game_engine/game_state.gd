@@ -65,6 +65,7 @@ func _init_players() -> void:
 	for rt in Resources.get_all():
 		human_res[rt.id] = 0
 	human_res["stone"] = 20
+	human_res[ResourceConstants.Id.CROPS] = 10
 	var human_slots: Dictionary = {}
 	human_slots["SlotFarmer"] = true
 	human_slots["SlotFarmer2"] = true
@@ -169,6 +170,7 @@ func _ensure_players_from_session() -> void:
 			var res: Dictionary = {}
 			for rt in Resources.get_all():
 				res[rt.id] = 0
+			res[ResourceConstants.Id.CROPS] = 10
 			if pid == HUMAN_ID:
 				res["stone"] = 20
 			_players[pid] = {
