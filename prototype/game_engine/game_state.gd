@@ -139,12 +139,13 @@ func reset_for_new_game() -> void:
 			p["langhus_population"] = 3
 		else:
 			slots["SlotFarmer"]      = true
+			slots["SlotFarmer2"] 	 = true
 			slots["SlotCarpenter"]   = true  # → planks
 			slots["SlotSmith"]       = true  # → iron
 			slots["SlotWeaver"]      = true  # → cloth
 			slots["SlotShipbuilder"] = true  # → ship_parts
 			p["active_langhus_slots"] = slots
-			p["langhus_population"] = 5
+			p["langhus_population"] = 6
 	# Keep legacy aliases pointing at human (or first AI) player
 	var human = get_player(HUMAN_ID)
 	if not human.is_empty():
@@ -155,7 +156,7 @@ func reset_for_new_game() -> void:
 		var first_p = _players[_players.keys()[0]]
 		resources = first_p.get("resources", {})
 		active_langhus_slots = first_p.get("active_langhus_slots", {})
-		langhus_population = 5
+		langhus_population = 6
 	OutsidePlayerController.reset()
 	langhus_slots_changed.emit()
 	if game_log:
@@ -396,12 +397,14 @@ func advance_turn() -> void:
 	var year: int = tick_count / 4 + 1
 	ObserverLog.log("─── Runde %d · %s, år %d ───" % [tick_count, season_name, year])
 	
-	# Ship building: each AI player without an active ship attempts to build one
+	# Ship building: each AI player (is_human=false) without an active ship attempts to build one
 	for idx in range(GameSession.players.size()):
-		if not GameSession.players[idx].get("is_ai", false):
+		if GameSession.players[idx].get("is_human", false):
+			continue  # Skip human player
+		if not _ai_player_has_no_active_ship(idx):
+			ObserverLog.log("  [Skip] '%s' har allerede skip ute" % _ai_player_name(idx))
 			continue
-		if _ai_player_has_no_active_ship(idx):
-			_try_ai_ship_build(idx)
+		_try_ai_ship_build(idx)
 
 	# Outside visitor: random chance each turn that a fremmed (homeless) ship spawns at map edge
 	OutsidePlayerController.maybe_spawn()
@@ -620,7 +623,14 @@ func _try_ai_ship_build(player_idx: int) -> void:
 	var res: Dictionary = get_player(player_id).get("resources", {})
 	var rom := BuildingConstants.max_affordable_rom(res, true)
 	if rom == 0:
-		ObserverLog.log("  [VenterPåRessurser] '%s' – ikke råd til skip ennå" % _ai_player_name(player_idx))
+		var min_cost: Dictionary = BuildingConstants.get_ship_cost(2, true)
+		var missing: Array[String] = []
+		for rid in min_cost:
+			var have: int = res.get(rid, 0)
+			var need: int = min_cost[rid]
+			if have < need:
+				missing.append("%s: %d/%d" % [rid, have, need])
+		ObserverLog.log("  [VenterPåRessurser] '%s' – ikke råd til skip ennå (mangler: %s)" % [_ai_player_name(player_idx), ", ".join(missing)])
 		return
 	var cost := BuildingConstants.get_ship_cost(rom, true)
 	for rid in cost:
