@@ -7,12 +7,13 @@ const AiShipController = preload("res://game_ai/ai_ship_controller.gd")
 const AiDecisionEngine = preload("res://game_ai/ai_decision_engine.gd")
 const Events = preload("res://game_engine/event/events.gd")
 const GameLog = preload("res://game_engine/event_log/game_log.gd")
+const BuildingConstants = preload("res://game_engine/buildings/building_constants.gd")
 
 var game_log: GameLog = null
 
 signal turn_advanced(tick_count: int, season: int)
 signal resources_changed(resource_id: String, amount: int)
-signal request_ship_spawn
+signal request_ship_spawn(home_player_index: int, rom: int)
 signal unit_moved(unit: Dictionary, old_tile_pos: Vector2i, new_tile_pos: Vector2i)
 signal langhus_slots_changed
 ## Emitted when crops were insufficient; event dict has type "GameOverNoFood", title, body. Show event modal.
@@ -116,15 +117,26 @@ func set_player_langhus_population(player_id: String, value: int) -> void:
 
 func reset_for_new_game() -> void:
 	_ensure_players_from_session()
-	# Give every player the two starter slots and population 2
+	# Human player: 2 pop + SlotFarmer + SlotLumber (tutorial start)
+	# AI players: 5 pop + 5 slots covering all ship-building materials
 	for pid in _players.keys():
 		var p = _players[pid]
 		var slots: Dictionary = p.get("active_langhus_slots", {})
 		slots.clear()
-		slots["SlotFarmer"] = true
-		slots["SlotLumber"] = true
-		p["active_langhus_slots"] = slots
-		p["langhus_population"] = 2
+		var is_human: bool = p.get("is_human", false)
+		if is_human:
+			slots["SlotFarmer"] = true
+			slots["SlotLumber"] = true
+			p["active_langhus_slots"] = slots
+			p["langhus_population"] = 2
+		else:
+			slots["SlotFarmer"]      = true
+			slots["SlotCarpenter"]   = true  # → planks
+			slots["SlotSmith"]       = true  # → iron
+			slots["SlotWeaver"]      = true  # → cloth
+			slots["SlotShipbuilder"] = true  # → ship_parts
+			p["active_langhus_slots"] = slots
+			p["langhus_population"] = 5
 	# Keep legacy aliases pointing at human (or first AI) player
 	var human = get_player(HUMAN_ID)
 	if not human.is_empty():
@@ -135,7 +147,7 @@ func reset_for_new_game() -> void:
 		var first_p = _players[_players.keys()[0]]
 		resources = first_p.get("resources", {})
 		active_langhus_slots = first_p.get("active_langhus_slots", {})
-		langhus_population = 2
+		langhus_population = 5
 	langhus_slots_changed.emit()
 	if game_log:
 		game_log.open_session()
@@ -374,15 +386,12 @@ func advance_turn() -> void:
 	var year: int = tick_count / 4 + 1
 	ObserverLog.log("─── Runde %d · %s, år %d ───" % [tick_count, season_name, year])
 	
-	# Ship spawn: higher chance when fewer than 4 ships in session
-	var ship_count = ai_players.size()
-	var spawn_chance := 0.20
-	if ship_count < 4:
-		spawn_chance = 0.55  # 55% when below 4 ships
-	var spawn_requested = randf() < spawn_chance
-	if spawn_requested:
-		ObserverLog.log("  Skip: forsøker å spawne...")
-		request_ship_spawn.emit()
+	# Ship building: each AI player without an active ship attempts to build one
+	for idx in range(GameSession.players.size()):
+		if not GameSession.players[idx].get("is_ai", false):
+			continue
+		if _ai_player_has_no_active_ship(idx):
+			_try_ai_ship_build(idx)
 	
 	var occupied = get_occupied_tile_positions()
 	var ships_moved = AiShipController.process_ai_turn(world_grid, ai_players, occupied, func(u, o, n): unit_moved.emit(u, o, n), on_ship_exit)
@@ -553,6 +562,44 @@ func _player_display_name(player_id: String) -> String:
 		if p.get("id", "") == player_id:
 			return p.get("name", player_id)
 	return player_id
+
+
+## Returns true if the player has at least the given cost in each resource.
+func has_player_resources(player_id: String, cost: Dictionary) -> bool:
+	for rid in cost:
+		if get_player_resource(player_id, rid) < cost[rid]:
+			return false
+	return true
+
+
+## Returns true if no unit in ai_players currently belongs to this session player index.
+func _ai_player_has_no_active_ship(player_idx: int) -> bool:
+	for ai in ai_players:
+		for unit in ai.units:
+			if unit.get("home_player_index", -1) == player_idx:
+				return false
+	return true
+
+
+## Attempt to build a ship for the AI player at player_idx.
+## Deducts resources and emits request_ship_spawn(player_idx, rom) if affordable.
+func _try_ai_ship_build(player_idx: int) -> void:
+	var player_id := GameSession.players[player_idx].get("id", "")
+	var res := get_player(player_id).get("resources", {})
+	var rom := BuildingConstants.max_affordable_rom(res, true)
+	if rom == 0:
+		ObserverLog.log("  [VenterPåRessurser] '%s' – ikke råd til skip ennå" % _ai_player_name(player_idx))
+		return
+	var cost := BuildingConstants.get_ship_cost(rom, true)
+	for rid in cost:
+		remove_player_resource(player_id, rid, cost[rid])
+	var parts: Array[String] = []
+	for rid in cost:
+		parts.append("%d %s" % [cost[rid], rid])
+	ObserverLog.log("  [Bygg] '%s' bygger %s (rom %d) – %s" % [
+		_ai_player_name(player_idx), BuildingConstants.get_ship_type_name(rom), rom,
+		", ".join(parts)])
+	request_ship_spawn.emit(player_idx, rom)
 
 
 ## Get the Norse name of an AI player by home_player_index (matches GameSession.players index).

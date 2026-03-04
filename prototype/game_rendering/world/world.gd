@@ -204,9 +204,7 @@ func _on_terrain_generated() -> void:
 	terrain_renderer.apply_season(GameState.season, false)
 	_update_loading(95, "Ferdig!")
 	await get_tree().create_timer(0.3).timeout
-	if _spawn_initial_ship:
-		_spawn_initial_ship = false
-		GameState.request_ship_spawn.emit()
+	# Ships are now built via resource spending in advance_turn; no initial spawn needed.
 	_hide_loading_screen()
 	var en_turn_btn = $UI/EnTurnBtn as BaseButton
 	if en_turn_btn:
@@ -1033,23 +1031,16 @@ func _clear_ships() -> void:
 			child.queue_free()
 
 
-func _on_request_ship_spawn() -> void:
+func _on_request_ship_spawn(home_idx: int, rom: int) -> void:
 	if not world_grid:
 		print("  -> No ship spawned (no world grid).")
 		return
-	# Pick an AI settlement player that does not already have a ship at sea
-	var ai_indices := _get_ai_players_without_active_ships()
-	if ai_indices.is_empty():
-		print("  -> No ship spawned (all AI players already have a ship at sea).")
-		return
-	var home_idx: int = ai_indices[randi() % ai_indices.size()]
 	var occupied = GameState.get_occupied_tile_positions()
 	var water_tiles := world_grid.get_water_tiles_near_settlement(home_idx, 1.0, 4.0, occupied)
 	if water_tiles.is_empty():
 		print("  -> No ship spawned (no water tiles near AI settlement %d)." % home_idx)
 		return
 	var tile_pos: Vector2i = water_tiles[randi() % water_tiles.size()]
-	var rom = randi_range(2, 8)
 	# Random propulsion: either sail or oars
 	var use_sail: bool = true
 	var ship = ShipGenerator.create_ship_from_rom(rom, false, use_sail, not use_sail, 7)
