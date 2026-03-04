@@ -34,8 +34,8 @@ var active_langhus_slots: Dictionary = {}
 
 # Langhus: resources produced per active slot per turn (single source of truth for UI and production)
 const LANGHUS_RESOURCES_PER_SLOT_PER_TURN := 3
-# Langhus: population (workers). All start with 2. Cannot activate more slots than population.
-var langhus_population: int = 2
+# Langhus: population (workers). Human starts with 3 so two can work crops. Cannot activate more slots than population.
+var langhus_population: int = 3
 
 # World reference (set by WorldGrid)
 var world_grid = null
@@ -66,11 +66,14 @@ func _init_players() -> void:
 		human_res[rt.id] = 0
 	human_res["stone"] = 20
 	var human_slots: Dictionary = {}
+	human_slots["SlotFarmer"] = true
+	human_slots["SlotFarmer2"] = true
+	human_slots["SlotLumber"] = true
 	var human := {
 		"id": HUMAN_ID,
 		"is_human": true,
 		"resources": human_res,
-		"langhus_population": 2,
+		"langhus_population": 3,
 		"active_langhus_slots": human_slots,
 		"bases": [],
 		"ships": [],
@@ -79,7 +82,7 @@ func _init_players() -> void:
 	_players[HUMAN_ID] = human
 	resources = human_res
 	active_langhus_slots = human_slots
-	langhus_population = 2
+	langhus_population = 3
 
 
 func get_player(player_id: String) -> Dictionary:
@@ -117,7 +120,7 @@ func set_player_langhus_population(player_id: String, value: int) -> void:
 
 func reset_for_new_game() -> void:
 	_ensure_players_from_session()
-	# Human player: 2 pop + SlotFarmer + SlotLumber (tutorial start)
+	# Human player: 3 pop + SlotFarmer + SlotFarmer2 + SlotLumber (two on crops for enough food)
 	# AI players: 5 pop + 5 slots covering all ship-building materials
 	for pid in _players.keys():
 		var p = _players[pid]
@@ -126,9 +129,10 @@ func reset_for_new_game() -> void:
 		var is_human: bool = p.get("is_human", false)
 		if is_human:
 			slots["SlotFarmer"] = true
+			slots["SlotFarmer2"] = true
 			slots["SlotLumber"] = true
 			p["active_langhus_slots"] = slots
-			p["langhus_population"] = 2
+			p["langhus_population"] = 3
 		else:
 			slots["SlotFarmer"]      = true
 			slots["SlotCarpenter"]   = true  # → planks
@@ -142,7 +146,7 @@ func reset_for_new_game() -> void:
 	if not human.is_empty():
 		resources = human.get("resources", {})
 		active_langhus_slots = human.get("active_langhus_slots", {})
-		langhus_population = 2
+		langhus_population = human.get("langhus_population", 3)
 	elif _players.size() > 0:
 		var first_p = _players[_players.keys()[0]]
 		resources = first_p.get("resources", {})
@@ -171,7 +175,7 @@ func _ensure_players_from_session() -> void:
 				"id": pid,
 				"is_human": p.get("is_human", false),
 				"resources": res,
-				"langhus_population": 2,
+				"langhus_population": p.get("langhus_population", 3),
 				"active_langhus_slots": {},
 				"bases": [],
 				"ships": [],
@@ -191,7 +195,7 @@ func apply_loaded_state(gs: Dictionary) -> void:
 		res.clear()
 		for k in gs.get("resources", {}):
 			res[k] = gs.resources[k]
-		human["langhus_population"] = gs.get("langhus_population", 2)
+		human["langhus_population"] = gs.get("langhus_population", 3)
 		langhus_population = human["langhus_population"]
 		active_langhus_slots.clear()
 		for slot_id in gs.get("active_langhus_slots", []):
@@ -584,8 +588,8 @@ func _ai_player_has_no_active_ship(player_idx: int) -> bool:
 ## Attempt to build a ship for the AI player at player_idx.
 ## Deducts resources and emits request_ship_spawn(player_idx, rom) if affordable.
 func _try_ai_ship_build(player_idx: int) -> void:
-	var player_id := GameSession.players[player_idx].get("id", "")
-	var res := get_player(player_id).get("resources", {})
+	var player_id: String = GameSession.players[player_idx].get("id", "")
+	var res: Dictionary = get_player(player_id).get("resources", {})
 	var rom := BuildingConstants.max_affordable_rom(res, true)
 	if rom == 0:
 		ObserverLog.log("  [VenterPåRessurser] '%s' – ikke råd til skip ennå" % _ai_player_name(player_idx))
