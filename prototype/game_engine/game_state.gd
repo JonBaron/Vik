@@ -475,12 +475,26 @@ func advance_turn() -> void:
 			remove_player_resource(pid, crops_id, food_consumed)
 		if food_consumed < food_needed and pop > 0:
 			set_player_langhus_population(pid, pop - 1)
-			# Drop slots if over population
+			ObserverLog.log("    [Sult] '%s': ikke nok mat (hadde %d, trengte %d) – 1 døde, folk %d → %d" % [
+				_player_display_name(pid), food_consumed, food_needed, pop, pop - 1])
+			# Drop slots if over population. Prefer dropping non-crop slots to preserve food production.
 			while slots.size() > maxi(0, pop - 1):
 				var slot_ids_arr: Array = slots.keys()
 				if slot_ids_arr.is_empty():
 					break
-				slots.erase(slot_ids_arr[randi() % slot_ids_arr.size()])
+				var crop_slots: Array[String] = []
+				var non_crop_slots: Array[String] = []
+				for sid in slot_ids_arr:
+					if ResourceConstants.SLOT_TO_RESOURCE_ID.get(sid, "") == crops_id:
+						crop_slots.append(sid)
+					else:
+						non_crop_slots.append(sid)
+				var to_drop: String
+				if not non_crop_slots.is_empty():
+					to_drop = non_crop_slots[randi() % non_crop_slots.size()]
+				else:
+					to_drop = crop_slots[randi() % crop_slots.size()]
+				slots.erase(to_drop)
 			# For human player, emit legacy signals
 			if pid == active_player_id:
 				langhus_slots_changed.emit()
