@@ -618,13 +618,14 @@ func has_player_resources(player_id: String, cost: Dictionary) -> bool:
 	return true
 
 
-## Returns the largest rom (ship size) among this player's active ships. 0 if none.
-func _get_ai_player_max_ship_rom(player_idx: int) -> int:
+## Returns the largest rom (ship size) among ALL AI players' ships. 0 if none.
+## Used so the next ship built by any AI must be larger than the current global max.
+func _get_global_max_ai_ship_rom() -> int:
 	var max_rom := 0
 	for ai in ai_players:
 		for unit in ai.units:
-			if unit.get("home_player_index", -1) != player_idx:
-				continue
+			if unit.get("home_player_index", -1) < 0:
+				continue  # Skip outside ships
 			var node = unit.get("node")
 			if node and is_instance_valid(node):
 				var r: int = node.get_meta("rom", 0)
@@ -633,13 +634,13 @@ func _get_ai_player_max_ship_rom(player_idx: int) -> int:
 
 
 ## Attempt to build a ship for the AI player at player_idx.
-## Only builds if they can afford a ship LARGER than their current largest (so second ship is bigger).
+## Next ship (by any AI) must be LARGER than current global max across all AI fleets.
 ## Deducts resources and emits request_ship_spawn(player_idx, rom) if affordable.
 func _try_ai_ship_build(player_idx: int) -> void:
 	var player_id: String = GameSession.players[player_idx].get("id", "")
 	var res: Dictionary = get_player(player_id).get("resources", {})
 	var max_affordable: int = BuildingConstants.max_affordable_rom(res, true)
-	var max_current: int = _get_ai_player_max_ship_rom(player_idx)
+	var min_rom: int = _get_global_max_ai_ship_rom()
 	if max_affordable == 0:
 		var min_cost: Dictionary = BuildingConstants.get_ship_cost(2, true)
 		var missing: Array[String] = []
@@ -650,8 +651,8 @@ func _try_ai_ship_build(player_idx: int) -> void:
 				missing.append("%s: %d/%d" % [rid, have, need])
 		ObserverLog.log("  [VenterPåRessurser] '%s' – ikke råd til skip ennå (mangler: %s)" % [_ai_player_name(player_idx), ", ".join(missing)])
 		return
-	if max_affordable <= max_current:
-		ObserverLog.log("  [Skip] '%s' venter på ressurser for større skip (har rom %d, kan bygge opp til %d)" % [_ai_player_name(player_idx), max_current, max_affordable])
+	if max_affordable <= min_rom:
+		ObserverLog.log("  [Skip] '%s' venter på ressurser for større skip (neste må være rom %d+, kan bygge opp til %d)" % [_ai_player_name(player_idx), min_rom + 1, max_affordable])
 		return
 	var rom: int = max_affordable
 	var cost := BuildingConstants.get_ship_cost(rom, true)
