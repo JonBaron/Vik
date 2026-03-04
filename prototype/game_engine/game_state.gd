@@ -5,6 +5,7 @@ const Resources = preload("res://game_engine/economy/resources.gd")
 const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
 const AiShipController = preload("res://game_ai/ai_ship_controller.gd")
 const AiDecisionEngine = preload("res://game_ai/ai_decision_engine.gd")
+const OutsidePlayerController = preload("res://game_ai/outside_player_controller.gd")
 const Events = preload("res://game_engine/event/events.gd")
 const GameLog = preload("res://game_engine/event_log/game_log.gd")
 const BuildingConstants = preload("res://game_engine/buildings/building_constants.gd")
@@ -14,6 +15,8 @@ var game_log: GameLog = null
 signal turn_advanced(tick_count: int, season: int)
 signal resources_changed(resource_id: String, amount: int)
 signal request_ship_spawn(home_player_index: int, rom: int)
+## Emitted when an outside (homeless) ship should spawn at the map edge heading for a settlement.
+signal request_outside_ship_spawn(target_idx: int, rom: int)
 signal unit_moved(unit: Dictionary, old_tile_pos: Vector2i, new_tile_pos: Vector2i)
 signal langhus_slots_changed
 ## Emitted when crops were insufficient; event dict has type "GameOverNoFood", title, body. Show event modal.
@@ -153,6 +156,7 @@ func reset_for_new_game() -> void:
 		resources = first_p.get("resources", {})
 		active_langhus_slots = first_p.get("active_langhus_slots", {})
 		langhus_population = 5
+	OutsidePlayerController.reset()
 	langhus_slots_changed.emit()
 	if game_log:
 		game_log.open_session()
@@ -398,7 +402,10 @@ func advance_turn() -> void:
 			continue
 		if _ai_player_has_no_active_ship(idx):
 			_try_ai_ship_build(idx)
-	
+
+	# Outside visitor: random chance each turn that a fremmed (homeless) ship spawns at map edge
+	OutsidePlayerController.maybe_spawn()
+
 	var occupied = get_occupied_tile_positions()
 	var ships_moved = AiShipController.process_ai_turn(world_grid, ai_players, occupied, func(u, o, n): unit_moved.emit(u, o, n), on_ship_exit)
 	if ai_players.size() > 0:
@@ -520,6 +527,25 @@ func register_ai_player_with_unit(unit_node: Node, tile_pos: Vector2i, home_play
 	ai_players.append({"id": ai_id, "units": [unit]})
 
 
+## Register an outside (homeless) ship that spawned at the map edge.
+## home_player_index is always -1; is_outside flag marks it for edge-exit logic.
+func register_outside_ship(unit_node: Node, tile_pos: Vector2i, target_player_index: int) -> void:
+	var lasterom: int = unit_node.get_meta("lasterom", 4) if is_instance_valid(unit_node) else 4
+	var cargo_capacity: int = maxi(1, lasterom / 2)
+	var unit := {
+		"node": unit_node,
+		"name": unit_node.name,
+		"tile_pos": tile_pos,
+		"home_player_index": -1,
+		"target_player_index": target_player_index,
+		"cargo": {},
+		"cargo_capacity": cargo_capacity,
+		"is_outside": true,
+	}
+	var ai_id := "outside_ship_%d" % ai_players.size()
+	ai_players.append({"id": ai_id, "units": [unit]})
+
+
 ## Load the ship's cargo from the home player's most abundant resource (up to cargo_capacity).
 ## Removes the goods from the player's stock — they receive them back when the ship docks.
 func _load_ship_cargo(unit: Dictionary, player_idx: int) -> void:
@@ -609,7 +635,10 @@ func _try_ai_ship_build(player_idx: int) -> void:
 
 
 ## Get the Norse name of an AI player by home_player_index (matches GameSession.players index).
+## Returns "Fremmed skip" for outside ships (home_player_index == -1).
 func _ai_player_name(home_player_index: int) -> String:
+	if home_player_index == -1:
+		return "Fremmed skip"
 	if home_player_index < 0 or home_player_index >= GameSession.players.size():
 		return "ai_%d" % home_player_index
 	return GameSession.players[home_player_index].get("name", "ai_%d" % home_player_index)

@@ -23,7 +23,12 @@ static func process_ai_turn(world_grid: Node, ai_players: Array, occupied: Array
 				continue
 			if unit.get("returning", false):
 				var home_idx: int = unit.get("home_player_index", -1)
-				if home_idx >= 0 and world_grid.has_method("get_water_tiles_near_settlement"):
+				if unit.get("is_outside", false):
+					# Outside ships have no home settlement: exit when they reach the map edge
+					if _is_at_map_edge(unit.tile_pos, world_grid):
+						to_exit.append(unit)
+						continue
+				elif home_idx >= 0 and world_grid.has_method("get_water_tiles_near_settlement"):
 					var home_tiles: Array = world_grid.get_water_tiles_near_settlement(home_idx, 0.0, 4.0, [])
 					if unit.tile_pos in home_tiles:
 						to_exit.append(unit)
@@ -46,17 +51,22 @@ static func process_ai_turn(world_grid: Node, ai_players: Array, occupied: Array
 			var returning: bool = unit.get("returning", false)
 			var home_idx: int = unit.get("home_player_index", -1)
 
-			# Determine goal tiles based on ship state
-			var goals: Array
-			if returning and home_idx >= 0 and world_grid.has_method("get_water_tiles_near_settlement"):
-				goals = world_grid.get_water_tiles_near_settlement(home_idx, 0.0, 4.0, [])
-				if old_pos in goals:
-					continue  # Already docked (handled in to_exit above)
-			if goals.is_empty():
-				# Navigate toward the assigned target settlement
-				goals = _get_goal_water_tiles_for_unit(world_grid, unit)
-				if old_pos in goals:
-					continue  # Already at target, waiting for event to be generated
+		# Determine goal tiles based on ship state
+		var goals: Array
+		if returning and unit.get("is_outside", false):
+			# Outside ships return to the nearest map edge to disappear
+			goals = _get_edge_goals_for_outside_ship(world_grid, old_pos)
+			if _is_at_map_edge(old_pos, world_grid):
+				continue  # Already at edge (handled in to_exit above)
+		elif returning and home_idx >= 0 and world_grid.has_method("get_water_tiles_near_settlement"):
+			goals = world_grid.get_water_tiles_near_settlement(home_idx, 0.0, 4.0, [])
+			if old_pos in goals:
+				continue  # Already docked (handled in to_exit above)
+		if goals.is_empty():
+			# Navigate toward the assigned target settlement
+			goals = _get_goal_water_tiles_for_unit(world_grid, unit)
+			if old_pos in goals:
+				continue  # Already at target, waiting for event to be generated
 
 			var ship_node := unit.node as Node3D
 			var heading_y: float = ship_node.rotation.y if ship_node else 0.0
@@ -223,6 +233,16 @@ static func _pick_best_toward_goals(candidates: Array, goal_water_tiles: Array) 
 			best_dist_sq = d
 			best = c
 	return best
+
+
+## Goal tiles for a returning outside ship: the nearest edge water tile from current position.
+static func _get_edge_goals_for_outside_ship(world_grid: Node, from_pos: Vector2i) -> Array:
+	if not world_grid.has_method("get_nearest_edge_water_tile"):
+		return []
+	var edge_tile: Vector2i = world_grid.get_nearest_edge_water_tile(from_pos)
+	if edge_tile.x < 0:
+		return []
+	return [edge_tile]
 
 
 ## Pick a new random target settlement index different from the ship's current home and current target.

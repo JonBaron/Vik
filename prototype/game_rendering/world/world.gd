@@ -87,6 +87,7 @@ func _ready() -> void:
 	GameState.turn_advanced.connect(_on_turn_advanced)
 	GameState.resources_changed.connect(_on_resources_changed)
 	GameState.request_ship_spawn.connect(_on_request_ship_spawn)
+	GameState.request_outside_ship_spawn.connect(_on_request_outside_ship_spawn)
 	GameState.unit_moved.connect(_on_unit_moved)
 	GameState.on_ship_exit = _on_ship_exited
 	GameState.event_no_food.connect(_on_event_no_food)
@@ -1079,6 +1080,43 @@ func _on_request_ship_spawn(home_idx: int, rom: int) -> void:
 	var chieftain: String = GameState._ai_player_name(home_idx)
 	var target_name: String = GameState._ai_player_name(target_idx)
 	ObserverLog.log("  -> Skip '%s' (%s) spawnet ved (%d, %d) · høvding '%s' → mål '%s'" % [ship.name, prop_str, tile_pos.x, tile_pos.y, chieftain, target_name])
+
+
+## Spawn an outside (homeless) ship at a random deep-sea edge tile, heading for target settlement.
+func _on_request_outside_ship_spawn(target_idx: int, rom: int) -> void:
+	if not world_grid:
+		return
+	var occupied := GameState.get_occupied_tile_positions()
+	var spawn_tile: Vector2i = world_grid.get_random_edge_deep_sea_tile(occupied)
+	if spawn_tile.x < 0:
+		ObserverLog.log("  [Fremmed] Ingen ledig kant-flise — fremmed skip avlyst")
+		return
+	var ship := ShipGenerator.create_ship_from_rom(rom, false, true, false, 7)
+	_apply_random_ship_colors(ship)
+	ship.name = ShipNameGenerator.get_unique_name()
+	ship.set_meta("rib_count", rom * 2)
+	ship.set_script(preload("res://game_rendering/ship/ship_motion.gd") as GDScript)
+	_position_ship_at_tile(ship, spawn_tile)
+	add_child(ship)
+	ship.add_to_group("world_ships")
+	var dims := ShipGenerator.get_ship_dimensions_from_rom(rom)
+	ship.set_meta("rom", rom)
+	ship.set_meta("length", dims.length)
+	ship.set_meta("beam", dims.beam)
+	ship.set_meta("lasterom", dims.lasterom)
+	ship.set_meta("oar_pairs", dims.oar_pairs)
+	ship.set_meta("total_crew", dims.total_crew)
+	ship.set_meta("ship_type", ShipGenerator.get_ship_type_name(dims.length))
+	ship.set_meta("propulsion_sail", true)
+	var box_size := Vector3(dims.length, dims.beam * 1.5, dims.beam * 1.5)
+	_add_clickable_area(ship, box_size)
+	var ship_hint := _create_clickable_hint_label()
+	ship_hint.position = Vector3(0, dims.beam * 1.2, 0)
+	ship_hint.visible = false
+	ship.add_child(ship_hint)
+	GameState.register_outside_ship(ship, spawn_tile, target_idx)
+	var target_name: String = GameSession.players[target_idx].get("name", "?") if target_idx < GameSession.players.size() else "?"
+	ObserverLog.log("  -> Fremmed skip '%s' spawnet ved kanten (%d, %d) → mål '%s'" % [ship.name, spawn_tile.x, spawn_tile.y, target_name])
 
 
 ## Returns indices into GameSession.players for AI players that have no ship currently at sea.
