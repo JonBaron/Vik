@@ -218,7 +218,7 @@ func perform_action(player_id: String, action: String, data: Dictionary = {}) ->
 			var slot_id: String = data.get("slot_id", "")
 			var active: bool = data.get("active", true)
 			if not slot_id.is_empty():
-				ok = set_langhus_slot_active(slot_id, active)
+				ok = set_player_langhus_slot_active(player_id, slot_id, active)
 				if ok and game_log:
 					game_log.log_move(player_id, action, {"slot_id": slot_id, "active": active})
 		"langhus_slot_click":
