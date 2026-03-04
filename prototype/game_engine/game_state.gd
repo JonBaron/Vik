@@ -397,13 +397,10 @@ func advance_turn() -> void:
 	var year: int = tick_count / 4 + 1
 	ObserverLog.log("─── Runde %d · %s, år %d ───" % [tick_count, season_name, year])
 	
-	# Ship building: each AI player (is_human=false) without an active ship attempts to build one
+	# Ship building: each AI player may build a ship if they can afford one larger than their current largest
 	for idx in range(GameSession.players.size()):
 		if GameSession.players[idx].get("is_human", false):
 			continue  # Skip human player
-		if not _ai_player_has_no_active_ship(idx):
-			ObserverLog.log("  [Skip] '%s' har allerede skip ute" % _ai_player_name(idx))
-			continue
 		_try_ai_ship_build(idx)
 
 	# Outside visitor: random chance each turn that a fremmed (homeless) ship spawns at map edge
@@ -621,22 +618,29 @@ func has_player_resources(player_id: String, cost: Dictionary) -> bool:
 	return true
 
 
-## Returns true if no unit in ai_players currently belongs to this session player index.
-func _ai_player_has_no_active_ship(player_idx: int) -> bool:
+## Returns the largest rom (ship size) among this player's active ships. 0 if none.
+func _get_ai_player_max_ship_rom(player_idx: int) -> int:
+	var max_rom := 0
 	for ai in ai_players:
 		for unit in ai.units:
-			if unit.get("home_player_index", -1) == player_idx:
-				return false
-	return true
+			if unit.get("home_player_index", -1) != player_idx:
+				continue
+			var node = unit.get("node")
+			if node and is_instance_valid(node):
+				var r: int = node.get_meta("rom", 0)
+				max_rom = maxi(max_rom, r)
+	return max_rom
 
 
 ## Attempt to build a ship for the AI player at player_idx.
+## Only builds if they can afford a ship LARGER than their current largest (so second ship is bigger).
 ## Deducts resources and emits request_ship_spawn(player_idx, rom) if affordable.
 func _try_ai_ship_build(player_idx: int) -> void:
 	var player_id: String = GameSession.players[player_idx].get("id", "")
 	var res: Dictionary = get_player(player_id).get("resources", {})
-	var rom := BuildingConstants.max_affordable_rom(res, true)
-	if rom == 0:
+	var max_affordable: int = BuildingConstants.max_affordable_rom(res, true)
+	var max_current: int = _get_ai_player_max_ship_rom(player_idx)
+	if max_affordable == 0:
 		var min_cost: Dictionary = BuildingConstants.get_ship_cost(2, true)
 		var missing: Array[String] = []
 		for rid in min_cost:
@@ -646,6 +650,10 @@ func _try_ai_ship_build(player_idx: int) -> void:
 				missing.append("%s: %d/%d" % [rid, have, need])
 		ObserverLog.log("  [VenterPåRessurser] '%s' – ikke råd til skip ennå (mangler: %s)" % [_ai_player_name(player_idx), ", ".join(missing)])
 		return
+	if max_affordable <= max_current:
+		ObserverLog.log("  [Skip] '%s' venter på ressurser for større skip (har rom %d, kan bygge opp til %d)" % [_ai_player_name(player_idx), max_current, max_affordable])
+		return
+	var rom: int = max_affordable
 	var cost := BuildingConstants.get_ship_cost(rom, true)
 	for rid in cost:
 		remove_player_resource(player_id, rid, cost[rid])
