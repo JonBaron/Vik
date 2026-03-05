@@ -16,6 +16,12 @@ const SHIP_RESOURCE_TO_SLOT: Dictionary = {
 	"ship_parts": "SlotShipbuilder",
 	"cloth": "SlotWeaver",
 }
+## Raw input → slots that produce it (AI produces raw first when refined slot lacks inputs).
+const INPUT_TO_SLOTS: Dictionary = {
+	ResourceConstants.Id.LUMBER: ["SlotLumber", "SlotLumber2"],
+	ResourceConstants.Id.WOOL: ["SlotHearder"],
+	ResourceConstants.Id.BOG_IRON: ["SlotBogiron"],
+}
 
 var _resolver: AiEventResolver
 
@@ -64,7 +70,7 @@ func _adjust_slots_for_food(player_id: String) -> void:
 
 
 ## If AI lacks resources for shipbuilding, switch a slot to produce what's missing. Never touches crop slots.
-## Only activates slots where AI has input resources (production chain).
+## Understands production chain: if refined slot lacks inputs, activate raw slot first (lumber→planks, bog_iron→iron, etc.).
 func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 	var cost: Dictionary = BuildingConstants.get_ship_cost(2, true)
 	if GameState.has_player_resources(player_id, cost):
@@ -76,14 +82,27 @@ func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 		var have: int = res.get(rid, 0)
 		var need: int = cost[rid]
 		var gap: int = maxi(0, need - have)
-		if gap > worst_gap:
-			var slot: String = SHIP_RESOURCE_TO_SLOT.get(rid, "")
-			if not slot.is_empty() and GameState.has_slot_inputs(player_id, slot):
-				worst_gap = gap
-				worst_rid = rid
+		if gap <= worst_gap:
+			continue
+		worst_gap = gap
+		worst_rid = rid
 	if worst_rid.is_empty():
 		return
-	var slot_to_activate: String = SHIP_RESOURCE_TO_SLOT.get(worst_rid, "")
+	var slot_to_activate: String = ""
+	var target_rid: String = worst_rid
+	var refined_slot: String = SHIP_RESOURCE_TO_SLOT.get(worst_rid, "")
+	if not refined_slot.is_empty() and GameState.has_slot_inputs(player_id, refined_slot):
+		slot_to_activate = refined_slot
+	else:
+		# Lacks inputs for refined slot – produce raw material first
+		var input_rid: String = ResourceConstants.REFINED_TO_INPUT.get(worst_rid, "")
+		if not input_rid.is_empty():
+			var raw_slots: Array = INPUT_TO_SLOTS.get(input_rid, [])
+			for rs in raw_slots:
+				if not GameState.get_player(player_id).get("active_langhus_slots", {}).get(rs, false):
+					slot_to_activate = rs
+					target_rid = input_rid
+					break
 	if slot_to_activate.is_empty():
 		return
 	var slots: Dictionary = GameState.get_player(player_id).get("active_langhus_slots", {})
@@ -99,6 +118,8 @@ func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 			var produced: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(sid, "")
 			if produced.is_empty():
 				continue
+			if produced == target_rid:
+				continue  # Don't swap out the raw slot we're trying to feed
 			var have_produced: int = res.get(produced, 0)
 			var need_produced: int = cost.get(produced, 0)
 			if have_produced >= need_produced:
@@ -108,15 +129,16 @@ func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 			return
 		GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": swap_out, "active": false})
 	GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": slot_to_activate, "active": true})
-	var have: int = res.get(worst_rid, 0)
-	var need: int = cost.get(worst_rid, 0)
+	var have: int = res.get(target_rid, 0)
+	var need: int = cost.get(worst_rid, 0) if target_rid == worst_rid else 3
+	var chain_str: String = " (råvare til %s)" % worst_rid if target_rid != worst_rid else ""
 	var swap_str: String = ""
 	if not swap_out.is_empty():
 		var produced: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(swap_out, "")
 		var had: int = res.get(produced, 0)
 		swap_str = " (bytter ut %s – hadde overskudd av %s: %d)" % [swap_out, produced, had]
-	ObserverLog.log("  [AI Produksjon] '%s' prioriterer skip – aktiverer %s for %s%s (har %d, trenger %d)" % [
-		GameState._player_display_name(player_id), slot_to_activate, worst_rid, swap_str, have, need])
+	ObserverLog.log("  [AI Produksjon] '%s' prioriterer skip – aktiverer %s for %s%s%s (har %d, trenger %d)" % [
+		GameState._player_display_name(player_id), slot_to_activate, target_rid, chain_str, swap_str, have, need])
 
 
 ## Process decisions for one AI player this turn. Resolves events where this AI is the target (ship arrived at AI base).

@@ -72,3 +72,11 @@ const SLOT_INPUT: Dictionary = {
 	"SlotWeaver": {Id.WOOL: 3},
 	"SlotSmith": {Id.BOG_IRON: 3},
 }
+
+# --- Refined resource → input needed. AI uses this to produce raw materials first.
+const REFINED_TO_INPUT: Dictionary = {
+	Id.PLANKS: Id.LUMBER,
+	Id.SHIP_PARTS: Id.LUMBER,
+	Id.CLOTH: Id.WOOL,
+	Id.IRON: Id.BOG_IRON,
+}
