@@ -11,8 +11,15 @@ const PlayerValueModel = preload("res://game_engine/economy/player_value_model.g
 ## target_player_id: the player whose base the ship arrived at (receives the event).
 ## Returns event dict: { type, title, body, data, target_player_id }.
 static func generate_ship_arrived_event(unit: Dictionary, target_player_id: String = "human") -> Dictionary:
-	var r := randf()
 	var ev: Dictionary
+	var is_outside: bool = unit.get("is_outside", false)
+	if is_outside:
+		# Fremmed skip: prefer trade (handel) when possible
+		ev = _generate_trade_event(unit, target_player_id)
+		if not ev.is_empty():
+			return ev
+		# Fallback to Raid/WorkSeekers if target has nothing to trade
+	var r := randf()
 	if r < 0.20:
 		ev = _generate_raid_event()
 		if not ev.is_empty():
@@ -22,9 +29,10 @@ static func generate_ship_arrived_event(unit: Dictionary, target_player_id: Stri
 		ev = _generate_work_seekers_event(target_player_id)
 		if not ev.is_empty():
 			return ev
-	ev = _generate_trade_event(unit, target_player_id)
-	if not ev.is_empty():
-		return ev
+	if not is_outside:
+		ev = _generate_trade_event(unit, target_player_id)
+		if not ev.is_empty():
+			return ev
 	return {}
 
 
