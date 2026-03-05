@@ -560,9 +560,10 @@ func advance_turn() -> void:
 
 
 ## home_player_index: index into GameSession.players for the AI settlement this ship belongs to (-1 = unknown).
+## Cargo max: 10 × rom per ship.
 func register_ai_player_with_unit(unit_node: Node, tile_pos: Vector2i, home_player_index: int = -1, target_player_index: int = -1) -> void:
-	var lasterom: int = unit_node.get_meta("lasterom", 4) if is_instance_valid(unit_node) else 4
-	var cargo_capacity: int = maxi(1, lasterom / 2)
+	var rom: int = unit_node.get_meta("rom", unit_node.get_meta("lasterom", 4)) if is_instance_valid(unit_node) else 4
+	var cargo_capacity: int = maxi(1, rom * 10)
 	var unit = {
 		"node": unit_node,
 		"name": unit_node.name,
@@ -580,9 +581,10 @@ func register_ai_player_with_unit(unit_node: Node, tile_pos: Vector2i, home_play
 ## Register an outside (homeless) ship that spawned at the map edge.
 ## home_player_index is always -1; is_outside flag marks it for edge-exit logic.
 ## Outside ships carry honor (sølv) to buy goods from settlements.
+## Cargo max: 10 × rom per ship.
 func register_outside_ship(unit_node: Node, tile_pos: Vector2i, target_player_index: int) -> void:
-	var lasterom: int = unit_node.get_meta("lasterom", 4) if is_instance_valid(unit_node) else 4
-	var cargo_capacity: int = maxi(1, lasterom / 2)
+	var rom: int = unit_node.get_meta("rom", unit_node.get_meta("lasterom", 4)) if is_instance_valid(unit_node) else 4
+	var cargo_capacity: int = maxi(1, rom * 10)
 	var unit := {
 		"node": unit_node,
 		"name": unit_node.name,
@@ -631,6 +633,28 @@ func _load_ship_cargo(unit: Dictionary, player_idx: int) -> void:
 
 func clear_ai_players() -> void:
 	ai_players.clear()
+
+
+## Returns total cargo count (sum of all resource amounts). Used to enforce 10×rom cap.
+static func get_unit_cargo_total(unit: Dictionary) -> int:
+	var total := 0
+	for rid in unit.get("cargo", {}):
+		total += unit.cargo[rid]
+	return total
+
+
+## Add resource to ship cargo. Clamps to cargo_capacity (10×rom). Returns amount actually added.
+static func add_unit_cargo(unit: Dictionary, resource_id: String, amount: int) -> int:
+	var cargo: Dictionary = unit.get("cargo", {})
+	unit["cargo"] = cargo
+	var cap: int = unit.get("cargo_capacity", 10)
+	var current: int = get_unit_cargo_total(unit)
+	var space: int = maxi(0, cap - current)
+	var add: int = mini(amount, space)
+	if add <= 0:
+		return 0
+	cargo[resource_id] = cargo.get(resource_id, 0) + add
+	return add
 
 
 ## Get ship display name from unit dict, falling back to the node's name property.

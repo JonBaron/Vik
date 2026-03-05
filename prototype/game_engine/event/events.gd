@@ -161,26 +161,29 @@ static func apply_event_choice(unit: Dictionary, choice: String, target_player_i
 	# Target gives want_res, receives cargo_res from ship
 	GameState.remove_player_resource(tid, want_res, want_amt)
 	GameState.add_player_resource(tid, cargo_res, cargo_amt)
-	# Ship cargo: remove cargo_res, add want_res
+	# Ship cargo: remove cargo_res, add want_res (capped at 10×rom)
 	var cargo: Dictionary = unit.get("cargo", {})
 	cargo.erase(cargo_res)
-	cargo[want_res] = cargo.get(want_res, 0) + want_amt
 	unit["cargo"] = cargo
-	ObserverLog.log("    [Handel] skip gir %d %s, tar %d %s" % [cargo_amt, cargo_res, want_amt, want_res])
+	var added: int = GameState.add_unit_cargo(unit, want_res, want_amt)
+	if added < want_amt:
+		GameState.add_player_resource(tid, want_res, want_amt - added)  # Return excess to target
+	ObserverLog.log("    [Handel] skip gir %d %s, tar %d %s" % [cargo_amt, cargo_res, added, want_res])
 
 
-## Raid: steal all resources from target, add them to the ship's cargo.
+## Raid: steal all resources from target, add them to the ship's cargo. Capped at 10×rom.
 static func _apply_raid(unit: Dictionary, target_player_id: String) -> void:
 	var all_resources: Array = Resources.get_all()
 	var loot_parts: Array[String] = []
-	var cargo: Dictionary = unit.get("cargo", {})
 	for rt in all_resources:
 		var amount: int = GameState.get_player_resource(target_player_id, rt.id)
 		if amount > 0:
-			GameState.remove_player_resource(target_player_id, rt.id, amount)
-			cargo[rt.id] = cargo.get(rt.id, 0) + amount
-			loot_parts.append("%d %s" % [amount, rt.name])
-	unit["cargo"] = cargo
+			var taken: int = GameState.add_unit_cargo(unit, rt.id, amount)
+			if taken > 0:
+				GameState.remove_player_resource(target_player_id, rt.id, taken)
+				loot_parts.append("%d %s" % [taken, rt.name])
+			if taken < amount:
+				break  # Ship full
 	var loot_str: String = ", ".join(loot_parts) if not loot_parts.is_empty() else "ingenting (tomt lager)"
 	var raid_name: String = _display_name(target_player_id)
 	ObserverLog.log("    [Raid] '%s' mistet: %s" % [raid_name, loot_str])

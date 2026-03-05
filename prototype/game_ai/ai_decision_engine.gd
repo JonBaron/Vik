@@ -4,10 +4,18 @@ class_name AiDecisionEngine
 ## Simplified first iteration: mainly handles event resolution.
 
 const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
+const BuildingConstants = preload("res://game_engine/buildings/building_constants.gd")
 
 ## Crops buffer: if crops < pop * this, AI assigns more workers to food production.
 const CROPS_BUFFER_MULTIPLIER := 2
 const CROP_SLOTS: Array[String] = ["SlotFarmer", "SlotFarmer2", "SlotFarmer3"]
+## Ship resources → slot that produces them. AI switches to produce what it lacks.
+const SHIP_RESOURCE_TO_SLOT: Dictionary = {
+	"planks": "SlotCarpenter",
+	"iron": "SlotSmith",
+	"ship_parts": "SlotShipbuilder",
+	"cloth": "SlotWeaver",
+}
 
 var _resolver: AiEventResolver
 
@@ -53,6 +61,52 @@ func _adjust_slots_for_food(player_id: String) -> void:
 		GameState._player_display_name(player_id), slot_to_activate, crops, pop])
 
 
+## If AI lacks resources for shipbuilding, switch a slot to produce what's missing. Never touches crop slots.
+func _adjust_slots_for_shipbuilding(player_id: String) -> void:
+	var cost: Dictionary = BuildingConstants.get_ship_cost(2, true)
+	if GameState.has_player_resources(player_id, cost):
+		return
+	var res: Dictionary = GameState.get_player(player_id).get("resources", {})
+	var worst_rid: String = ""
+	var worst_gap: int = 0
+	for rid in cost:
+		var have: int = res.get(rid, 0)
+		var need: int = cost[rid]
+		var gap: int = maxi(0, need - have)
+		if gap > worst_gap:
+			worst_gap = gap
+			worst_rid = rid
+	if worst_rid.is_empty():
+		return
+	var slot_to_activate: String = SHIP_RESOURCE_TO_SLOT.get(worst_rid, "")
+	if slot_to_activate.is_empty():
+		return
+	var slots: Dictionary = GameState.get_player(player_id).get("active_langhus_slots", {})
+	if slots.get(slot_to_activate, false):
+		return
+	var pop: int = GameState.get_player_langhus_population(player_id)
+	var at_capacity: bool = slots.size() >= pop
+	var swap_out: String = ""
+	if at_capacity:
+		for sid in slots:
+			if sid in CROP_SLOTS:
+				continue
+			var produced: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(sid, "")
+			if produced.is_empty():
+				continue
+			var have_produced: int = res.get(produced, 0)
+			var need_produced: int = cost.get(produced, 0)
+			if have_produced >= need_produced:
+				swap_out = sid
+				break
+		if swap_out.is_empty():
+			return
+		GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": swap_out, "active": false})
+	GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": slot_to_activate, "active": true})
+	ObserverLog.log("  [AI] '%s' prioriterer skip – aktiverer %s for %s" % [
+		GameState._player_display_name(player_id), slot_to_activate, worst_rid])
+
+
 ## Process decisions for one AI player this turn. Resolves events where this AI is the target (ship arrived at AI base).
 func process_ai_decisions(player_id: String) -> void:
 	if player_id.is_empty():
@@ -84,4 +138,5 @@ func process_all_ai_decisions() -> void:
 		if pid.is_empty() or p.get("is_human", true):
 			continue
 		_adjust_slots_for_food(pid)
+		_adjust_slots_for_shipbuilding(pid)
 		process_ai_decisions(pid)
