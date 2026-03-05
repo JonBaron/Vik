@@ -17,11 +17,13 @@ var _ship_hover_panel: PanelContainer = null  # Wraps label for background
 var _ship_hover_label: Label = null  # Shows ship name + infoboks data when hovering
 
 var langhus_scene = preload("res://game_rendering/ui/langhus/langhus.tscn")
+var naust_scene = preload("res://game_rendering/ui/naust/naust.tscn")
 var event_modal_scene = preload("res://game_rendering/ui/event/event.tscn")
 var help_dialog_scene = preload("res://game_rendering/ui/common/help_dialog.tscn")
 var longhouse_scene = preload("res://game_rendering/world/assets/buildings/longhouse/scene.gltf") as PackedScene
 var smoke_scene = preload("res://game_rendering/smoke/Smoke_Scene.tscn")
 var langhus_instance: Control = null
+var naust_instance: Control = null
 var event_modal_instance: Control = null
 var _event_modal_is_no_food: bool = false
 var _pending_game_over_reason: String = ""
@@ -261,7 +263,7 @@ func _on_turn_advanced(tick_count: int, _season: int) -> void:
 func _advance_turn() -> void:
 	if loading_screen and is_instance_valid(loading_screen):
 		return
-	if langhus_instance and langhus_instance.visible:
+	if (langhus_instance and langhus_instance.visible) or (naust_instance and naust_instance.visible):
 		return
 	var player_id: String = GameState.get_turn_trigger_player_id()
 	GameState.perform_action(player_id, "advance_turn", {})
@@ -401,10 +403,13 @@ func _update_resources_info() -> void:
 
 
 func _create_langhus_marker() -> void:
-	# Clear existing longhouse markers/smoke (human + AI)
+	# Clear existing longhouse markers/smoke (human + AI) and naust
 	var old = get_node_or_null("LanghusMarker")
 	if old:
 		old.queue_free()
+	var old_naust = get_node_or_null("NaustMarker")
+	if old_naust:
+		old_naust.queue_free()
 	var old_smoke = get_node_or_null("LanghusSmoke")
 	if old_smoke:
 		old_smoke.queue_free()
@@ -448,6 +453,9 @@ func _create_langhus_marker() -> void:
 			var hint = _create_clickable_hint_label()
 			hint.position = Vector3(0, 18, 0)  # Above longhouse roof
 			node.add_child(hint)
+			# Create black clickable naust box next to langhus
+			naust_marker = _create_naust_marker(center_x, height, center_z, tile_size)
+			add_child(naust_marker)
 		var smoke = smoke_scene.instantiate() as Node3D
 		smoke.name = "LanghusSmoke" if is_human else "LanghusSmokeAI_%d" % i
 		smoke.position = Vector3(center_x, height + 13.0, center_z)
@@ -466,6 +474,26 @@ func _add_clickable_area(parent: Node3D, box_size: Vector3) -> void:
 	col.shape = shape
 	body.add_child(col)
 	parent.add_child(body)
+
+
+## Creates a black clickable box (naust) next to the langhus. Opens naust UI when clicked.
+func _create_naust_marker(center_x: float, height: float, center_z: float, tile_size: float) -> Node3D:
+	var node = Node3D.new()
+	node.name = "NaustMarker"
+	# Position to the right of langhus (positive X)
+	node.position = Vector3(center_x + 18.0, height + 2.0, center_z)
+	node.scale = Vector3.ONE * (tile_size / 30.0)
+	var mesh_inst = MeshInstance3D.new()
+	mesh_inst.name = "NaustBox"
+	var box = BoxMesh.new()
+	box.size = Vector3(8, 6, 10)
+	mesh_inst.mesh = box
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.05, 0.05, 0.05)
+	mesh_inst.material_override = mat
+	node.add_child(mesh_inst)
+	_add_clickable_area(node, Vector3(8, 6, 10))
+	return node
 
 
 ## Creates a green "?" Label3D with border as hint that this object is clickable.
@@ -551,11 +579,13 @@ func _update_tile_hover() -> void:
 			_apply_hover_effect(_prev_hover_clickable, false)
 		_apply_hover_effect(hovered, treat_as_clickable)
 		_prev_hover_clickable = hovered
-		# Tooltip: always shown when hovering any ship or langhus
+		# Tooltip: always shown when hovering any ship, langhus, or naust
 		if _ship_hover_panel and _ship_hover_label:
 			var tooltip_text := ""
 			if hovered.is_in_group("world_ships"):
 				tooltip_text = _get_ship_hover_text(hovered)
+			elif naust_marker and hovered == naust_marker:
+				tooltip_text = " ~ Naust ~\n\nKlikk for å bygge skip"
 			else:
 				tooltip_text = _get_langhus_hover_text(hovered)
 			if not tooltip_text.is_empty():
@@ -731,7 +761,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if current_hover_clickable:
-			if current_hover_clickable == langhus_marker or (current_hover_clickable.name == "LanghusMarker"):
+			if naust_marker and current_hover_clickable == naust_marker:
+				open_naust()
+			elif current_hover_clickable == langhus_marker or (current_hover_clickable.name == "LanghusMarker"):
 				open_langhus()
 			elif current_hover_clickable.is_in_group("world_ships"):
 				open_ship_event_modal(current_hover_clickable)
@@ -754,7 +786,9 @@ func _input(event: InputEvent) -> void:
 				if event.ctrl_pressed:
 					save_game()
 			KEY_ESCAPE:
-				if langhus_instance and langhus_instance.visible:
+				if naust_instance and naust_instance.visible:
+					close_naust()
+				elif langhus_instance and langhus_instance.visible:
 					close_langhus()
 			KEY_L:
 				if langhus_instance:
@@ -810,6 +844,33 @@ func close_langhus() -> void:
 		if en_turn_btn:
 			en_turn_btn.grab_focus()
 		print("Langhus closed")
+
+
+func open_naust() -> void:
+	if not GameSession.has_human_player():
+		return
+	if naust_instance:
+		return
+	naust_instance = naust_scene.instantiate()
+	naust_instance.closed.connect(close_naust)
+	$UI.add_child(naust_instance)
+	if loading_screen and is_instance_valid(loading_screen) and loading_screen.visible:
+		loading_screen.visible = false
+		_loading_screen_hidden_for_langhus = true
+	print("Naust opened")
+
+
+func close_naust() -> void:
+	if naust_instance:
+		naust_instance.queue_free()
+		naust_instance = null
+		if _loading_screen_hidden_for_langhus and loading_screen and is_instance_valid(loading_screen):
+			loading_screen.visible = true
+			_loading_screen_hidden_for_langhus = false
+		var en_turn_btn = $UI/EnTurnBtn as BaseButton
+		if en_turn_btn:
+			en_turn_btn.grab_focus()
+		print("Naust closed")
 
 
 func open_ship_event_modal(ship: Node) -> void:

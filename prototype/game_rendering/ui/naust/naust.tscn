@@ -1,0 +1,221 @@
+[gd_scene format=3 uid="uid://b2naust0verlay1"]
+
+[ext_resource type="Script" path="res://game_rendering/ui/naust/naust_overlay.gd" id="1_overlay"]
+[ext_resource type="Texture2D" path="res://game_rendering/ui/naust/assets/vik_naust_ui_empty_1920x1080.png" id="2_bg"]
+[ext_resource type="Texture2D" uid="uid://bfoac25qoavs1" path="res://game_rendering/ui/langhus/assets/resources/planks.tres" id="3_planks"]
+[ext_resource type="Texture2D" uid="uid://djk5dtslrrhh4" path="res://game_rendering/ui/langhus/assets/resources/iron.tres" id="4_iron"]
+[ext_resource type="Texture2D" uid="uid://34qm1fjs0ktw" path="res://game_rendering/ui/langhus/assets/resources/ship_parts.tres" id="5_ship_parts"]
+[ext_resource type="Texture2D" uid="uid://cjkd77xafl2jj" path="res://game_rendering/ui/langhus/assets/resources/cloth.tres" id="6_cloth"]
+
+[node name="Naust" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_overlay")
+
+[node name="ModalOverlay" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.45)
+
+[node name="CenterContainer" type="Control" parent="."]
+layout_mode = 1
+anchor_left = 0.15
+anchor_top = 0.15
+anchor_right = 0.85
+anchor_bottom = 0.85
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="MainPanel" type="Control" parent="CenterContainer"]
+clip_contents = true
+custom_minimum_size = Vector2(400, 300)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="NaustImage" type="TextureRect" parent="CenterContainer/MainPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("2_bg")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ShipSizePanel" type="HBoxContainer" parent="CenterContainer/MainPanel"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -120.0
+offset_top = -80.0
+offset_right = 120.0
+offset_bottom = -40.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 16
+
+[node name="SizeMinusBtn" type="Button" parent="CenterContainer/MainPanel/ShipSizePanel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "−"
+
+[node name="SizeLabel" type="Label" parent="CenterContainer/MainPanel/ShipSizePanel"]
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 20
+text = "Færing"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SizePlusBtn" type="Button" parent="CenterContainer/MainPanel/ShipSizePanel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "+"
+
+[node name="ResourcesBar" type="MarginContainer" parent="CenterContainer/MainPanel"]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 268.0
+offset_top = -90.0
+offset_right = 176.0
+offset_bottom = 21.0
+grow_horizontal = 2
+grow_vertical = 0
+scale = Vector2(0.57, 0.59)
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 6
+
+[node name="ResourcesRow" type="HBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="planks" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/planks"]
+custom_minimum_size = Vector2(72, 72)
+layout_mode = 2
+size_flags_horizontal = 4
+texture = ExtResource("3_planks")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AmountLabel" type="Label" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/planks"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "0 / 0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="iron" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/iron"]
+custom_minimum_size = Vector2(72, 72)
+layout_mode = 2
+size_flags_horizontal = 4
+texture = ExtResource("4_iron")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AmountLabel" type="Label" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/iron"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "0 / 0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ship_parts" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/ship_parts"]
+custom_minimum_size = Vector2(72, 72)
+layout_mode = 2
+size_flags_horizontal = 4
+texture = ExtResource("5_ship_parts")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AmountLabel" type="Label" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/ship_parts"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "0 / 0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="cloth" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/cloth"]
+custom_minimum_size = Vector2(72, 72)
+layout_mode = 2
+size_flags_horizontal = 4
+texture = ExtResource("6_cloth")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AmountLabel" type="Label" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/cloth"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "0 / 0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="BuildShipBtn" type="Button" parent="CenterContainer/MainPanel"]
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -80.0
+offset_top = -20.0
+offset_right = 80.0
+offset_bottom = 20.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 18
+text = "Bygg skip"
+
+[node name="CloseButton" type="Button" parent="CenterContainer/MainPanel"]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -58.0
+offset_top = 12.0
+offset_right = -16.0
+offset_bottom = 52.0
+grow_horizontal = 0
+theme_override_font_sizes/font_size = 22
+text = "X"
