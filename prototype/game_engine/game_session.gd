@@ -40,23 +40,24 @@ func clear_tile_world() -> void:
 
 
 ## Start a new game: set grid size on tile world, generate world, place one settlement per player, initialize players.
-## 4 players total; human_index=0 means first player is human. Call from World when starting new game.
+## Player count = (grid_size / 10) - 1 (e.g. 40 → 3). human_index=0 means first player is human.
 func start_new_game(tile_world_node: Node) -> void:
-	_start_session(tile_world_node, 4, 0)
+	_start_session(tile_world_node, 0)
 
 
 ## Start a game with only AI players (observer/simulation mode). human_index=-1 means no human.
-func create_ai_only_session(tile_world_node: Node, ai_count: int = 3) -> void:
-	_start_session(tile_world_node, ai_count, -1)
+func create_ai_only_session(tile_world_node: Node) -> void:
+	_start_session(tile_world_node, -1)
 
 
 ## Shared session start: generate world, place settlements, set players. human_index = which settlement is human (-1 = all AI).
-func _start_session(tile_world_node: Node, player_count: int, human_index: int) -> void:
+func _start_session(tile_world_node: Node, human_index: int) -> void:
 	if not tile_world_node.has_method("set_grid_size") or not tile_world_node.has_method("generate_world"):
 		push_error("GameSession: expects a tile world node (set_grid_size, generate_world)")
 		return
 	set_tile_world(tile_world_node)
-	print("GameSession: new game grid size = ", pending_new_game_grid_size)
+	var player_count := maxi(1, (pending_new_game_grid_size / 10) - 1)
+	print("GameSession: new game grid size = ", pending_new_game_grid_size, ", players = ", player_count)
 	tile_world_node.set_grid_size(pending_new_game_grid_size)
 	tile_world_node.generate_world()
 	var positions := _pick_settlements(tile_world_node, player_count)

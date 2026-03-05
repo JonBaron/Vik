@@ -149,7 +149,7 @@ func _ready() -> void:
 		_update_loading(20, "Genererer verden (AI-kun)...")
 		print("World: Starting AI-only game...")
 		await get_tree().process_frame
-		GameSession.create_ai_only_session(world_grid, 3)
+		GameSession.create_ai_only_session(world_grid)
 	else:
 		GameState.pending_action = ""
 		_update_loading(20, "Genererer verden...")
@@ -318,7 +318,7 @@ func _create_observer_log_ui() -> void:
 	_log_panel.anchor_bottom = 0.0
 	_log_panel.offset_left = 15.0
 	_log_panel.offset_top = 120.0
-	_log_panel.offset_right = 620.0
+	_log_panel.offset_right = 800.0
 	_log_panel.offset_bottom = 900.0
 	_log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var panel_style := StyleBoxFlat.new()
@@ -326,7 +326,7 @@ func _create_observer_log_ui() -> void:
 	panel_style.set_corner_radius_all(6)
 	panel_style.set_content_margin_all(8)
 	_log_panel.add_theme_stylebox_override("panel", panel_style)
-	_log_panel.visible = false
+	_log_panel.visible = true
 	ui.add_child(_log_panel)
 
 	# RichTextLabel inside panel
@@ -434,12 +434,14 @@ func _create_langhus_marker() -> void:
 		var node = longhouse_scene.instantiate() as Node3D
 		var is_human: bool = (i == human_index)
 		node.name = "LanghusMarker" if is_human else "LanghusMarkerAI_%d" % i
+		node.set_meta("player_index", i)
 		node.position = Vector3(center_x, height, center_z)
 		node.scale = Vector3.ONE * (tile_size / 30.0)
 		add_child(node)
+		# All langhus get clickable area so mouse-over tooltip works (especially in observer mode)
+		_add_clickable_area(node, Vector3(25, 15, 20))  # Box in local space for longhouse
 		if is_human:
 			langhus_marker = node
-			_add_clickable_area(node, Vector3(25, 15, 20))  # Box in local space for longhouse
 			var hint = _create_clickable_hint_label()
 			hint.position = Vector3(0, 18, 0)  # Above longhouse roof
 			node.add_child(hint)
@@ -663,35 +665,31 @@ func _find_unit_for_ship(ship: Node) -> Dictionary:
 
 
 func _get_langhus_hover_text(node: Node) -> String:
-	# Find which player owns this langhus
-	var player_idx := -1
-	for i in GameSession.players.size():
-		var p = GameSession.players[i]
-		if p.get("settlement") == node.get_meta("settlement_pos", Vector2i(-999, -999)):
-			player_idx = i
-			break
+	# Find which player owns this langhus (player_index meta set in _create_langhus_marker)
+	var player_idx: int = node.get_meta("player_index", -1)
+	if player_idx < 0 and node.name.begins_with("LanghusMarkerAI_"):
+		var suffix: String = node.name.trim_prefix("LanghusMarkerAI_")
+		if suffix.is_valid_int():
+			player_idx = int(suffix)
 	# Fallback: search by node position proximity to settlements
-	if player_idx < 0 and node is Node3D:
+	if player_idx < 0 and node is Node3D and world_grid:
 		var node_xz := Vector2((node as Node3D).global_position.x, (node as Node3D).global_position.z)
 		var best_dist := 999.0
 		for i in GameSession.players.size():
-			var p = GameSession.players[i]
-			var spos: Vector2i = p.get("settlement", Vector2i(-999, -999))
-			if spos == Vector2i(-999, -999):
+			var spos: Vector2i = world_grid.get_settlement_tile(i)
+			if spos.x < 0:
 				continue
-			var tile_size: float = world_grid.TILE_SIZE if world_grid else 32.0
-			var sxz := Vector2(spos.x * tile_size, spos.y * tile_size)
+			var tile_size: float = world_grid.TILE_SIZE
+			var sxz := Vector2((spos.x + 0.5) * tile_size, (spos.y + 0.5) * tile_size)
 			var d := node_xz.distance_to(sxz)
 			if d < best_dist:
 				best_dist = d
 				player_idx = i
 	var player_name: String
 	var player_id: String = ""
-	var is_human := false
 	if player_idx >= 0 and player_idx < GameSession.players.size():
 		var p = GameSession.players[player_idx]
 		player_id = p.get("id", "")
-		is_human = not p.get("is_ai", false)
 		player_name = p.get("name", player_id)
 	else:
 		player_name = "Ukjent"
@@ -705,7 +703,11 @@ func _get_langhus_hover_text(node: Node) -> String:
 		lines.append("Befolkning: %d" % pop)
 		var player_data: Dictionary = GameState.get_player(player_id)
 		var slots: Dictionary = player_data.get("active_langhus_slots", {})
-		lines.append("Aktive slots: %d" % slots.size())
+		var slot_names: Array[String] = []
+		for sid in slots:
+			if slots[sid]:
+				slot_names.append(sid.trim_prefix("Slot"))
+		lines.append("Aktive slots: %s" % (", ".join(slot_names) if not slot_names.is_empty() else "ingen"))
 		# Resources
 		var res: Dictionary = player_data.get("resources", {})
 		var res_parts: Array[String] = []
