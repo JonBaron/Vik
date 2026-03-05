@@ -10,6 +10,7 @@ const Events = preload("res://game_engine/event/events.gd")
 const GameLog = preload("res://game_engine/event_log/game_log.gd")
 const BuildingConstants = preload("res://game_engine/buildings/building_constants.gd")
 const PlayerValueModel = preload("res://game_engine/economy/player_value_model.gd")
+const ResourceValues = preload("res://game_engine/economy/resource_values.gd")
 
 var game_log: GameLog = null
 
@@ -607,8 +608,14 @@ func _load_outside_ship_cargo(unit: Dictionary, lasterom: int) -> void:
 	ObserverLog.log("  [Last] Fremmed skip har %d ære (sølv) for handel" % honor_amount)
 
 
+## Resources needed for AI's next ship (next must be larger than current max).
+func _get_shipbuilding_reserve(player_id: String) -> Dictionary:
+	var next_rom: int = maxi(2, _get_global_max_ai_ship_rom() + 1)
+	return BuildingConstants.get_ship_cost(next_rom, true)
+
+
 ## Load the ship's cargo from the home player's most sellable resource (lowest subjective value).
-## Removes the goods from the player's stock — they receive them back when the ship docks.
+## Only loads EXCESS — reserves resources needed for next ship. Never sends planks/iron/ship_parts/cloth they need.
 func _load_ship_cargo(unit: Dictionary, player_idx: int) -> void:
 	if player_idx < 0 or player_idx >= GameSession.players.size():
 		return
@@ -616,19 +623,36 @@ func _load_ship_cargo(unit: Dictionary, player_idx: int) -> void:
 	if player_id.is_empty():
 		return
 	var capacity: int = unit.get("cargo_capacity", 1)
-	var best_rid: String = PlayerValueModel.get_best_to_sell(player_id, 1)
+	var reserve: Dictionary = _get_shipbuilding_reserve(player_id)
+	var tradeable: Array = ResourceValues.get_tradeable_resources()
+	var best_rid: String = ""
+	var best_value: float = INF
+	for rid in tradeable:
+		if rid == ResourceConstants.Id.CROPS or rid == ResourceConstants.Id.HONOR:
+			continue
+		var have: int = get_player_resource(player_id, rid)
+		var reserved: int = reserve.get(rid, 0)
+		var excess: int = maxi(0, have - reserved)
+		if excess < 1:
+			continue
+		var v: float = PlayerValueModel.get_sell_value(player_id, rid)
+		if v < best_value:
+			best_value = v
+			best_rid = rid
 	if best_rid.is_empty():
-		ObserverLog.log("  [Last] '%s' sitt skip avgår uten last (tomt lager)" % _ai_player_name(player_idx))
+		ObserverLog.log("  [Last] '%s' sitt skip avgår uten last (kun overskudd sendes)" % _ai_player_name(player_idx))
 		return
-	var best_amount: int = get_player_resource(player_id, best_rid)
-	if best_amount <= 0:
-		ObserverLog.log("  [Last] '%s' sitt skip avgår uten last (tomt lager)" % _ai_player_name(player_idx))
+	var have: int = get_player_resource(player_id, best_rid)
+	var reserved: int = reserve.get(best_rid, 0)
+	var excess: int = maxi(0, have - reserved)
+	if excess < 1:
+		ObserverLog.log("  [Last] '%s' sitt skip avgår uten last (reservert for skip)" % _ai_player_name(player_idx))
 		return
-	# Load half of best resource, capped at capacity
-	var load_amount: int = mini(mini(maxi(1, best_amount / 2), capacity), best_amount)
+	# Load half of excess, capped at capacity
+	var load_amount: int = mini(mini(maxi(1, excess / 2), capacity), excess)
 	remove_player_resource(player_id, best_rid, load_amount)
 	unit["cargo"][best_rid] = load_amount
-	ObserverLog.log("  [Last] '%s' sitt skip laster %d %s (rom %d)" % [_ai_player_name(player_idx), load_amount, best_rid, capacity])
+	ObserverLog.log("  [Last] '%s' sitt skip laster %d %s (overskudd, rom %d)" % [_ai_player_name(player_idx), load_amount, best_rid, capacity])
 
 
 func clear_ai_players() -> void:
