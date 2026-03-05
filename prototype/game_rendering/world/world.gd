@@ -337,7 +337,10 @@ func _create_observer_log_ui() -> void:
 	_log_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_log_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_log_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_log_label.add_theme_font_override("normal_font", ThemeDB.fallback_mono_font)
+	# Mono font for ASCII map alignment; SystemFont falls back to theme default if no mono found
+	var mono := SystemFont.new()
+	mono.font_names = PackedStringArray(["Consolas", "Courier New", "Monaco", "DejaVu Sans Mono", "Liberation Mono"])
+	_log_label.add_theme_font_override("normal_font", mono)
 	_log_label.add_theme_font_size_override("normal_font_size", 13)
 	_log_label.add_theme_color_override("default_color", Color(0.95, 0.92, 0.80))
 	_log_panel.add_child(_log_label)
