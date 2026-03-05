@@ -1,9 +1,11 @@
 extends Control
 ## Clickable slot. Displays state from GameState only. On click, emits slot_clicked – game engine handles logic.
+## Red text when slot is active but lacks input resources (no production).
 
 signal slot_clicked
 
 const Resources = preload("res://game_engine/economy/resources.gd")
+const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
 
 @onready var _image: TextureRect = $SlotImage
 @onready var _resource_label: Label = $ResourceLabel
@@ -21,16 +23,23 @@ func _ready() -> void:
 
 
 func _refresh_production_label() -> void:
-	if not _resource_label:
+	if not _resource_label or not GameState:
 		return
 	var resource_id: String = Resources.get_resource_id_for_slot_name(name)
 	var rt = Resources.get_by_id(resource_id)
 	var resource_name: String = rt.name if rt else resource_id
-	var amount: int = GameState.get_langhus_slot_production_per_turn(name) if GameState else 0
+	var amount: int = GameState.get_langhus_slot_production_per_turn(name)
+	var active: bool = GameState.is_langhus_slot_active(name)
+	var missing_inputs: bool = active and amount == 0 and ResourceConstants.SLOT_INPUT.has(name)
 	if amount > 0:
 		_resource_label.text = "+%d %s" % [amount, resource_name]
+		_resource_label.add_theme_color_override("font_color", Color.WHITE)
+	elif missing_inputs:
+		_resource_label.text = "0 %s (mangler råvarer)" % resource_name
+		_resource_label.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3))
 	else:
 		_resource_label.text = "0 %s" % resource_name
+		_resource_label.add_theme_color_override("font_color", Color.WHITE)
 
 
 func set_active(active: bool) -> void:

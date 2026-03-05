@@ -325,9 +325,21 @@ func is_langhus_slot_active(slot_id: String) -> bool:
 	return active_langhus_slots.get(slot_id, false)
 
 
-## Returns how much of the slot's resource will be produced next turn (0 if slot inactive).
+## Returns true if player has enough inputs for the slot's production chain.
+func has_slot_inputs(player_id: String, slot_id: String) -> bool:
+	var inputs: Dictionary = ResourceConstants.SLOT_INPUT.get(slot_id, {})
+	for input_rid in inputs:
+		if get_player_resource(player_id, input_rid) < inputs[input_rid]:
+			return false
+	return true
+
+
+## Returns how much of the slot's resource will be produced next turn (0 if slot inactive or missing inputs).
 func get_langhus_slot_production_per_turn(slot_id: String) -> int:
 	if not is_langhus_slot_active(slot_id):
+		return 0
+	var pid: String = get_current_human_player_id()
+	if pid.is_empty() or not has_slot_inputs(pid, slot_id):
 		return 0
 	return LANGHUS_RESOURCES_PER_SLOT_PER_TURN
 
@@ -489,10 +501,23 @@ func advance_turn() -> void:
 		var player = _players[pid]
 		var slots: Dictionary = player.get("active_langhus_slots", {})
 		var pop: int = player.get("langhus_population", 0)
-		# Production
+		# Production (with input chain: consume inputs, produce only when inputs available)
 		for slot_id in slots:
 			var resource_id: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(slot_id, "")
-			if resource_id != "":
+			if resource_id == "":
+				continue
+			var inputs: Dictionary = ResourceConstants.SLOT_INPUT.get(slot_id, {})
+			var can_produce: bool = true
+			if not inputs.is_empty():
+				for input_rid in inputs:
+					var need: int = inputs[input_rid]
+					if get_player_resource(pid, input_rid) < need:
+						can_produce = false
+						break
+			if can_produce:
+				for input_rid in inputs:
+					var need: int = inputs[input_rid]
+					remove_player_resource(pid, input_rid, need)
 				add_player_resource(pid, resource_id, LANGHUS_RESOURCES_PER_SLOT_PER_TURN)
 		# Food consumption
 		var food_needed: int = pop

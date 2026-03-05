@@ -64,3 +64,11 @@ const SLOT_TO_RESOURCE_ID: Dictionary = {
 	"SlotSmith": Id.IRON,
 	"SlotShipbuilder": Id.SHIP_PARTS,
 }
+
+# --- Production chain: slot → {input_resource_id: amount_per_turn}. Empty = no input (raw gathering).
+const SLOT_INPUT: Dictionary = {
+	"SlotCarpenter": {Id.LUMBER: 3},
+	"SlotShipbuilder": {Id.LUMBER: 3},
+	"SlotWeaver": {Id.WOOL: 3},
+	"SlotSmith": {Id.BOG_IRON: 3},
+}

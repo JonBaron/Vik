@@ -81,6 +81,11 @@ func _update_resources_bar() -> void:
 				amount_label.text = "%d (+%d)" % [amount, production]
 			else:
 				amount_label.text = str(amount)
+	# Refresh slot labels (red when active but missing inputs)
+	if is_instance_valid(_artboard):
+		for child in _artboard.get_children():
+			if child.name in ResourceConstants.SLOT_TO_RESOURCE_ID and child.has_method("set_active"):
+				child.set_active(GameState.is_langhus_slot_active(child.name))
 
 
 func _on_slot_clicked(slot_node: Control) -> void:

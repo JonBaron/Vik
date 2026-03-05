@@ -64,6 +64,7 @@ func _adjust_slots_for_food(player_id: String) -> void:
 
 
 ## If AI lacks resources for shipbuilding, switch a slot to produce what's missing. Never touches crop slots.
+## Only activates slots where AI has input resources (production chain).
 func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 	var cost: Dictionary = BuildingConstants.get_ship_cost(2, true)
 	if GameState.has_player_resources(player_id, cost):
@@ -76,8 +77,10 @@ func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 		var need: int = cost[rid]
 		var gap: int = maxi(0, need - have)
 		if gap > worst_gap:
-			worst_gap = gap
-			worst_rid = rid
+			var slot: String = SHIP_RESOURCE_TO_SLOT.get(rid, "")
+			if not slot.is_empty() and GameState.has_slot_inputs(player_id, slot):
+				worst_gap = gap
+				worst_rid = rid
 	if worst_rid.is_empty():
 		return
 	var slot_to_activate: String = SHIP_RESOURCE_TO_SLOT.get(worst_rid, "")
