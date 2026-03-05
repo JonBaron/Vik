@@ -23,6 +23,13 @@ const ROCKS_SKERRY_HEIGHT_MAX: float = 1.0
 ## Land at or above this height becomes Rocks (above treeline, no vegetation).
 const ROCKS_TREELINE_HEIGHT: float = 80.0
 
+## Bog (myr): placed in depressions/valleys above sea level. Height threshold for growing depression from local minima.
+const BOG_DEPRESSION_GROWTH_M: float = 4.0
+## Flat height (m) for bog tiles after raise+flatten. Slightly above sea level.
+const BOG_FLAT_HEIGHT: float = 1.5
+## Min tiles in a depression to qualify as bog (filters noise).
+const BOG_MIN_TILES: int = 2
+
 # 2D array of terrain type IDs
 var terrain: Array[Array] = []
 
@@ -212,7 +219,10 @@ func generate_world(seed_value: int = 0, heightmap_config: Dictionary = {}) -> v
 	for x in range(grid_size):
 		for y in range(grid_size):
 			heightmap[x][y] = raw[x][y]
+	var bog_tiles: Array[Vector2i] = _find_depressions_above_sea()
+	_flatten_and_raise_for_bog(bog_tiles)
 	_generate_terrain()
+	_apply_bogs(bog_tiles)
 	_apply_rocks()
 	_validate_map()
 
@@ -252,12 +262,82 @@ func _generate_terrain() -> void:
 				terrain[x][y] = _determine_land_type(x, y)
 
 
-## Land tile type from moisture and forest noise only (no height). Used for tiles with height >= 0.
+## Finds depressions and valleys in the heightmap (above sea level). Returns tiles to become bog.
+## Uses local minima as seeds, grows to include connected low areas within BOG_DEPRESSION_GROWTH_M.
+func _find_depressions_above_sea() -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	var in_bog: Dictionary = {}  # Vector2i -> bool for O(1) lookup
+	var dirs_4: Array[Vector2i] = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]
+	var dirs_8: Array[Vector2i] = []
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			if dx != 0 or dy != 0:
+				dirs_8.append(Vector2i(dx, dy))
+
+	for x in range(grid_size):
+		for y in range(grid_size):
+			if heightmap[x][y] < 0.0:
+				continue
+			var p := Vector2i(x, y)
+			if p in in_bog:
+				continue
+			# Check if local minimum (all 8 neighbors >= this height)
+			var h := heightmap[x][y]
+			var is_min := true
+			for d in dirs_8:
+				var nx := x + d.x
+				var ny := y + d.y
+				if nx >= 0 and nx < grid_size and ny >= 0 and ny < grid_size:
+					if heightmap[nx][ny] < h:
+						is_min = false
+						break
+			if not is_min:
+				continue
+			# Grow depression from this seed; include tiles within BOG_DEPRESSION_GROWTH_M of the minimum
+			var seed_h := h
+			var region: Array[Vector2i] = []
+			var queue: Array[Vector2i] = [p]
+			var visited: Dictionary = {p: true}
+			while queue.size() > 0:
+				var cur := queue.pop_back()
+				region.append(cur)
+				for d in dirs_4:
+					var n := cur + d
+					if n.x < 0 or n.x >= grid_size or n.y < 0 or n.y >= grid_size:
+						continue
+					if n in visited:
+						continue
+					var n_h := heightmap[n.x][n.y]
+					if n_h < 0.0:
+						continue
+					if n_h <= seed_h + BOG_DEPRESSION_GROWTH_M:
+						visited[n] = true
+						queue.append(n)
+			if region.size() >= BOG_MIN_TILES:
+				for pos in region:
+					in_bog[pos] = true
+					result.append(pos)
+	return result
+
+
+## Raises and flattens heightmap at bog tiles to create flat wetland terrain.
+func _flatten_and_raise_for_bog(bog_tiles: Array[Vector2i]) -> void:
+	for p in bog_tiles:
+		if _is_valid_pos(p):
+			heightmap[p.x][p.y] = BOG_FLAT_HEIGHT
+
+
+## Sets terrain to Bog for the given tiles. Skips langhus and water.
+func _apply_bogs(bog_tiles: Array[Vector2i]) -> void:
+	for p in bog_tiles:
+		if _is_valid_pos(p) and not _is_langhus_tile(p.x, p.y) and not _is_water(p):
+			terrain[p.x][p.y] = Tiles.Bog.Id
+
+
+## Land tile type from moisture and forest noise only (no height). Bog is placed by _apply_bogs from depressions.
 func _determine_land_type(x: int, y: int) -> String:
 	var moisture = moisture_noise.get_noise_2d(x, y)
 	var forest = forest_noise.get_noise_2d(x, y)
-	if moisture > 0.5:
-		return Tiles.Bog.Id
 	if forest > 0.4:
 		return Tiles.HardWoodForest.Id
 	if forest > 0.0:
