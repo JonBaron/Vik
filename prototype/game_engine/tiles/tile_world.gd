@@ -75,14 +75,6 @@ func _initialize_grid() -> void:
 			heightmap[x].append(5.0)
 
 
-func _is_langhus_tile(x: int, y: int) -> bool:
-	var p = Vector2i(x, y)
-	for t in settlement_tiles:
-		if t == p:
-			return true
-	return false
-
-
 ## Grid position of the human player's settlement tile. Set by GameSession via set_settlement_tiles().
 func get_human_settlement_tile() -> Vector2i:
 	if _human_settlement_index >= 0 and _human_settlement_index < settlement_tiles.size():
@@ -248,8 +240,6 @@ func _setup_noise() -> void:
 func _generate_terrain() -> void:
 	for x in range(grid_size):
 		for y in range(grid_size):
-			if _is_langhus_tile(x, y):
-				continue
 			var h = heightmap[x][y]
 			var deep_thresh: float = _heightmap_config.get("deep_sea_threshold", DEEP_SEA_HEIGHT_THRESHOLD)
 			if h <= deep_thresh:
@@ -330,7 +320,7 @@ func _flatten_and_raise_for_bog(bog_tiles: Array[Vector2i]) -> void:
 ## Sets terrain to Bog for the given tiles. Skips langhus and water.
 func _apply_bogs(bog_tiles: Array[Vector2i]) -> void:
 	for p in bog_tiles:
-		if _is_valid_pos(p) and not _is_langhus_tile(p.x, p.y) and not _is_water(p):
+		if _is_valid_pos(p) and not _is_water(p):
 			terrain[p.x][p.y] = Tiles.Bog.Id
 
 
@@ -353,8 +343,6 @@ func _determine_land_type(x: int, y: int) -> String:
 func _apply_rocks() -> void:
 	for x in range(grid_size):
 		for y in range(grid_size):
-			if _is_langhus_tile(x, y):
-				continue
 			var t = terrain[x][y]
 			if t in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
 				continue
