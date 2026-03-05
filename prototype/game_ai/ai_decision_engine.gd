@@ -7,7 +7,7 @@ const ResourceConstants = preload("res://game_engine/economy/resource_constants.
 
 ## Crops buffer: if crops < pop * this, AI assigns more workers to food production.
 const CROPS_BUFFER_MULTIPLIER := 2
-const CROP_SLOTS: Array[String] = ["SlotFarmer", "SlotFarmer2"]
+const CROP_SLOTS: Array[String] = ["SlotFarmer", "SlotFarmer2", "SlotFarmer3"]
 
 var _resolver: AiEventResolver
 
@@ -29,7 +29,7 @@ func _adjust_slots_for_food(player_id: String) -> void:
 	for sid in CROP_SLOTS:
 		if slots.get(sid, false):
 			farmer_count += 1
-	if farmer_count >= 2:
+	if farmer_count >= CROP_SLOTS.size():
 		return
 	var slot_to_activate: String = ""
 	for sid in CROP_SLOTS:

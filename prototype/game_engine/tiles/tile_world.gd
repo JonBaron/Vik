@@ -274,7 +274,7 @@ func _find_depressions_above_sea() -> Array[Vector2i]:
 			if p in in_bog:
 				continue
 			# Check if local minimum (all 8 neighbors >= this height)
-			var h := heightmap[x][y]
+			var h: float = heightmap[x][y]
 			var is_min := true
 			for d in dirs_8:
 				var nx := x + d.x
@@ -286,20 +286,20 @@ func _find_depressions_above_sea() -> Array[Vector2i]:
 			if not is_min:
 				continue
 			# Grow depression from this seed; include tiles within BOG_DEPRESSION_GROWTH_M of the minimum
-			var seed_h := h
+			var seed_h: float = h
 			var region: Array[Vector2i] = []
 			var queue: Array[Vector2i] = [p]
 			var visited: Dictionary = {p: true}
 			while queue.size() > 0:
-				var cur := queue.pop_back()
+				var cur: Vector2i = queue.pop_back()
 				region.append(cur)
 				for d in dirs_4:
-					var n := cur + d
+					var n: Vector2i = cur + d
 					if n.x < 0 or n.x >= grid_size or n.y < 0 or n.y >= grid_size:
 						continue
 					if n in visited:
 						continue
-					var n_h := heightmap[n.x][n.y]
+					var n_h: float = heightmap[n.x][n.y]
 					if n_h < 0.0:
 						continue
 					if n_h <= seed_h + BOG_DEPRESSION_GROWTH_M:
@@ -415,7 +415,7 @@ func _place_settlements(count: int) -> void:
 					var nx := x + dx
 					var ny := y + dy
 					if nx >= 0 and nx < grid_size and ny >= 0 and ny < grid_size:
-						var h := heightmap[nx][ny]
+						var h: float = heightmap[nx][ny]
 						h_sum += h
 						h_count += 1
 						h_min = minf(h_min, h)

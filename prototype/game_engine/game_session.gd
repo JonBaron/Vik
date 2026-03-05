@@ -60,7 +60,7 @@ func _start_session(tile_world_node: Node, human_index: int) -> void:
 	print("GameSession: new game grid size = ", pending_new_game_grid_size, ", players = ", player_count)
 	tile_world_node.set_grid_size(pending_new_game_grid_size)
 	tile_world_node.generate_world(0, {}, player_count)
-	var positions: Array = tile_world_node.get("settlement_tiles", [])
+	var positions: Array = tile_world_node.settlement_tiles if tile_world_node is WorldGrid else []
 	_set_players_for_positions(positions, human_index < 0)
 	tile_world_node.set_settlements(positions, human_index)
 	if tile_world_node.has_signal("terrain_generated"):
