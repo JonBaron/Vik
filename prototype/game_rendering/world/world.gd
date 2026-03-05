@@ -10,6 +10,7 @@ const COLLISION_LAYER_CLICKABLE: int = 2  # Langhus and ships; raycast this laye
 const HOVER_SCALE: float = 1.05  # Slight scale up when hovering over clickable
 
 var langhus_marker: Node3D
+var naust_marker: Node3D
 var current_hover_tile: Vector2i = Vector2i(-1, -1)
 var current_hover_clickable: Node = null  # LanghusMarker or ship Node3D when hovered
 var _prev_hover_clickable: Node = null  # For resetting hover scale when leaving
