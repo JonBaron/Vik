@@ -45,8 +45,9 @@ func _resolve_trade(unit: Dictionary, target_player_id: String) -> String:
 	# Value-based: accept if value received (cargo) - value given (want) >= threshold
 	var value_received: float = PlayerValueModel.get_buy_value(target_player_id, cargo_res) * cargo_amt
 	var value_given: float = PlayerValueModel.get_sell_value(target_player_id, want_res) * want_amt
+	var net: float = value_received - value_given
 	const THRESHOLD := 0.0
-	if value_received - value_given >= THRESHOLD:
+	if net >= THRESHOLD:
 		return "yes"
 	return "no"
 
@@ -59,10 +60,14 @@ func _log_event_effect(ev_type: String, data: Dictionary, choice: String, target
 			var want_res: String = data.get("want_resource", data.get("resource_from", "?"))
 			var cargo_amt: int = int(data.get("cargo_amount", data.get("amount", 0)))
 			var want_amt: int = int(data.get("want_amount", data.get("amount", 0)))
+			var val_rec: float = PlayerValueModel.get_buy_value(target_player_id, cargo_res) * cargo_amt
+			var val_giv: float = PlayerValueModel.get_sell_value(target_player_id, want_res) * want_amt
+			var net: float = val_rec - val_giv
+			var val_str: String = "mottatt=%.1fæ gitt=%.1fæ netto=%.1fæ" % [val_rec, val_giv, net]
 			if choice == "yes":
-				ObserverLog.log("    [Handel] '%s' gir %d %s, får %d %s" % [display_name, want_amt, want_res, cargo_amt, cargo_res])
+				ObserverLog.log("    [Handel] '%s' gir %d %s, får %d %s (%s)" % [display_name, want_amt, want_res, cargo_amt, cargo_res, val_str])
 			else:
-				ObserverLog.log("    [Handel] '%s' nekter handel (%s)" % [display_name, want_res])
+				ObserverLog.log("    [Handel] '%s' nekter handel (%s) (%s)" % [display_name, want_res, val_str])
 		"Raiders":
 			ObserverLog.log("    [Raid] '%s' ble raidet" % display_name)
 		"WorkSeekers":

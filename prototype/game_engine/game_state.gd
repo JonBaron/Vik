@@ -457,6 +457,16 @@ func advance_turn() -> void:
 				var target_name: String = GameSession.players[near_idx].get("name", target_player_id)
 				var sender_name: String = _ai_player_name(home_idx)
 				ObserverLog.log("  [Hendelse] '%s' sitt skip '%s' ankom '%s' sitt langhus → '%s'" % [sender_name, _unit_name(unit), target_name, ev_type])
+				if ev_type == "Trade":
+					var data: Dictionary = ev.get("data", {})
+					var cargo_res: String = data.get("cargo_resource", "?")
+					var cargo_amt: int = int(data.get("cargo_amount", 0))
+					var want_res: String = data.get("want_resource", "?")
+					var want_amt: int = int(data.get("want_amount", 0))
+					var ship_owner_id: String = ai.get("id", "") if ai else ""
+					var val_rec: float = PlayerValueModel.get_buy_value(ship_owner_id, want_res) * want_amt if not ship_owner_id.is_empty() else 0.0
+					var val_giv: float = PlayerValueModel.get_sell_value(ship_owner_id, cargo_res) * cargo_amt if not ship_owner_id.is_empty() else 0.0
+					ObserverLog.log("  [Handel] Skip tilbyr %d %s, vil ha %d %s fra '%s' (skip-eier: mottatt=%.1fæ gitt=%.1fæ)" % [cargo_amt, cargo_res, want_amt, want_res, target_name, val_rec, val_giv])
 	
 	# Log current ship states
 	for ai in ai_players:
@@ -466,7 +476,7 @@ func advance_turn() -> void:
 			var ev_pending: bool = unit.get("event") != null and not unit.get("event_resolved", false)
 			var pos: Vector2i = unit.get("tile_pos", Vector2i(-1, -1))
 			var state := "returnerer" if returning else ("har hendelse" if ev_pending else "navigerer")
-			ObserverLog.log("  [Skip] '%s' (hjem: '%s') pos=%s · %s" % [_unit_name(unit), _ai_player_name(home_idx), str(pos), state])
+			ObserverLog.log("  [Skip] '%s' (hjem: '%s') pos=(%d,%d) · %s" % [_unit_name(unit), _ai_player_name(home_idx), pos.x, pos.y, state])
 	
 	# AI event resolution: AI players resolve their own events (e.g. when ship arrives at AI base)
 	AiDecisionEngine.new().process_all_ai_decisions()
@@ -538,6 +548,13 @@ func advance_turn() -> void:
 		var res_str: String = ", ".join(non_zero) if not non_zero.is_empty() else "tomt"
 		var display: String = _player_display_name(pid)
 		ObserverLog.log("  [Ressurser] '%s' · folk=%d slots=%d · %s" % [display, pop, slots_count, res_str])
+
+	# Log market (subjective values in ære per unit). Ære = relativ verdi, brukes ikke i handel.
+	ObserverLog.log("  [Marked] (ære/stk = relativ verdi, endres hver runde)")
+	for pid in _players.keys():
+		var display: String = _player_display_name(pid)
+		var values_str: String = PlayerValueModel.format_market_values(pid)
+		ObserverLog.log("  [Marked] '%s': %s" % [display, values_str])
 
 	turn_advanced.emit(tick_count, season)
 

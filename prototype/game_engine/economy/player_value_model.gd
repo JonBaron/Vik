@@ -4,6 +4,7 @@ class_name PlayerValueModel
 
 const ResourceValues = preload("res://game_engine/economy/resource_values.gd")
 const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
+const Resources = preload("res://game_engine/economy/resources.gd")
 
 ## Reference amount: at this level, subjective value = base value.
 const REFERENCE_AMOUNT := 10
@@ -74,3 +75,20 @@ static func get_best_to_buy(player_id: String, exclude_ids: Array = []) -> Strin
 			best_value = v
 			best_rid = rid
 	return best_rid
+
+
+## Returns formatted string of resource values (ære/stk) for logging. Ære = relative value, not used in trade.
+static func format_market_values(player_id: String) -> String:
+	var tradeable: Array = ResourceValues.get_tradeable_resources()
+	var parts: Array[String] = []
+	for rid in tradeable:
+		var amt: int = GameState.get_player_resource(player_id, rid)
+		if amt <= 0:
+			continue
+		var v: float = get_subjective_value(player_id, rid)
+		var rt = Resources.get_by_id(rid)
+		var name: String = rt.name if rt else rid
+		parts.append("%s:%d@%.1fæ" % [name, amt, v])
+	if parts.is_empty():
+		return "tomt"
+	return ", ".join(parts)
