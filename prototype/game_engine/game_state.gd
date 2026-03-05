@@ -596,7 +596,7 @@ func register_outside_ship(unit_node: Node, tile_pos: Vector2i, target_player_in
 		"cargo_capacity": cargo_capacity,
 		"is_outside": true,
 	}
-	_load_outside_ship_cargo(unit, lasterom)
+	_load_outside_ship_cargo(unit, rom)
 	var ai_id := "outside_ship_%d" % ai_players.size()
 	ai_players.append({"id": ai_id, "units": [unit]})
 
