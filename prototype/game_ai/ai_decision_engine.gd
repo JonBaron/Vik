@@ -47,6 +47,7 @@ func _adjust_slots_for_food(player_id: String) -> void:
 	if slot_to_activate.is_empty():
 		return
 	var at_capacity: bool = slots.size() >= pop
+	var swap_out: String = ""
 	if at_capacity:
 		var non_crop: Array[String] = []
 		for sid in slots:
@@ -54,11 +55,12 @@ func _adjust_slots_for_food(player_id: String) -> void:
 				non_crop.append(sid)
 		if non_crop.is_empty():
 			return
-		var swap_out: String = non_crop[randi() % non_crop.size()]
+		swap_out = non_crop[randi() % non_crop.size()]
 		GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": swap_out, "active": false})
 	GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": slot_to_activate, "active": true})
-	ObserverLog.log("  [AI] '%s' prioriterer mat – aktiverer %s (crops=%d, folk=%d)" % [
-		GameState._player_display_name(player_id), slot_to_activate, crops, pop])
+	var swap_str: String = " (bytter ut %s)" % swap_out if not swap_out.is_empty() else ""
+	ObserverLog.log("  [AI Produksjon] '%s' prioriterer mat – aktiverer %s%s (crops=%d, folk=%d, trenger %d)" % [
+		GameState._player_display_name(player_id), slot_to_activate, swap_str, crops, pop, pop * CROPS_BUFFER_MULTIPLIER])
 
 
 ## If AI lacks resources for shipbuilding, switch a slot to produce what's missing. Never touches crop slots.
@@ -103,8 +105,15 @@ func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 			return
 		GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": swap_out, "active": false})
 	GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": slot_to_activate, "active": true})
-	ObserverLog.log("  [AI] '%s' prioriterer skip – aktiverer %s for %s" % [
-		GameState._player_display_name(player_id), slot_to_activate, worst_rid])
+	var have: int = res.get(worst_rid, 0)
+	var need: int = cost.get(worst_rid, 0)
+	var swap_str: String = ""
+	if not swap_out.is_empty():
+		var produced: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(swap_out, "")
+		var had: int = res.get(produced, 0)
+		swap_str = " (bytter ut %s – hadde overskudd av %s: %d)" % [swap_out, produced, had]
+	ObserverLog.log("  [AI Produksjon] '%s' prioriterer skip – aktiverer %s for %s%s (har %d, trenger %d)" % [
+		GameState._player_display_name(player_id), slot_to_activate, worst_rid, swap_str, have, need])
 
 
 ## Process decisions for one AI player this turn. Resolves events where this AI is the target (ship arrived at AI base).
