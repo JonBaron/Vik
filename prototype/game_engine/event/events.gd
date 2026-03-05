@@ -4,6 +4,7 @@ class_name Events
 
 const Resources = preload("res://game_engine/economy/resources.gd")
 const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
+const PlayerValueModel = preload("res://game_engine/economy/player_value_model.gd")
 
 
 ## Generate a ship_arrived event for a unit that is at goal. Call from GameState.advance_turn for units at goal without event.
@@ -27,9 +28,9 @@ static func generate_ship_arrived_event(unit: Dictionary, target_player_id: Stri
 	return {}
 
 
-## Trade event: ship offers its cargo; target settlement gives their most abundant resource in return.
+## Trade event: ship offers its cargo; target settlement gives their most sellable resource in return.
 ## cargo_resource / cargo_amount come from the ship (unit["cargo"]).
-## want_resource is what the ship wants from the target (target's most abundant, different from cargo).
+## want_resource is what the ship wants from the target (target's lowest subjective value, different from cargo).
 static func _generate_trade_event(unit: Dictionary, target_player_id: String) -> Dictionary:
 	# What does the ship carry?
 	var cargo: Dictionary = unit.get("cargo", {})
@@ -42,20 +43,18 @@ static func _generate_trade_event(unit: Dictionary, target_player_id: String) ->
 			break
 	if cargo_resource.is_empty() or cargo_amount <= 0:
 		return {}  # Ship has nothing to trade
-	# What does the target have to offer in exchange (most abundant, not same as cargo)?
-	var all_resources: Array = Resources.get_all()
-	var target_offers: Array[Dictionary] = []
-	for rt in all_resources:
-		if rt.id == cargo_resource:
-			continue
-		var amount: int = GameState.get_player_resource(target_player_id, rt.id)
-		if amount >= 2:
-			target_offers.append({"id": rt.id, "amount": amount})
-	if target_offers.is_empty():
+	# What does the target have to offer? Best to sell (lowest subjective value), excluding cargo type.
+	var want_resource: String = PlayerValueModel.get_best_to_sell(target_player_id, 2, [cargo_resource])
+	if want_resource.is_empty():
 		return {}
-	target_offers.sort_custom(func(a, b): return a.amount > b.amount)
-	var want_resource: String = target_offers[0].id
-	var want_amount: int = mini(cargo_amount, maxi(1, target_offers[0].amount / 2))
+	var target_has: int = GameState.get_player_resource(target_player_id, want_resource)
+	var want_amount: int
+	if unit.get("is_outside", false) and cargo_resource == ResourceConstants.Id.HONOR:
+		# Outside ship buys lots (50–80%) to create market dynamics
+		var pct: float = randf_range(0.5, 0.8)
+		want_amount = mini(cargo_amount, maxi(1, int(target_has * pct)))
+	else:
+		want_amount = mini(cargo_amount, maxi(1, target_has / 2))
 	var name_cargo: String = _resource_name(cargo_resource)
 	var name_want: String = _resource_name(want_resource)
 	var body: String = "Fremmede tilbyr %d %s fra skipet sitt mot %d %s. Vil du bytte?" % [cargo_amount, name_cargo, want_amount, name_want]

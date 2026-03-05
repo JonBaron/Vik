@@ -9,6 +9,7 @@ const OutsidePlayerController = preload("res://game_ai/outside_player_controller
 const Events = preload("res://game_engine/event/events.gd")
 const GameLog = preload("res://game_engine/event_log/game_log.gd")
 const BuildingConstants = preload("res://game_engine/buildings/building_constants.gd")
+const PlayerValueModel = preload("res://game_engine/economy/player_value_model.gd")
 
 var game_log: GameLog = null
 
@@ -175,9 +176,11 @@ func _ensure_players_from_session() -> void:
 			var res: Dictionary = {}
 			for rt in Resources.get_all():
 				res[rt.id] = 0
-			res[ResourceConstants.Id.CROPS] = 10
 			if pid == HUMAN_ID:
 				res["stone"] = 20
+				res[ResourceConstants.Id.CROPS] = 10
+			else:
+				_randomize_ai_start_resources(res)
 			_players[pid] = {
 				"id": pid,
 				"is_human": p.get("is_human", false),
@@ -190,6 +193,22 @@ func _ensure_players_from_session() -> void:
 			}
 	else:
 		_init_players()
+
+
+## Give AI player varied start resources to create trade incentives.
+## crops: 8–12, raw: lumber/wool/bog_iron 0–6 each, refined: 0–3 each.
+func _randomize_ai_start_resources(res: Dictionary) -> void:
+	res[ResourceConstants.Id.CROPS] = randi_range(8, 12)
+	# Raw: lumber, wool, bog_iron (2–4 types with 0–6 each)
+	var raw_ids: Array[String] = [ResourceConstants.Id.LUMBER, ResourceConstants.Id.WOOL, ResourceConstants.Id.BOG_IRON]
+	raw_ids.shuffle()
+	var num_raw: int = randi_range(2, raw_ids.size())
+	for i in range(num_raw):
+		res[raw_ids[i]] = randi_range(0, 6)
+	# Refined: planks, cloth, iron, ship_parts (0–3 each)
+	var refined_ids: Array[String] = [ResourceConstants.Id.PLANKS, ResourceConstants.Id.CLOTH, ResourceConstants.Id.IRON, ResourceConstants.Id.SHIP_PARTS]
+	for rid in refined_ids:
+		res[rid] = randi_range(0, 3)
 
 
 ## Apply loaded save data into human player state. Called by SaveSystem.
@@ -543,6 +562,7 @@ func register_ai_player_with_unit(unit_node: Node, tile_pos: Vector2i, home_play
 
 ## Register an outside (homeless) ship that spawned at the map edge.
 ## home_player_index is always -1; is_outside flag marks it for edge-exit logic.
+## Outside ships carry honor (sølv) to buy goods from settlements.
 func register_outside_ship(unit_node: Node, tile_pos: Vector2i, target_player_index: int) -> void:
 	var lasterom: int = unit_node.get_meta("lasterom", 4) if is_instance_valid(unit_node) else 4
 	var cargo_capacity: int = maxi(1, lasterom / 2)
@@ -556,11 +576,19 @@ func register_outside_ship(unit_node: Node, tile_pos: Vector2i, target_player_in
 		"cargo_capacity": cargo_capacity,
 		"is_outside": true,
 	}
+	_load_outside_ship_cargo(unit, lasterom)
 	var ai_id := "outside_ship_%d" % ai_players.size()
 	ai_players.append({"id": ai_id, "units": [unit]})
 
 
-## Load the ship's cargo from the home player's most abundant resource (up to cargo_capacity).
+## Give outside ship honor (sølv) as cargo — they buy goods from settlements.
+func _load_outside_ship_cargo(unit: Dictionary, lasterom: int) -> void:
+	var honor_amount: int = randi_range(10, 10 + lasterom * 2)
+	unit["cargo"][ResourceConstants.Id.HONOR] = honor_amount
+	ObserverLog.log("  [Last] Fremmed skip har %d ære (sølv) for handel" % honor_amount)
+
+
+## Load the ship's cargo from the home player's most sellable resource (lowest subjective value).
 ## Removes the goods from the player's stock — they receive them back when the ship docks.
 func _load_ship_cargo(unit: Dictionary, player_idx: int) -> void:
 	if player_idx < 0 or player_idx >= GameSession.players.size():
@@ -569,15 +597,12 @@ func _load_ship_cargo(unit: Dictionary, player_idx: int) -> void:
 	if player_id.is_empty():
 		return
 	var capacity: int = unit.get("cargo_capacity", 1)
-	var res: Dictionary = get_player(player_id).get("resources", {})
-	# Find most abundant resource
-	var best_rid: String = ""
-	var best_amount: int = 0
-	for rid in res:
-		if res[rid] > best_amount:
-			best_amount = res[rid]
-			best_rid = rid
-	if best_rid.is_empty() or best_amount <= 0:
+	var best_rid: String = PlayerValueModel.get_best_to_sell(player_id, 1)
+	if best_rid.is_empty():
+		ObserverLog.log("  [Last] '%s' sitt skip avgår uten last (tomt lager)" % _ai_player_name(player_idx))
+		return
+	var best_amount: int = get_player_resource(player_id, best_rid)
+	if best_amount <= 0:
 		ObserverLog.log("  [Last] '%s' sitt skip avgår uten last (tomt lager)" % _ai_player_name(player_idx))
 		return
 	# Load half of best resource, capped at capacity

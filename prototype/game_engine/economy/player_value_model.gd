@@ -1,0 +1,76 @@
+extends RefCounted
+class_name PlayerValueModel
+## Subjective value of resources per player. Abundance = low value (want to sell), scarcity = high value (want to buy).
+
+const ResourceValues = preload("res://game_engine/economy/resource_values.gd")
+const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
+
+## Reference amount: at this level, subjective value = base value.
+const REFERENCE_AMOUNT := 10
+## Clamp factor to avoid extreme valuations.
+const MIN_FACTOR := 0.2
+const MAX_FACTOR := 3.0
+
+
+## Returns scarcity factor: >1 when player has little, <1 when player has much.
+static func _scarcity_factor(actual: int) -> float:
+	var diff: float = REFERENCE_AMOUNT - actual
+	var denom: float = maxf(actual + 1.0, 1.0)
+	var factor: float = 1.0 + diff / denom
+	return clampf(factor, MIN_FACTOR, MAX_FACTOR)
+
+
+## Subjective value per unit from player's perspective.
+## High when scarce (want to buy), low when abundant (want to sell).
+static func get_subjective_value(player_id: String, resource_id: String) -> float:
+	var base: int = ResourceValues.get_base_silver_value(resource_id)
+	if base <= 0:
+		return 0.0
+	var actual: int = GameState.get_player_resource(player_id, resource_id)
+	var factor: float = _scarcity_factor(actual)
+	return base * factor
+
+
+## Value when selling: lower when player has surplus.
+static func get_sell_value(player_id: String, resource_id: String) -> float:
+	return get_subjective_value(player_id, resource_id)
+
+
+## Value when buying: higher when player has shortage.
+static func get_buy_value(player_id: String, resource_id: String) -> float:
+	return get_subjective_value(player_id, resource_id)
+
+
+## Returns resource ID with lowest sell value (player most wants to sell).
+## Excludes crops (food), honor (currency), and any in exclude_ids. Returns empty string if none.
+static func get_best_to_sell(player_id: String, min_amount: int = 1, exclude_ids: Array = []) -> String:
+	var tradeable: Array = ResourceValues.get_tradeable_resources()
+	var best_rid: String = ""
+	var best_value: float = INF
+	for rid in tradeable:
+		if rid == ResourceConstants.Id.CROPS or rid in exclude_ids:
+			continue
+		var amt: int = GameState.get_player_resource(player_id, rid)
+		if amt < min_amount:
+			continue
+		var v: float = get_sell_value(player_id, rid)
+		if v < best_value:
+			best_value = v
+			best_rid = rid
+	return best_rid
+
+
+## Returns resource ID with highest buy value (player most wants to buy).
+## Excludes crops and honor. Returns empty string if none needed.
+static func get_best_to_buy(player_id: String, exclude_ids: Array = []) -> String:
+	var tradeable: Array = ResourceValues.get_tradeable_resources()
+	var best_rid: String = ""
+	var best_value: float = -INF
+	for rid in tradeable:
+		if rid == ResourceConstants.Id.CROPS or rid in exclude_ids:
+			continue
+		var v: float = get_buy_value(player_id, rid)
+		if v > best_value:
+			best_value = v
+			best_rid = rid
+	return best_rid

@@ -1,7 +1,9 @@
 extends RefCounted
 class_name AiEventResolver
-## Resolves ship-arrived events for AI players. AI chooses yes/no based on simple logic.
+## Resolves ship-arrived events for AI players. AI chooses yes/no based on value model.
 ## Call when an AI unit has an unresolved event.
+
+const PlayerValueModel = preload("res://game_engine/economy/player_value_model.gd")
 
 func _init() -> void:
 	pass
@@ -30,18 +32,23 @@ func resolve_event(unit: Dictionary, target_player_id: String) -> String:
 func _resolve_trade(unit: Dictionary, target_player_id: String) -> String:
 	var ev = unit.get("event", {})
 	var data = ev.get("data", {})
-	# New cargo-based trade: target must pay want_resource
 	var want_res: String = data.get("want_resource", data.get("resource_from", ""))
 	var want_amt: int = int(data.get("want_amount", data.get("amount", 0)))
-	if want_res.is_empty() or want_amt <= 0:
+	var cargo_res: String = data.get("cargo_resource", data.get("resource_to", ""))
+	var cargo_amt: int = int(data.get("cargo_amount", data.get("amount", 0)))
+	if want_res.is_empty() or want_amt <= 0 or cargo_res.is_empty() or cargo_amt <= 0:
 		return "no"
 	var have: int = GameState.get_player_resource(target_player_id, want_res)
 	if have < want_amt:
 		ObserverLog.log("    [Handel] '%s' har %d %s, trenger %d → nekter" % [_display_name(target_player_id), have, want_res, want_amt])
 		return "no"
-	if have >= want_amt * 2:
+	# Value-based: accept if value received (cargo) - value given (want) >= threshold
+	var value_received: float = PlayerValueModel.get_buy_value(target_player_id, cargo_res) * cargo_amt
+	var value_given: float = PlayerValueModel.get_sell_value(target_player_id, want_res) * want_amt
+	const THRESHOLD := 0.0
+	if value_received - value_given >= THRESHOLD:
 		return "yes"
-	return "yes" if randf() < 0.5 else "no"
+	return "no"
 
 
 func _log_event_effect(ev_type: String, data: Dictionary, choice: String, target_player_id: String) -> void:
