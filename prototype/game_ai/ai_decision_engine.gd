@@ -111,20 +111,33 @@ func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 	var pop: int = GameState.get_player_langhus_population(player_id)
 	var at_capacity: bool = slots.size() >= pop
 	var swap_out: String = ""
+	var swap_missing_input: bool = false
 	if at_capacity:
+		# First: swap out a refined slot that can't produce (missing inputs) – it yields 0 anyway
 		for sid in slots:
 			if sid in CROP_SLOTS:
 				continue
-			var produced: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(sid, "")
-			if produced.is_empty():
+			if ResourceConstants.SLOT_TO_RESOURCE_ID.get(sid, "") == target_rid:
 				continue
-			if produced == target_rid:
-				continue  # Don't swap out the raw slot we're trying to feed
-			var have_produced: int = res.get(produced, 0)
-			var need_produced: int = cost.get(produced, 0)
-			if have_produced >= need_produced:
+			if ResourceConstants.SLOT_INPUT.has(sid) and not GameState.has_slot_inputs(player_id, sid):
 				swap_out = sid
+				swap_missing_input = true
 				break
+		# Else: swap one that produces something we have excess of
+		if swap_out.is_empty():
+			for sid in slots:
+				if sid in CROP_SLOTS:
+					continue
+				var produced: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(sid, "")
+				if produced.is_empty():
+					continue
+				if produced == target_rid:
+					continue
+				var have_produced: int = res.get(produced, 0)
+				var need_produced: int = cost.get(produced, 0)
+				if have_produced >= need_produced:
+					swap_out = sid
+					break
 		if swap_out.is_empty():
 			return
 		GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": swap_out, "active": false})
@@ -134,9 +147,12 @@ func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 	var chain_str: String = " (råvare til %s)" % worst_rid if target_rid != worst_rid else ""
 	var swap_str: String = ""
 	if not swap_out.is_empty():
-		var produced: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(swap_out, "")
-		var had: int = res.get(produced, 0)
-		swap_str = " (bytter ut %s – hadde overskudd av %s: %d)" % [swap_out, produced, had]
+		if swap_missing_input:
+			swap_str = " (bytter ut %s – mangler input)" % swap_out
+		else:
+			var produced: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(swap_out, "")
+			var had: int = res.get(produced, 0)
+			swap_str = " (bytter ut %s – hadde overskudd av %s: %d)" % [swap_out, produced, had]
 	ObserverLog.log("  [AI Produksjon] '%s' prioriterer skip – aktiverer %s for %s%s%s (har %d, trenger %d)" % [
 		GameState._player_display_name(player_id), slot_to_activate, target_rid, chain_str, swap_str, have, need])
 
