@@ -101,10 +101,19 @@ scale = Vector2(1.0534194, 1.0534194)
 [node name="SlotFarmer2" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=155753363 instance=ExtResource("6_slot_farmer")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 556.0
-offset_top = 427.5
-offset_right = 615.0
-offset_bottom = 523.5
+offset_left = 555.0
+offset_top = 431.5
+offset_right = 614.0
+offset_bottom = 527.5
+scale = Vector2(1.0809203, 1.058177)
+
+[node name="SlotFarmer3" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=155753364 instance=ExtResource("6_slot_farmer")]
+layout_mode = 0
+anchors_preset = 0
+offset_left = 596.00006
+offset_top = 440.50003
+offset_right = 655.00006
+offset_bottom = 536.5
 scale = Vector2(1.0809203, 1.058177)
 
 [node name="SlotLumber" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=803925551 instance=ExtResource("5_slot_lumber")]
@@ -119,10 +128,10 @@ scale = Vector2(1.0534194, 1.0534194)
 [node name="SlotFarmer" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=750177361 instance=ExtResource("6_slot_farmer")]
 layout_mode = 0
 anchors_preset = 0
-offset_left = 504.0
-offset_top = 426.49997
-offset_right = 563.0
-offset_bottom = 522.5
+offset_left = 502.00003
+offset_top = 422.49997
+offset_right = 561.0
+offset_bottom = 518.5
 scale = Vector2(1.3428009, 1.0962689)
 
 [node name="SlotWeaver" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=1146001515 instance=ExtResource("7_slot_weaver")]

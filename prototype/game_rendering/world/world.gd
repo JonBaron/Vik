@@ -218,6 +218,7 @@ func _on_terrain_generated() -> void:
 	# Observer mode: auto-advance turns on a timer + log UI
 	if _observer_mode:
 		_create_observer_log_ui()
+		ObserverLog.log_tile_map(world_grid)
 		_start_observer_timer()
 	# Grab water shader material so we can update ship wake uniforms each frame.
 	if terrain_renderer and terrain_renderer.ocean_expanse_mesh_instance:
@@ -255,8 +256,6 @@ func _on_turn_advanced(tick_count: int, _season: int) -> void:
 	if terrain_renderer and terrain_renderer.terrain_mesh_instance:
 		terrain_renderer.apply_season(GameState.season, true)
 	_update_ships_arrival_visibility()
-	if _observer_mode:
-		ObserverLog.take_turn_screenshot(tick_count)
 
 
 func _advance_turn() -> void:
@@ -329,7 +328,7 @@ func _create_observer_log_ui() -> void:
 	_log_panel.visible = true
 	ui.add_child(_log_panel)
 
-	# RichTextLabel inside panel
+	# RichTextLabel inside panel — mono font for ASCII map alignment
 	_log_label = RichTextLabel.new()
 	_log_label.name = "ObserverLogLabel"
 	_log_label.bbcode_enabled = false
@@ -338,6 +337,7 @@ func _create_observer_log_ui() -> void:
 	_log_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_log_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_log_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_log_label.add_theme_font_override("normal_font", ThemeDB.fallback_mono_font)
 	_log_label.add_theme_font_size_override("normal_font_size", 13)
 	_log_label.add_theme_color_override("default_color", Color(0.95, 0.92, 0.80))
 	_log_panel.add_child(_log_label)
@@ -1081,7 +1081,7 @@ func _on_request_ship_spawn(home_idx: int, rom: int) -> void:
 	var prop_str: String = "seil" if use_sail else "årer"
 	var chieftain: String = GameState._ai_player_name(home_idx)
 	var target_name: String = GameState._ai_player_name(target_idx)
-	ObserverLog.log("  -> Skip '%s' (%s) spawnet ved (%d, %d) · høvding '%s' → mål '%s'" % [ship.name, prop_str, tile_pos.x, tile_pos.y, chieftain, target_name])
+	ObserverLog.log("  -> Skip '%s' (%s) spawnet ved (%d,%d) · høvding '%s' → mål '%s'" % [ship.name, prop_str, tile_pos.x, tile_pos.y, chieftain, target_name])
 
 
 ## Spawn an outside (homeless) ship at a random deep-sea edge tile, heading for target settlement.
@@ -1118,7 +1118,7 @@ func _on_request_outside_ship_spawn(target_idx: int, rom: int) -> void:
 	ship.add_child(ship_hint)
 	GameState.register_outside_ship(ship, spawn_tile, target_idx)
 	var target_name: String = GameSession.players[target_idx].get("name", "?") if target_idx < GameSession.players.size() else "?"
-	ObserverLog.log("  -> Fremmed skip '%s' spawnet ved kanten (%d, %d) → mål '%s'" % [ship.name, spawn_tile.x, spawn_tile.y, target_name])
+	ObserverLog.log("  -> Fremmed skip '%s' spawnet ved kanten (%d,%d) → mål '%s'" % [ship.name, spawn_tile.x, spawn_tile.y, target_name])
 
 
 ## Returns indices into GameSession.players for AI players that have no ship currently at sea.

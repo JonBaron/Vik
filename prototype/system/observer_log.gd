@@ -3,7 +3,7 @@ extends Node
 ## Call ObserverLog.log(msg) anywhere — it both prints to Godot output AND
 ## emits message_logged so the in-game log panel can update.
 ## In debug builds on non-web platforms, also writes to C:/Source/JonTech/Vik-code/ai-logg/<timestamp>.log
-## Screenshots per turn are saved to a subfolder with the same name as the log file.
+## At session start: dumps ASCII tile map. Events/ships reference (x,y) tile coords.
 
 ## Emitted for every new log line. World.gd connects this to update the UI panel.
 signal message_logged(text: String)
@@ -17,8 +17,6 @@ const LOG_DIR: String = "C:/Source/JonTech/Vik-code/ai-logg"
 var _lines: Array[String] = []
 var _file_path: String = ""
 var _file: FileAccess = null
-## Subfolder for turn screenshots — same name as log file without extension.
-var _screenshot_dir: String = ""
 
 
 ## True only when file I/O is safe: debug build AND not running in a browser.
@@ -34,6 +32,10 @@ func _ready() -> void:
 ## Log a message: print to Godot output, emit signal for in-game UI,
 ## and write to file in debug builds.
 func log(msg: String) -> void:
+	_append_log(msg)
+
+
+func _append_log(msg: String) -> void:
 	print(msg)
 	_lines.append(msg)
 	if _lines.size() > MAX_LINES:
@@ -59,7 +61,6 @@ func _open_log_file() -> void:
 	var timestamp := Time.get_datetime_string_from_system().replace(":", "-").replace(" ", "_")
 	var stem := "ai_%s" % timestamp
 	_file_path = "%s/%s.log" % [LOG_DIR, stem]
-	_screenshot_dir = "%s/%s" % [LOG_DIR, stem]
 	_file = FileAccess.open(_file_path, FileAccess.WRITE)
 	if _file:
 		_file.store_line("# AI Observer Log — %s" % Time.get_datetime_string_from_system())
@@ -70,21 +71,44 @@ func _open_log_file() -> void:
 		push_warning("ObserverLog: could not open log file at %s" % _file_path)
 
 
-## Save a screenshot to the turn-screenshot subfolder. Call each turn in observer mode.
-## tick: the current turn number (used for filename). Must be awaited by caller or called as fire-and-forget coroutine.
-func take_turn_screenshot(tick: int) -> void:
-	if not _can_write_files() or _screenshot_dir.is_empty():
+## Dump ASCII + JSON tile map at session start. Call when observer mode starts (after terrain generated).
+## Events and ships reference (x,y) tile coords — use this map to locate them.
+func log_tile_map(world_grid: Node) -> void:
+	if not world_grid or not world_grid is WorldGrid:
 		return
-	DirAccess.make_dir_recursive_absolute(_screenshot_dir)
-	await RenderingServer.frame_post_draw
-	var vp := get_viewport()
-	if not vp:
-		return
-	var img := vp.get_texture().get_image()
-	var path := "%s/turn_%04d.png" % [_screenshot_dir, tick]
-	var err := img.save_png(path)
-	if err != OK:
-		push_warning("ObserverLog: screenshot failed for turn %d (err %d)" % [tick, err])
+	var wg: WorldGrid = world_grid as WorldGrid
+	var gs: int = wg.grid_size
+	var terrain: Array = wg.terrain
+	var settlement_tiles: Array = wg.settlement_tiles
+	var settlement_by_pos: Dictionary = {}
+	for i in settlement_tiles.size():
+		settlement_by_pos[settlement_tiles[i]] = i
+
+	# ASCII: one char per tile. D=deep_sea, C=coast, H=hard_wood, S=soft_wood, B=bog, M=meadow, F=farmland, R=rocks
+	# Settlement centers: 0-9 for player index
+	var terrain_char: Dictionary = {
+		"deep_sea": "D", "coast": "C", "hard_wood_forest": "H", "soft_wood_forest": "S",
+		"bog": "B", "meadow": "M", "farmland": "F", "rocks": "R"
+	}
+	var lines: Array[String] = []
+	lines.append("")
+	lines.append("=== Tile map (x,y) — hendelser/skip refererer til disse koordinater ===")
+	lines.append("  D=dyphav C=kyst H=eikeskog S=barskog B=myr M=eng F=åkergard R=skjær 0-9=langhus (spiller)")
+	lines.append("     x→ 0..%d" % (gs - 1))
+	for y in range(gs):
+		var row := ""
+		for x in range(gs):
+			var p := Vector2i(x, y)
+			if p in settlement_by_pos:
+				row += str(settlement_by_pos[p] % 10)
+			else:
+				var t: String = terrain[x][y] if x < terrain.size() and y < terrain[x].size() else "?"
+				row += terrain_char.get(t, "?")
+		lines.append("y%02d %s" % [y, row])
+	lines.append("")
+	for line in lines:
+		_append_log(line)
+	_append_log("")
 
 
 func _notification(what: int) -> void:

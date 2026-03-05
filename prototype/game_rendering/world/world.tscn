@@ -66,7 +66,8 @@ offset_top = 10.0
 offset_right = 1013.0
 offset_bottom = 54.0
 theme_override_font_sizes/font_size = 14
-text = "Tømmer: 0 | Avling: 0 | Rå ull: 0 | Myrmalm: 0 | Ære: 0 | Eikplanker: 0 | Vevd stoff: 0 | Jern: 0 | Skipsdeler: 0"
+visible = false
+text = ""
 
 [node name="HelpBtn" type="Button" parent="UI" unique_id=429151761]
 anchors_preset = 1
