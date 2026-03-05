@@ -1,0 +1,63 @@
+---
+description: Godot 4.6.1 GDScript coding standards for agents
+globs: "**/*.gd"
+alwaysApply: false
+---
+
+# Godot 4.6.1 GDScript Rules
+
+Target engine: **Godot 4.6.1**. Use GDScript 2.0 syntax.
+
+## Naming
+
+- **Functions, variables:** `snake_case`
+- **Classes, nodes:** `PascalCase`
+- **Constants:** `SCREAMING_SNAKE_CASE` or `PascalCase` for enum-like
+- **Signals:** `snake_case`
+- **Private methods:** prefix with `_` (e.g. `_helper()`)
+
+## Static Typing
+
+Use explicit types to avoid Variant inference errors:
+
+```gdscript
+# ✅ GOOD
+var pos: Vector2i = queue.pop_back()
+var h: float = heightmap[x][y]
+var counts: Dictionary = {}
+
+# ❌ BAD
+var cur := queue.pop_back()   # Variant inference warning
+var h := heightmap[x][y]      # May infer Variant
+```
+
+## Built-in Name Collisions
+
+Avoid naming methods that shadow built-ins:
+
+- `log()` — use `_append_log()` or `log_message()` internally; GDScript's `log()` is natural logarithm (float)
+- `get()` — Node.get(path) takes 1 arg; use Object.get(key, default) via property access or `get_indexed()` when needed
+
+```gdscript
+# ✅ GOOD
+var positions = tile_world_node.settlement_tiles if tile_world_node is WorldGrid else []
+
+# ❌ BAD
+var positions = tile_world_node.get("settlement_tiles", [])  # Node.get expects 1 arg
+```
+
+## Operators
+
+- Use `and`, `or`, `not` instead of `&&`, `||`, `!`
+- Use `==` instead of `is` for value equality when appropriate
+
+## Indentation
+
+- Use tabs (not spaces)
+- One indent level per block
+
+## Structure
+
+- `class_name` and `extends` at top
+- Signals, then `@export`/`@onready`, then vars
+- Public methods before private (`_` prefixed)
