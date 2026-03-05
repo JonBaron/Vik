@@ -321,11 +321,8 @@ func _on_map_draw() -> void:
 	var font_size = 10
 	var line_height = 12
 	var gs = world_grid.grid_size
-	# Chosen settlements (min 5 tiles apart) – same logic as GameSession.start_new_game
-	var settlement_candidates: Array = []
-	if world_grid.has_method("get_meadow_adjacent_to_coast_candidates") and world_grid.has_method("pick_settlement_positions_from_candidates"):
-		var cands: Array = world_grid.get_meadow_adjacent_to_coast_candidates()
-		settlement_candidates = world_grid.pick_settlement_positions_from_candidates(cands, 5, 5.0)
+	# Settlements placed by generate_world (bays/coves, flat areas)
+	var settlement_candidates: Array = world_grid.get("settlement_tiles", [])
 	for x in range(gs):
 		for y in range(gs):
 			var px = x * CELL_SIZE_PX
@@ -395,7 +392,8 @@ func _build_heightmap_config() -> Dictionary:
 
 func _regenerate() -> void:
 	var cfg = _build_heightmap_config()
-	world_grid.generate_world(_world_seed, cfg)
+	var player_count := maxi(1, (world_grid.grid_size / 10) - 1)
+	world_grid.generate_world(_world_seed, cfg, player_count)
 	if map_control:
 		map_control.queue_redraw()
 

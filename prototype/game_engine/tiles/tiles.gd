@@ -72,7 +72,7 @@ static func _static_init() -> void:
 	Farmland = TileType.new(
 		"farmland", "Åkerland", "Farmland", "open",
 		true, true,
-		["crops"], ["farm", "flax_field", "grain_field", "barn"],
+		["crops"], ["farm", "flax_field", "grain_field", "barn", "longhouse", "village"],
 		"dirt_farmland",
 		"Fruktbar jord egnet for jordbruk."
 	)

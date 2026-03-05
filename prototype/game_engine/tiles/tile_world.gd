@@ -30,6 +30,9 @@ const BOG_FLAT_HEIGHT: float = 1.5
 ## Min tiles in a depression to qualify as bog (filters noise).
 const BOG_MIN_TILES: int = 2
 
+## Settlement: flat height (m) for 3x3 area. Center = Farmland (langhus), ring = Meadow.
+const SETTLEMENT_FLAT_HEIGHT: float = 3.0
+
 # 2D array of terrain type IDs
 var terrain: Array[Array] = []
 
@@ -149,27 +152,26 @@ func pick_settlement_positions_from_candidates(candidates: Array, count: int, mi
 	return result
 
 
-## Set settlement tiles (one per player, same order as GameSession.players).
-## human_index = index of human player; pass -1 for AI-only sessions (no human settlement).
-## Converts a 3x3 area around each settlement to Meadow so the longhouse has flat ground.
+## Set human settlement index. Settlements are already placed by generate_world. human_index=-1 = all AI.
 func set_settlements(positions: Array[Vector2i], human_index: int = 0) -> void:
-	settlement_tiles.clear()
-	for pos in positions:
-		settlement_tiles.append(pos)
-		_flatten_to_meadow(pos, 1)
+	# Positions ignored; settlements placed in generate_world. Only human_index matters.
 	if human_index < 0:
 		_human_settlement_index = -1
 	else:
 		_human_settlement_index = clampi(human_index, 0, maxi(0, settlement_tiles.size() - 1))
 
 
-## Convert all non-water tiles within `radius` tiles (Chebyshev/square) around `center` to Meadow.
-func _flatten_to_meadow(center: Vector2i, radius: int = 1) -> void:
-	for dx in range(-radius, radius + 1):
-		for dy in range(-radius, radius + 1):
+## Flatten 3x3: heightmap to SETTLEMENT_FLAT_HEIGHT, meadow ring, Farmland center (langhus base).
+func _flatten_to_settlement(center: Vector2i) -> void:
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
 			var p := Vector2i(center.x + dx, center.y + dy)
 			if _is_valid_pos(p) and not _is_water(p):
-				terrain[p.x][p.y] = Tiles.Meadow.Id
+				heightmap[p.x][p.y] = SETTLEMENT_FLAT_HEIGHT
+				if dx == 0 and dy == 0:
+					terrain[p.x][p.y] = Tiles.Farmland.Id
+				else:
+					terrain[p.x][p.y] = Tiles.Meadow.Id
 
 
 ## Settlement tile for player at index (same order as GameSession.players). Returns (-1,-1) if out of range.
@@ -198,8 +200,8 @@ func get_water_tiles_near_settlement(player_index: int, min_r: float, max_r: flo
 	return get_water_tiles_in_radius(settlement, min_r, max_r, exclude)
 
 
-## heightmap_config: optional dict to override HeightmapGenerator params (poisson_min_radius, metaball_base_radius, etc.)
-func generate_world(seed_value: int = 0, heightmap_config: Dictionary = {}) -> void:
+## heightmap_config: optional dict. player_count: settlements to place (fail-safe: always at least 1).
+func generate_world(seed_value: int = 0, heightmap_config: Dictionary = {}, player_count: int = 1) -> void:
 	if seed_value == 0:
 		seed_value = randi()
 	world_seed = seed_value
@@ -217,9 +219,9 @@ func generate_world(seed_value: int = 0, heightmap_config: Dictionary = {}) -> v
 	_apply_bogs(bog_tiles)
 	_apply_rocks()
 	_validate_map()
+	_place_settlements(maxi(1, player_count))
 
-	# Signal emitted by GameSession after set_settlements() so langhus is placed at correct tile.
-	print("TileWorld: Generated world %dx%d with seed %d" % [grid_size, grid_size, world_seed])
+	print("TileWorld: Generated world %dx%d with seed %d, %d settlements" % [grid_size, grid_size, world_seed, settlement_tiles.size()])
 
 
 func _setup_noise() -> void:
@@ -379,6 +381,89 @@ func _validate_map() -> bool:
 			valid = false
 	print("TileWorld: Terrain distribution: %s" % str(counts))
 	return valid
+
+
+## Find and place settlements: prefer bays/coves and flat areas. Fail-safe: always place at least 1.
+## 3x3: flatten heightmap, meadow ring, Farmland center (langhus base).
+func _place_settlements(count: int) -> void:
+	settlement_tiles.clear()
+	var candidates: Array[Dictionary] = []  # {pos: Vector2i, score: float}
+	var dirs_4: Array[Vector2i] = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]
+	var center_x := (grid_size - 1) / 2.0
+	var center_y := (grid_size - 1) / 2.0
+
+	for x in range(grid_size):
+		for y in range(grid_size):
+			var p := Vector2i(x, y)
+			if _is_water(p):
+				continue
+			# Bay/cove: more water neighbors = more sheltered
+			var water_neighbors := 0
+			for d in dirs_4:
+				var n := p + d
+				if _is_valid_pos(n) and _is_water(n):
+					water_neighbors += 1
+			if water_neighbors == 0:
+				continue  # Must be near water
+			# Flat: low height variance in 3x3
+			var h_sum := 0.0
+			var h_count := 0
+			var h_min := 999.0
+			var h_max := -999.0
+			for dx in range(-1, 2):
+				for dy in range(-1, 2):
+					var nx := x + dx
+					var ny := y + dy
+					if nx >= 0 and nx < grid_size and ny >= 0 and ny < grid_size:
+						var h := heightmap[nx][ny]
+						h_sum += h
+						h_count += 1
+						h_min = minf(h_min, h)
+						h_max = maxf(h_max, h)
+			var flatness := 1.0 / (1.0 + (h_max - h_min)) if h_count > 0 else 0.0
+			var bay_score := float(water_neighbors) * 2.0  # 1–4 water neighbors
+			var score := bay_score + flatness * 3.0
+			var dist_to_center := sqrt((x - center_x) * (x - center_x) + (y - center_y) * (y - center_y))
+			score -= dist_to_center * 0.02  # Slight preference for nearer center
+			candidates.append({"pos": p, "score": score})
+
+	if candidates.is_empty():
+		# Last resort: any land tile
+		for x in range(grid_size):
+			for y in range(grid_size):
+				if not _is_water(Vector2i(x, y)):
+					candidates.append({"pos": Vector2i(x, y), "score": 0.0})
+					break
+			if not candidates.is_empty():
+				break
+
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return a.score > b.score
+	)
+
+	var min_radius := float(grid_size) / 6.0
+	if min_radius < 3.0:
+		min_radius = 3.0
+	var picked: Array[Vector2i] = []
+	for c in candidates:
+		if picked.size() >= count:
+			break
+		var pos: Vector2i = c.pos
+		var ok := true
+		for p in picked:
+			var d := sqrt(float((pos.x - p.x) * (pos.x - p.x) + (pos.y - p.y) * (pos.y - p.y)))
+			if d < min_radius:
+				ok = false
+				break
+		if ok:
+			picked.append(pos)
+
+	if picked.is_empty() and not candidates.is_empty():
+		picked.append(candidates[0].pos)
+
+	for pos in picked:
+		settlement_tiles.append(pos)
+		_flatten_to_settlement(pos)
 
 
 func _is_valid_pos(pos: Vector2i) -> bool:
