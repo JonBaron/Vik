@@ -98,11 +98,10 @@ func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_conta
 	var grid_size = world_grid.grid_size
 	var tile_size = world_grid.TILE_SIZE
 	var placed = 0
-	var langhus_tile: Vector2i = world_grid.get_human_settlement_tile()
 
 	for x in range(grid_size):
 		for y in range(grid_size):
-			if Vector2i(x, y) == langhus_tile:
+			if world_grid.is_tile_in_settlement(Vector2i(x, y)):
 				continue
 			var terrain_type = world_grid.get_terrain_at(Vector2i(x, y))
 			if terrain_type in [Tiles.DeepSea.Id, Tiles.Coast.Id]:

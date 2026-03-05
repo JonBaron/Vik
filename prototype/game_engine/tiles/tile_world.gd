@@ -181,6 +181,14 @@ func get_settlement_tile(player_index: int) -> Vector2i:
 	return settlement_tiles[player_index]
 
 
+## True if pos is within any settlement's 3x3 area (langhus + meadow ring). Use to exclude foliage/buildings.
+func is_tile_in_settlement(pos: Vector2i) -> bool:
+	for center in settlement_tiles:
+		if abs(pos.x - center.x) <= 1 and abs(pos.y - center.y) <= 1:
+			return true
+	return false
+
+
 ## Returns the index of the settlement whose water radius (1–5 tiles) contains `pos`.
 ## Returns -1 if no settlement is near. Used to determine which player a ship is visiting.
 func get_settlement_player_at_tile(pos: Vector2i, search_radius: float = 5.0) -> int:
