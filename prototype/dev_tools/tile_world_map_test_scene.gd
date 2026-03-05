@@ -322,7 +322,7 @@ func _on_map_draw() -> void:
 	var line_height = 12
 	var gs = world_grid.grid_size
 	# Settlements placed by generate_world (bays/coves, flat areas)
-	var settlement_candidates: Array = world_grid.get("settlement_tiles", [])
+	var settlement_candidates: Array = world_grid.settlement_tiles
 	for x in range(gs):
 		for y in range(gs):
 			var px = x * CELL_SIZE_PX
