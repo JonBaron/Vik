@@ -1,5 +1,5 @@
 ---
-description: Git workflow - commit locally after each iteration
+description: Git workflow - commit locally after each iteration or chat message with code changes
 alwaysApply: true
 ---
 
@@ -7,11 +7,12 @@ alwaysApply: true
 
 ## Rule
 
-**Always commit changes locally after completing each iteration or logical unit of work.**
+**Commit every chat message that produces code changes.** Do not leave uncommitted changes before finishing a response.
 
 ## When to Commit
 
-Commit after completing:
+Commit after:
+- **Each chat message** that results in file edits
 - A feature implementation
 - A bug fix
 - A refactoring task
@@ -64,11 +65,9 @@ wip
 
 ## Workflow
 
-1. Complete the task/iteration
-2. Review changes
-3. Stage relevant files (`git add`)
-4. Commit with descriptive message
-5. Continue with next iteration
+1. Complete the task/iteration (or respond to the chat message)
+2. If any files were edited: stage, commit with descriptive message
+3. Do not end a response with uncommitted code changes
 
 ## Notes
 
