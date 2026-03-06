@@ -391,7 +391,29 @@ func _validate_map() -> bool:
 	return valid
 
 
-## Find and place settlements: prefer bays/coves and flat areas. Fail-safe: always place at least 1.
+## Min tiles from pos to nearest water (Manhattan). 1 = adjacent.
+func _min_distance_to_water(pos: Vector2i) -> int:
+	var dirs_4: Array[Vector2i] = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]
+	var visited: Dictionary = {}
+	var queue: Array = [pos]
+	visited[pos] = true
+	var dist: int = 0
+	while not queue.is_empty():
+		var layer_size := queue.size()
+		for _i in layer_size:
+			var cur: Vector2i = queue.pop_front()
+			if _is_water(cur):
+				return dist
+			for d in dirs_4:
+				var n := cur + d
+				if _is_valid_pos(n) and not visited.get(n, false):
+					visited[n] = true
+					queue.append(n)
+		dist += 1
+	return 999
+
+
+## Find and place settlements: prefer bays/coves and flat areas. At least 1 tile from water, preferably 2.
 ## 3x3: flatten heightmap, meadow ring, Farmland center (langhus base).
 func _place_settlements(count: int) -> void:
 	settlement_tiles.clear()
@@ -405,14 +427,13 @@ func _place_settlements(count: int) -> void:
 			var p := Vector2i(x, y)
 			if _is_water(p):
 				continue
-			# Bay/cove: more water neighbors = more sheltered
-			var water_neighbors := 0
-			for d in dirs_4:
-				var n := p + d
-				if _is_valid_pos(n) and _is_water(n):
-					water_neighbors += 1
-			if water_neighbors == 0:
-				continue  # Must be near water
+			var dist_to_water: int = _min_distance_to_water(p)
+			if dist_to_water < 2:
+				continue  # Must be at least 1 tile from water (not adjacent)
+			if dist_to_water > 5:
+				continue  # Still coastal: within 5 tiles of water
+			# Prefer 2 tiles from water (dist_to_water == 3)
+			var inland_bonus: float = 1.0 if dist_to_water >= 3 else 0.0
 			# Flat: low height variance in 3x3
 			var h_sum := 0.0
 			var h_count := 0
@@ -429,8 +450,7 @@ func _place_settlements(count: int) -> void:
 						h_min = minf(h_min, h)
 						h_max = maxf(h_max, h)
 			var flatness := 1.0 / (1.0 + (h_max - h_min)) if h_count > 0 else 0.0
-			var bay_score := float(water_neighbors) * 2.0  # 1–4 water neighbors
-			var score := bay_score + flatness * 3.0
+			var score := flatness * 3.0 + inland_bonus * 2.0
 			var dist_to_center := sqrt((x - center_x) * (x - center_x) + (y - center_y) * (y - center_y))
 			score -= dist_to_center * 0.02  # Slight preference for nearer center
 			candidates.append({"pos": p, "score": score})
