@@ -445,7 +445,7 @@ func _on_flag_color_cycle() -> void:
 	var n := ShipMats.TOP_STRAKE_COLORS.size()
 	current_flag_color_index = (current_flag_color_index + 1) % n
 	flag_btn.text = "Flagg: %d" % (current_flag_color_index + 1)
-	_create_ships()
+	_apply_flag_color_to_ships()
 
 
 func _on_bezier_toggle() -> void:
@@ -496,6 +496,16 @@ func _update_sail_visibility() -> void:
 				var sail_node = mast_rigging.find_child("Sail", true, false)
 				if sail_node:
 					sail_node.visible = show_sail
+
+
+func _apply_flag_color_to_ships() -> void:
+	var flag_color: Color = ShipMats.TOP_STRAKE_COLORS[current_flag_color_index % ShipMats.TOP_STRAKE_COLORS.size()]
+	var flag_mat = ShipMaterials.sail_colored(flag_color)
+	for ship in [ship_final, ship_wireframe]:
+		if ship:
+			var flag_node = ship.find_child("Flag", true, false)
+			if flag_node is MeshInstance3D:
+				(flag_node as MeshInstance3D).material_override = flag_mat
 
 
 func _apply_random_sail_colors() -> void:
