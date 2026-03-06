@@ -430,8 +430,8 @@ func _place_settlements(count: int) -> void:
 			var dist_to_water: int = _min_distance_to_water(p)
 			if dist_to_water < 2:
 				continue  # Must be at least 1 tile from water (not adjacent)
-			if dist_to_water > 5:
-				continue  # Still coastal: within 5 tiles of water
+			if dist_to_water > 3:
+				continue  # Still coastal: within 3 tiles of water
 			# Prefer 2 tiles from water (dist_to_water == 3)
 			var inland_bonus: float = 1.0 if dist_to_water >= 3 else 0.0
 			# Flat: low height variance in 3x3
