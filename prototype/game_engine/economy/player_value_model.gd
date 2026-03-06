@@ -1,6 +1,7 @@
 extends RefCounted
 class_name PlayerValueModel
 ## Subjective value of resources per player. Abundance = low value (want to sell), scarcity = high value (want to buy).
+## Includes global market: when total supply across all players is high, value drops for everyone.
 
 const ResourceValues = preload("res://game_engine/economy/resource_values.gd")
 const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
@@ -11,6 +12,11 @@ const REFERENCE_AMOUNT := 10
 ## Clamp factor to avoid extreme valuations.
 const MIN_FACTOR := 0.2
 const MAX_FACTOR := 3.0
+## Global supply: at this per-capita level, market value factor = 1.0. Above = abundance (value drops).
+const REFERENCE_GLOBAL_PER_CAPITA := 5.0
+## Global abundance factor clamp.
+const GLOBAL_FACTOR_MIN := 0.2
+const GLOBAL_FACTOR_MAX := 1.0
 
 
 ## Returns scarcity factor: >1 when player has little, <1 when player has much.
@@ -21,15 +27,52 @@ static func _scarcity_factor(actual: int) -> float:
 	return clampf(factor, MIN_FACTOR, MAX_FACTOR)
 
 
+## Total supply of resource across all players. Used for market-wide abundance.
+static func get_global_supply(resource_id: String) -> int:
+	var total := 0
+	if not GameSession:
+		return total
+	for p in GameSession.players:
+		var pid: String = p.get("id", "")
+		if pid.is_empty():
+			continue
+		total += GameState.get_player_resource(pid, resource_id)
+	return total
+
+
+## Total population across all players. Used for per-capita market supply.
+static func get_total_population() -> int:
+	var total := 0
+	if not GameSession:
+		return total
+	for p in GameSession.players:
+		var pid: String = p.get("id", "")
+		if pid.is_empty():
+			continue
+		total += GameState.get_player_langhus_population(pid)
+	return total
+
+
+## Returns global abundance factor: <1 when market is flooded, 1 when scarce.
+static func _global_abundance_factor(resource_id: String) -> float:
+	var total_supply: int = get_global_supply(resource_id)
+	var total_pop: int = maxi(1, get_total_population())
+	var supply_per_capita: float = float(total_supply) / float(total_pop)
+	var factor: float = REFERENCE_GLOBAL_PER_CAPITA / maxf(supply_per_capita + 0.5, 0.5)
+	return clampf(factor, GLOBAL_FACTOR_MIN, GLOBAL_FACTOR_MAX)
+
+
 ## Subjective value per unit from player's perspective.
 ## High when scarce (want to buy), low when abundant (want to sell).
+## Includes global market: when total supply is high, value drops for everyone.
 static func get_subjective_value(player_id: String, resource_id: String) -> float:
 	var base: int = ResourceValues.get_base_silver_value(resource_id)
 	if base <= 0:
 		return 0.0
 	var actual: int = GameState.get_player_resource(player_id, resource_id)
 	var factor: float = _scarcity_factor(actual)
-	return base * factor
+	var global_factor: float = _global_abundance_factor(resource_id)
+	return base * factor * global_factor
 
 
 ## Value when selling: lower when player has surplus.

@@ -5,6 +5,9 @@ class_name AiDecisionEngine
 
 const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
 const BuildingConstants = preload("res://game_engine/buildings/building_constants.gd")
+const PlayerValueModel = preload("res://game_engine/economy/player_value_model.gd")
+const ResourceValues = preload("res://game_engine/economy/resource_values.gd")
+const Resources = preload("res://game_engine/economy/resources.gd")
 
 ## Food sufficient: if crops >= pop * this, AI stops adding farmers and may swap farmer slots to shipbuilding.
 const FOOD_SUFFICIENT_TURNS := 4
@@ -22,6 +25,8 @@ const INPUT_TO_SLOTS: Dictionary = {
 	ResourceConstants.Id.WOOL: ["SlotHearder"],
 	ResourceConstants.Id.BOG_IRON: ["SlotBogiron"],
 }
+## Market value below base * this = consider swapping to produce something else.
+const LOW_MARKET_VALUE_THRESHOLD := 0.5
 
 var _resolver: AiEventResolver
 
@@ -162,6 +167,75 @@ func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 		GameState._player_display_name(player_id), slot_to_activate, target_rid, chain_str, swap_str, have, need])
 
 
+## When market is flooded with a resource (low value), swap that production to something scarcer (higher value).
+## General mechanism: applies to any resource, not just crops.
+func _adjust_slots_for_market_value(player_id: String) -> void:
+	var res: Dictionary = GameState.get_player(player_id).get("resources", {})
+	var slots: Dictionary = GameState.get_player(player_id).get("active_langhus_slots", {})
+	var pop: int = GameState.get_player_langhus_population(player_id)
+	var crops: int = res.get(ResourceConstants.Id.CROPS, 0)
+	var can_swap_crop_slots: bool = pop > 0 and crops >= pop * FOOD_SUFFICIENT_TURNS
+	# Build resource → slots map
+	var rid_to_slots: Dictionary = {}
+	for sid in ResourceConstants.SLOT_TO_RESOURCE_ID:
+		var rid: String = ResourceConstants.SLOT_TO_RESOURCE_ID[sid]
+		if not rid_to_slots.has(rid):
+			rid_to_slots[rid] = []
+		rid_to_slots[rid].append(sid)
+	# Find active slot producing lowest-value resource (candidate to swap out)
+	var swap_out_sid: String = ""
+	var swap_out_rid: String = ""
+	var lowest_value: float = INF
+	for sid in slots:
+		if not slots.get(sid, false):
+			continue
+		var produced: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(sid, "")
+		if produced.is_empty():
+			continue
+		if produced == ResourceConstants.Id.CROPS and not can_swap_crop_slots:
+			continue
+		var base: int = ResourceValues.get_base_silver_value(produced)
+		if base <= 0:
+			continue
+		var value: float = PlayerValueModel.get_subjective_value(player_id, produced)
+		if value >= base * LOW_MARKET_VALUE_THRESHOLD:
+			continue  # Not low enough to swap
+		if value < lowest_value:
+			lowest_value = value
+			swap_out_sid = sid
+			swap_out_rid = produced
+	if swap_out_sid.is_empty():
+		return
+	# Find resource with highest value that we can produce (have inputs) and a slot for it
+	var best_rid: String = ""
+	var best_value: float = -INF
+	var best_slot: String = ""
+	for rid in rid_to_slots:
+		if rid == swap_out_rid:
+			continue
+		var slot_list: Array = rid_to_slots[rid]
+		for sid in slot_list:
+			if slots.get(sid, false):
+				continue  # Already active
+			if not GameState.has_slot_inputs(player_id, sid):
+				continue
+			var v: float = PlayerValueModel.get_subjective_value(player_id, rid)
+			if v > best_value:
+				best_value = v
+				best_rid = rid
+				best_slot = sid
+	if best_slot.is_empty() or best_value <= lowest_value:
+		return
+	GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": swap_out_sid, "active": false})
+	GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": best_slot, "active": true})
+	var rt = Resources.get_by_id(swap_out_rid)
+	var from_name: String = rt.name if rt else swap_out_rid
+	rt = Resources.get_by_id(best_rid)
+	var to_name: String = rt.name if rt else best_rid
+	ObserverLog.log("  [AI Produksjon] '%s' marked flommet av %s (verdi %.2f) – bytter %s til %s (verdi %.2f)" % [
+		GameState._player_display_name(player_id), from_name, lowest_value, swap_out_sid, to_name, best_value])
+
+
 ## Process decisions for one AI player this turn. Resolves events where this AI is the target (ship arrived at AI base).
 func process_ai_decisions(player_id: String) -> void:
 	if player_id.is_empty():
@@ -194,4 +268,5 @@ func process_all_ai_decisions() -> void:
 			continue
 		_adjust_slots_for_food(pid)
 		_adjust_slots_for_shipbuilding(pid)
+		_adjust_slots_for_market_value(pid)
 		process_ai_decisions(pid)
