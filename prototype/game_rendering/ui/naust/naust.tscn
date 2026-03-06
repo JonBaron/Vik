@@ -2,6 +2,10 @@
 
 [ext_resource type="Script" uid="uid://d28puq6euk5f5" path="res://game_rendering/ui/naust/naust_overlay.gd" id="1_overlay"]
 [ext_resource type="Texture2D" uid="uid://dujy45eq7y44w" path="res://game_rendering/ui/naust/assets/vik_naust_ui_empty_1920x1080.png" id="2_bg"]
+[ext_resource type="Texture2D" uid="uid://bfoac25qoavs1" path="res://game_rendering/ui/langhus/assets/resources/planks.tres" id="3_planks"]
+[ext_resource type="Texture2D" uid="uid://djk5dtslrrhh4" path="res://game_rendering/ui/langhus/assets/resources/iron.tres" id="4_iron"]
+[ext_resource type="Texture2D" uid="uid://34qm1fjs0ktw" path="res://game_rendering/ui/langhus/assets/resources/ship_parts.tres" id="5_ship_parts"]
+[ext_resource type="Texture2D" uid="uid://cjkd77xafl2jj" path="res://game_rendering/ui/langhus/assets/resources/cloth.tres" id="6_cloth"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_opaque"]
 content_margin_left = 16.0
@@ -114,10 +118,6 @@ corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
-[ext_resource type="Texture2D" uid="uid://bfoac25qoavs1" path="res://game_rendering/ui/langhus/assets/resources/planks.tres" id="3_planks"]
-[ext_resource type="Texture2D" uid="uid://djk5dtslrrhh4" path="res://game_rendering/ui/langhus/assets/resources/iron.tres" id="4_iron"]
-[ext_resource type="Texture2D" uid="uid://34qm1fjs0ktw" path="res://game_rendering/ui/langhus/assets/resources/ship_parts.tres" id="5_ship_parts"]
-[ext_resource type="Texture2D" uid="uid://cjkd77xafl2jj" path="res://game_rendering/ui/langhus/assets/resources/cloth.tres" id="6_cloth"]
 
 [node name="Naust" type="Control" unique_id=716953497]
 layout_mode = 3
