@@ -88,6 +88,8 @@ func _on_stavn_cycle() -> void:
 func _setup_ship_preview() -> void:
 	if not is_instance_valid(_preview_viewport):
 		return
+	# Use own World3D so we don't render the game's water/terrain
+	_preview_viewport.world_3d = World3D.new()
 	# Environment
 	var env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
