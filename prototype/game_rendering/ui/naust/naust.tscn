@@ -225,17 +225,17 @@ text = "+"
 
 [node name="ResourcesBar" type="MarginContainer" parent="CenterContainer/MainPanel" unique_id=209514076]
 layout_mode = 1
-anchors_preset = 12
-anchor_top = 1.0
+anchors_preset = 7
+anchor_left = 0.0
+anchor_top = 0.75
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 313.0
-offset_top = -272.99994
-offset_right = 233.91235
-offset_bottom = -117.06781
+offset_left = 20.0
+offset_top = -20.0
+offset_right = -20.0
+offset_bottom = -20.0
 grow_horizontal = 2
 grow_vertical = 0
-scale = Vector2(0.57, 0.59)
 theme_override_constants/margin_left = 8
 theme_override_constants/margin_top = 10
 theme_override_constants/margin_right = 8
@@ -244,24 +244,26 @@ theme_override_constants/margin_bottom = 6
 [node name="ResourcesRow" type="HBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar" unique_id=1958867878]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 1
 theme_override_constants/separation = 12
 
 [node name="planks" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow" unique_id=890970403]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 0
+size_flags_vertical = 1
+theme_override_constants/separation = 4
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/planks" unique_id=1127875583]
-custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 size_flags_horizontal = 4
+size_flags_vertical = 3
 texture = ExtResource("3_planks")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="AmountLabel" type="Label" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/planks" unique_id=1962347617]
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 20
 text = "0 / 0"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -269,19 +271,20 @@ vertical_alignment = 1
 [node name="iron" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow" unique_id=1610765257]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 0
+size_flags_vertical = 1
+theme_override_constants/separation = 4
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/iron" unique_id=197954896]
-custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 size_flags_horizontal = 4
+size_flags_vertical = 3
 texture = ExtResource("4_iron")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="AmountLabel" type="Label" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/iron" unique_id=1437122255]
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 20
 text = "0 / 0"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -289,19 +292,20 @@ vertical_alignment = 1
 [node name="ship_parts" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow" unique_id=1541677376]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 0
+size_flags_vertical = 1
+theme_override_constants/separation = 4
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/ship_parts" unique_id=1134483982]
-custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 size_flags_horizontal = 4
+size_flags_vertical = 3
 texture = ExtResource("5_ship_parts")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="AmountLabel" type="Label" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/ship_parts" unique_id=1785398040]
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 20
 text = "0 / 0"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -309,19 +313,20 @@ vertical_alignment = 1
 [node name="cloth" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow" unique_id=1249393573]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 0
+size_flags_vertical = 1
+theme_override_constants/separation = 4
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/cloth" unique_id=1334161253]
-custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 size_flags_horizontal = 4
+size_flags_vertical = 3
 texture = ExtResource("6_cloth")
 expand_mode = 1
 stretch_mode = 5
 
 [node name="AmountLabel" type="Label" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/cloth" unique_id=303557215]
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 20
 text = "0 / 0"
 horizontal_alignment = 1
 vertical_alignment = 1
