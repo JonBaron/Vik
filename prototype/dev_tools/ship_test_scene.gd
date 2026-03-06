@@ -41,6 +41,8 @@ const WOOD_COUNT: int = 15  # Only Wood7 exists in ships/; use wip_graphics junc
 var current_top_strake_color_index: int = 0  # 0..11
 # Stem ornament (stavn-pynt) paint - same palette, bow and stern same color
 var current_stem_ornament_color_index: int = 0  # 0..11
+# Flag at mast top - same 12-color palette
+var current_flag_color_index: int = 0  # 0..11
 
 # UI elements
 var ui_container: Control
@@ -58,9 +60,11 @@ var keel_btn: Button
 var deck_btn: Button
 var top_strake_btn: Button
 var stem_ornament_btn: Button
+var flag_btn: Button
 
 # Ship generator - uses the new modular ship system
 const ShipGen = preload("res://game_rendering/ship/ship_generator.gd")
+const ShipMats = preload("res://game_rendering/ship/ship_materials.gd")
 
 # Standardized label font sizes (same across all labels)
 const LABEL_FONT_SIZE_UI: int = 18
@@ -303,6 +307,15 @@ func _create_ui() -> void:
 	stem_ornament_btn.pressed.connect(_on_stem_ornament_color_cycle)
 	top_panel.add_child(stem_ornament_btn)
 	
+	# Flag (flagg i mastetopp) color cycle
+	flag_btn = Button.new()
+	flag_btn.name = "FlagBtn"
+	flag_btn.text = "Flagg: 1"
+	flag_btn.custom_minimum_size = Vector2(110, 50)
+	flag_btn.focus_mode = Control.FOCUS_NONE
+	flag_btn.pressed.connect(_on_flag_color_cycle)
+	top_panel.add_child(flag_btn)
+	
 	# Info panel below
 	var info_panel = PanelContainer.new()
 	info_panel.name = "InfoPanel"
@@ -426,6 +439,13 @@ func _on_stem_ornament_color_cycle() -> void:
 	current_stem_ornament_color_index = (current_stem_ornament_color_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
 	stem_ornament_btn.text = "Stavn: %d" % (current_stem_ornament_color_index + 1)
 	_apply_hull_wood_materials()
+
+
+func _on_flag_color_cycle() -> void:
+	var n := ShipMats.TOP_STRAKE_COLORS.size()
+	current_flag_color_index = (current_flag_color_index + 1) % n
+	flag_btn.text = "Flagg: %d" % (current_flag_color_index + 1)
+	_create_ships()
 
 
 func _on_bezier_toggle() -> void:
@@ -607,7 +627,8 @@ Mast: %s""" % [
 	var spacing_z = length * 0.8  # Space between views
 	
 	# === VIEW 1: Final Mesh (center) ===
-	ship_final = ShipGen.create_ship(length, beam, rib_count, false, false)
+	var flag_color: Color = ShipMats.TOP_STRAKE_COLORS[current_flag_color_index % ShipMats.TOP_STRAKE_COLORS.size()]
+	ship_final = ShipGen.create_ship(length, beam, rib_count, false, false, true, true, 0, flag_color)
 	ship_final.name = ship_name + "_Final"
 	ship_final.position = Vector3(0, 0, 0)
 	ships_container.add_child(ship_final)
@@ -623,6 +644,7 @@ Mast: %s""" % [
 	deck_btn.text = "Dekk: Wood%d" % current_deck_wood_index
 	top_strake_btn.text = "Bordgang: %d" % (current_top_strake_color_index + 1)
 	stem_ornament_btn.text = "Stavn: %d" % (current_stem_ornament_color_index + 1)
+	flag_btn.text = "Flagg: %d" % (current_flag_color_index + 1)
 	
 	# Add terminology labels to the final ship (with curve parameters)
 	_add_ship_labels(ship_final, dims, design, cd)
@@ -656,7 +678,7 @@ Mast: %s""" % [
 	_add_bezier_parameter_labels(ship_bezier, design, cd)
 	
 	# === VIEW 3: Wireframe Mesh (back) ===
-	ship_wireframe = ShipGen.create_ship(length, beam, rib_count, false, false)
+	ship_wireframe = ShipGen.create_ship(length, beam, rib_count, false, false, true, true, 0, flag_color)
 	ship_wireframe.name = ship_name + "_Wireframe"
 	ship_wireframe.position = Vector3(0, 0, spacing_z)
 	ship_wireframe.visible = show_wireframe
