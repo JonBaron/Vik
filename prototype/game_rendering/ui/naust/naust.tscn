@@ -1,13 +1,125 @@
 [gd_scene format=3 uid="uid://d2ypvlgmdljju"]
 
-[ext_resource type="Script" path="res://game_rendering/ui/naust/naust_overlay.gd" id="1_overlay"]
-[ext_resource type="Texture2D" path="res://game_rendering/ui/naust/assets/vik_naust_ui_empty_1920x1080.png" id="2_bg"]
+[ext_resource type="Script" uid="uid://d28puq6euk5f5" path="res://game_rendering/ui/naust/naust_overlay.gd" id="1_overlay"]
+[ext_resource type="Texture2D" uid="uid://dujy45eq7y44w" path="res://game_rendering/ui/naust/assets/vik_naust_ui_empty_1920x1080.png" id="2_bg"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_opaque"]
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+bg_color = Color(0.35, 0.28, 0.2, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.55, 0.45, 0.3, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_opaque_hover"]
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+bg_color = Color(0.45, 0.36, 0.26, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.7, 0.58, 0.38, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_opaque_pressed"]
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+bg_color = Color(0.25, 0.2, 0.15, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.55, 0.45, 0.3, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_build_btn_green"]
+content_margin_left = 20.0
+content_margin_top = 10.0
+content_margin_right = 20.0
+content_margin_bottom = 10.0
+bg_color = Color(0.2, 0.45, 0.25, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.35, 0.6, 0.4, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_build_btn_green_hover"]
+content_margin_left = 20.0
+content_margin_top = 10.0
+content_margin_right = 20.0
+content_margin_bottom = 10.0
+bg_color = Color(0.28, 0.55, 0.32, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.45, 0.7, 0.5, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_build_btn_green_pressed"]
+content_margin_left = 20.0
+content_margin_top = 10.0
+content_margin_right = 20.0
+content_margin_bottom = 10.0
+bg_color = Color(0.12, 0.35, 0.18, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.35, 0.6, 0.4, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_build_btn_disabled"]
+content_margin_left = 20.0
+content_margin_top = 10.0
+content_margin_right = 20.0
+content_margin_bottom = 10.0
+bg_color = Color(0.25, 0.25, 0.25, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.35, 0.35, 0.35, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
 [ext_resource type="Texture2D" uid="uid://bfoac25qoavs1" path="res://game_rendering/ui/langhus/assets/resources/planks.tres" id="3_planks"]
 [ext_resource type="Texture2D" uid="uid://djk5dtslrrhh4" path="res://game_rendering/ui/langhus/assets/resources/iron.tres" id="4_iron"]
 [ext_resource type="Texture2D" uid="uid://34qm1fjs0ktw" path="res://game_rendering/ui/langhus/assets/resources/ship_parts.tres" id="5_ship_parts"]
 [ext_resource type="Texture2D" uid="uid://cjkd77xafl2jj" path="res://game_rendering/ui/langhus/assets/resources/cloth.tres" id="6_cloth"]
 
-[node name="Naust" type="Control"]
+[node name="Naust" type="Control" unique_id=716953497]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -16,7 +128,7 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_overlay")
 
-[node name="ModalOverlay" type="ColorRect" parent="."]
+[node name="ModalOverlay" type="ColorRect" parent="." unique_id=1972776205]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -25,7 +137,7 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0, 0, 0, 0.45)
 
-[node name="CenterContainer" type="Control" parent="."]
+[node name="CenterContainer" type="Control" parent="." unique_id=1848700217]
 layout_mode = 1
 anchor_left = 0.15
 anchor_top = 0.15
@@ -34,7 +146,7 @@ anchor_bottom = 0.85
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="MainPanel" type="Control" parent="CenterContainer"]
+[node name="MainPanel" type="Control" parent="CenterContainer" unique_id=73211511]
 clip_contents = true
 custom_minimum_size = Vector2(400, 300)
 layout_mode = 1
@@ -44,7 +156,7 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="NaustImage" type="TextureRect" parent="CenterContainer/MainPanel"]
+[node name="NaustImage" type="TextureRect" parent="CenterContainer/MainPanel" unique_id=127007294]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -55,27 +167,46 @@ texture = ExtResource("2_bg")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="ShipSizePanel" type="HBoxContainer" parent="CenterContainer/MainPanel"]
+[node name="MenuTitle" type="Label" parent="CenterContainer/MainPanel" unique_id=127007295]
 layout_mode = 1
-anchors_preset = 7
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -120.0
+offset_top = 12.0
+offset_right = 120.0
+offset_bottom = 48.0
+grow_horizontal = 2
+theme_override_font_sizes/font_size = 24
+text = "Skipsbyggeri"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="ShipSizePanel" type="HBoxContainer" parent="CenterContainer/MainPanel" unique_id=473837572]
+layout_mode = 1
+anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -120.0
-offset_top = -80.0
-offset_right = 120.0
-offset_bottom = -40.0
+offset_left = -67.0
+offset_top = 53.0
+offset_right = 173.0
+offset_bottom = 95.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 16
 
-[node name="SizeMinusBtn" type="Button" parent="CenterContainer/MainPanel/ShipSizePanel"]
+[node name="SizeMinusBtn" type="Button" parent="CenterContainer/MainPanel/ShipSizePanel" unique_id=2043315289]
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_opaque")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_opaque_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_opaque_pressed")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_build_btn_disabled")
 text = "−"
 
-[node name="SizeLabel" type="Label" parent="CenterContainer/MainPanel/ShipSizePanel"]
+[node name="SizeLabel" type="Label" parent="CenterContainer/MainPanel/ShipSizePanel" unique_id=146283595]
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 20
@@ -83,21 +214,25 @@ text = "Færing"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="SizePlusBtn" type="Button" parent="CenterContainer/MainPanel/ShipSizePanel"]
+[node name="SizePlusBtn" type="Button" parent="CenterContainer/MainPanel/ShipSizePanel" unique_id=804648760]
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_opaque")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_opaque_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_opaque_pressed")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_build_btn_disabled")
 text = "+"
 
-[node name="ResourcesBar" type="MarginContainer" parent="CenterContainer/MainPanel"]
+[node name="ResourcesBar" type="MarginContainer" parent="CenterContainer/MainPanel" unique_id=209514076]
 layout_mode = 1
 anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 268.0
-offset_top = -90.0
-offset_right = 176.0
-offset_bottom = 21.0
+offset_left = 313.0
+offset_top = -272.99994
+offset_right = 233.91235
+offset_bottom = -117.06781
 grow_horizontal = 2
 grow_vertical = 0
 scale = Vector2(0.57, 0.59)
@@ -106,17 +241,17 @@ theme_override_constants/margin_top = 10
 theme_override_constants/margin_right = 8
 theme_override_constants/margin_bottom = 6
 
-[node name="ResourcesRow" type="HBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar"]
+[node name="ResourcesRow" type="HBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar" unique_id=1958867878]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 12
 
-[node name="planks" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow"]
+[node name="planks" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow" unique_id=890970403]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
-[node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/planks"]
+[node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/planks" unique_id=1127875583]
 custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 size_flags_horizontal = 4
@@ -124,19 +259,19 @@ texture = ExtResource("3_planks")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="AmountLabel" type="Label" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/planks"]
+[node name="AmountLabel" type="Label" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/planks" unique_id=1962347617]
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "0 / 0"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="iron" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow"]
+[node name="iron" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow" unique_id=1610765257]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
-[node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/iron"]
+[node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/iron" unique_id=197954896]
 custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 size_flags_horizontal = 4
@@ -144,19 +279,19 @@ texture = ExtResource("4_iron")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="AmountLabel" type="Label" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/iron"]
+[node name="AmountLabel" type="Label" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/iron" unique_id=1437122255]
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "0 / 0"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="ship_parts" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow"]
+[node name="ship_parts" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow" unique_id=1541677376]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
-[node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/ship_parts"]
+[node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/ship_parts" unique_id=1134483982]
 custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 size_flags_horizontal = 4
@@ -164,19 +299,19 @@ texture = ExtResource("5_ship_parts")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="AmountLabel" type="Label" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/ship_parts"]
+[node name="AmountLabel" type="Label" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/ship_parts" unique_id=1785398040]
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "0 / 0"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="cloth" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow"]
+[node name="cloth" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow" unique_id=1249393573]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
-[node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/cloth"]
+[node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/cloth" unique_id=1334161253]
 custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
 size_flags_horizontal = 4
@@ -184,38 +319,49 @@ texture = ExtResource("6_cloth")
 expand_mode = 1
 stretch_mode = 5
 
-[node name="AmountLabel" type="Label" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/cloth"]
+[node name="AmountLabel" type="Label" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/cloth" unique_id=303557215]
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "0 / 0"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="BuildShipBtn" type="Button" parent="CenterContainer/MainPanel"]
+[node name="BuildShipBtn" type="Button" parent="CenterContainer/MainPanel" unique_id=1056275337]
 layout_mode = 1
-anchors_preset = 7
+anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -80.0
-offset_top = -20.0
-offset_right = 80.0
-offset_bottom = 20.0
+offset_left = -199.0
+offset_top = 279.0
+offset_right = 201.0
+offset_bottom = 327.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.95, 0.98, 0.92, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(0.85, 0.9, 0.82, 1)
+theme_override_colors/font_disabled_color = Color(0.6, 0.6, 0.6, 1)
+theme_override_styles/normal = SubResource("StyleBoxFlat_build_btn_green")
+theme_override_styles/hover = SubResource("StyleBoxFlat_build_btn_green_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_build_btn_green_pressed")
+theme_override_styles/disabled = SubResource("StyleBoxFlat_build_btn_disabled")
 text = "Bygg skip"
 
-[node name="CloseButton" type="Button" parent="CenterContainer/MainPanel"]
+[node name="CloseButton" type="Button" parent="CenterContainer/MainPanel" unique_id=2096672544]
 layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -58.0
-offset_top = 12.0
-offset_right = -16.0
-offset_bottom = 52.0
+offset_left = -152.0
+offset_top = 9.0
+offset_right = -110.0
+offset_bottom = 49.0
 grow_horizontal = 0
 theme_override_font_sizes/font_size = 22
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_opaque")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_opaque_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_opaque_pressed")
 text = "X"
