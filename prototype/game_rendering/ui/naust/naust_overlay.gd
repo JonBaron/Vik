@@ -4,6 +4,8 @@ extends "res://game_rendering/ui/common/game_modal_overlay.gd"
 
 const BuildingConstants = preload("res://game_engine/buildings/building_constants.gd")
 const Resources = preload("res://game_engine/economy/resources.gd")
+const ShipGenerator = preload("res://game_rendering/ship/ship_generator.gd")
+const ShipMaterials = preload("res://game_rendering/ship/ship_materials.gd")
 
 const SHIP_RESOURCES: Array[String] = ["planks", "iron", "ship_parts", "cloth"]
 const ROM_MIN: int = 2
@@ -15,8 +17,17 @@ const ROM_MAX: int = 8
 @onready var _size_plus_btn: Button = $CenterContainer/MainPanel/ShipSizePanel/SizePlusBtn
 @onready var _size_label: Label = $CenterContainer/MainPanel/ShipSizePanel/SizeLabel
 @onready var _build_btn: Button = $CenterContainer/MainPanel/BuildShipBtn
+@onready var _preview_viewport: SubViewport = $CenterContainer/MainPanel/ShipPreviewContainer/SubViewport
+@onready var _seil_btn: Button = $CenterContainer/MainPanel/ColorOptionsPanel/SeilBtn
+@onready var _bordgang_btn: Button = $CenterContainer/MainPanel/ColorOptionsPanel/BordgangBtn
+@onready var _stavn_btn: Button = $CenterContainer/MainPanel/ColorOptionsPanel/StavnBtn
 
 var _selected_rom: int = 2
+var _sail_color_index: int = 0
+var _top_strake_color_index: int = 0
+var _stem_ornament_color_index: int = 0
+var _preview_ship: Node3D = null
+var _preview_camera: Camera3D = null
 
 
 func _ready() -> void:
@@ -25,8 +36,12 @@ func _ready() -> void:
 	GameState.resources_changed.connect(_update_display)
 	_size_minus_btn.pressed.connect(_on_size_minus)
 	_size_plus_btn.pressed.connect(_on_size_plus)
+	_seil_btn.pressed.connect(_on_sail_cycle)
+	_bordgang_btn.pressed.connect(_on_bordgang_cycle)
+	_stavn_btn.pressed.connect(_on_stavn_cycle)
 	_build_btn.pressed.connect(_on_build_ship)
 	call_deferred("_update_display")
+	call_deferred("_setup_ship_preview")
 
 
 func _on_root_gui_input(event: InputEvent) -> void:
@@ -43,11 +58,96 @@ func _on_root_gui_input(event: InputEvent) -> void:
 func _on_size_minus() -> void:
 	_selected_rom = maxi(ROM_MIN, _selected_rom - 1)
 	_update_display()
+	_rebuild_preview_ship()
 
 
 func _on_size_plus() -> void:
 	_selected_rom = mini(ROM_MAX, _selected_rom + 1)
 	_update_display()
+	_rebuild_preview_ship()
+
+
+func _on_sail_cycle() -> void:
+	_sail_color_index = (_sail_color_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
+	_seil_btn.text = "Seil: %d" % (_sail_color_index + 1)
+	_apply_preview_colors()
+
+
+func _on_bordgang_cycle() -> void:
+	_top_strake_color_index = (_top_strake_color_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
+	_bordgang_btn.text = "Bordgang: %d" % (_top_strake_color_index + 1)
+	_apply_preview_colors()
+
+
+func _on_stavn_cycle() -> void:
+	_stem_ornament_color_index = (_stem_ornament_color_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
+	_stavn_btn.text = "Stavn: %d" % (_stem_ornament_color_index + 1)
+	_apply_preview_colors()
+
+
+func _setup_ship_preview() -> void:
+	if not is_instance_valid(_preview_viewport):
+		return
+	# Environment
+	var env = Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.25, 0.28, 0.32, 0.0)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.5, 0.48, 0.45)
+	env.ambient_light_energy = 0.5
+	var world_env = WorldEnvironment.new()
+	world_env.environment = env
+	_preview_viewport.add_child(world_env)
+	# Light
+	var sun = DirectionalLight3D.new()
+	sun.light_color = Color(1.0, 0.95, 0.85)
+	sun.light_energy = 1.2
+	sun.rotation_degrees = Vector3(-35, 30, 0)
+	_preview_viewport.add_child(sun)
+	# Camera
+	_preview_camera = Camera3D.new()
+	_preview_camera.position = Vector3(0, 4, 12)
+	_preview_camera.look_at(Vector3(0, 2, 0))
+	_preview_viewport.add_child(_preview_camera)
+	_rebuild_preview_ship()
+
+
+func _rebuild_preview_ship() -> void:
+	if not is_instance_valid(_preview_viewport) or _preview_camera == null:
+		return
+	if _preview_ship:
+		_preview_ship.queue_free()
+		_preview_ship = null
+	var flag_color: Color = ShipMaterials.TOP_STRAKE_COLORS[_stem_ornament_color_index % ShipMaterials.TOP_STRAKE_COLORS.size()]
+	_preview_ship = ShipGenerator.create_ship_from_rom(_selected_rom, false, true, false, 0, flag_color, true)
+	_preview_ship.position = Vector3.ZERO
+	_preview_viewport.add_child(_preview_ship)
+	_apply_preview_colors()
+
+
+func _apply_preview_colors() -> void:
+	if not is_instance_valid(_preview_ship):
+		return
+	var hull = _preview_ship.get_node_or_null("Hull/UnifiedHull") as MeshInstance3D
+	if hull:
+		hull.set_surface_override_material(2, ShipMaterials.top_strake_paint(ShipMaterials.TOP_STRAKE_COLORS[_top_strake_color_index]))
+		hull.set_surface_override_material(4, ShipMaterials.top_strake_paint(ShipMaterials.TOP_STRAKE_COLORS[_stem_ornament_color_index]))
+	var color1: Color = ShipMaterials.TOP_STRAKE_COLORS[_sail_color_index]
+	var color2: Color = ShipMaterials.TOP_STRAKE_COLORS[(_sail_color_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()]
+	var mast_rigging = _preview_ship.find_child("MastAndRigging", true, false)
+	if mast_rigging:
+		var sail_node = mast_rigging.find_child("Sail", true, false)
+		if sail_node is MeshInstance3D:
+			var mat1 := ShipMaterials.sail_colored(color1)
+			var mat2 := ShipMaterials.sail_colored(color2)
+			(sail_node as MeshInstance3D).set_surface_override_material(0, mat1)
+			(sail_node as MeshInstance3D).set_surface_override_material(1, mat2)
+			(sail_node as MeshInstance3D).set_surface_override_material(2, mat1)
+			(sail_node as MeshInstance3D).set_surface_override_material(3, mat2)
+		var flag_node = mast_rigging.find_child("Flag", true, false)
+		if flag_node is MeshInstance3D:
+			var flag_color: Color = ShipMaterials.TOP_STRAKE_COLORS[_stem_ornament_color_index]
+			(flag_node as MeshInstance3D).material_override = ShipMaterials.sail_colored(flag_color)
 
 
 func _update_display() -> void:
@@ -97,5 +197,12 @@ func _on_build_ship() -> void:
 		if GameSession.players[i].get("is_human", false):
 			human_idx = i
 			break
-	GameState.request_ship_spawn.emit(human_idx, _selected_rom)
+	var overrides: Dictionary = {
+		"sail_1": _sail_color_index,
+		"sail_2": (_sail_color_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size(),
+		"top_strake": _top_strake_color_index,
+		"stem_ornament": _stem_ornament_color_index,
+		"flag": _stem_ornament_color_index,
+	}
+	GameState.request_ship_spawn.emit(human_idx, _selected_rom, overrides)
 	closed.emit()

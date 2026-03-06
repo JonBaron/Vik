@@ -1100,7 +1100,7 @@ func _clear_ships() -> void:
 			child.queue_free()
 
 
-func _on_request_ship_spawn(home_idx: int, rom: int) -> void:
+func _on_request_ship_spawn(home_idx: int, rom: int, color_overrides: Dictionary = {}) -> void:
 	if not world_grid:
 		print("  -> No ship spawned (no world grid).")
 		return
@@ -1112,9 +1112,18 @@ func _on_request_ship_spawn(home_idx: int, rom: int) -> void:
 	var tile_pos: Vector2i = water_tiles[randi() % water_tiles.size()]
 	# Random propulsion: either sail or oars
 	var use_sail: bool = true
-	var flag_color: Color = ShipMaterials.TOP_STRAKE_COLORS[GameSession.players[home_idx].get("color_index", 0) % 12]
+	var flag_color: Color
+	if color_overrides.has("flag"):
+		flag_color = ShipMaterials.TOP_STRAKE_COLORS[int(color_overrides["flag"]) % ShipMaterials.TOP_STRAKE_COLORS.size()]
+	elif color_overrides.has("stem_ornament"):
+		flag_color = ShipMaterials.TOP_STRAKE_COLORS[int(color_overrides["stem_ornament"]) % ShipMaterials.TOP_STRAKE_COLORS.size()]
+	else:
+		flag_color = ShipMaterials.TOP_STRAKE_COLORS[GameSession.players[home_idx].get("color_index", 0) % 12]
 	var ship = ShipGenerator.create_ship_from_rom(rom, false, use_sail, not use_sail, 7, flag_color)
-	_apply_ship_colors(ship, home_idx)
+	if color_overrides.is_empty():
+		_apply_ship_colors(ship, home_idx)
+	else:
+		_apply_ship_colors_from_overrides(ship, color_overrides)
 	ship.name = ShipNameGenerator.get_unique_name()
 	ship.set_meta("rib_count", rom * 2)
 	ship.set_script(preload("res://game_rendering/ship/ship_motion.gd") as GDScript)
@@ -1399,3 +1408,34 @@ func _apply_ship_colors(ship: Node3D, player_color_index: int) -> void:
 		color = ShipMaterials.get_random_top_strake_color()
 	mesh_instance.set_surface_override_material(2, ShipMaterials.top_strake_paint(color))
 	mesh_instance.set_surface_override_material(4, ShipMaterials.top_strake_paint(color))
+
+
+## Apply hull, sail, and flag colors from naust UI overrides.
+## overrides: "top_strake", "stem_ornament", "sail_1", "sail_2", "flag" (int 0-11)
+func _apply_ship_colors_from_overrides(ship: Node3D, overrides: Dictionary) -> void:
+	var hull = ship.get_node_or_null("Hull/UnifiedHull") as MeshInstance3D
+	if hull:
+		if overrides.has("top_strake"):
+			var c: Color = ShipMaterials.TOP_STRAKE_COLORS[int(overrides["top_strake"]) % ShipMaterials.TOP_STRAKE_COLORS.size()]
+			hull.set_surface_override_material(2, ShipMaterials.top_strake_paint(c))
+		if overrides.has("stem_ornament"):
+			var c: Color = ShipMaterials.TOP_STRAKE_COLORS[int(overrides["stem_ornament"]) % ShipMaterials.TOP_STRAKE_COLORS.size()]
+			hull.set_surface_override_material(4, ShipMaterials.top_strake_paint(c))
+	var mast_rigging = ship.find_child("MastAndRigging", true, false)
+	if mast_rigging:
+		if overrides.has("sail_1") and overrides.has("sail_2"):
+			var sail_node = mast_rigging.find_child("Sail", true, false)
+			if sail_node is MeshInstance3D:
+				var color1: Color = ShipMaterials.TOP_STRAKE_COLORS[int(overrides["sail_1"]) % ShipMaterials.TOP_STRAKE_COLORS.size()]
+				var color2: Color = ShipMaterials.TOP_STRAKE_COLORS[int(overrides["sail_2"]) % ShipMaterials.TOP_STRAKE_COLORS.size()]
+				var mat1 := ShipMaterials.sail_colored(color1)
+				var mat2 := ShipMaterials.sail_colored(color2)
+				(sail_node as MeshInstance3D).set_surface_override_material(0, mat1)
+				(sail_node as MeshInstance3D).set_surface_override_material(1, mat2)
+				(sail_node as MeshInstance3D).set_surface_override_material(2, mat1)
+				(sail_node as MeshInstance3D).set_surface_override_material(3, mat2)
+		if overrides.has("flag"):
+			var flag_node = mast_rigging.find_child("Flag", true, false)
+			if flag_node is MeshInstance3D:
+				var flag_color: Color = ShipMaterials.TOP_STRAKE_COLORS[int(overrides["flag"]) % ShipMaterials.TOP_STRAKE_COLORS.size()]
+				(flag_node as MeshInstance3D).material_override = ShipMaterials.sail_colored(flag_color)
