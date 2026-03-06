@@ -30,12 +30,12 @@ var ship_wireframe: Node3D = null
 var shadow_test_box: MeshInstance3D = null  # Box in front of ship to verify shadows/light
 var hull_mesh_instance: MeshInstance3D = null  # Main ship hull for texture switching
 
-# Wood texture (1-15). Uses wip_graphics via junction at assets/textures/wip_graphics (dev only; excluded from export).
-const WOOD_BASE_FOLDER: String = "wip_graphics/YogeTexturesVol182Wood"
+# Wood texture. "ships" = built-in Wood7 only (works without setup). "wip_graphics/YogeTexturesVol182Wood" = Wood1-15 via junction (see DEV_SETUP).
+const WOOD_BASE_FOLDER: String = "ships"
 var current_wood_index: int = 7   # Default skrog Wood7
 var current_keel_wood_index: int = 7
 var current_deck_wood_index: int = 7
-const WOOD_COUNT: int = 15
+const WOOD_COUNT: int = 15  # Only Wood7 exists in ships/; use wip_graphics junction for 1-15
 
 # Top strake (øverste bordgang) paint - use palette from ShipMaterials (same as ships in landscape)
 var current_top_strake_color_index: int = 0  # 0..11
