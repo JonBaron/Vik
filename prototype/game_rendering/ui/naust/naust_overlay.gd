@@ -91,7 +91,7 @@ func _setup_ship_preview() -> void:
 	# Environment
 	var env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.25, 0.28, 0.32, 0.0)
+	env.background_color = Color(0.25, 0.28, 0.32, 1.0)  # Opaque - no sea/water visible
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.5, 0.48, 0.45)
 	env.ambient_light_energy = 0.5
