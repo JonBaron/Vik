@@ -181,8 +181,8 @@ static func _create_sail(yard_height: float, yard_length: float, sail_height: fl
 static func _create_flag(mast_top_y: float, beam: float, flag_color: Color) -> MeshInstance3D:
 	var flag = MeshInstance3D.new()
 	flag.name = "Flag"
-	var w := beam * 0.18  # Width (Z) – extends from mast to one side
-	var h := beam * 0.25  # Height (hangs down in -Y)
+	var w := beam * 0.30  # Width (Z) – extends from mast to one side
+	var h := beam * 0.20  # Height (hangs down in -Y)
 	# Vertices: left edge at mast (Z=0), right edge at +Z
 	var verts := PackedVector3Array([
 		Vector3(0, 0, 0),    # Top left (at mast)
