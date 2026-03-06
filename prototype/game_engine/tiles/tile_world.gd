@@ -221,8 +221,8 @@ func generate_world(seed_value: int = 0, heightmap_config: Dictionary = {}, play
 	for x in range(grid_size):
 		for y in range(grid_size):
 			heightmap[x][y] = raw[x][y]
-	var bog_tiles: Array[Vector2i] = _find_depressions_above_sea()
-	_flatten_and_raise_for_bog(bog_tiles)
+	#var bog_tiles: Array[Vector2i] = _find_depressions_above_sea()
+	#_flatten_and_raise_for_bog(bog_tiles)
 	_generate_terrain()
 	_apply_bogs(bog_tiles)
 	_apply_rocks()
