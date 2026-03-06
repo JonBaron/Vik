@@ -89,9 +89,9 @@ static func calculate_dimensions(p_rib_count: int) -> Dictionary:
 		# Karv ratio: 23.3% (Oseberg: 5.0/21.5 = 0.233)
 		ship_beam = ship_length * 0.233
 	
-	# Clamp to reasonable historical values
-	ship_length = clamp(ship_length, 3.0, 40.0)
-	ship_beam = clamp(ship_beam, 1.0, 5.5)  # Max ~5.5m (Gokstad was 5.2m)
+	# Clamp to reasonable historical values. Max supports 25 rom (50 ribs) ≈ 74m length.
+	ship_length = clamp(ship_length, 3.0, 80.0)
+	ship_beam = clamp(ship_beam, 1.0, 18.0)  # Gokstad 5.2m; large ships scale with length
 	
 	# ============================================
 	# OAR PAIRS - calibrated to Oseberg
@@ -107,7 +107,7 @@ static func calculate_dimensions(p_rib_count: int) -> Dictionary:
 		# Medium/large ships: ~1.43m per oar pair (Oseberg calibration)
 		oar_pairs = int(ship_length / 1.43)
 	
-	oar_pairs = clamp(oar_pairs, 2, 40)
+	oar_pairs = clamp(oar_pairs, 2, 60)  # 25 rom ≈ 74m → ~51 årepar
 	
 	# ============================================
 	# CREW - based on oar pairs + deck crew
@@ -121,7 +121,7 @@ static func calculate_dimensions(p_rib_count: int) -> Dictionary:
 	# Deck crew: roughly 1 per 3 oar pairs for larger ships
 	var deck_crew = max(0, int(oar_pairs / 3.0))
 	var total_crew = rowers + officers + deck_crew
-	total_crew = clamp(total_crew, 2, 150)
+	total_crew = clamp(total_crew, 2, 200)  # 51 årepar → ~120 mannskap
 	
 	return {
 		"length": ship_length,
