@@ -2,6 +2,7 @@ extends Node3D
 ## World game controller: 3D game world, turn-based game, in-game UI.
 
 const Resources = preload("res://game_engine/economy/resources.gd")
+const PlayerValueModel = preload("res://game_engine/economy/player_value_model.gd")
 
 var world_grid: WorldGrid
 var terrain_renderer: TerrainRenderer
@@ -1135,18 +1136,37 @@ func _on_request_ship_spawn(home_idx: int, rom: int) -> void:
 	ship_hint.position = Vector3(0, dims.beam * 1.2, 0)  # Above ship
 	ship_hint.visible = false  # Visibility driven by _update_clickable_hint_visibility()
 	ship.add_child(ship_hint)
-	# Pick a target settlement that is not the ship's home.
-	# In normal play this will be the human player (index 0). In AI-only mode, any other AI.
+	# Pick target: whoever values our cargo highest (we load our surplus = low value for us).
+	var capacity: int = maxi(1, rom * 10)
+	var cargo_rid: String = GameState.get_cargo_resource_for_trade(home_idx, capacity)
 	var all_indices: Array[int] = []
 	for i in GameSession.players.size():
 		if i != home_idx:
 			all_indices.append(i)
-	var target_idx: int = all_indices[randi() % all_indices.size()] if not all_indices.is_empty() else home_idx
+	var target_idx: int = home_idx
+	if all_indices.is_empty():
+		pass
+	elif cargo_rid.is_empty():
+		target_idx = all_indices[randi() % all_indices.size()]
+	else:
+		var best_value: float = -INF
+		for i in all_indices:
+			var pid: String = GameSession.players[i].get("id", "")
+			if pid.is_empty():
+				continue
+			var v: float = PlayerValueModel.get_buy_value(pid, cargo_rid)
+			if v > best_value:
+				best_value = v
+				target_idx = i
 	GameState.register_ai_player_with_unit(ship, tile_pos, home_idx, target_idx)
 	var prop_str: String = "seil" if use_sail else "årer"
 	var chieftain: String = GameState._ai_player_name(home_idx)
 	var target_name: String = GameState._ai_player_name(target_idx)
-	ObserverLog.log("  -> Skip '%s' (%s) spawnet ved (%d,%d) · høvding '%s' → mål '%s'" % [ship.name, prop_str, tile_pos.x, tile_pos.y, chieftain, target_name])
+	var cargo_str: String = ""
+	if not cargo_rid.is_empty():
+		var rt = Resources.get_by_id(cargo_rid)
+		cargo_str = " med %s" % [rt.name if rt else cargo_rid]
+	ObserverLog.log("  -> Skip '%s' (%s) spawnet ved (%d,%d) · høvding '%s' → mål '%s'%s" % [ship.name, prop_str, tile_pos.x, tile_pos.y, chieftain, target_name, cargo_str])
 
 
 ## Spawn an outside (homeless) ship at a random deep-sea edge tile, heading for target settlement.

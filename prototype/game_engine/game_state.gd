@@ -639,6 +639,33 @@ func _get_shipbuilding_reserve(player_id: String) -> Dictionary:
 	return BuildingConstants.get_ship_cost(next_rom, true)
 
 
+## Returns the resource_id the ship would load (A's surplus, lowest value). Empty if nothing to trade.
+## Used to pick destination: sail to whoever values that resource highest.
+func get_cargo_resource_for_trade(player_idx: int, capacity: int) -> String:
+	if player_idx < 0 or player_idx >= GameSession.players.size():
+		return ""
+	var player_id: String = GameSession.players[player_idx].get("id", "")
+	if player_id.is_empty():
+		return ""
+	var reserve: Dictionary = _get_shipbuilding_reserve(player_id)
+	var tradeable: Array = ResourceValues.get_tradeable_resources()
+	var best_rid: String = ""
+	var best_value: float = INF
+	for rid in tradeable:
+		if rid == ResourceConstants.Id.CROPS or rid == ResourceConstants.Id.HONOR:
+			continue
+		var have: int = get_player_resource(player_id, rid)
+		var reserved: int = reserve.get(rid, 0)
+		var excess: int = maxi(0, have - reserved)
+		if excess < 1:
+			continue
+		var v: float = PlayerValueModel.get_sell_value(player_id, rid)
+		if v < best_value:
+			best_value = v
+			best_rid = rid
+	return best_rid
+
+
 ## Load the ship's cargo from the home player's most sellable resource (lowest subjective value).
 ## Only loads EXCESS — reserves resources needed for next ship. Never sends planks/iron/ship_parts/cloth they need.
 func _load_ship_cargo(unit: Dictionary, player_idx: int) -> void:
