@@ -597,13 +597,13 @@ func _create_ships() -> void:
 	var _stern_ctrl1_strength = stern_ctrl1_dir.length()  # Strength (distance)
 	
 	var stern_ctrl2_dir = cd.stern_ctrl2 - cd.keel_center  # Direction from keel_center to ctrl2
-	var stern_ctrl2_strength = stern_ctrl2_dir.length()  # Strength (distance)
+	var _stern_ctrl2_strength = stern_ctrl2_dir.length()  # Strength (distance)
 	
 	var bow_ctrl1_dir = cd.bow_ctrl1 - cd.keel_center  # Direction from keel_center to ctrl1
-	var bow_ctrl1_strength = bow_ctrl1_dir.length()  # Strength (distance)
+	var _bow_ctrl1_strength = bow_ctrl1_dir.length()  # Strength (distance)
 	
 	var bow_ctrl2_dir = cd.bow_ctrl2 - cd.bow_top  # Direction from bow_top to ctrl2
-	var bow_ctrl2_strength = bow_ctrl2_dir.length()  # Strength (distance)
+	var _bow_ctrl2_strength = bow_ctrl2_dir.length()  # Strength (distance)
 	
 	# Update UI
 	rib_label.text = str(current_rom) + " rom"
