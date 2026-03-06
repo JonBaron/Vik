@@ -172,7 +172,7 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, woo
 	# ============================================
 	# PART 5: RIPA (gunwale) - solid rail on top of top strake
 	# ============================================
-	_add_gunwale_mesh(vertices, normals, uvs, indices, rib_count, beam, cd)
+	#_add_gunwale_mesh(vertices, normals, uvs, indices, rib_count, beam, cd)
 	
 	# ============================================
 	# PART 6: STAVN PYNT (stem point ornaments) - separate surface for paint override (bow + stern same color)
