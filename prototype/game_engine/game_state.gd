@@ -16,7 +16,7 @@ var game_log: GameLog = null
 
 signal turn_advanced(tick_count: int, season: int)
 signal resources_changed(resource_id: String, amount: int)
-signal request_ship_spawn(home_player_index: int, rom: int, color_overrides: Dictionary = {})
+signal request_ship_spawn(home_player_index: int, rom: int, color_overrides: Dictionary)
 ## Emitted when an outside (homeless) ship should spawn at the map edge heading for a settlement.
 signal request_outside_ship_spawn(target_idx: int, rom: int)
 signal unit_moved(unit: Dictionary, old_tile_pos: Vector2i, new_tile_pos: Vector2i)

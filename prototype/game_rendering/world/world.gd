@@ -1100,7 +1100,7 @@ func _clear_ships() -> void:
 			child.queue_free()
 
 
-func _on_request_ship_spawn(home_idx: int, rom: int, color_overrides: Dictionary = {}) -> void:
+func _on_request_ship_spawn(home_idx: int, rom: int, color_overrides: Dictionary) -> void:
 	if not world_grid:
 		print("  -> No ship spawned (no world grid).")
 		return
