@@ -4,8 +4,8 @@ extends RefCounted
 ## Sail is created here as well; see create_mast().
 
 
-## Create mast with rigging
-static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
+## Create mast with rigging. flag_color: color for the flag at mast top (null = no flag).
+static func create_mast(design: ShipDesignParams, cd: ShipCurveData, flag_color: Color = Color(0.8, 0.1, 0.1)) -> Node3D:
 	var mast_root = Node3D.new()
 	mast_root.name = "MastAndRigging"
 	
@@ -62,6 +62,10 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	var sail_color_2: Color = sail_color_1 if randf() < 0.5 else ShipMaterials.get_random_top_strake_color()
 	var sail_mesh_instance := _create_sail(yard_height, yard_length, sail_height, yard_forward_offset, sail_color_1, sail_color_2)
 	mast_root.add_child(sail_mesh_instance)
+	
+	# Flag at mast top
+	var flag_mesh := _create_flag(deck_y + mast_height, design.beam, flag_color)
+	mast_root.add_child(flag_mesh)
 	
 	# Forestay - to bow (attachment slightly down toward bordgang)
 	var bow_gunwale = cd.get_gunwale_at_t(0.95)
@@ -171,6 +175,36 @@ static func _create_sail(yard_height: float, yard_length: float, sail_height: fl
 	# Top edge at yard; sail hangs down. Center X already in mesh (bulge), position so top at yard_height
 	sail.position = Vector3(yard_forward_offset, yard_height, 0)
 	return sail
+
+
+## Small flag at mast top. Hangs from mast toward starboard (+Z); one edge at mast center.
+static func _create_flag(mast_top_y: float, beam: float, flag_color: Color) -> MeshInstance3D:
+	var flag = MeshInstance3D.new()
+	flag.name = "Flag"
+	var w := beam * 0.18  # Width (Z) – extends from mast to one side
+	var h := beam * 0.25  # Height (hangs down in -Y)
+	# Vertices: left edge at mast (Z=0), right edge at +Z
+	var verts := PackedVector3Array([
+		Vector3(0, 0, 0),    # Top left (at mast)
+		Vector3(0, 0, w),    # Top right
+		Vector3(0, -h, w),   # Bottom right
+		Vector3(0, -h, 0),   # Bottom left (at mast)
+	])
+	var normals := PackedVector3Array([
+		Vector3(1, 0, 0), Vector3(1, 0, 0), Vector3(1, 0, 0), Vector3(1, 0, 0),
+	])
+	var indices := PackedInt32Array([0, 1, 2, 0, 2, 3])
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = normals
+	arr[Mesh.ARRAY_INDEX] = indices
+	var arr_mesh := ArrayMesh.new()
+	arr_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	flag.mesh = arr_mesh
+	flag.material_override = ShipMaterials.sail_colored(flag_color)
+	flag.position = Vector3(0, mast_top_y, 0)
+	return flag
 
 
 static func _create_rope(start: Vector3, end: Vector3, mat: StandardMaterial3D, radius: float) -> MeshInstance3D:
