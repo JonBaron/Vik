@@ -104,10 +104,11 @@ func _setup_ship_preview() -> void:
 	sun.light_energy = 1.2
 	sun.rotation_degrees = Vector3(-35, 30, 0)
 	_preview_viewport.add_child(sun)
-	# Camera
+	# Camera (use transform directly - look_at requires node in tree)
+	var cam_pos := Vector3(0, 4, 12)
+	var target := Vector3(0, 2, 0)
 	_preview_camera = Camera3D.new()
-	_preview_camera.position = Vector3(0, 4, 12)
-	_preview_camera.look_at(Vector3(0, 2, 0))
+	_preview_camera.transform = Transform3D.IDENTITY.looking_at(target - cam_pos, Vector3.UP).translated(cam_pos)
 	_preview_viewport.add_child(_preview_camera)
 	_rebuild_preview_ship()
 
