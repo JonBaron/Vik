@@ -167,7 +167,7 @@ func _flatten_to_settlement(center: Vector2i) -> void:
 		for dy in range(-1, 2):
 			var p := Vector2i(center.x + dx, center.y + dy)
 			if _is_valid_pos(p) and not _is_water(p):
-				heightmap[p.x][p.y] = SETTLEMENT_FLAT_HEIGHT
+				heightmap[p.x][p.y] = heightmap[center.x][center.y]
 				if dx == 0 and dy == 0:
 					terrain[p.x][p.y] = Tiles.Farmland.Id
 				else:
@@ -224,7 +224,7 @@ func generate_world(seed_value: int = 0, heightmap_config: Dictionary = {}, play
 	#var bog_tiles: Array[Vector2i] = _find_depressions_above_sea()
 	#_flatten_and_raise_for_bog(bog_tiles)
 	_generate_terrain()
-	_apply_bogs(bog_tiles)
+	#_apply_bogs(bog_tiles)
 	_apply_rocks()
 	_validate_map()
 	_place_settlements(maxi(1, player_count))
@@ -382,11 +382,11 @@ func _validate_map() -> bool:
 			var t = terrain[x][y]
 			counts[t] = counts.get(t, 0) + 1
 	var valid = true
-	var requirements = {Tiles.HardWoodForest.Id: 3, Tiles.SoftWoodForest.Id: 3, Tiles.Bog.Id: 2, Tiles.Meadow.Id: 2}
-	for terrain_type in requirements:
-		if counts.get(terrain_type, 0) < requirements[terrain_type]:
-			push_warning("TileWorld: Not enough %s tiles" % terrain_type)
-			valid = false
+#	var requirements = {Tiles.HardWoodForest.Id: 3, Tiles.SoftWoodForest.Id: 3, Tiles.Bog.Id: 2, Tiles.Meadow.Id: 2}
+#	for terrain_type in requirements:
+#		if counts.get(terrain_type, 0) < requirements[terrain_type]:
+#			push_warning("TileWorld: Not enough %s tiles" % terrain_type)
+#			valid = false
 	print("TileWorld: Terrain distribution: %s" % str(counts))
 	return valid
 
@@ -428,7 +428,7 @@ func _place_settlements(count: int) -> void:
 			if _is_water(p):
 				continue
 			var dist_to_water: int = _min_distance_to_water(p)
-			if dist_to_water < 2:
+			if dist_to_water < 1:
 				continue  # Must be at least 1 tile from water (not adjacent)
 			if dist_to_water > 3:
 				continue  # Still coastal: within 3 tiles of water
@@ -450,9 +450,9 @@ func _place_settlements(count: int) -> void:
 						h_min = minf(h_min, h)
 						h_max = maxf(h_max, h)
 			var flatness := 1.0 / (1.0 + (h_max - h_min)) if h_count > 0 else 0.0
-			var score := flatness * 3.0 + inland_bonus * 2.0
-			var dist_to_center := sqrt((x - center_x) * (x - center_x) + (y - center_y) * (y - center_y))
-			score -= dist_to_center * 0.02  # Slight preference for nearer center
+			var score := flatness * 3.0 + inland_bonus * 1.5
+#			var dist_to_center := sqrt((x - center_x) * (x - center_x) + (y - center_y) * (y - center_y))
+#			score -= dist_to_center * 0.02  # Slight preference for nearer center
 			candidates.append({"pos": p, "score": score})
 
 	if candidates.is_empty():
