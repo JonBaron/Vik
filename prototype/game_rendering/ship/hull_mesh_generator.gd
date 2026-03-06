@@ -698,7 +698,7 @@ static func _add_deck_mesh(
 	rib_points_starboard: Array,
 	rib_points_port: Array,
 	_strake_count: int,
-	rib_segments: int,
+	_rib_segments: int,
 	_beam: float,
 	cd: ShipCurveData
 ) -> void:

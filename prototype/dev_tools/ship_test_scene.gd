@@ -585,16 +585,16 @@ func _create_ships() -> void:
 	})
 	var cd = ShipCurveData.calculate(design)
 	
-	# Get basic curve parameters
-	var keel_ratio = design.keel_ratio
-	var keel_depth_ratio = design.keel_depth_ratio
-	var keel_depth = cd.keel_depth
-	var stem_height = cd.stem_height_stern  # or bow, they are the same
-	var flat_extend = cd.flat_keel_ratio * 0.65  # from ship_curve_data.gd line 112
+	# Get basic curve parameters (used by _add_ship_labels / _add_bezier_parameter_labels)
+	var _keel_ratio = design.keel_ratio
+	var _keel_depth_ratio = design.keel_depth_ratio
+	var _keel_depth = cd.keel_depth
+	var _stem_height = cd.stem_height_stern  # or bow, they are the same
+	var _flat_extend = cd.flat_keel_ratio * 0.65  # from ship_curve_data.gd line 112
 	
 	# Calculate Bezier control point vectors (direction and strength)
 	var stern_ctrl1_dir = cd.stern_ctrl1 - cd.stern_top  # Direction from stern_top to ctrl1
-	var stern_ctrl1_strength = stern_ctrl1_dir.length()  # Strength (distance)
+	var _stern_ctrl1_strength = stern_ctrl1_dir.length()  # Strength (distance)
 	
 	var stern_ctrl2_dir = cd.stern_ctrl2 - cd.keel_center  # Direction from keel_center to ctrl2
 	var stern_ctrl2_strength = stern_ctrl2_dir.length()  # Strength (distance)

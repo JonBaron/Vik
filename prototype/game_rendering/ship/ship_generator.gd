@@ -17,9 +17,11 @@ extends RefCounted
 ##   curves_only: If true, only shows design curves (no mesh)
 ##   include_mast: If true, sail is visible (sail propulsion). Mast and rigging are always added.
 ##   include_oars: If true, add oars (and oar wakes); when true, sail is hidden but mast/rigging stay visible.
+##   flag_color: Color for the flag at mast top (player color in game).
 static func create_ship(length: float, beam: float, rib_count: int,
 						show_debug_curves: bool = false, curves_only: bool = false,
-						include_mast: bool = true, include_oars: bool = true, wood_id: int = 0) -> Node3D:
+						_include_mast: bool = true, include_oars: bool = true, wood_id: int = 0,
+						flag_color: Color = Color(0.8, 0.1, 0.1)) -> Node3D:
 	var ship = Node3D.new()
 	ship.name = "Ship"
 	
@@ -65,7 +67,7 @@ static func create_ship(length: float, beam: float, rib_count: int,
 		# ship.add_child(shields)
 	
 	# Mast and rigging always; sail visible only when propulsion is sail (hidden when oars)
-	var mast = MastRiggingGenerator.create_mast(design, cd)
+	var mast = MastRiggingGenerator.create_mast(design, cd, flag_color)
 	ship.add_child(mast)
 	if include_oars:
 		var sail_node = mast.find_child("Sail", true, false)
@@ -97,16 +99,18 @@ static func create_ship(length: float, beam: float, rib_count: int,
 
 ## Create a ship from rib count only (auto-calculates dimensions)
 static func create_ship_from_rib_count(rib_count: int, show_debug_curves: bool = false,
-		include_mast: bool = true, include_oars: bool = true, wood_id: int = 0) -> Node3D:
+		include_mast: bool = true, include_oars: bool = true, wood_id: int = 0,
+		flag_color: Color = Color(0.8, 0.1, 0.1)) -> Node3D:
 	var dims = ShipDesignParams.calculate_dimensions(rib_count)
-	return create_ship(dims.length, dims.beam, rib_count, show_debug_curves, false, include_mast, include_oars, wood_id)
+	return create_ship(dims.length, dims.beam, rib_count, show_debug_curves, false, include_mast, include_oars, wood_id, flag_color)
 
 
 ## Create a ship from number of rom (rooms). 1 rom = 2 spant = 1 lasterom. Minimum 1 rom.
 ## include_mast / include_oars: set one true for propulsion (e.g. random sail vs oars).
 static func create_ship_from_rom(rom: int, show_debug_curves: bool = false,
-		include_mast: bool = true, include_oars: bool = true, wood_id: int = 0) -> Node3D:
-	return create_ship_from_rib_count(rom * 2, show_debug_curves, include_mast, include_oars, wood_id)
+		include_mast: bool = true, include_oars: bool = true, wood_id: int = 0,
+		flag_color: Color = Color(0.8, 0.1, 0.1)) -> Node3D:
+	return create_ship_from_rib_count(rom * 2, show_debug_curves, include_mast, include_oars, wood_id, flag_color)
 
 
 ## Get ship dimensions from rib count (for UI/planning)

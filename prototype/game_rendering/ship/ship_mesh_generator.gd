@@ -458,7 +458,7 @@ static func _create_oars(length: float, beam: float, rib_count: int) -> Node3D:
 		# Hull width at this position - place oars well outside hull edge
 		var width_factor = pow(sin(t * PI), 0.85)
 		var local_half_beam = half_b * width_factor
-		var oar_offset = local_half_beam + beam * 0.3  # Place oars 30% of beam outside hull edge
+		var _oar_offset = local_half_beam + beam * 0.3  # Place oars 30% of beam outside hull edge
 		
 		# Gunwale height
 		var gunwale_y = depth * 0.6
