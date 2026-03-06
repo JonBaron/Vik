@@ -1112,8 +1112,9 @@ func _on_request_ship_spawn(home_idx: int, rom: int) -> void:
 	var tile_pos: Vector2i = water_tiles[randi() % water_tiles.size()]
 	# Random propulsion: either sail or oars
 	var use_sail: bool = true
-	var ship = ShipGenerator.create_ship_from_rom(rom, false, use_sail, not use_sail, 7)
-	_apply_random_ship_colors(ship)
+	var flag_color: Color = ShipMaterials.TOP_STRAKE_COLORS[GameSession.players[home_idx].get("color_index", 0) % 12]
+	var ship = ShipGenerator.create_ship_from_rom(rom, false, use_sail, not use_sail, 7, flag_color)
+	_apply_ship_colors(ship, home_idx)
 	ship.name = ShipNameGenerator.get_unique_name()
 	ship.set_meta("rib_count", rom * 2)
 	ship.set_script(preload("res://game_rendering/ship/ship_motion.gd") as GDScript)
@@ -1178,8 +1179,9 @@ func _on_request_outside_ship_spawn(target_idx: int, rom: int) -> void:
 	if spawn_tile.x < 0:
 		ObserverLog.log("  [Fremmed] Ingen ledig kant-flise — fremmed skip avlyst")
 		return
-	var ship := ShipGenerator.create_ship_from_rom(rom, false, true, false, 7)
-	_apply_random_ship_colors(ship)
+	var flag_color: Color = ShipMaterials.get_random_top_strake_color()
+	var ship := ShipGenerator.create_ship_from_rom(rom, false, true, false, 7, flag_color)
+	_apply_ship_colors(ship, -1)  # Outside ship: random colors
 	ship.name = ShipNameGenerator.get_unique_name()
 	ship.set_meta("rib_count", rom * 2)
 	ship.set_script(preload("res://game_rendering/ship/ship_motion.gd") as GDScript)
@@ -1378,15 +1380,22 @@ func _update_ships_arrival_visibility() -> void:
 			_set_ship_oars_sail_visible(node as Node3D, at_goal)
 
 
-## Same as ship_test: surface 2 = bordgang (top strake), surface 4 = stavn-pynt (bow+stern). Random from TOP_STRAKE_COLORS.
-func _apply_random_ship_colors(ship: Node3D) -> void:
+## Apply player color to hull (bordgang, stavn). Flag color is set at ship creation.
+## player_color_index: -1 = random (outside ships), else player index for color.
+func _apply_ship_colors(ship: Node3D, player_color_index: int) -> void:
 	var hull = ship.get_node_or_null("Hull")
 	if not hull:
 		return
 	var mesh_instance = hull.get_node_or_null("UnifiedHull") as MeshInstance3D
 	if not mesh_instance:
 		return
-	var stem_color = ShipMaterials.get_random_top_strake_color()
-	var bordgang_color = ShipMaterials.get_random_top_strake_color()
-	mesh_instance.set_surface_override_material(2, ShipMaterials.top_strake_paint(bordgang_color))
-	mesh_instance.set_surface_override_material(4, ShipMaterials.top_strake_paint(stem_color))
+	var color: Color
+	if player_color_index >= 0 and player_color_index < GameSession.players.size():
+		if GameSession.players[player_color_index].has("color_index"):
+			color = ShipMaterials.TOP_STRAKE_COLORS[GameSession.players[player_color_index].color_index % 12]
+		else:
+			color = ShipMaterials.get_random_top_strake_color()
+	else:
+		color = ShipMaterials.get_random_top_strake_color()
+	mesh_instance.set_surface_override_material(2, ShipMaterials.top_strake_paint(color))
+	mesh_instance.set_surface_override_material(4, ShipMaterials.top_strake_paint(color))

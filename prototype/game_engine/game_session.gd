@@ -5,7 +5,8 @@ extends Node
 # Tile world (WorldGrid) - created when World scene loads, added as child
 var tile_world: Node = null
 
-# Players: 1 human + optional AI. Each entry: { "id": string, "is_human": bool, "name": string }
+# Players: 1 human + optional AI. Each entry: { "id": string, "is_human": bool, "name": string, "color_index": int }
+# color_index 0-11 maps to ShipMaterials.TOP_STRAKE_COLORS (used for ship flag, bordgang, etc.)
 var players: Array = []
 
 # Set by start screen when user clicks New Game. Default from WorldGrid; set once in start_new_game.
@@ -69,19 +70,28 @@ func _start_session(tile_world_node: Node, human_index: int) -> void:
 
 
 ## Set up players array from settlement positions. all_ai=true makes all players AI (observer mode).
+## Each player gets a color_index 0-11 (ShipMaterials.TOP_STRAKE_COLORS) for ship flag, bordgang, etc.
 func _set_players_for_positions(positions: Array[Vector2i], all_ai: bool = false) -> void:
 	players.clear()
 	_shuffle_name_pool()
+	var color_indices: Array[int] = []
+	for i in 12:
+		color_indices.append(i)
+	color_indices.shuffle()
+	var color_idx: int = 0
 	if all_ai:
 		for i in positions.size():
-			players.append({"id": "ai_%d" % i, "is_human": false, "name": _next_ai_name()})
+			players.append({"id": "ai_%d" % i, "is_human": false, "name": _next_ai_name(), "color_index": color_indices[color_idx % 12]})
+			color_idx += 1
 		return
 	if positions.size() <= 1:
-		players.append({"id": "human", "is_human": true, "name": "Spiller"})
+		players.append({"id": "human", "is_human": true, "name": "Spiller", "color_index": color_indices[0]})
 		return
-	players.append({"id": "human", "is_human": true, "name": "Spiller"})
+	players.append({"id": "human", "is_human": true, "name": "Spiller", "color_index": color_indices[0]})
+	color_idx = 1
 	for i in range(positions.size() - 1):
-		players.append({"id": "ai_%d" % i, "is_human": false, "name": _next_ai_name()})
+		players.append({"id": "ai_%d" % i, "is_human": false, "name": _next_ai_name(), "color_index": color_indices[color_idx % 12]})
+		color_idx += 1
 
 
 func _shuffle_name_pool() -> void:
@@ -108,4 +118,4 @@ func add_player(player_id: String, is_human: bool = false) -> void:
 	for p in players:
 		if p.get("id", "") == player_id:
 			return
-	players.append({"id": player_id, "is_human": is_human})
+	players.append({"id": player_id, "is_human": is_human, "color_index": randi() % 12})
