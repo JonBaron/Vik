@@ -397,7 +397,8 @@ PART 6: NAUST (BOATHOUSE / SHIPYARD) UI
 Create image: Viking ship building at shore line UI – Empty / Idle State
 
 Version: v1.0
-Purpose: Playable in-game management UI for the naust (skipsbyggeri / boathouse); idle state showing an empty ship frame under construction. Same visual style as the langhus UI (Part 2): Oseberg-inspired wood, painterly, Viking Age circa 700. This is the UI the player uses to choose ship size, propulsion (sail vs oars), and start construction.
+Purpose: Playable in-game management UI for the naust (skipsbyggeri / boathouse); idle state showing an empty ship building place.
+Same visual style as the langhus UI (Part 2): Oseberg-inspired wood, painterly, Viking Age circa 700. This is the UI the player uses to choose ship size, propulsion (sail vs oars), and start construction.
 
 Aspect ratio: 16:9 (1920×1080 target).
 
@@ -409,11 +410,11 @@ Not pixel art. Not isometric. Designed as a playable management UI.
 UI frame/panels: carved wood, Oseberg style – same as the game logo and langhus UI (ornate intertwined serpents, wood texture).
 
 Main composition
-The entire upper part of the screen shows a keel for a viking ship under construction.
+The entire upper part of the screen shows a ship build place. 
 There are logs, timber, and tools, and workers. 
-The ship is skeletal and unfinished (no planking, no sail).
 
-The lower part of the UI
+
+The lower part of the UI:
 
 Ship-size choice slots:
 + and - buttons to set size.
