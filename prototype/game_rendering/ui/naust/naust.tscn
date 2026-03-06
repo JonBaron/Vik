@@ -1,4 +1,4 @@
-[gd_scene format=3 uid="uid://b2naust0verlay1"]
+[gd_scene format=3 uid="uid://d2ypvlgmdljju"]
 
 [ext_resource type="Script" path="res://game_rendering/ui/naust/naust_overlay.gd" id="1_overlay"]
 [ext_resource type="Texture2D" path="res://game_rendering/ui/naust/assets/vik_naust_ui_empty_1920x1080.png" id="2_bg"]
