@@ -12,7 +12,7 @@ const ROM_MIN: int = 2
 const ROM_MAX: int = 8
 
 @onready var _modal_rect: Control = $CenterContainer
-@onready var _resources_bar: HBoxContainer = $CenterContainer/MainPanel/ResourcesBar/ResourcesRow
+@onready var _resources_bar: VBoxContainer = $CenterContainer/MainPanel/ResourcesBar/ResourcesRow
 @onready var _size_minus_btn: Button = $CenterContainer/MainPanel/ShipSizePanel/SizeMinusBtn
 @onready var _size_plus_btn: Button = $CenterContainer/MainPanel/ShipSizePanel/SizePlusBtn
 @onready var _size_label: Label = $CenterContainer/MainPanel/ShipSizePanel/SizeLabel
