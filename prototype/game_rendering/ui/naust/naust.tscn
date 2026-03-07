@@ -71,6 +71,22 @@ corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_info_panel"]
+content_margin_left = 10.0
+content_margin_top = 8.0
+content_margin_right = 10.0
+content_margin_bottom = 8.0
+bg_color = Color(0.2, 0.18, 0.15, 0.85)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.45, 0.38, 0.3, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_build_btn_green"]
 content_margin_left = 20.0
 content_margin_top = 10.0
@@ -118,22 +134,6 @@ corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
 corner_radius_bottom_left = 8
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_info_panel"]
-content_margin_left = 10.0
-content_margin_top = 8.0
-content_margin_right = 10.0
-content_margin_bottom = 8.0
-bg_color = Color(0.2, 0.18, 0.15, 0.85)
-border_width_left = 2
-border_width_top = 2
-border_width_right = 2
-border_width_bottom = 2
-border_color = Color(0.45, 0.38, 0.3, 1)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
 
 [node name="Naust" type="Control" unique_id=716953497]
 layout_mode = 3
@@ -205,10 +205,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -586.0
-offset_top = -311.0
-offset_right = 609.0
-offset_bottom = 54.0
+offset_left = -468.0
+offset_top = -336.0
+offset_right = 467.0
+offset_bottom = 13.0
 grow_horizontal = 2
 grow_vertical = 2
 stretch = true
@@ -216,7 +216,7 @@ stretch = true
 [node name="SubViewport" type="SubViewport" parent="CenterContainer/MainPanel/ShipPreviewContainer" unique_id=1417704426]
 transparent_bg = true
 handle_input_locally = false
-size = Vector2i(1195, 365)
+size = Vector2i(935, 349)
 render_target_update_mode = 4
 
 [node name="ShipSizePanel" type="HBoxContainer" parent="CenterContainer/MainPanel" unique_id=473837572]
@@ -226,10 +226,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -152.0
-offset_top = 51.0
-offset_right = 153.0
-offset_bottom = 101.0
+offset_left = -140.0
+offset_top = 23.0
+offset_right = 143.0
+offset_bottom = 73.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 16
@@ -269,10 +269,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -343.0
-offset_top = 121.0
+offset_left = -330.0
+offset_top = 84.0
 offset_right = -107.0
-offset_bottom = 313.0
+offset_bottom = 276.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 12
@@ -284,7 +284,7 @@ theme_override_font_sizes/font_size = 16
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_opaque")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_opaque_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_opaque_hover")
-text = "Seil 1: 1"
+text = ""
 
 [node name="SeilStripe2Btn" type="Button" parent="CenterContainer/MainPanel/ColorOptionsPanel" unique_id=626354114]
 layout_mode = 2
@@ -293,7 +293,7 @@ theme_override_font_sizes/font_size = 16
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_opaque")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_opaque_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_opaque_hover")
-text = "Seil 2: 1"
+text = ""
 
 [node name="BordgangBtn" type="Button" parent="CenterContainer/MainPanel/ColorOptionsPanel" unique_id=582882955]
 layout_mode = 2
@@ -302,7 +302,7 @@ theme_override_font_sizes/font_size = 16
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_opaque")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_opaque_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_opaque_hover")
-text = "Bordgang: 1"
+text = ""
 
 [node name="StavnBtn" type="Button" parent="CenterContainer/MainPanel/ColorOptionsPanel" unique_id=1667540197]
 layout_mode = 2
@@ -311,7 +311,7 @@ theme_override_font_sizes/font_size = 16
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_opaque")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_opaque_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_opaque_hover")
-text = "Stavn: 1"
+text = ""
 
 [node name="ShipInfoPanel" type="PanelContainer" parent="CenterContainer/MainPanel" unique_id=209514077]
 layout_mode = 1
@@ -319,10 +319,10 @@ anchors_preset = -1
 anchor_top = 0.75
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 320.0
-offset_top = -67.0
-offset_right = 598.0
-offset_bottom = -64.0
+offset_left = 785.0
+offset_top = -103.0
+offset_right = -338.0
+offset_bottom = -100.0
 grow_horizontal = 2
 grow_vertical = 0
 theme_override_styles/panel = SubResource("StyleBoxFlat_info_panel")
@@ -344,10 +344,10 @@ anchors_preset = -1
 anchor_top = 0.75
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 602.0
-offset_top = -67.0
-offset_right = -527.0
-offset_bottom = -64.0
+offset_left = 604.0
+offset_top = -100.0
+offset_right = -579.0
+offset_bottom = -97.0
 grow_horizontal = 2
 grow_vertical = 0
 theme_override_constants/margin_left = 8
@@ -443,20 +443,22 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -298.0
-offset_top = 325.0
-offset_right = 302.0
-offset_bottom = 373.0
+offset_left = -218.0
+offset_top = 288.0
+offset_right = 211.0
+offset_bottom = 336.0
+grow_horizontal = 2
+grow_vertical = 2
 theme_override_constants/separation = 12
 
 [node name="ShipNameEdit" type="LineEdit" parent="CenterContainer/MainPanel/BuildShipRow" unique_id=1056275338]
 custom_minimum_size = Vector2(180, 0)
 layout_mode = 2
 size_flags_horizontal = 3
-placeholder_text = "Skipsnavn"
 theme_override_font_sizes/font_size = 16
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_opaque")
 theme_override_styles/focus = SubResource("StyleBoxFlat_btn_opaque_hover")
+placeholder_text = "Skipsnavn"
 
 [node name="BuildShipBtn" type="Button" parent="CenterContainer/MainPanel/BuildShipRow" unique_id=1056275337]
 layout_mode = 2

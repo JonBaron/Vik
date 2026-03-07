@@ -47,6 +47,7 @@ func _ready() -> void:
 	_stavn_btn.pressed.connect(_on_stavn_cycle)
 	_build_btn.pressed.connect(_on_build_ship)
 	call_deferred("_update_display")
+	call_deferred("_apply_color_buttons")
 	call_deferred("_setup_ship_preview")
 	call_deferred("_prefill_ship_name")
 
@@ -81,26 +82,50 @@ func _on_size_plus() -> void:
 
 func _on_sail_stripe1_cycle() -> void:
 	_sail_color_1_index = (_sail_color_1_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
-	_seil_stripe1_btn.text = "Seil 1: %d" % (_sail_color_1_index + 1)
+	_apply_color_buttons()
 	_apply_preview_colors()
 
 
 func _on_sail_stripe2_cycle() -> void:
 	_sail_color_2_index = (_sail_color_2_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
-	_seil_stripe2_btn.text = "Seil 2: %d" % (_sail_color_2_index + 1)
+	_apply_color_buttons()
 	_apply_preview_colors()
 
 
 func _on_bordgang_cycle() -> void:
 	_top_strake_color_index = (_top_strake_color_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
-	_bordgang_btn.text = "Bordgang: %d" % (_top_strake_color_index + 1)
+	_apply_color_buttons()
 	_apply_preview_colors()
 
 
 func _on_stavn_cycle() -> void:
 	_stem_ornament_color_index = (_stem_ornament_color_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
-	_stavn_btn.text = "Stavn: %d" % (_stem_ornament_color_index + 1)
+	_apply_color_buttons()
 	_apply_preview_colors()
+
+
+func _apply_color_buttons() -> void:
+	_apply_color_to_button(_seil_stripe1_btn, ShipMaterials.TOP_STRAKE_COLORS[_sail_color_1_index], "Seil 1")
+	_apply_color_to_button(_seil_stripe2_btn, ShipMaterials.TOP_STRAKE_COLORS[_sail_color_2_index], "Seil 2")
+	_apply_color_to_button(_bordgang_btn, ShipMaterials.TOP_STRAKE_COLORS[_top_strake_color_index], "Bordgang")
+	_apply_color_to_button(_stavn_btn, ShipMaterials.TOP_STRAKE_COLORS[_stem_ornament_color_index], "Stavn")
+
+
+func _apply_color_to_button(btn: Button, color: Color, tooltip_label: String) -> void:
+	btn.text = ""
+	btn.tooltip_text = tooltip_label
+	btn.custom_minimum_size = Vector2(44, 36)
+	for state in ["normal", "pressed", "hover"]:
+		var style = StyleBoxFlat.new()
+		style.bg_color = color.darkened(0.15) if state == "pressed" else (color.lightened(0.1) if state == "hover" else color)
+		style.set_content_margin_all(8)
+		style.set_corner_radius_all(6)
+		style.border_width_left = 2
+		style.border_width_top = 2
+		style.border_width_right = 2
+		style.border_width_bottom = 2
+		style.border_color = color.lightened(0.2)
+		btn.add_theme_stylebox_override(state, style)
 
 
 func _setup_ship_preview() -> void:
