@@ -144,9 +144,9 @@ func _setup_ship_preview() -> void:
 	var world_env = WorldEnvironment.new()
 	world_env.environment = env
 	_preview_viewport.add_child(world_env)
-	# Camera: azimuth 0° = bow (+X), 90° = starboard (+Z). 10° = bare litt fra foran.
+	# Camera: azimuth 0° = bow (+X), 90° = starboard (+Z). 80° = siden av skip, ~10° foran styrbord.
 	const CAM_DISTANCE: float = 12.0
-	const CAM_AZIMUTH_DEG: float = 10.0
+	const CAM_AZIMUTH_DEG: float = 80.0
 	var cam_pos := Vector3(
 		CAM_DISTANCE * cos(deg_to_rad(CAM_AZIMUTH_DEG)),
 		4.0,
