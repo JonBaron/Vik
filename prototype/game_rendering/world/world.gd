@@ -1121,7 +1121,8 @@ func _on_request_ship_spawn(home_idx: int, rom: int, color_overrides: Dictionary
 	elif color_overrides.has("stem_ornament"):
 		flag_color = ShipMaterials.TOP_STRAKE_COLORS[int(color_overrides["stem_ornament"]) % ShipMaterials.TOP_STRAKE_COLORS.size()]
 	else:
-		flag_color = ShipMaterials.TOP_STRAKE_COLORS[GameSession.players[home_idx].get("color_index", 0) % 12]
+		var pl = GameSession.players[home_idx]
+		flag_color = ShipMaterials.TOP_STRAKE_COLORS[pl.color_index % 12] if pl else ShipMaterials.get_random_top_strake_color()
 	var ship = ShipGenerator.create_ship_from_rom(rom, false, use_sail, not use_sail, 7, flag_color)
 	if color_overrides.is_empty():
 		_apply_ship_colors(ship, home_idx)
