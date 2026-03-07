@@ -3,6 +3,8 @@ extends Node
 
 const Resources = preload("res://game_engine/economy/resources.gd")
 const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
+const Player = preload("res://game_engine/player/player.gd")
+const PlayerConstants = preload("res://game_engine/player/player_constants.gd")
 const AiShipController = preload("res://game_ai/ai_ship_controller.gd")
 const AiDecisionEngine = preload("res://game_ai/ai_decision_engine.gd")
 const OutsidePlayerController = preload("res://game_ai/outside_player_controller.gd")
@@ -30,7 +32,7 @@ signal game_over(reason: String)
 var tick_count: int = 0
 var season: int = 1  # 0=winter, 1=spring, 2=summer, 3=autumn; game starts in spring
 
-# Players: Dictionary keyed by player_id. Each player: {id, is_human, resources, langhus_population, active_langhus_slots, bases, ships, land_units}
+# Players: Dictionary keyed by player_id. Values are Player objects.
 var _players: Dictionary = {}
 
 # Legacy accessors (delegate to human player for backward compat)
@@ -54,7 +56,7 @@ var on_ship_exit: Callable = Callable()
 # "new_game" | "load_game" | ""
 var pending_action: String = ""
 
-const HUMAN_ID := "human"
+const HUMAN_ID := PlayerConstants.Id.HUMAN
 
 
 func _ready() -> void:
@@ -64,40 +66,38 @@ func _ready() -> void:
 	game_log.open_session()
 
 
+func _get_all_resource_ids() -> Array:
+	var ids: Array = []
+	for rt in Resources.get_all():
+		ids.append(rt.id)
+	ids.append("stone")  # Building resource, not in Resources registry
+	return ids
+
+
 func _init_players() -> void:
 	_players.clear()
-	var human_res: Dictionary = {}
-	for rt in Resources.get_all():
-		human_res[rt.id] = 0
-	human_res["stone"] = 20
-	human_res[ResourceConstants.Id.CROPS] = 10
-	var human_slots: Dictionary = {}
-	human_slots["SlotFarmer"] = true
-	human_slots["SlotFarmer2"] = true
-	human_slots["SlotLumber"] = true
-	var human := {
-		"id": HUMAN_ID,
-		"is_human": true,
-		"resources": human_res,
-		"langhus_population": 3,
-		"active_langhus_slots": human_slots,
-		"bases": [],
-		"ships": [],
-		"land_units": []
-	}
+	var human := Player.new(HUMAN_ID, true, "Spiller", 0)
+	human.init_resources(_get_all_resource_ids())
+	human.resources["stone"] = 20
+	human.resources[ResourceConstants.Id.CROPS] = 10
+	human.langhus_population = 3
+	human.set_slot_active(PlayerConstants.LanghusSlot.FARMER, true)
+	human.set_slot_active(PlayerConstants.LanghusSlot.FARMER2, true)
+	human.set_slot_active(PlayerConstants.LanghusSlot.LUMBER, true)
 	_players[HUMAN_ID] = human
-	resources = human_res
-	active_langhus_slots = human_slots
-	langhus_population = 3
+	resources = human.resources
+	active_langhus_slots = human.active_langhus_slots
+	langhus_population = human.langhus_population
 
 
-func get_player(player_id: String) -> Dictionary:
-	return _players.get(player_id, {})
+func get_player(player_id: String) -> Player:
+	return _players.get(player_id, null)
 
 
 func get_current_human_player_id() -> String:
 	for pid in _players:
-		if _players[pid].get("is_human", false):
+		var p: Player = _players[pid]
+		if p and p.is_human:
 			return pid
 	return HUMAN_ID
 
@@ -112,14 +112,14 @@ func get_turn_trigger_player_id() -> String:
 
 
 func get_player_langhus_population(player_id: String) -> int:
-	var p = get_player(player_id)
-	return p.get("langhus_population", 0)
+	var p := get_player(player_id)
+	return p.langhus_population if p else 0
 
 
 func set_player_langhus_population(player_id: String, value: int) -> void:
-	var p = get_player(player_id)
-	if not p.is_empty():
-		p["langhus_population"] = value
+	var p := get_player(player_id)
+	if p:
+		p.langhus_population = value
 		if player_id == get_current_human_player_id():
 			langhus_population = value
 
@@ -127,37 +127,34 @@ func set_player_langhus_population(player_id: String, value: int) -> void:
 func reset_for_new_game() -> void:
 	_ensure_players_from_session()
 	# Human player: 3 pop + SlotFarmer + SlotFarmer2 + SlotLumber (two on crops for enough food)
-	# AI players: 5 pop + 5 slots covering all ship-building materials
+	# AI players: 6 pop + 5 slots covering all ship-building materials
+	var Slot = PlayerConstants.LanghusSlot
 	for pid in _players.keys():
-		var p = _players[pid]
-		var slots: Dictionary = p.get("active_langhus_slots", {})
-		slots.clear()
-		var is_human: bool = p.get("is_human", false)
-		if is_human:
-			slots["SlotFarmer"] = true
-			slots["SlotFarmer2"] = true
-			slots["SlotLumber"] = true
-			p["active_langhus_slots"] = slots
-			p["langhus_population"] = 3
+		var p: Player = _players[pid]
+		p.active_langhus_slots.clear()
+		if p.is_human:
+			p.set_slot_active(Slot.FARMER, true)
+			p.set_slot_active(Slot.FARMER2, true)
+			p.set_slot_active(Slot.LUMBER, true)
+			p.langhus_population = 3
 		else:
-			slots["SlotFarmer"]      = true
-			slots["SlotFarmer2"] 	 = true
-			slots["SlotCarpenter"]   = true  # → planks
-			slots["SlotSmith"]       = true  # → iron
-			slots["SlotWeaver"]      = true  # → cloth
-			slots["SlotShipbuilder"] = true  # → ship_parts
-			p["active_langhus_slots"] = slots
-			p["langhus_population"] = 6
+			p.set_slot_active(Slot.FARMER, true)
+			p.set_slot_active(Slot.FARMER2, true)
+			p.set_slot_active(Slot.CARPENTER, true)
+			p.set_slot_active(Slot.SMITH, true)
+			p.set_slot_active(Slot.WEAVER, true)
+			p.set_slot_active(Slot.SHIPBUILDER, true)
+			p.langhus_population = 6
 	# Keep legacy aliases pointing at human (or first AI) player
-	var human = get_player(HUMAN_ID)
-	if not human.is_empty():
-		resources = human.get("resources", {})
-		active_langhus_slots = human.get("active_langhus_slots", {})
-		langhus_population = human.get("langhus_population", 3)
+	var human := get_player(HUMAN_ID)
+	if human:
+		resources = human.resources
+		active_langhus_slots = human.active_langhus_slots
+		langhus_population = human.langhus_population
 	elif _players.size() > 0:
-		var first_p = _players[_players.keys()[0]]
-		resources = first_p.get("resources", {})
-		active_langhus_slots = first_p.get("active_langhus_slots", {})
+		var first_p: Player = _players[_players.keys()[0]]
+		resources = first_p.resources
+		active_langhus_slots = first_p.active_langhus_slots
 		langhus_population = 6
 	OutsidePlayerController.reset()
 	langhus_slots_changed.emit()
@@ -170,28 +167,19 @@ func _ensure_players_from_session() -> void:
 		# Rebuild _players entirely from session so stale entries (e.g. "human"
 		# left over from _init_players when launching in AI-only mode) are removed.
 		_players.clear()
-		for p in GameSession.players:
-			var pid: String = p.get("id", "")
-			if pid.is_empty():
+		for session_player in GameSession.players:
+			var p: Player = session_player as Player
+			if not p or p.id.is_empty():
 				continue
-			var res: Dictionary = {}
-			for rt in Resources.get_all():
-				res[rt.id] = 0
-			if pid == HUMAN_ID:
-				res["stone"] = 20
-				res[ResourceConstants.Id.CROPS] = 10
+			var player := Player.new(p.id, p.is_human, p.display_name, p.color_index)
+			player.init_resources(_get_all_resource_ids())
+			if p.id == HUMAN_ID:
+				player.resources["stone"] = 20
+				player.resources[ResourceConstants.Id.CROPS] = 10
 			else:
-				_randomize_ai_start_resources(res)
-			_players[pid] = {
-				"id": pid,
-				"is_human": p.get("is_human", false),
-				"resources": res,
-				"langhus_population": p.get("langhus_population", 3),
-				"active_langhus_slots": {},
-				"bases": [],
-				"ships": [],
-				"land_units": []
-			}
+				_randomize_ai_start_resources(player.resources)
+			player.langhus_population = p.langhus_population if p.langhus_population > 0 else 3
+			_players[p.id] = player
 	else:
 		_init_players()
 
@@ -216,17 +204,16 @@ func _randomize_ai_start_resources(res: Dictionary) -> void:
 func apply_loaded_state(gs: Dictionary) -> void:
 	tick_count = gs.get("tick_count", 0)
 	season = gs.get("season", 0)
-	var human = get_player(HUMAN_ID)
-	if not human.is_empty():
-		var res = human.get("resources", {})
-		res.clear()
+	var human := get_player(HUMAN_ID)
+	if human:
+		human.resources.clear()
 		for k in gs.get("resources", {}):
-			res[k] = gs.resources[k]
-		human["langhus_population"] = gs.get("langhus_population", 3)
-		langhus_population = human["langhus_population"]
-		active_langhus_slots.clear()
+			human.resources[k] = gs.resources[k]
+		human.langhus_population = gs.get("langhus_population", 3)
+		langhus_population = human.langhus_population
+		human.active_langhus_slots.clear()
 		for slot_id in gs.get("active_langhus_slots", []):
-			active_langhus_slots[slot_id] = true
+			human.set_slot_active(slot_id, true)
 
 
 ## Single entry point for all player actions. Both game_rendering and game_ai call this.
@@ -304,18 +291,16 @@ func set_langhus_slot_active(slot_id: String, active: bool) -> bool:
 
 
 func set_player_langhus_slot_active(player_id: String, slot_id: String, active: bool) -> bool:
-	var p = get_player(player_id)
-	if p.is_empty():
+	var p := get_player(player_id)
+	if not p:
 		return false
-	var slots: Dictionary = p.get("active_langhus_slots", {})
 	var pop: int = get_player_langhus_population(player_id)
 	if active:
-		if slots.size() >= pop and not slots.get(slot_id, false):
+		if p.active_langhus_slots.size() >= pop and not p.is_slot_active(slot_id):
 			return false  # At capacity
-		slots[slot_id] = true
-		p["active_langhus_slots"] = slots
+		p.set_slot_active(slot_id, true)
 	else:
-		slots.erase(slot_id)
+		p.set_slot_active(slot_id, false)
 	if player_id == get_current_human_player_id():
 		langhus_slots_changed.emit()
 	return true
@@ -362,16 +347,12 @@ func add_resource(resource_id: String, amount: int) -> void:
 
 
 func add_player_resource(player_id: String, resource_id: String, amount: int) -> void:
-	var p = get_player(player_id)
-	var res = p.get("resources", {})
-	if res.is_empty():
+	var p := get_player(player_id)
+	if not p:
 		return
-	if resource_id in res:
-		res[resource_id] += amount
-	else:
-		res[resource_id] = amount
+	p.add_resource(resource_id, amount)
 	if player_id == get_current_human_player_id():
-		resources_changed.emit(resource_id, res[resource_id])
+		resources_changed.emit(resource_id, p.get_resource(resource_id))
 
 
 func remove_resource(resource_id: String, amount: int) -> bool:
@@ -379,18 +360,13 @@ func remove_resource(resource_id: String, amount: int) -> bool:
 
 
 func remove_player_resource(player_id: String, resource_id: String, amount: int) -> bool:
-	var p = get_player(player_id)
-	var res = p.get("resources", {})
-	if res.is_empty():
+	var p := get_player(player_id)
+	if not p:
 		return false
-	if resource_id not in res:
-		return false
-	if res[resource_id] < amount:
-		return false
-	res[resource_id] -= amount
-	if player_id == get_current_human_player_id():
-		resources_changed.emit(resource_id, res[resource_id])
-	return true
+	var ok := p.remove_resource(resource_id, amount)
+	if ok and player_id == get_current_human_player_id():
+		resources_changed.emit(resource_id, p.get_resource(resource_id))
+	return ok
 
 
 
@@ -400,9 +376,8 @@ func get_resource(resource_id: String) -> int:
 
 
 func get_player_resource(player_id: String, resource_id: String) -> int:
-	var p = get_player(player_id)
-	var res = p.get("resources", {})
-	return res.get(resource_id, 0)
+	var p := get_player(player_id)
+	return p.get_resource(resource_id) if p else 0
 
 
 func has_resources(requirements: Dictionary) -> bool:
@@ -431,7 +406,8 @@ func advance_turn() -> void:
 	
 	# Ship building: each AI player may build a ship if they can afford one larger than their current largest
 	for idx in range(GameSession.players.size()):
-		if GameSession.players[idx].get("is_human", false):
+		var sp: Player = GameSession.players[idx]
+		if sp and sp.is_human:
 			continue  # Skip human player
 		_try_ai_ship_build(idx)
 
@@ -458,8 +434,9 @@ func advance_turn() -> void:
 			if near_idx < 0 or near_idx == home_idx:
 				continue
 			var target_player_id: String = ""
-			if near_idx < GameSession.players.size():
-				target_player_id = GameSession.players[near_idx].get("id", "")
+			if near_idx >= 0 and near_idx < GameSession.players.size():
+				var np: Player = GameSession.players[near_idx]
+				target_player_id = np.id if np else ""
 			if target_player_id.is_empty():
 				continue
 			var ev = Events.generate_ship_arrived_event(unit, target_player_id)
@@ -467,7 +444,8 @@ func advance_turn() -> void:
 				unit["event"] = ev
 				unit["event_resolved"] = false
 				var ev_type: String = ev.get("type", "?")
-				var target_name: String = GameSession.players[near_idx].get("name", target_player_id)
+				var np: Player = GameSession.players[near_idx] if near_idx < GameSession.players.size() else null
+				var target_name: String = np.display_name if np else target_player_id
 				var sender_name: String = _ai_player_name(home_idx)
 				ObserverLog.log("  [Hendelse] '%s' sitt skip '%s' ankom '%s' sitt langhus → '%s'" % [sender_name, _unit_name(unit), target_name, ev_type])
 				if ev_type == "Trade":
@@ -498,9 +476,9 @@ func advance_turn() -> void:
 	var active_player_id: String = get_turn_trigger_player_id()
 	var crops_id: String = ResourceConstants.Id.CROPS
 	for pid in _players.keys():
-		var player = _players[pid]
-		var slots: Dictionary = player.get("active_langhus_slots", {})
-		var pop: int = player.get("langhus_population", 0)
+		var player: Player = _players[pid]
+		var slots: Dictionary = player.active_langhus_slots
+		var pop: int = player.langhus_population
 		# Production (with input chain: consume inputs, produce only when inputs available)
 		for slot_id in slots:
 			var resource_id: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(slot_id, "")
@@ -563,10 +541,10 @@ func advance_turn() -> void:
 
 	# Log resource snapshot for every player
 	for pid in _players.keys():
-		var player = _players[pid]
-		var pop: int = player.get("langhus_population", 0)
-		var slots_count: int = player.get("active_langhus_slots", {}).size()
-		var res: Dictionary = player.get("resources", {})
+		var player: Player = _players[pid]
+		var pop: int = player.langhus_population
+		var slots_count: int = player.active_langhus_slots.size()
+		var res: Dictionary = player.resources
 		var non_zero: Array[String] = []
 		for rid in res:
 			if res[rid] > 0:
@@ -644,7 +622,8 @@ func _get_shipbuilding_reserve(player_id: String) -> Dictionary:
 func get_cargo_resource_for_trade(player_idx: int, capacity: int) -> String:
 	if player_idx < 0 or player_idx >= GameSession.players.size():
 		return ""
-	var player_id: String = GameSession.players[player_idx].get("id", "")
+	var session_p: Player = GameSession.players[player_idx]
+	var player_id: String = session_p.id if session_p else ""
 	if player_id.is_empty():
 		return ""
 	var reserve: Dictionary = _get_shipbuilding_reserve(player_id)
@@ -671,7 +650,8 @@ func get_cargo_resource_for_trade(player_idx: int, capacity: int) -> String:
 func _load_ship_cargo(unit: Dictionary, player_idx: int) -> void:
 	if player_idx < 0 or player_idx >= GameSession.players.size():
 		return
-	var player_id: String = GameSession.players[player_idx].get("id", "")
+	var session_p: Player = GameSession.players[player_idx]
+	var player_id: String = session_p.id if session_p else ""
 	if player_id.is_empty():
 		return
 	var capacity: int = unit.get("cargo_capacity", 1)
@@ -747,8 +727,9 @@ func _unit_name(unit: Dictionary) -> String:
 ## Display name for any player_id — looks up Norse name from GameSession, falls back to player_id.
 func _player_display_name(player_id: String) -> String:
 	for p in GameSession.players:
-		if p.get("id", "") == player_id:
-			return p.get("name", player_id)
+		var pl: Player = p as Player
+		if pl and pl.id == player_id:
+			return pl.display_name
 	return player_id
 
 
@@ -779,8 +760,12 @@ func _get_global_max_ai_ship_rom() -> int:
 ## Next ship (by any AI) must be LARGER than current global max across all AI fleets.
 ## Deducts resources and emits request_ship_spawn(player_idx, rom) if affordable.
 func _try_ai_ship_build(player_idx: int) -> void:
-	var player_id: String = GameSession.players[player_idx].get("id", "")
-	var res: Dictionary = get_player(player_id).get("resources", {})
+	if player_idx < 0 or player_idx >= GameSession.players.size():
+		return
+	var session_p: Player = GameSession.players[player_idx]
+	var player_id: String = session_p.id
+	var p := get_player(player_id)
+	var res: Dictionary = p.resources if p else {}
 	var max_affordable: int = BuildingConstants.max_affordable_rom(res, true)
 	var min_rom: int = _get_global_max_ai_ship_rom()
 	if max_affordable == 0:
@@ -816,7 +801,8 @@ func _ai_player_name(home_player_index: int) -> String:
 		return "Fremmed skip"
 	if home_player_index < 0 or home_player_index >= GameSession.players.size():
 		return "ai_%d" % home_player_index
-	return GameSession.players[home_player_index].get("name", "ai_%d" % home_player_index)
+	var pl: Player = GameSession.players[home_player_index]
+	return pl.display_name if pl else ("ai_%d" % home_player_index)
 
 
 ## Remove a unit from ai_players (e.g. when ship reaches map edge and despawns). Finds the ai that contains this unit.

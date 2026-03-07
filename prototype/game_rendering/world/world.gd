@@ -45,7 +45,7 @@ var _spawn_initial_ship: bool = true
 var _observer_mode: bool = false
 var _observer_timer: Timer = null
 const OBSERVER_TURN_INTERVAL_SEC: float = 6.0
-const OBSERVER_MAX_TURNS: int = 100
+const OBSERVER_MAX_TURNS: int = 200
 
 ## Water material reference for ship wake/foam uniforms (set when terrain is ready).
 var _water_material: ShaderMaterial = null
@@ -428,7 +428,7 @@ func _create_langhus_marker() -> void:
 	var human_index: int = 0
 	for i in range(GameSession.players.size()):
 		var p = GameSession.players[i]
-		if p.get("is_human", false):
+		if p and p.is_human:
 			human_index = i
 			break
 
@@ -724,8 +724,8 @@ func _get_langhus_hover_text(node: Node) -> String:
 	var player_id: String = ""
 	if player_idx >= 0 and player_idx < GameSession.players.size():
 		var p = GameSession.players[player_idx]
-		player_id = p.get("id", "")
-		player_name = p.get("name", player_id)
+		player_id = p.id if p else ""
+		player_name = p.display_name if p else player_id
 	else:
 		player_name = "Ukjent"
 	var lines: Array[String] = [
@@ -736,15 +736,15 @@ func _get_langhus_hover_text(node: Node) -> String:
 	if not player_id.is_empty():
 		var pop: int = GameState.get_player_langhus_population(player_id)
 		lines.append("Befolkning: %d" % pop)
-		var player_data: Dictionary = GameState.get_player(player_id)
-		var slots: Dictionary = player_data.get("active_langhus_slots", {})
+		var player_data = GameState.get_player(player_id)
+		var slots: Dictionary = player_data.active_langhus_slots if player_data else {}
 		var slot_names: Array[String] = []
 		for sid in slots:
 			if slots[sid]:
 				slot_names.append(sid.trim_prefix("Slot"))
 		lines.append("Aktive slots: %s" % (", ".join(slot_names) if not slot_names.is_empty() else "ingen"))
 		# Resources
-		var res: Dictionary = player_data.get("resources", {})
+		var res: Dictionary = player_data.resources if player_data else {}
 		var res_parts: Array[String] = []
 		for rid in res:
 			if res[rid] > 0:
@@ -1020,7 +1020,8 @@ func _on_ship_exited(unit: Dictionary) -> void:
 	var cargo: Dictionary = unit.get("cargo", {})
 	var home_idx: int = unit.get("home_player_index", -1)
 	if not cargo.is_empty() and home_idx >= 0 and home_idx < GameSession.players.size():
-		var player_id: String = GameSession.players[home_idx].get("id", "")
+		var pl = GameSession.players[home_idx]
+		var player_id: String = pl.id if pl else ""
 		if not player_id.is_empty():
 			var parts: Array[String] = []
 			for rid in cargo:
@@ -1161,7 +1162,8 @@ func _on_request_ship_spawn(home_idx: int, rom: int, color_overrides: Dictionary
 	else:
 		var best_value: float = -INF
 		for i in all_indices:
-			var pid: String = GameSession.players[i].get("id", "")
+			var pl = GameSession.players[i]
+			var pid: String = pl.id if pl else ""
 			if pid.is_empty():
 				continue
 			var v: float = PlayerValueModel.get_buy_value(pid, cargo_rid)
@@ -1213,7 +1215,8 @@ func _on_request_outside_ship_spawn(target_idx: int, rom: int) -> void:
 	ship_hint.visible = false
 	ship.add_child(ship_hint)
 	GameState.register_outside_ship(ship, spawn_tile, target_idx)
-	var target_name: String = GameSession.players[target_idx].get("name", "?") if target_idx < GameSession.players.size() else "?"
+	var pl = GameSession.players[target_idx] if target_idx < GameSession.players.size() else null
+	var target_name: String = pl.display_name if pl else "?"
 	ObserverLog.log("  -> Fremmed skip '%s' spawnet ved kanten (%d,%d) → mål '%s'" % [ship.name, spawn_tile.x, spawn_tile.y, target_name])
 
 
@@ -1229,7 +1232,8 @@ func _get_ai_players_without_active_ships() -> Array[int]:
 	# Return AI (non-human) settlement indices not in that set
 	var result: Array[int] = []
 	for i in range(GameSession.players.size()):
-		if GameSession.players[i].get("is_human", false):
+		var pl = GameSession.players[i]
+		if pl and pl.is_human:
 			continue
 		if i not in active_home_indices:
 			result.append(i)

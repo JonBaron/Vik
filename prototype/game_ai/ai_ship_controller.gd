@@ -80,7 +80,8 @@ static func process_ai_turn(world_grid: Node, ai_players: Array, occupied: Array
 					var new_target := _pick_new_target(unit)
 					if new_target >= 0:
 						unit["target_player_index"] = new_target
-						var new_target_name: String = GameSession.players[new_target].get("name", "ai_%d" % new_target) if new_target < GameSession.players.size() else "ai_%d" % new_target
+						var pl = GameSession.players[new_target] if new_target < GameSession.players.size() else null
+						var new_target_name: String = pl.display_name if pl else ("ai_%d" % new_target)
 						ObserverLog.log("  [Skip] '%s' sitter fast — ny destinasjon: '%s'" % [ship_name, new_target_name])
 				continue
 			unit["stuck_turns"] = 0

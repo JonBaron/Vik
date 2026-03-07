@@ -2,10 +2,13 @@ extends Node
 ## GameEngine domain model (autoload "GameSession"): holds tile world, players, and game session state.
 ## View layer reads from here; NewGame and SaveSystem read/write this state.
 
+const Player = preload("res://game_engine/player/player.gd")
+const PlayerConstants = preload("res://game_engine/player/player_constants.gd")
+
 # Tile world (WorldGrid) - created when World scene loads, added as child
 var tile_world: Node = null
 
-# Players: 1 human + optional AI. Each entry: { "id": string, "is_human": bool, "name": string, "color_index": int }
+# Players: 1 human + optional AI. Array of Player objects.
 # color_index 0-11 maps to ShipMaterials.TOP_STRAKE_COLORS (used for ship flag, bordgang, etc.)
 var players: Array = []
 
@@ -81,16 +84,16 @@ func _set_players_for_positions(positions: Array[Vector2i], all_ai: bool = false
 	var color_idx: int = 0
 	if all_ai:
 		for i in positions.size():
-			players.append({"id": "ai_%d" % i, "is_human": false, "name": _next_ai_name(), "color_index": color_indices[color_idx % 12]})
+			players.append(Player.new(PlayerConstants.Id.ai(i), false, _next_ai_name(), color_indices[color_idx % 12]))
 			color_idx += 1
 		return
 	if positions.size() <= 1:
-		players.append({"id": "human", "is_human": true, "name": "Spiller", "color_index": color_indices[0]})
+		players.append(Player.new(PlayerConstants.Id.HUMAN, true, "Spiller", color_indices[0]))
 		return
-	players.append({"id": "human", "is_human": true, "name": "Spiller", "color_index": color_indices[0]})
+	players.append(Player.new(PlayerConstants.Id.HUMAN, true, "Spiller", color_indices[0]))
 	color_idx = 1
 	for i in range(positions.size() - 1):
-		players.append({"id": "ai_%d" % i, "is_human": false, "name": _next_ai_name(), "color_index": color_indices[color_idx % 12]})
+		players.append(Player.new(PlayerConstants.Id.ai(i), false, _next_ai_name(), color_indices[color_idx % 12]))
 		color_idx += 1
 
 
@@ -108,7 +111,7 @@ func _next_ai_name() -> String:
 ## True if the session has at least one human player.
 func has_human_player() -> bool:
 	for p in players:
-		if p.get("is_human", false):
+		if p.is_human:
 			return true
 	return false
 
@@ -116,6 +119,6 @@ func has_human_player() -> bool:
 ## Add an AI player to the session. Call before start_new_game or before first turn.
 func add_player(player_id: String, is_human: bool = false) -> void:
 	for p in players:
-		if p.get("id", "") == player_id:
+		if p.id == player_id:
 			return
-	players.append({"id": player_id, "is_human": is_human, "color_index": randi() % 12})
+	players.append(Player.new(player_id, is_human, player_id, randi() % 12))

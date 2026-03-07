@@ -5,6 +5,7 @@ class_name PlayerValueModel
 
 const ResourceValues = preload("res://game_engine/economy/resource_values.gd")
 const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
+const Player = preload("res://game_engine/player/player.gd")
 const Resources = preload("res://game_engine/economy/resources.gd")
 
 ## Reference amount: at this level, subjective value = base value.
@@ -33,10 +34,10 @@ static func get_global_supply(resource_id: String) -> int:
 	if not GameSession:
 		return total
 	for p in GameSession.players:
-		var pid: String = p.get("id", "")
-		if pid.is_empty():
+		var pl = p as Player
+		if not pl or pl.id.is_empty():
 			continue
-		total += GameState.get_player_resource(pid, resource_id)
+		total += GameState.get_player_resource(pl.id, resource_id)
 	return total
 
 
@@ -46,10 +47,10 @@ static func get_total_population() -> int:
 	if not GameSession:
 		return total
 	for p in GameSession.players:
-		var pid: String = p.get("id", "")
-		if pid.is_empty():
+		var pl = p as Player
+		if not pl or pl.id.is_empty():
 			continue
-		total += GameState.get_player_langhus_population(pid)
+		total += GameState.get_player_langhus_population(pl.id)
 	return total
 
 

@@ -5,6 +5,7 @@ class_name Events
 const Resources = preload("res://game_engine/economy/resources.gd")
 const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
 const PlayerValueModel = preload("res://game_engine/economy/player_value_model.gd")
+const Player = preload("res://game_engine/player/player.gd")
 
 
 ## Generate a ship_arrived event for a unit that is at goal. Call from GameState.advance_turn for units at goal without event.
@@ -222,8 +223,9 @@ static func _apply_work_seekers(target_player_id: String, ev: Dictionary, choice
 	GameState.set_player_langhus_population(target_player_id, old_pop + 1)
 	# Activate one new langhus slot for the new worker (using the correct player)
 	var slot_ids: Array = []
+	var target_p = GameState.get_player(target_player_id)
 	for sid in ResourceConstants.SLOT_TO_RESOURCE_ID:
-		if not GameState.get_player(target_player_id).get("active_langhus_slots", {}).has(sid):
+		if target_p and not target_p.active_langhus_slots.has(sid):
 			slot_ids.append(sid)
 	var chosen_slot: String = ""
 	if not slot_ids.is_empty():
@@ -236,6 +238,7 @@ static func _apply_work_seekers(target_player_id: String, ev: Dictionary, choice
 
 static func _display_name(player_id: String) -> String:
 	for p in GameSession.players:
-		if p.get("id", "") == player_id:
-			return p.get("name", player_id)
+		var pl = p as Player
+		if pl and pl.id == player_id:
+			return pl.display_name
 	return player_id

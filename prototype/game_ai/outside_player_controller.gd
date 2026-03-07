@@ -23,7 +23,8 @@ static func maybe_spawn() -> bool:
 	var target_idx: int = randi() % GameSession.players.size()
 
 	GameState.request_outside_ship_spawn.emit(target_idx, OUTSIDE_ROM)
-	var target_name: String = GameSession.players[target_idx].get("name", "?") if target_idx < GameSession.players.size() else "?"
+	var pl = GameSession.players[target_idx] if target_idx < GameSession.players.size() else null
+	var target_name: String = pl.display_name if pl else "?"
 	ObserverLog.log("  [Fremmed] Fremmed skip er på vei mot '%s'" % target_name)
 	return true
 

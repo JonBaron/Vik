@@ -4,6 +4,7 @@ class_name AiEventResolver
 ## Call when an AI unit has an unresolved event.
 
 const PlayerValueModel = preload("res://game_engine/economy/player_value_model.gd")
+const Player = preload("res://game_engine/player/player.gd")
 
 func _init() -> void:
 	pass
@@ -82,6 +83,7 @@ func _log_event_effect(ev_type: String, data: Dictionary, choice: String, target
 ## Map player_id (e.g. "ai_0", "human") to display name using GameSession.players.
 func _display_name(player_id: String) -> String:
 	for p in GameSession.players:
-		if p.get("id", "") == player_id:
-			return p.get("name", player_id)
+		var pl = p as Player
+		if pl and pl.id == player_id:
+			return pl.display_name
 	return player_id

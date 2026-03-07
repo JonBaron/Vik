@@ -5,6 +5,7 @@ class_name AiDecisionEngine
 
 const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
 const BuildingConstants = preload("res://game_engine/buildings/building_constants.gd")
+const Player = preload("res://game_engine/player/player.gd")
 const PlayerValueModel = preload("res://game_engine/economy/player_value_model.gd")
 const ResourceValues = preload("res://game_engine/economy/resource_values.gd")
 const Resources = preload("res://game_engine/economy/resources.gd")
@@ -43,7 +44,8 @@ func _adjust_slots_for_food(player_id: String) -> void:
 		return
 	if crops >= pop * FOOD_SUFFICIENT_TURNS:
 		return  # Enough food for N turns – don't add more farmers
-	var slots: Dictionary = GameState.get_player(player_id).get("active_langhus_slots", {})
+	var p = GameState.get_player(player_id)
+	var slots: Dictionary = p.active_langhus_slots if p else {}
 	var farmer_count: int = 0
 	for sid in CROP_SLOTS:
 		if slots.get(sid, false):
@@ -81,7 +83,8 @@ func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 	var cost: Dictionary = BuildingConstants.get_ship_cost(2, true)
 	if GameState.has_player_resources(player_id, cost):
 		return
-	var res: Dictionary = GameState.get_player(player_id).get("resources", {})
+	var p = GameState.get_player(player_id)
+	var res: Dictionary = p.resources if p else {}
 	var crops: int = res.get(ResourceConstants.Id.CROPS, 0)
 	var pop: int = GameState.get_player_langhus_population(player_id)
 	var can_swap_crop_slots: bool = pop > 0 and crops >= pop * FOOD_SUFFICIENT_TURNS
@@ -108,13 +111,14 @@ func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 		if not input_rid.is_empty():
 			var raw_slots: Array = INPUT_TO_SLOTS.get(input_rid, [])
 			for rs in raw_slots:
-				if not GameState.get_player(player_id).get("active_langhus_slots", {}).get(rs, false):
+				var pl = GameState.get_player(player_id)
+			if pl and not pl.is_slot_active(rs):
 					slot_to_activate = rs
 					target_rid = input_rid
 					break
 	if slot_to_activate.is_empty():
 		return
-	var slots: Dictionary = GameState.get_player(player_id).get("active_langhus_slots", {})
+	var slots: Dictionary = p.active_langhus_slots if p else {}
 	if slots.get(slot_to_activate, false):
 		return
 	var at_capacity: bool = slots.size() >= pop
@@ -170,8 +174,9 @@ func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 ## When market is flooded with a resource (low value), swap that production to something scarcer (higher value).
 ## General mechanism: applies to any resource, not just crops.
 func _adjust_slots_for_market_value(player_id: String) -> void:
-	var res: Dictionary = GameState.get_player(player_id).get("resources", {})
-	var slots: Dictionary = GameState.get_player(player_id).get("active_langhus_slots", {})
+	var p = GameState.get_player(player_id)
+	var res: Dictionary = p.resources if p else {}
+	var slots: Dictionary = p.active_langhus_slots if p else {}
 	var pop: int = GameState.get_player_langhus_population(player_id)
 	var crops: int = res.get(ResourceConstants.Id.CROPS, 0)
 	var can_swap_crop_slots: bool = pop > 0 and crops >= pop * FOOD_SUFFICIENT_TURNS
@@ -263,8 +268,11 @@ func process_ai_decisions(player_id: String) -> void:
 ## Process decisions for all AI players.
 func process_all_ai_decisions() -> void:
 	for p in GameSession.players:
-		var pid: String = p.get("id", "")
-		if pid.is_empty() or p.get("is_human", true):
+		var pl = p as Player
+		if not pl:
+			continue
+		var pid: String = pl.id
+		if pid.is_empty() or pl.is_human:
 			continue
 		_adjust_slots_for_food(pid)
 		_adjust_slots_for_shipbuilding(pid)

@@ -171,7 +171,8 @@ func _update_display() -> void:
 
 	var cost: Dictionary = BuildingConstants.get_ship_cost(_selected_rom, true)
 	var player_id: String = GameState.get_current_human_player_id()
-	var res: Dictionary = GameState.get_player(player_id).get("resources", {})
+	var p = GameState.get_player(player_id)
+	var res: Dictionary = p.resources if p else {}
 
 	var can_afford: bool = true
 	for resource_block in _resources_bar.get_children():
@@ -198,7 +199,8 @@ func _update_display() -> void:
 
 func _on_build_ship() -> void:
 	var player_id: String = GameState.get_current_human_player_id()
-	var res: Dictionary = GameState.get_player(player_id).get("resources", {})
+	var p = GameState.get_player(player_id)
+	var res: Dictionary = p.resources if p else {}
 	if BuildingConstants.max_affordable_rom(res, true) < _selected_rom:
 		return
 	var cost: Dictionary = BuildingConstants.get_ship_cost(_selected_rom, true)
@@ -206,7 +208,8 @@ func _on_build_ship() -> void:
 		GameState.remove_player_resource(player_id, rid, cost[rid])
 	var human_idx: int = 0
 	for i in range(GameSession.players.size()):
-		if GameSession.players[i].get("is_human", false):
+		var pl = GameSession.players[i]
+		if pl and pl.is_human:
 			human_idx = i
 			break
 	var overrides: Dictionary = {
