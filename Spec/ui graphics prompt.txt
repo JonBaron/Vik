@@ -392,51 +392,55 @@ PART 6: NAUST (BOATHOUSE / SHIPYARD) UI
 
 **For this part (Part 6 only):**
 - **Background:** COMPLETELY BLACK (#000000) outside the drawn UI. No transparency.
-- **Resource bar (6 boxes):** Empty frames only. Do not draw any resource icons (planks, iron, ship_parts, etc.) inside the boxes. Godot places icons and numbers. Same as langhus: slots only, no icons in the art.
+- **Resource bar:** Empty frames only. Do not draw any resource icons. Godot places icons and numbers.
 
-Create image: Viking ship building at shore line UI – Empty / Idle State
+## What to GENERATE (the background image vik_naust_ui_empty_1920x1080.png)
 
-Version: v1.0
-Purpose: Playable in-game management UI for the naust (skipsbyggeri / boathouse); idle state showing an empty ship building place.
-Same visual style as the langhus UI (Part 2): Oseberg-inspired wood, painterly, Viking Age circa 700. This is the UI the player uses to choose ship size, propulsion (sail vs oars), and start construction.
+Generate a single background image for the naust (skipsbyggeri / boathouse) ship-building UI. This image is used as a TextureRect behind all interactive elements. **The image contains ONLY the painted art**—no buttons, no text, no 3D preview, no resource icons.
 
-Aspect ratio: 16:9 (1920×1080 target).
+**GENERATE (painted art only):**
+- **Frame:** Ornate carved wood, Oseberg style (intertwined serpents, dragon heads, knotwork)—same as langhus and game logo. The frame defines the outer border of the modal.
+- **Upper panel – scenic background:** A painted landscape: calm fjord/lake with water, rocky shores, vegetation (grass, bushes, trees), distant hills. Optional: Viking ships moored in the distance, small buildings on the far shore. Sky with soft dawn/dusk light. This scenic area is the **visual backdrop** only. The centre of this area will be **covered by a Godot SubViewport** showing a 3D ship preview—so the painted scene can be visible around the edges or as a border, but the central rectangle will be obscured by the live 3D preview. Do not draw a ship in the centre; Godot renders the 3D ship there.
+- **Lower panel – wood texture:** Solid dark wood grain texture, framed with the same Oseberg carving. This area has **two inset rectangles** (carved borders, empty inside) where Godot will place:
+  - Upper inset: ship size selector and colour buttons (all Godot elements).
+  - Lower inset: resource icons + amounts, and "Bygg skip" button (all Godot elements).
+- **No water mesh, no 3D elements** in the generated image. The image is purely 2D painted art.
 
-**Background:** COMPLETELY BLACK (#000000). No transparency. Every pixel outside the drawn UI is solid black.
+**DO NOT GENERATE (these are Godot UI elements):**
+- 3D ship preview (SubViewport)
+- Title "Skipsbyggeri" (Godot Label)
+- Close "X" button (Godot Button)
+- Ship size − / + buttons and label (Godot)
+- Seil 1, Seil 2, Bordgang, Stavn colour buttons (Godot)
+- Resource icons (planks, iron, ship_parts, cloth) – from Part 5 sprite sheet
+- Resource amount labels (e.g. "0 / 56") (Godot)
+- "Bygg skip" button (Godot)
+- Any text, numbers, or interactive controls
 
-Style & quality
-High-resolution 2D strategy game interface, painterly but clean, realistic Viking Age setting around year 700.
-Not pixel art. Not isometric. Designed as a playable management UI.
-UI frame/panels: carved wood, Oseberg style – same as the game logo and langhus UI (ornate intertwined serpents, wood texture).
+## Layout summary
 
-Main composition
-The entire upper part of the screen shows a ship build place. 
-There are logs, timber, and tools, and workers. 
+| Area | Generated (in image) | Godot (added in engine) |
+|------|----------------------|--------------------------|
+| Top | Title bar frame (empty) | "Skipsbyggeri" Label, Close Button |
+| Centre | Painted fjord/landscape (backdrop) | SubViewport with 3D ship preview |
+| Lower | Wood panel + 2 empty inset frames | Size −/+, Seil 1/2, Bordgang, Stavn buttons |
+| Bottom | Wood panel + empty resource slots | Resource icons, "X / Y" labels, Bygg skip Button |
 
+## Resource bar (in generated image)
 
-The lower part of the UI:
+- **Exactly 4 empty boxes** (resource slots): planks, iron, ship_parts, cloth. Same style as langhus resource bar.
+- **Do not draw any resource icons inside the boxes.** Only empty frames. Icons and "current / required" numbers are added in Godot.
 
-Ship-size choice slots:
-+ and - buttons to set size.
+## Rules
 
-One area reserved for construction progress (lower section of the interior):
-- An empty horizontal bar or panel. Progress indicator will be placed in Godot (text + fill bar). Leave completely empty in the art – just a clear panel with Oseberg border.
-- One empty area below the progress bar for the "Bygg skip" (Build ship) button. Leave completely empty; the button is added in Godot.
+- **No text anywhere.** No "Bygg skip", "Seil", "Færing", numbers, or labels.
+- **No 3D ship** in the painted art. The 3D ship is rendered by Godot in a SubViewport.
+- **No water mesh** in the generated image. The painted water is static 2D art (fjord/lake); the 3D preview uses a solid background, not water.
+- Layout must leave clear rectangular areas where Godot places the SubViewport, buttons, and resource bar.
 
-Lowest part of UI – resource bar (always visible)
-The bottom section is a dedicated resource strip – same style and height as the langhus resource bar:
-- **Exactly 6 empty boxes** (resource slots), one per construction resource: planks, iron, ship_parts, honor, cloth, crops.
-- **Do not draw any resource icons inside the boxes.** Only empty frames/placeholders—resource icons and amount labels are added in Godot. Same Oseberg / dark wood style as the rest. Each box is just an empty slot with clear space for an icon and numbers (added in Godot).
-- Leave clear space in each box for icon and two values (current / required); the exact layout is consistent across all 6 boxes. No icons, no text, no numbers in the art.
+## Mood
 
-Rules
-- **No text anywhere in the background layout.** No labels ("Bygg skip", "Seil", "Årer"), no numbers, no tooltips. All text and amounts are added in Godot.
-- No floating numbers or tooltips in the art.
-- Only silhouettes at ship-size and propulsion slots, plus empty resource boxes, indicate interaction.
-- Layout must allow clear drop/selection zones in Godot and a consistent place for resource quantities in the bottom bar.
-
-Mood
 Sea air, anticipation of a voyage. A boathouse ready to receive a keel. Quiet industry, not celebration.
 
-**Regeneration prompt (concise):** Viking Age naust (boathouse / skipsbyggeri) management UI. Background COMPLETELY BLACK (#000000), no transparency. Same Oseberg carved-wood style as langhus UI. Upper section: naust building cut open, interior shows skeletal ship frame (keel and ribs, unfinished). Three equal ship-size selection slots (small/medium/large ship silhouettes). Two propulsion slots (sail silhouette, oars silhouette). Empty progress bar panel. Empty button area. Lower: 6 resource slots (planks, iron, ship_parts, honor, cloth, crops) in same style as langhus resource bar. No text, no numbers, no labels. 16:9, painterly, Viking Age circa 700.
+**Regeneration prompt (concise):** Viking Age naust (boathouse / skipsbyggeri) UI background. Background COMPLETELY BLACK (#000000), no transparency. Oseberg carved-wood frame. Upper: painted fjord/lake landscape (water, shores, vegetation, distant ships, sky)—centre empty for Godot 3D ship preview. Lower: dark wood panel with two empty inset rectangles (carved borders) for Godot buttons and resource bar. Bottom: 4 empty resource slots (frames only, no icons). No text, no numbers, no 3D ship in the art. 16:9, painterly, Viking Age circa 700.
 

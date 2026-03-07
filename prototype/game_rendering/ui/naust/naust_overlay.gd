@@ -18,12 +18,14 @@ const ROM_MAX: int = 8
 @onready var _size_label: Label = $CenterContainer/MainPanel/ShipSizePanel/SizeLabel
 @onready var _build_btn: Button = $CenterContainer/MainPanel/BuildShipBtn
 @onready var _preview_viewport: SubViewport = $CenterContainer/MainPanel/ShipPreviewContainer/SubViewport
-@onready var _seil_btn: Button = $CenterContainer/MainPanel/ColorOptionsPanel/SeilBtn
+@onready var _seil_stripe1_btn: Button = $CenterContainer/MainPanel/ColorOptionsPanel/SeilStripe1Btn
+@onready var _seil_stripe2_btn: Button = $CenterContainer/MainPanel/ColorOptionsPanel/SeilStripe2Btn
 @onready var _bordgang_btn: Button = $CenterContainer/MainPanel/ColorOptionsPanel/BordgangBtn
 @onready var _stavn_btn: Button = $CenterContainer/MainPanel/ColorOptionsPanel/StavnBtn
 
 var _selected_rom: int = 2
-var _sail_color_index: int = 0
+var _sail_color_1_index: int = 0
+var _sail_color_2_index: int = 0
 var _top_strake_color_index: int = 0
 var _stem_ornament_color_index: int = 0
 var _preview_ship: Node3D = null
@@ -36,7 +38,8 @@ func _ready() -> void:
 	GameState.resources_changed.connect(_update_display)
 	_size_minus_btn.pressed.connect(_on_size_minus)
 	_size_plus_btn.pressed.connect(_on_size_plus)
-	_seil_btn.pressed.connect(_on_sail_cycle)
+	_seil_stripe1_btn.pressed.connect(_on_sail_stripe1_cycle)
+	_seil_stripe2_btn.pressed.connect(_on_sail_stripe2_cycle)
 	_bordgang_btn.pressed.connect(_on_bordgang_cycle)
 	_stavn_btn.pressed.connect(_on_stavn_cycle)
 	_build_btn.pressed.connect(_on_build_ship)
@@ -67,9 +70,15 @@ func _on_size_plus() -> void:
 	_rebuild_preview_ship()
 
 
-func _on_sail_cycle() -> void:
-	_sail_color_index = (_sail_color_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
-	_seil_btn.text = "Seil: %d" % (_sail_color_index + 1)
+func _on_sail_stripe1_cycle() -> void:
+	_sail_color_1_index = (_sail_color_1_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
+	_seil_stripe1_btn.text = "Seil 1: %d" % (_sail_color_1_index + 1)
+	_apply_preview_colors()
+
+
+func _on_sail_stripe2_cycle() -> void:
+	_sail_color_2_index = (_sail_color_2_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
+	_seil_stripe2_btn.text = "Seil 2: %d" % (_sail_color_2_index + 1)
 	_apply_preview_colors()
 
 
@@ -106,8 +115,8 @@ func _setup_ship_preview() -> void:
 	sun.light_energy = 1.2
 	sun.rotation_degrees = Vector3(-35, 30, 0)
 	_preview_viewport.add_child(sun)
-	# Camera (use transform directly - look_at requires node in tree)
-	var cam_pos := Vector3(0, 4, 12)
+	# Camera: ~15° from front (bow +X), show more sail. tan(15°)≈0.27, so Z/X≈0.27.
+	var cam_pos := Vector3(10, 4, 2.7)
 	var target := Vector3(0, 2, 0)
 	_preview_camera = Camera3D.new()
 	_preview_camera.transform = Transform3D.IDENTITY.looking_at(target - cam_pos, Vector3.UP).translated(cam_pos)
@@ -135,8 +144,8 @@ func _apply_preview_colors() -> void:
 	if hull:
 		hull.set_surface_override_material(2, ShipMaterials.top_strake_paint(ShipMaterials.TOP_STRAKE_COLORS[_top_strake_color_index]))
 		hull.set_surface_override_material(4, ShipMaterials.top_strake_paint(ShipMaterials.TOP_STRAKE_COLORS[_stem_ornament_color_index]))
-	var color1: Color = ShipMaterials.TOP_STRAKE_COLORS[_sail_color_index]
-	var color2: Color = ShipMaterials.TOP_STRAKE_COLORS[(_sail_color_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()]
+	var color1: Color = ShipMaterials.TOP_STRAKE_COLORS[_sail_color_1_index]
+	var color2: Color = ShipMaterials.TOP_STRAKE_COLORS[_sail_color_2_index]
 	var mast_rigging = _preview_ship.find_child("MastAndRigging", true, false)
 	if mast_rigging:
 		var sail_node = mast_rigging.find_child("Sail", true, false)
@@ -201,8 +210,8 @@ func _on_build_ship() -> void:
 			human_idx = i
 			break
 	var overrides: Dictionary = {
-		"sail_1": _sail_color_index,
-		"sail_2": (_sail_color_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size(),
+		"sail_1": _sail_color_1_index,
+		"sail_2": _sail_color_2_index,
 		"top_strake": _top_strake_color_index,
 		"stem_ornament": _stem_ornament_color_index,
 		"flag": _stem_ornament_color_index,
