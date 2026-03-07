@@ -427,14 +427,15 @@ static func _add_strake_mesh_from_ribs(
 					indices.append(b)
 					indices.append(c)
 				# Copy top strake (highest Y, nearest ripa) into separate surface for paint override
-				# Copy top strake with reversed winding so paint faces outward (not inside hull)
+				# Offset outward by ~1cm to avoid z-fighting with surface 1 (same geometry, different material)
 				if level == strake_count - 1:
+					var paint_offset = beam * 0.03  # Slight outward push so paint layer renders in front
 					var base_ts = vert_ts.size()
 					if side_idx == 0:  # Starboard: quad a,b,c,d -> triangles (0,2,1),(0,3,2) = face outward
-						vert_ts.append(vertices[a])
-						vert_ts.append(vertices[b])
-						vert_ts.append(vertices[c])
-						vert_ts.append(vertices[d])
+						vert_ts.append(vertices[a] + normals[a] * paint_offset)
+						vert_ts.append(vertices[b] + normals[b] * paint_offset)
+						vert_ts.append(vertices[c] + normals[c] * paint_offset)
+						vert_ts.append(vertices[d] + normals[d] * paint_offset)
 						norm_ts.append(normals[a])
 						norm_ts.append(normals[b])
 						norm_ts.append(normals[c])
@@ -450,10 +451,10 @@ static func _add_strake_mesh_from_ribs(
 						idx_ts.append(base_ts + 3)
 						idx_ts.append(base_ts + 2)
 					else:  # Port: quad a,d,c,b -> reversed winding for outward face
-						vert_ts.append(vertices[a])
-						vert_ts.append(vertices[d])
-						vert_ts.append(vertices[c])
-						vert_ts.append(vertices[b])
+						vert_ts.append(vertices[a] + normals[a] * paint_offset)
+						vert_ts.append(vertices[d] + normals[d] * paint_offset)
+						vert_ts.append(vertices[c] + normals[c] * paint_offset)
+						vert_ts.append(vertices[b] + normals[b] * paint_offset)
 						norm_ts.append(normals[a])
 						norm_ts.append(normals[d])
 						norm_ts.append(normals[c])
