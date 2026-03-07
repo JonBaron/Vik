@@ -405,37 +405,38 @@ static func _add_strake_mesh_from_ribs(
 				uvs.append(Vector2(v, u))
 		
 		# Indices: for each strake band (level k to k+1), each station segment (i to i+1), one quad
+		# Top strake (level strake_count-1) goes only to surface 2 – exclude from surface 1 to avoid z-fighting
 		for level in range(strake_count):
 			for station in range(n_stations - 1):
 				var a = side_start + level * n_stations + station
 				var b = side_start + level * n_stations + (station + 1)
 				var c = side_start + (level + 1) * n_stations + (station + 1)
 				var d = side_start + (level + 1) * n_stations + station
-				# Winding reversed so front face is outward (visible from outside)
-				if side_idx == 0:  # Starboard
-					indices.append(a)
-					indices.append(c)
-					indices.append(b)
-					indices.append(a)
-					indices.append(d)
-					indices.append(c)
-				else:  # Port
-					indices.append(a)
-					indices.append(c)
-					indices.append(d)
-					indices.append(a)
-					indices.append(b)
-					indices.append(c)
-				# Copy top strake (highest Y, nearest ripa) into separate surface for paint override
-				# Offset outward by ~1cm to avoid z-fighting with surface 1 (same geometry, different material)
-				if level == strake_count - 1:
-					var paint_offset = beam * 0.03  # Slight outward push so paint layer renders in front
+				var is_top_strake = (level == strake_count - 1)
+				# Surface 1: all strakes except top (top is surface 2 only)
+				if not is_top_strake:
+					if side_idx == 0:  # Starboard
+						indices.append(a)
+						indices.append(c)
+						indices.append(b)
+						indices.append(a)
+						indices.append(d)
+						indices.append(c)
+					else:  # Port
+						indices.append(a)
+						indices.append(c)
+						indices.append(d)
+						indices.append(a)
+						indices.append(b)
+						indices.append(c)
+				# Surface 2: top strake only (bordgang paint)
+				if is_top_strake:
 					var base_ts = vert_ts.size()
 					if side_idx == 0:  # Starboard: quad a,b,c,d -> triangles (0,2,1),(0,3,2) = face outward
-						vert_ts.append(vertices[a] + normals[a] * paint_offset)
-						vert_ts.append(vertices[b] + normals[b] * paint_offset)
-						vert_ts.append(vertices[c] + normals[c] * paint_offset)
-						vert_ts.append(vertices[d] + normals[d] * paint_offset)
+						vert_ts.append(vertices[a])
+						vert_ts.append(vertices[b])
+						vert_ts.append(vertices[c])
+						vert_ts.append(vertices[d])
 						norm_ts.append(normals[a])
 						norm_ts.append(normals[b])
 						norm_ts.append(normals[c])
@@ -451,10 +452,10 @@ static func _add_strake_mesh_from_ribs(
 						idx_ts.append(base_ts + 3)
 						idx_ts.append(base_ts + 2)
 					else:  # Port: quad a,d,c,b -> reversed winding for outward face
-						vert_ts.append(vertices[a] + normals[a] * paint_offset)
-						vert_ts.append(vertices[d] + normals[d] * paint_offset)
-						vert_ts.append(vertices[c] + normals[c] * paint_offset)
-						vert_ts.append(vertices[b] + normals[b] * paint_offset)
+						vert_ts.append(vertices[a])
+						vert_ts.append(vertices[d])
+						vert_ts.append(vertices[c])
+						vert_ts.append(vertices[b])
 						norm_ts.append(normals[a])
 						norm_ts.append(normals[d])
 						norm_ts.append(normals[c])
