@@ -126,8 +126,14 @@ func _setup_ship_preview() -> void:
 	_preview_viewport.add_child(sun)
 	# Camera: azimuth 0° = bow (+X), 90° = starboard (+Z), 180° = stern (-X), 270° = port (-Z).
 	# cam_pos = Vector3(distance * cos(deg_to_rad(azimuth)), height, distance * sin(deg_to_rad(azimuth)))
-	# E.g. 45° = bow+starboard view; 0° = straight bow; 15° ≈ (10, h, 2.7) for distance 10.
-	var cam_pos := Vector3(10, 4, 10)
+	# 70° = nesten styrbord, 20° vridd mot forfra (90° - 20° = 70°)
+	const CAM_DISTANCE: float = 10.0
+	const CAM_AZIMUTH_DEG: float = 70.0  # starboard-ish, slight bow view
+	var cam_pos := Vector3(
+		CAM_DISTANCE * cos(deg_to_rad(CAM_AZIMUTH_DEG)),
+		4.0,
+		CAM_DISTANCE * sin(deg_to_rad(CAM_AZIMUTH_DEG))
+	)
 	var target := Vector3(0, 2, 0)
 	_preview_camera = Camera3D.new()
 	_preview_camera.transform = Transform3D.IDENTITY.looking_at(target - cam_pos, Vector3.UP).translated(cam_pos)
