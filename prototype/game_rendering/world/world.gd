@@ -255,7 +255,7 @@ func _update_ship_wake_uniforms() -> void:
 	_water_material.set_shader_parameter("ship_data", data)
 
 
-func _on_turn_advanced(tick_count: int, _season: int) -> void:
+func _on_turn_advanced(_tick_count: int, _season: int) -> void:
 	_update_turn_info()
 	if terrain_renderer and terrain_renderer.terrain_mesh_instance:
 		terrain_renderer.apply_season(GameState.season, true)
