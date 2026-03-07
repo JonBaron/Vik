@@ -20,7 +20,7 @@ func perform_action(action: String, data: Dictionary = {}) -> bool:
 ## Get this player's resources.
 func get_resources() -> Dictionary:
 	var p = GameState.get_player(player_id)
-	return p.get("resources", {}).duplicate()
+	return p.resources.duplicate() if p else {}
 
 
 ## Get this player's resource amount.
@@ -32,7 +32,7 @@ func get_resource(resource_id: String) -> int:
 ## Get this player's langhus slot state.
 func is_langhus_slot_active(slot_id: String) -> bool:
 	var p = GameState.get_player(player_id)
-	var slots = p.get("active_langhus_slots", {})
+	var slots = p.active_langhus_slots if p else {}
 	return slots.get(slot_id, false)
 
 
@@ -46,7 +46,7 @@ func get_langhus_idle_count() -> int:
 	var total = get_langhus_population()
 	var active = 0
 	var p = GameState.get_player(player_id)
-	var slots = p.get("active_langhus_slots", {})
+	var slots = p.active_langhus_slots if p else {}
 	for _k in slots:
 		active += 1
 	return maxi(0, total - active)
