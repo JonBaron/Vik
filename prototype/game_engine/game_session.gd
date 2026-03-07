@@ -78,16 +78,24 @@ func _set_players_for_positions(positions: Array[Vector2i], all_ai: bool = false
 	var color_idx: int = 0
 	if all_ai:
 		for i in positions.size():
-			players.append(Player.new(PlayerConstants.Id.ai(i), false, _name_generator.get_next(), color_indices[color_idx % 12]))
+			var p := Player.new(PlayerConstants.Id.ai(i), false, _name_generator.get_next(), color_indices[color_idx % 12])
+			p.init_ship_colors_random()
+			players.append(p)
 			color_idx += 1
 		return
 	if positions.size() <= 1:
-		players.append(Player.new(PlayerConstants.Id.HUMAN, true, "Spiller", color_indices[0]))
+		var p := Player.new(PlayerConstants.Id.HUMAN, true, "Spiller", color_indices[0])
+		p.init_ship_colors_random()
+		players.append(p)
 		return
-	players.append(Player.new(PlayerConstants.Id.HUMAN, true, "Spiller", color_indices[0]))
+	var human := Player.new(PlayerConstants.Id.HUMAN, true, "Spiller", color_indices[0])
+	human.init_ship_colors_random()
+	players.append(human)
 	color_idx = 1
 	for i in range(positions.size() - 1):
-		players.append(Player.new(PlayerConstants.Id.ai(i), false, _name_generator.get_next(), color_indices[color_idx % 12]))
+		var p := Player.new(PlayerConstants.Id.ai(i), false, _name_generator.get_next(), color_indices[color_idx % 12])
+		p.init_ship_colors_random()
+		players.append(p)
 		color_idx += 1
 
 

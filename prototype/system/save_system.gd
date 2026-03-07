@@ -64,12 +64,22 @@ static func load_game() -> Dictionary:
 
 
 static func _serialize_game_state() -> Dictionary:
+	var human = GameState.get_player(GameState.get_current_human_player_id())
+	var ship_colors: Dictionary = {}
+	if human:
+		ship_colors = {
+			"sail_1": human.sail_color_1,
+			"sail_2": human.sail_color_2,
+			"top_strake": human.top_strake_color,
+			"stem_ornament": human.stem_ornament_color
+		}
 	return {
 		"tick_count": GameState.tick_count,
 		"season": GameState.season,
 		"resources": GameState.resources.duplicate(),
 		"langhus_population": GameState.langhus_population,
-		"active_langhus_slots": GameState.active_langhus_slots.keys()
+		"active_langhus_slots": GameState.active_langhus_slots.keys(),
+		"ship_colors": ship_colors
 	}
 
 

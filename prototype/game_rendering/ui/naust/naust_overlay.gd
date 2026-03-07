@@ -54,6 +54,7 @@ func _ready() -> void:
 	_build_btn.pressed.connect(_on_build_ship)
 	_preview_container.gui_input.connect(_on_preview_gui_input)
 	_preview_container.mouse_default_cursor_shape = Control.CURSOR_DRAG
+	call_deferred("_load_colors_from_player")
 	call_deferred("_update_display")
 	call_deferred("_apply_color_buttons")
 	call_deferred("_setup_ship_preview")
@@ -94,26 +95,56 @@ func _on_size_plus() -> void:
 	_rebuild_preview_ship()
 
 
+func _load_colors_from_player() -> void:
+	var p = GameState.get_player(GameState.get_current_human_player_id())
+	if p:
+		_sail_color_1_index = p.sail_color_1 % ShipMaterials.TOP_STRAKE_COLORS.size()
+		_sail_color_2_index = p.sail_color_2 % ShipMaterials.TOP_STRAKE_COLORS.size()
+		_top_strake_color_index = p.top_strake_color % ShipMaterials.TOP_STRAKE_COLORS.size()
+		_stem_ornament_color_index = p.stem_ornament_color % ShipMaterials.TOP_STRAKE_COLORS.size()
+
+
+func _save_colors_to_player() -> void:
+	var p = GameState.get_player(GameState.get_current_human_player_id())
+	if p:
+		p.sail_color_1 = _sail_color_1_index
+		p.sail_color_2 = _sail_color_2_index
+		p.top_strake_color = _top_strake_color_index
+		p.stem_ornament_color = _stem_ornament_color_index
+		# Sync to GameSession human (may be same or different object)
+		for pl in GameSession.players:
+			if pl and pl.is_human:
+				pl.sail_color_1 = _sail_color_1_index
+				pl.sail_color_2 = _sail_color_2_index
+				pl.top_strake_color = _top_strake_color_index
+				pl.stem_ornament_color = _stem_ornament_color_index
+				break
+
+
 func _on_sail_stripe1_cycle() -> void:
 	_sail_color_1_index = (_sail_color_1_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
+	_save_colors_to_player()
 	_apply_color_buttons()
 	_apply_preview_colors()
 
 
 func _on_sail_stripe2_cycle() -> void:
 	_sail_color_2_index = (_sail_color_2_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
+	_save_colors_to_player()
 	_apply_color_buttons()
 	_apply_preview_colors()
 
 
 func _on_bordgang_cycle() -> void:
 	_top_strake_color_index = (_top_strake_color_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
+	_save_colors_to_player()
 	_apply_color_buttons()
 	_apply_preview_colors()
 
 
 func _on_stavn_cycle() -> void:
 	_stem_ornament_color_index = (_stem_ornament_color_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
+	_save_colors_to_player()
 	_apply_color_buttons()
 	_apply_preview_colors()
 

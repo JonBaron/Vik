@@ -17,6 +17,12 @@ var bases: Array = []
 var ships: Array = []
 var land_units: Array = []
 
+# --- Ship colors (0–11, ShipMaterials.TOP_STRAKE_COLORS). Set at new game, editable in naust. ---
+var sail_color_1: int = 0
+var sail_color_2: int = 0
+var top_strake_color: int = 0
+var stem_ornament_color: int = 0
+
 
 func _init(
 	p_id: String,
@@ -65,6 +71,14 @@ func is_slot_active(slot_id: String) -> bool:
 	return active_langhus_slots.get(slot_id, false)
 
 
+## Set ship colors to random values 0–11. Call when creating new game session.
+func init_ship_colors_random() -> void:
+	sail_color_1 = randi() % 12
+	sail_color_2 = randi() % 12
+	top_strake_color = randi() % 12
+	stem_ornament_color = randi() % 12
+
+
 ## Set slot active/inactive. Returns true if change was valid (capacity check is caller's responsibility).
 func set_slot_active(slot_id: String, active: bool) -> void:
 	if active:
@@ -80,6 +94,10 @@ func to_dict() -> Dictionary:
 		"is_human": is_human,
 		"name": display_name,
 		"color_index": color_index,
+		"sail_color_1": sail_color_1,
+		"sail_color_2": sail_color_2,
+		"top_strake_color": top_strake_color,
+		"stem_ornament_color": stem_ornament_color,
 		"resources": resources.duplicate(),
 		"langhus_population": langhus_population,
 		"active_langhus_slots": active_langhus_slots.duplicate(),
@@ -94,9 +112,14 @@ static func from_session_dict(d: Dictionary) -> Player:
 	var pid: String = d.get("id", "")
 	if pid.is_empty():
 		return null
-	return Player.new(
+	var p := Player.new(
 		pid,
 		d.get("is_human", false),
 		d.get("name", pid),
 		d.get("color_index", 0)
 	)
+	p.sail_color_1 = d.get("sail_color_1", 0)
+	p.sail_color_2 = d.get("sail_color_2", 0)
+	p.top_strake_color = d.get("top_strake_color", 0)
+	p.stem_ornament_color = d.get("stem_ornament_color", 0)
+	return p

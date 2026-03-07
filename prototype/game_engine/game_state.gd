@@ -78,6 +78,7 @@ func _init_players() -> void:
 	_players.clear()
 	var human := Player.new(HUMAN_ID, true, "Spiller", 0)
 	human.init_resources(_get_all_resource_ids())
+	human.init_ship_colors_random()
 	human.resources["stone"] = 20
 	human.resources[ResourceConstants.Id.CROPS] = 10
 	human.langhus_population = 3
@@ -173,6 +174,10 @@ func _ensure_players_from_session() -> void:
 				continue
 			var player := Player.new(p.id, p.is_human, p.display_name, p.color_index)
 			player.init_resources(_get_all_resource_ids())
+			player.sail_color_1 = p.sail_color_1
+			player.sail_color_2 = p.sail_color_2
+			player.top_strake_color = p.top_strake_color
+			player.stem_ornament_color = p.stem_ornament_color
 			if p.id == HUMAN_ID:
 				player.resources["stone"] = 20
 				player.resources[ResourceConstants.Id.CROPS] = 10
@@ -214,6 +219,12 @@ func apply_loaded_state(gs: Dictionary) -> void:
 		human.active_langhus_slots.clear()
 		for slot_id in gs.get("active_langhus_slots", []):
 			human.set_slot_active(slot_id, true)
+		var sc: Dictionary = gs.get("ship_colors", {})
+		if not sc.is_empty():
+			human.sail_color_1 = sc.get("sail_1", 0)
+			human.sail_color_2 = sc.get("sail_2", 0)
+			human.top_strake_color = sc.get("top_strake", 0)
+			human.stem_ornament_color = sc.get("stem_ornament", 0)
 
 
 ## Single entry point for all player actions. Both game_rendering and game_ai call this.
