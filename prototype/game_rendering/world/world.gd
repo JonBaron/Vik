@@ -1141,10 +1141,6 @@ func _on_request_ship_spawn(home_idx: int, rom: int, color_overrides: Dictionary
 		var pl = GameSession.players[home_idx]
 		flag_color = ShipMaterials.TOP_STRAKE_COLORS[pl.color_index % 12] if pl else ShipMaterials.get_random_top_strake_color()
 	var ship = ShipGenerator.create_ship_from_rom(rom, false, use_sail, not use_sail, 7, flag_color)
-	if color_overrides.is_empty():
-		_apply_ship_colors(ship, home_idx)
-	else:
-		_apply_ship_colors_from_overrides(ship, color_overrides)
 	var custom_name: String = str(color_overrides.get("ship_name", "")).strip_edges()
 	if not custom_name.is_empty():
 		ship.name = custom_name
@@ -1156,6 +1152,11 @@ func _on_request_ship_spawn(home_idx: int, rom: int, color_overrides: Dictionary
 	_position_ship_at_tile(ship, tile_pos)
 	add_child(ship)
 	ship.add_to_group("world_ships")
+	if color_overrides.is_empty():
+		_apply_ship_colors(ship, home_idx)
+	else:
+		# Defer so hull is in tree; material overrides can fail when applied before add_child
+		call_deferred("_apply_ship_colors_from_overrides", ship, color_overrides)
 	var dims = ShipGenerator.get_ship_dimensions_from_rom(rom)
 	# Store design data for hover tooltip (same as ship_test infoboks)
 	ship.set_meta("rom", rom)
@@ -1440,7 +1441,8 @@ func _apply_ship_colors(ship: Node3D, player_color_index: int) -> void:
 ## Apply hull, sail, and flag colors from naust UI overrides.
 ## overrides: "top_strake", "stem_ornament", "sail_1", "sail_2", "flag" (int 0-11)
 func _apply_ship_colors_from_overrides(ship: Node3D, overrides: Dictionary) -> void:
-	var hull = ship.get_node_or_null("Hull/UnifiedHull") as MeshInstance3D
+	var hull_node = ship.get_node_or_null("Hull")
+	var hull = hull_node.get_node_or_null("UnifiedHull") as MeshInstance3D if hull_node else null
 	if hull:
 		if overrides.has("top_strake"):
 			var c: Color = ShipMaterials.TOP_STRAKE_COLORS[int(overrides["top_strake"]) % ShipMaterials.TOP_STRAKE_COLORS.size()]
