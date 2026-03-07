@@ -1412,10 +1412,8 @@ func _apply_ship_colors(ship: Node3D, player_color_index: int) -> void:
 		return
 	var color: Color
 	if player_color_index >= 0 and player_color_index < GameSession.players.size():
-		if GameSession.players[player_color_index].has("color_index"):
-			color = ShipMaterials.TOP_STRAKE_COLORS[GameSession.players[player_color_index].color_index % 12]
-		else:
-			color = ShipMaterials.get_random_top_strake_color()
+		var pl = GameSession.players[player_color_index]
+		color = ShipMaterials.TOP_STRAKE_COLORS[pl.color_index % 12] if pl else ShipMaterials.get_random_top_strake_color()
 	else:
 		color = ShipMaterials.get_random_top_strake_color()
 	mesh_instance.set_surface_override_material(2, ShipMaterials.top_strake_paint(color))
