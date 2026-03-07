@@ -4,6 +4,7 @@ extends Node
 
 const Player = preload("res://game_engine/player/player.gd")
 const PlayerConstants = preload("res://game_engine/player/player_constants.gd")
+const PlayerNameGenerator = preload("res://game_engine/player/player_name_generator.gd")
 
 # Tile world (WorldGrid) - created when World scene loads, added as child
 var tile_world: Node = null
@@ -15,14 +16,7 @@ var players: Array = []
 # Set by start screen when user clicks New Game. Default from WorldGrid; set once in start_new_game.
 var pending_new_game_grid_size: int = WorldGrid.DEFAULT_GRID_SIZE
 
-# Norse names pool for AI chieftains. Shuffled each new game so names are varied.
-const _NORSE_NAMES: Array[String] = [
-	"Ulfr", "Björn", "Gunnar", "Sigurðr", "Hákon", "Leifr", "Ragnarr", "Þórr",
-	"Óláfr", "Eiríkr", "Ivarr", "Ketill", "Egill", "Helgi", "Sveinn", "Ásmundr",
-	"Flóki", "Hallvarðr", "Rúnólfr", "Skúli", "Þorsteinn", "Víðarr", "Yngvarr", "Álvir",
-	"Brandr", "Dagfinnr", "Eindriði", "Fróði", "Grímr", "Hrólfr",
-]
-var _name_pool: Array[String] = []
+var _name_generator: PlayerNameGenerator = PlayerNameGenerator.new()
 
 
 func get_tile_world() -> Node:
@@ -76,7 +70,7 @@ func _start_session(tile_world_node: Node, human_index: int) -> void:
 ## Each player gets a color_index 0-11 (ShipMaterials.TOP_STRAKE_COLORS) for ship flag, bordgang, etc.
 func _set_players_for_positions(positions: Array[Vector2i], all_ai: bool = false) -> void:
 	players.clear()
-	_shuffle_name_pool()
+	_name_generator.shuffle()
 	var color_indices: Array[int] = []
 	for i in 12:
 		color_indices.append(i)
@@ -84,7 +78,7 @@ func _set_players_for_positions(positions: Array[Vector2i], all_ai: bool = false
 	var color_idx: int = 0
 	if all_ai:
 		for i in positions.size():
-			players.append(Player.new(PlayerConstants.Id.ai(i), false, _next_ai_name(), color_indices[color_idx % 12]))
+			players.append(Player.new(PlayerConstants.Id.ai(i), false, _name_generator.get_next(), color_indices[color_idx % 12]))
 			color_idx += 1
 		return
 	if positions.size() <= 1:
@@ -93,19 +87,8 @@ func _set_players_for_positions(positions: Array[Vector2i], all_ai: bool = false
 	players.append(Player.new(PlayerConstants.Id.HUMAN, true, "Spiller", color_indices[0]))
 	color_idx = 1
 	for i in range(positions.size() - 1):
-		players.append(Player.new(PlayerConstants.Id.ai(i), false, _next_ai_name(), color_indices[color_idx % 12]))
+		players.append(Player.new(PlayerConstants.Id.ai(i), false, _name_generator.get_next(), color_indices[color_idx % 12]))
 		color_idx += 1
-
-
-func _shuffle_name_pool() -> void:
-	_name_pool = _NORSE_NAMES.duplicate()
-	_name_pool.shuffle()
-
-
-func _next_ai_name() -> String:
-	if _name_pool.is_empty():
-		_shuffle_name_pool()
-	return _name_pool.pop_back()
 
 
 ## True if the session has at least one human player.
