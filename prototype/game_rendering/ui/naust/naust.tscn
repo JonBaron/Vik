@@ -6,6 +6,7 @@
 [ext_resource type="Texture2D" uid="uid://djk5dtslrrhh4" path="res://game_rendering/ui/langhus/assets/resources/iron.tres" id="4_iron"]
 [ext_resource type="Texture2D" uid="uid://34qm1fjs0ktw" path="res://game_rendering/ui/langhus/assets/resources/ship_parts.tres" id="5_ship_parts"]
 [ext_resource type="Texture2D" uid="uid://cjkd77xafl2jj" path="res://game_rendering/ui/langhus/assets/resources/cloth.tres" id="6_cloth"]
+[ext_resource type="StyleBoxFlat" path="res://game_rendering/ui/naust/color_button_style_base.tres" id="7_color_btn_base"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_opaque"]
 content_margin_left = 16.0
@@ -279,36 +280,40 @@ theme_override_constants/separation = 12
 
 [node name="SeilStripe1Btn" type="Button" parent="CenterContainer/MainPanel/ColorOptionsPanel" unique_id=1646114149]
 layout_mode = 2
+custom_minimum_size = Vector2(44, 36)
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 16
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn_opaque")
+theme_override_styles/normal = ExtResource("7_color_btn_base")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_opaque_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_opaque_hover")
 text = ""
 
 [node name="SeilStripe2Btn" type="Button" parent="CenterContainer/MainPanel/ColorOptionsPanel" unique_id=626354114]
 layout_mode = 2
+custom_minimum_size = Vector2(44, 36)
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 16
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn_opaque")
+theme_override_styles/normal = ExtResource("7_color_btn_base")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_opaque_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_opaque_hover")
 text = ""
 
 [node name="BordgangBtn" type="Button" parent="CenterContainer/MainPanel/ColorOptionsPanel" unique_id=582882955]
 layout_mode = 2
+custom_minimum_size = Vector2(44, 36)
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 16
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn_opaque")
+theme_override_styles/normal = ExtResource("7_color_btn_base")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_opaque_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_opaque_hover")
 text = ""
 
 [node name="StavnBtn" type="Button" parent="CenterContainer/MainPanel/ColorOptionsPanel" unique_id=1667540197]
 layout_mode = 2
+custom_minimum_size = Vector2(44, 36)
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 16
-theme_override_styles/normal = SubResource("StyleBoxFlat_btn_opaque")
+theme_override_styles/normal = ExtResource("7_color_btn_base")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_opaque_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_opaque_hover")
 text = ""

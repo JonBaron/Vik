@@ -7,6 +7,7 @@ const Resources = preload("res://game_engine/economy/resources.gd")
 const ShipGenerator = preload("res://game_rendering/ship/ship_generator.gd")
 const ShipMaterials = preload("res://game_rendering/ship/ship_materials.gd")
 const ShipNameGenerator = preload("res://game_engine/ship/ship_name_generator.gd")
+const COLOR_BUTTON_STYLE_BASE = preload("res://game_rendering/ui/naust/color_button_style_base.tres")
 
 const SHIP_RESOURCES: Array[String] = ["planks", "iron", "ship_parts", "cloth"]
 const ROM_MIN: int = 2
@@ -114,21 +115,18 @@ func _apply_color_buttons() -> void:
 func _apply_color_to_button(btn: Button, color: Color, label: String) -> void:
 	btn.text = label
 	btn.tooltip_text = label
-	btn.custom_minimum_size = Vector2(44, 36)
-	# Contrast: lys tekst på mørk bakgrunn, mørk på lys
+	# Bruk color_button_style_base.tres som mal (design i resource), kun overstyr farge
+	var base: StyleBoxFlat = COLOR_BUTTON_STYLE_BASE as StyleBoxFlat
+	if base:
+		for state in ["normal", "pressed", "hover"]:
+			var style: StyleBoxFlat = base.duplicate()
+			style.bg_color = color.darkened(0.15) if state == "pressed" else (color.lightened(0.1) if state == "hover" else color)
+			style.border_color = color.lightened(0.2)
+			btn.add_theme_stylebox_override(state, style)
+	# Kontrast: lys tekst på mørk bakgrunn (font_color/font_color_light fra theme)
 	var luminance := color.r * 0.299 + color.g * 0.587 + color.b * 0.114
-	btn.add_theme_color_override("font_color", Color.WHITE if luminance < 0.5 else Color(0.15, 0.12, 0.1))
-	for state in ["normal", "pressed", "hover"]:
-		var style = StyleBoxFlat.new()
-		style.bg_color = color.darkened(0.15) if state == "pressed" else (color.lightened(0.1) if state == "hover" else color)
-		style.set_content_margin_all(8)
-		style.set_corner_radius_all(6)
-		style.border_width_left = 2
-		style.border_width_top = 2
-		style.border_width_right = 2
-		style.border_width_bottom = 2
-		style.border_color = color.lightened(0.2)
-		btn.add_theme_stylebox_override(state, style)
+	var dark_text: Color = btn.get_theme_color("font_color", "Button")
+	btn.add_theme_color_override("font_color", dark_text if luminance >= 0.5 else Color.WHITE)
 
 
 func _setup_ship_preview() -> void:
