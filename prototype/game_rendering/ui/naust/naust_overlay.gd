@@ -214,7 +214,7 @@ func _update_preview_camera() -> void:
 	const CAM_DISTANCE: float = 12.0
 	const LIGHT_AZIMUTH_DEG: float = 225.0  # 45° styrbord baug (225 = 45+180, lys fra foran)
 	const LIGHT_PITCH_DEG: float = 25.0
-	var target := Vector3(0, 4.0, 0)
+	var target := Vector3(0, 5.5, 0)  # Høyere = skip vises lenger ned i viewport
 	var pitch := deg_to_rad(_preview_pitch_deg)
 	var azi := deg_to_rad(_preview_azimuth_deg)
 	var cam_pos := target + Vector3(
@@ -256,7 +256,7 @@ func _rebuild_preview_ship() -> void:
 		_preview_ship = null
 	var flag_color: Color = ShipMaterials.TOP_STRAKE_COLORS[_stem_ornament_color_index % ShipMaterials.TOP_STRAKE_COLORS.size()]
 	_preview_ship = ShipGenerator.create_ship_from_rom(_selected_rom, false, true, false, 0, flag_color, true)
-	_preview_ship.position = Vector3.ZERO
+	_preview_ship.position = Vector3(0, -1.5, 0)  # Ned i viewport
 	_preview_viewport.add_child(_preview_ship)
 	_apply_preview_colors()
 
