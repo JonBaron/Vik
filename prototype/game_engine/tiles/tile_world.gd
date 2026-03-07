@@ -6,7 +6,7 @@ extends Node
 signal terrain_generated()
 
 ## Default grid size (single source of truth). Set once by GameSession at new game or from save.
-const DEFAULT_GRID_SIZE: int = 40
+const DEFAULT_GRID_SIZE: int = 60
 
 # Variable grid size (set via set_grid_size; from GameSession or load)
 var grid_size: int = DEFAULT_GRID_SIZE
