@@ -13,6 +13,7 @@ const ROM_MAX: int = 8
 
 @onready var _modal_rect: Control = $CenterContainer
 @onready var _resources_bar: VBoxContainer = $CenterContainer/MainPanel/ResourcesBar/ResourcesRow
+@onready var _info_label: Label = $CenterContainer/MainPanel/ShipInfoPanel/InfoLabel
 @onready var _size_minus_btn: Button = $CenterContainer/MainPanel/ShipSizePanel/SizeMinusBtn
 @onready var _size_plus_btn: Button = $CenterContainer/MainPanel/ShipSizePanel/SizePlusBtn
 @onready var _size_label: Label = $CenterContainer/MainPanel/ShipSizePanel/SizeLabel
@@ -168,6 +169,7 @@ func _update_display() -> void:
 	_size_label.text = BuildingConstants.get_ship_type_name(_selected_rom)
 	_size_minus_btn.disabled = _selected_rom <= ROM_MIN
 	_size_plus_btn.disabled = _selected_rom >= ROM_MAX
+	_update_ship_info()
 
 	var cost: Dictionary = BuildingConstants.get_ship_cost(_selected_rom, true)
 	var player_id: String = GameState.get_current_human_player_id()
@@ -195,6 +197,30 @@ func _update_display() -> void:
 				amount_label.remove_theme_color_override("font_color")
 
 	_build_btn.disabled = not can_afford
+
+
+func _update_ship_info() -> void:
+	if not is_instance_valid(_info_label):
+		return
+	var dims: Dictionary = ShipGenerator.get_ship_dimensions_from_rom(_selected_rom)
+	var ship_name: String = ShipGenerator.get_ship_type_name(dims.length)
+	var mast_height_m: float = dims.length * 0.48
+	_info_label.text = """Skipstype: %s
+Lengde: %.1f m
+Bredde: %.1f m
+Rom: %d (lasterom: %d)
+Årepar: %d
+Mannskap: %d
+Mast: %.1f m""" % [
+		ship_name,
+		dims.length,
+		dims.beam,
+		_selected_rom,
+		dims.lasterom,
+		dims.oar_pairs,
+		dims.total_crew,
+		mast_height_m
+	]
 
 
 func _on_build_ship() -> void:
