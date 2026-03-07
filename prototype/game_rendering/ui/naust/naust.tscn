@@ -220,6 +220,7 @@ theme_override_constants/separation = 16
 
 [node name="SizeMinusBtn" type="Button" parent="CenterContainer/MainPanel/ShipSizePanel" unique_id=2043315289]
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 24
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_opaque")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_opaque_pressed")
@@ -229,7 +230,7 @@ text = "−"
 
 [node name="SizeLabel" type="Label" parent="CenterContainer/MainPanel/ShipSizePanel" unique_id=146283595]
 layout_mode = 2
-size_flags_horizontal = 4
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 20
 text = "Færing"
 horizontal_alignment = 1
@@ -237,6 +238,7 @@ vertical_alignment = 1
 
 [node name="SizePlusBtn" type="Button" parent="CenterContainer/MainPanel/ShipSizePanel" unique_id=804648760]
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 24
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_opaque")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_opaque_pressed")
@@ -251,10 +253,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -361.0
-offset_top = 109.0
-offset_right = -43.0
-offset_bottom = 301.0
+offset_left = -343.0
+offset_top = 121.0
+offset_right = -25.0
+offset_bottom = 313.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 12
@@ -301,10 +303,10 @@ anchors_preset = -1
 anchor_top = 0.75
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = 665.0
-offset_top = -237.0
-offset_right = -309.0
-offset_bottom = -118.0
+offset_left = 764.0
+offset_top = -67.0
+offset_right = -312.0
+offset_bottom = -76.0
 grow_horizontal = 2
 grow_vertical = 0
 theme_override_constants/margin_left = 8
@@ -325,7 +327,6 @@ theme_override_constants/separation = 8
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/planks" unique_id=1127875583]
 custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
-size_flags_vertical = 1
 texture = ExtResource("3_planks")
 expand_mode = 1
 stretch_mode = 5
@@ -345,7 +346,6 @@ theme_override_constants/separation = 8
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/iron" unique_id=197954896]
 custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
-size_flags_vertical = 1
 texture = ExtResource("4_iron")
 expand_mode = 1
 stretch_mode = 5
@@ -365,7 +365,6 @@ theme_override_constants/separation = 8
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/ship_parts" unique_id=1134483982]
 custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
-size_flags_vertical = 1
 texture = ExtResource("5_ship_parts")
 expand_mode = 1
 stretch_mode = 5
@@ -385,7 +384,6 @@ theme_override_constants/separation = 8
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/cloth" unique_id=1334161253]
 custom_minimum_size = Vector2(32, 32)
 layout_mode = 2
-size_flags_vertical = 1
 texture = ExtResource("6_cloth")
 expand_mode = 1
 stretch_mode = 5
@@ -405,9 +403,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -198.0
-offset_top = 296.0
+offset_top = 325.0
 offset_right = 202.0
-offset_bottom = 344.0
+offset_bottom = 373.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_colors/font_color = Color(0.95, 0.98, 0.92, 1)
