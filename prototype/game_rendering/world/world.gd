@@ -206,6 +206,9 @@ func _on_terrain_generated() -> void:
 	_update_loading(92, "Setter opp spill...")
 	await get_tree().process_frame
 	_create_langhus_marker()
+	# Focus camera on human player's langhus base (new game or load)
+	if cam_ctrl and langhus_marker and is_instance_valid(langhus_marker):
+		cam_ctrl.focus_on(langhus_marker.global_position)
 	terrain_renderer.apply_season(GameState.season, false)
 	_update_loading(98, "Ferdig!")
 	await get_tree().create_timer(0.3).timeout
