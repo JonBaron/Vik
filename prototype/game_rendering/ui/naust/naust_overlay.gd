@@ -212,7 +212,7 @@ func _update_preview_camera() -> void:
 	if not is_instance_valid(_preview_camera) or not is_instance_valid(_preview_sun):
 		return
 	const CAM_DISTANCE: float = 12.0
-	const LIGHT_AZIMUTH_DEG: float = 45.0  # Styrbord baug – seilet får lys, bak blir skygge
+	const LIGHT_AZIMUTH_DEG: float = 225.0  # 45° styrbord baug (225 = 45+180, lys fra foran)
 	const LIGHT_PITCH_DEG: float = 25.0
 	var target := Vector3(0, 4.0, 0)
 	var pitch := deg_to_rad(_preview_pitch_deg)
