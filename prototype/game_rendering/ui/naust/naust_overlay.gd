@@ -105,16 +105,19 @@ func _on_stavn_cycle() -> void:
 
 
 func _apply_color_buttons() -> void:
-	_apply_color_to_button(_seil_stripe1_btn, ShipMaterials.TOP_STRAKE_COLORS[_sail_color_1_index], "Seil 1")
-	_apply_color_to_button(_seil_stripe2_btn, ShipMaterials.TOP_STRAKE_COLORS[_sail_color_2_index], "Seil 2")
+	_apply_color_to_button(_seil_stripe1_btn, ShipMaterials.TOP_STRAKE_COLORS[_sail_color_1_index], "Seil stripe")
+	_apply_color_to_button(_seil_stripe2_btn, ShipMaterials.TOP_STRAKE_COLORS[_sail_color_2_index], "Seil stripe")
 	_apply_color_to_button(_bordgang_btn, ShipMaterials.TOP_STRAKE_COLORS[_top_strake_color_index], "Bordgang")
 	_apply_color_to_button(_stavn_btn, ShipMaterials.TOP_STRAKE_COLORS[_stem_ornament_color_index], "Stavn")
 
 
-func _apply_color_to_button(btn: Button, color: Color, tooltip_label: String) -> void:
-	btn.text = ""
-	btn.tooltip_text = tooltip_label
+func _apply_color_to_button(btn: Button, color: Color, label: String) -> void:
+	btn.text = label
+	btn.tooltip_text = label
 	btn.custom_minimum_size = Vector2(44, 36)
+	# Contrast: lys tekst på mørk bakgrunn, mørk på lys
+	var luminance := color.r * 0.299 + color.g * 0.587 + color.b * 0.114
+	btn.add_theme_color_override("font_color", Color.WHITE if luminance < 0.5 else Color(0.15, 0.12, 0.1))
 	for state in ["normal", "pressed", "hover"]:
 		var style = StyleBoxFlat.new()
 		style.bg_color = color.darkened(0.15) if state == "pressed" else (color.lightened(0.1) if state == "hover" else color)
