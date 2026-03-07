@@ -3,6 +3,7 @@ extends Node
 ## Tile world (GameEngine): logical grid for terrain.
 ## Variable grid_size; settlements (one per player) are placed by GameSession.start_new_game on Meadow tiles adjacent to Coast.
 
+@warning_ignore("unused_signal")
 signal terrain_generated()
 
 ## Default grid size (single source of truth). Set once by GameSession at new game or from save.
@@ -153,7 +154,7 @@ func pick_settlement_positions_from_candidates(candidates: Array, count: int, mi
 
 
 ## Set human settlement index. Settlements are already placed by generate_world. human_index=-1 = all AI.
-func set_settlements(positions: Array[Vector2i], human_index: int = 0) -> void:
+func set_settlements(_positions: Array[Vector2i], human_index: int = 0) -> void:
 	# Positions ignored; settlements placed in generate_world. Only human_index matters.
 	if human_index < 0:
 		_human_settlement_index = -1

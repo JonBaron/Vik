@@ -8,7 +8,7 @@ var NameEn: String
 var Category: String
 var Traversable: bool
 var Buildable: bool
-var Resources: Array
+var resource_ids: Array  # Resource IDs available on this tile type (avoids shadowing Resources class)
 var AllowedBuildings: Array
 var TextureId: String
 var Description: String
@@ -38,7 +38,7 @@ func _init(
 	Category = p_category
 	Traversable = p_traversable
 	Buildable = p_buildable
-	Resources = p_resources.duplicate()
+	resource_ids = p_resources.duplicate()
 	AllowedBuildings = p_allowed_buildings.duplicate()
 	TextureId = p_texture
 	Description = p_description
@@ -55,7 +55,7 @@ func to_dict() -> Dictionary:
 		"category": Category,
 		"traversable": Traversable,
 		"buildable": Buildable,
-		"resources": Resources.duplicate(),
+		"resources": resource_ids.duplicate(),
 		"allowed_buildings": AllowedBuildings.duplicate(),
 		"texture": TextureId,
 		"description": Description,
