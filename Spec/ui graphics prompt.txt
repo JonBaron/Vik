@@ -400,9 +400,11 @@ Generate a single background image for the naust (skipsbyggeri / boathouse) ship
 
 **GENERATE (painted art only):**
 - **Frame:** Ornate carved wood, Oseberg style (intertwined serpents, dragon heads, knotwork)—same as langhus and game logo. The frame defines the outer border of the modal.
-- **Centre – shipyard backdrop (fjæra):** A detailed shipyard scene in the tidal zone (foreshore). Wet sand/pebbles, scattered tools (adze, hammer, wedges, rope), timber and planks, wooden supports. Sea/fjord visible behind. Sky with soft light. The centre will be **covered by a Godot SubViewport** with the 3D ship preview—the painted shipyard is visible around the edges. Do not draw a ship in the centre; Godot renders it there.
-- **Lower panel – wood texture:** Solid dark wood grain texture, framed with Oseberg carving.
-- **Bottom – button space only:** One carved border area reserved for the "Bygg skip" button. **No other empty slots or inset rectangles** for Godot elements.
+- **Upper panel – scenic background:** A painted landscape: calm fjord/lake with water, rocky shores, vegetation (grass, bushes, trees), distant hills. Optional: Viking ships moored in the distance, small buildings on the far shore. Sky with soft dawn/dusk light. This scenic area is the **visual backdrop** only. The centre of this area will be **covered by a Godot SubViewport** showing a 3D ship preview—so the painted scene can be visible around the edges or as a border, but the central rectangle will be obscured by the live 3D preview. Do not draw a ship in the centre; Godot renders the 3D ship there.
+- **Lower panel – wood texture:** Solid dark wood grain texture, framed with the same Oseberg carving. This area has **two inset rectangles** (carved borders, empty inside) where Godot will place:
+  - Upper inset: ship size selector and colour buttons (all Godot elements).
+  - Lower inset: (empty; Godot may place elements here).
+- **Bottom of frame – button space:** At the very bottom of the frame, a clear area (carved border, empty centre) reserved for the "Bygg skip" button. Godot places the button here.
 - **No water mesh, no 3D elements** in the generated image. The image is purely 2D painted art.
 
 **DO NOT GENERATE (these are Godot UI elements):**
@@ -419,23 +421,23 @@ Generate a single background image for the naust (skipsbyggeri / boathouse) ship
 
 | Area | Generated (in image) | Godot (added in engine) |
 |------|----------------------|--------------------------|
-| Top | Title bar frame | "Skipsbyggeri" Label, Close Button |
-| Centre | Shipyard scene (fjæra: tools, timber, sea) | SubViewport with 3D ship preview |
-| Lower | Wood panel | Size −/+, Seil 1/2, Bordgang, Stavn buttons (over wood) |
-| Bottom | One carved button area | "Bygg skip" Button |
+| Top | Title bar frame (empty) | "Skipsbyggeri" Label, Close Button |
+| Centre | Painted fjord/landscape (backdrop) | SubViewport with 3D ship preview |
+| Lower | Wood panel + 2 empty inset frames | Size −/+, Seil 1/2, Bordgang, Stavn buttons |
+| Bottom | Empty button-shaped area (carved border) | "Bygg skip" Button |
 
-**Only one reserved area in the image: "Bygg skip" button.** No other slots or inset frames.
+**No resource fields in the generated image.** Godot adds resource icons and amounts only if needed.
 
 ## Rules
 
 - **No text anywhere.** No "Bygg skip", "Seil", "Færing", numbers, or labels.
 - **No 3D ship** in the painted art. The 3D ship is rendered by Godot in a SubViewport.
 - **No water mesh** in the generated image. The painted water is static 2D art (fjord/lake); the 3D preview uses a solid background, not water.
-- Layout leaves space for SubViewport (centre) and "Bygg skip" button (bottom). Other Godot elements overlay the wood panel.
+- Layout must leave clear rectangular areas where Godot places the SubViewport, buttons, and resource bar.
 
 ## Mood
 
 Sea air, anticipation of a voyage. A boathouse ready to receive a keel. Quiet industry, not celebration.
 
-**Regeneration prompt (concise):** Viking Age naust (boathouse / skipsbyggeri) UI background. Background COMPLETELY BLACK (#000000), no transparency. Oseberg carved-wood frame. Centre: shipyard in tidal zone (fjæra)—foreshore, tools (adze, hammer, wedges), timber, sea behind. Godot 3D ship preview covers centre. Lower: dark wood panel. Bottom: one carved area for "Bygg skip" button only. No other slots. No text, no numbers, no 3D ship in the art. 16:9, painterly, Viking Age circa 700.
+**Regeneration prompt (concise):** Viking Age naust (boathouse / skipsbyggeri) UI background. Background COMPLETELY BLACK (#000000), no transparency. Oseberg carved-wood frame. Upper: painted fjord/lake landscape (water, shores, vegetation, distant ships, sky)—centre empty for Godot 3D ship preview. Lower: dark wood panel with two empty inset rectangles (carved borders) for Godot buttons. Bottom: one empty button-shaped area (carved border) for "Bygg skip" button. No resource fields, no resource slots. No text, no numbers, no 3D ship in the art. 16:9, painterly, Viking Age circa 700.
 
