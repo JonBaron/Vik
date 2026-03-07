@@ -1155,8 +1155,8 @@ func _on_request_ship_spawn(home_idx: int, rom: int, color_overrides: Dictionary
 	if color_overrides.is_empty():
 		_apply_ship_colors(ship, home_idx)
 	else:
-		# Defer so hull is in tree; material overrides can fail when applied before add_child
-		call_deferred("_apply_ship_colors_from_overrides", ship, color_overrides)
+		# Store overrides for ship_motion to apply in _ready (ship applies own colors when fully in tree)
+		ship.set_meta("color_overrides", color_overrides)
 	var dims = ShipGenerator.get_ship_dimensions_from_rom(rom)
 	# Store design data for hover tooltip (same as ship_test infoboks)
 	ship.set_meta("rom", rom)
