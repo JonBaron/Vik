@@ -1,7 +1,7 @@
 extends Node
 ## Autoload: shared log buffer for in-game observer log UI.
-## Call ObserverLog.log(msg) anywhere — it both prints to Godot output AND
-## emits message_logged so the in-game log panel can update.
+## Call ObserverLog.log(msg) anywhere — emits message_logged for the in-game log panel,
+## and writes to file in debug builds. Does NOT print to Godot output.
 ## In debug builds on non-web platforms, also writes to C:/Source/JonTech/Vik-code/ai-logg/<timestamp>.log
 ## At session start: dumps ASCII tile map. Events/ships reference (x,y) tile coords.
 
@@ -29,14 +29,13 @@ func _ready() -> void:
 		_open_log_file()
 
 
-## Log a message: print to Godot output, emit signal for in-game UI,
-## and write to file in debug builds.
+## Log a message: emit signal for in-game UI and write to file in debug builds.
+## Does NOT print to Godot output (to avoid cluttering the editor console).
 func log(msg: String) -> void:
 	_append_log(msg)
 
 
 func _append_log(msg: String) -> void:
-	print(msg)
 	_lines.append(msg)
 	if _lines.size() > MAX_LINES:
 		_lines = _lines.slice(_lines.size() - MAX_LINES)
@@ -66,7 +65,6 @@ func _open_log_file() -> void:
 		_file.store_line("# AI Observer Log — %s" % Time.get_datetime_string_from_system())
 		_file.store_line("# -----------------------------------------------")
 		_file.flush()
-		print("ObserverLog: writing to %s" % _file_path)
 	else:
 		push_warning("ObserverLog: could not open log file at %s" % _file_path)
 
