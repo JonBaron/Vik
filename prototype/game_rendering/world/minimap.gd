@@ -1,5 +1,5 @@
 extends Control
-## In-game minimap: terrain colors only (no text, no cell borders). Same palette as tile_world_map_test.
+## In-game minimap: terrain colors, white dots for langhus bases, yellow dots for ships.
 
 var world_grid: WorldGrid = null:
 	set(v):
@@ -9,6 +9,21 @@ var world_grid: WorldGrid = null:
 		if world_grid != null:
 			world_grid.terrain_generated.connect(_on_terrain_generated)
 		queue_redraw()
+
+
+func _ready() -> void:
+	if GameState:
+		GameState.unit_moved.connect(_on_unit_moved)
+		GameState.turn_advanced.connect(_on_turn_advanced)
+
+
+func _on_unit_moved(_unit: Dictionary, _old: Vector2i, _new: Vector2i) -> void:
+	queue_redraw()
+
+
+func _on_turn_advanced(_tick: int, _season: int) -> void:
+	queue_redraw()
+
 
 # Same terrain colors as tile_world_map_test_scene (no text/borders)
 const _TERRAIN_COLORS: Dictionary = {
@@ -44,12 +59,21 @@ func _draw() -> void:
 			var screen_y = (gs - 1 - y) * cell_h
 			var rect = Rect2(x * cell_w, screen_y, cell_w, cell_h)
 			draw_rect(rect, col)
-	# Hvit prikk for settlement (langhus) – samme tile som i 3D
-	if world_grid.has_method("get_human_settlement_tile"):
-		var sc = world_grid.get_human_settlement_tile()
+	var dot_r = maxf(3.0, minf(cell_w, cell_h) * 0.4)
+	# Hvit prikk for alle langhus-baser (settlements)
+	for sc in world_grid.settlement_tiles:
 		if sc.x >= 0 and sc.x < gs and sc.y >= 0 and sc.y < gs:
 			var cx = (sc.x + 0.5) * cell_w
 			var cy = (gs - 1 - sc.y + 0.5) * cell_h
-			var r = maxf(3.0, minf(cell_w, cell_h) * 0.45)
-			draw_arc(Vector2(cx, cy), r, 0.0, TAU, 24, Color.WHITE, -1.0)
-			draw_arc(Vector2(cx, cy), r, 0.0, TAU, 24, Color(0.15, 0.15, 0.25), 1.5)
+			draw_arc(Vector2(cx, cy), dot_r, 0.0, TAU, 24, Color.WHITE, -1.0)
+			draw_arc(Vector2(cx, cy), dot_r, 0.0, TAU, 24, Color(0.15, 0.15, 0.25), 1.5)
+	# Gul prikk for hvert skip
+	if GameState:
+		for ai in GameState.ai_players:
+			for unit in ai.get("units", []):
+				var pos: Vector2i = unit.get("tile_pos", Vector2i(-1, -1))
+				if pos.x >= 0 and pos.x < gs and pos.y >= 0 and pos.y < gs:
+					var cx = (pos.x + 0.5) * cell_w
+					var cy = (gs - 1 - pos.y + 0.5) * cell_h
+					draw_arc(Vector2(cx, cy), dot_r * 0.8, 0.0, TAU, 24, Color.YELLOW, -1.0)
+					draw_arc(Vector2(cx, cy), dot_r * 0.8, 0.0, TAU, 24, Color(0.2, 0.18, 0.1), 1.0)

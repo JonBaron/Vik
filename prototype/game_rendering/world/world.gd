@@ -298,21 +298,23 @@ func _on_observer_timer_tick() -> void:
 func _create_observer_log_ui() -> void:
 	var ui := $UI as CanvasLayer
 
-	# Toggle button — top-left corner, visible always in observer mode
+	# Toggle button — next to Help/Save in top-right
 	_log_toggle_btn = Button.new()
 	_log_toggle_btn.name = "LogToggleBtn"
 	_log_toggle_btn.text = "Logg"
 	_log_toggle_btn.focus_mode = Control.FOCUS_NONE
-	_log_toggle_btn.custom_minimum_size = Vector2(100, 40)
-	_log_toggle_btn.offset_left = 15.0
-	_log_toggle_btn.offset_top = 70.0
-	_log_toggle_btn.offset_right = 115.0
-	_log_toggle_btn.offset_bottom = 110.0
-	_log_toggle_btn.add_theme_font_size_override("font_size", 16)
+	_log_toggle_btn.anchor_left = 1.0
+	_log_toggle_btn.anchor_right = 1.0
+	_log_toggle_btn.offset_left = -550.0
+	_log_toggle_btn.offset_top = 15.0
+	_log_toggle_btn.offset_right = -390.0
+	_log_toggle_btn.offset_bottom = 65.0
+	_log_toggle_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_log_toggle_btn.add_theme_font_size_override("font_size", 18)
 	_log_toggle_btn.pressed.connect(_on_log_toggle)
 	ui.add_child(_log_toggle_btn)
 
-	# Log panel — large transparent overlay, left side
+	# Log panel — large transparent overlay, left side (below minimap)
 	_log_panel = PanelContainer.new()
 	_log_panel.name = "ObserverLogPanel"
 	_log_panel.anchor_left = 0.0
@@ -320,7 +322,7 @@ func _create_observer_log_ui() -> void:
 	_log_panel.anchor_right = 0.0
 	_log_panel.anchor_bottom = 0.0
 	_log_panel.offset_left = 15.0
-	_log_panel.offset_top = 120.0
+	_log_panel.offset_top = 400.0
 	_log_panel.offset_right = 1400.0
 	_log_panel.offset_bottom = 1000.0
 	_log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
