@@ -112,7 +112,7 @@ func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 			var raw_slots: Array = INPUT_TO_SLOTS.get(input_rid, [])
 			for rs in raw_slots:
 				var pl = GameState.get_player(player_id)
-			if pl and not pl.is_slot_active(rs):
+				if pl and not pl.is_slot_active(rs):
 					slot_to_activate = rs
 					target_rid = input_rid
 					break
