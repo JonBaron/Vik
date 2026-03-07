@@ -336,7 +336,6 @@ Mannskap: %d
 Mast: %.1f m""" % [
 		dims.length,
 		dims.beam,
-		_selected_rom,
 		dims.lasterom,
 		dims.oar_pairs,
 		dims.total_crew,
