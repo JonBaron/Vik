@@ -20,6 +20,7 @@ const ROM_MAX: int = 8
 @onready var _size_plus_btn: Button = $CenterContainer/MainPanel/ShipSizePanel/SizePlusBtn
 @onready var _size_label: Label = $CenterContainer/MainPanel/ShipSizePanel/SizeLabel
 @onready var _ship_name_edit: LineEdit = $CenterContainer/MainPanel/BuildShipRow/ShipNameEdit
+@onready var _random_name_btn: Button = $CenterContainer/MainPanel/BuildShipRow/RandomNameBtn
 @onready var _build_btn: Button = $CenterContainer/MainPanel/BuildShipRow/BuildShipBtn
 @onready var _preview_container: SubViewportContainer = $CenterContainer/MainPanel/ShipPreviewContainer
 @onready var _preview_viewport: SubViewport = $CenterContainer/MainPanel/ShipPreviewContainer/SubViewport
@@ -52,6 +53,7 @@ func _ready() -> void:
 	_bordgang_btn.pressed.connect(_on_bordgang_cycle)
 	_stavn_btn.pressed.connect(_on_stavn_cycle)
 	_build_btn.pressed.connect(_on_build_ship)
+	_random_name_btn.pressed.connect(_on_random_name)
 	_preview_container.gui_input.connect(_on_preview_gui_input)
 	_preview_container.mouse_default_cursor_shape = Control.CURSOR_DRAG
 	call_deferred("_load_colors_from_player")
@@ -62,6 +64,11 @@ func _ready() -> void:
 
 
 func _prefill_ship_name() -> void:
+	if is_instance_valid(_ship_name_edit):
+		_ship_name_edit.text = ShipNameGenerator.get_suggested_name()
+
+
+func _on_random_name() -> void:
 	if is_instance_valid(_ship_name_edit):
 		_ship_name_edit.text = ShipNameGenerator.get_suggested_name()
 

@@ -456,6 +456,16 @@ grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 12
 
+[node name="RandomNameBtn" type="Button" parent="CenterContainer/MainPanel/BuildShipRow" unique_id=1056275339]
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_opaque")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_opaque_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_opaque_hover")
+text = "?"
+tooltip_text = "Tilfeldig skipsnavn"
+
 [node name="ShipNameEdit" type="LineEdit" parent="CenterContainer/MainPanel/BuildShipRow" unique_id=1056275338]
 custom_minimum_size = Vector2(180, 0)
 layout_mode = 2
