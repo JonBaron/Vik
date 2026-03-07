@@ -212,6 +212,8 @@ func _update_preview_camera() -> void:
 	if not is_instance_valid(_preview_camera) or not is_instance_valid(_preview_sun):
 		return
 	const CAM_DISTANCE: float = 12.0
+	const LIGHT_AZIMUTH_DEG: float = 45.0  # Styrbord baug – seilet får lys, bak blir skygge
+	const LIGHT_PITCH_DEG: float = 25.0
 	var target := Vector3(0, 4.0, 0)
 	var pitch := deg_to_rad(_preview_pitch_deg)
 	var azi := deg_to_rad(_preview_azimuth_deg)
@@ -221,7 +223,15 @@ func _update_preview_camera() -> void:
 		CAM_DISTANCE * cos(pitch) * sin(azi)
 	)
 	_preview_camera.transform = Transform3D.IDENTITY.looking_at(target - cam_pos, Vector3.UP).translated(cam_pos)
-	_preview_sun.position = cam_pos
+	# Lys fra ~45° styrbord baug (uavhengig av kamera)
+	var light_pitch := deg_to_rad(LIGHT_PITCH_DEG)
+	var light_azi := deg_to_rad(LIGHT_AZIMUTH_DEG)
+	var light_pos := target + Vector3(
+		CAM_DISTANCE * cos(light_pitch) * cos(light_azi),
+		CAM_DISTANCE * sin(light_pitch),
+		CAM_DISTANCE * cos(light_pitch) * sin(light_azi)
+	)
+	_preview_sun.position = light_pos
 	_preview_sun.look_at(target, Vector3.UP)
 
 
@@ -319,7 +329,7 @@ func _update_ship_info() -> void:
 	var mast_height_m: float = dims.length * 0.48
 	_info_label.text = """Lengde: %.1f m
 Bredde: %.1f m
-Rom: %d (lasterom: %d)
+Lasterom: %d
 Årepar: %d
 Mannskap: %d
 Mast: %.1f m""" % [
