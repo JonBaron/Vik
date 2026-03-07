@@ -48,8 +48,7 @@ static func wood_planks(base_color: Color, darker: bool = false) -> StandardMate
 	mat.roughness = 0.8
 	mat.metallic = 0.0
 	
-	# Try to load wood texture (in-game uses ships/Wood7)
-	var texture_path = "res://game_rendering/ship/assets/textures/ships/Wood7Textures/T_Wood7_Color.png"
+	var texture_path = "res://game_rendering/ship/assets/textures/ships/T_Wood_Color.png"
 	if FileAccess.file_exists(texture_path):
 		var tex = load(texture_path)
 		if tex:
@@ -67,8 +66,8 @@ static func wood_planks(base_color: Color, darker: bool = false) -> StandardMate
 ## Standard hull planking with Wood7 texture (bordgang). In-game ships use only ships/Wood7.
 static func hull_planks() -> StandardMaterial3D:
 	var mat = StandardMaterial3D.new()
-	var base_path = "res://game_rendering/ship/assets/textures/ships/Wood7Textures/"
-	var prefix = "T_Wood7_"
+	var base_path = "res://game_rendering/ship/assets/textures/ships/"
+	var prefix = "T_Wood_"
 
 	var color_tex = load(base_path + prefix + "Color.png") as Texture2D
 	if color_tex:
@@ -107,12 +106,18 @@ static func hull_planks() -> StandardMaterial3D:
 	return mat
 
 
-## Hull planking with a specific wood texture. In prototype only ships/Wood7 is present (base_folder "ships").
-## wood_id: 7 for Wood7; base_folder under game_rendering/ship/assets/textures/
+## Hull planking with a specific wood texture. ships/ has T_Wood_* (single texture). wip_graphics has Wood1Textures, Wood2Textures, etc.
+## wood_id: ignored when base_folder "ships"; base_folder under game_rendering/ship/assets/textures/
 static func hull_planks_variant(wood_id: int, base_folder: String = "ships") -> StandardMaterial3D:
-	var wood_name = "Wood" + str(wood_id)
-	var base_path = "res://game_rendering/ship/assets/textures/%s/%sTextures/" % [base_folder, wood_name]
-	var prefix = "T_" + wood_name + "_"
+	var base_path: String
+	var prefix: String
+	if base_folder == "ships":
+		base_path = "res://game_rendering/ship/assets/textures/ships/"
+		prefix = "T_Wood_"
+	else:
+		var wood_name = "Wood" + str(wood_id)
+		base_path = "res://game_rendering/ship/assets/textures/%s/%sTextures/" % [base_folder, wood_name]
+		prefix = "T_" + wood_name + "_"
 	var mat = StandardMaterial3D.new()
 	
 	var color_tex = load(base_path + prefix + "Color.png") as Texture2D
@@ -166,31 +171,30 @@ static func oar_wood() -> StandardMaterial3D:
 	return wood(Color(0.6, 0.48, 0.32))
 
 
-## Dark wood for keel and spine with Wood7 texture (from ships/Wood7Textures).
 static func keel_wood() -> StandardMaterial3D:
 	var mat = StandardMaterial3D.new()
-	var base_path = "res://game_rendering/ship/assets/textures/ships/Wood7Textures/"
+	var base_path = "res://game_rendering/ship/assets/textures/ships/"
 
-	var color_tex = load(base_path + "T_Wood7_Color.png") as Texture2D
+	var color_tex = load(base_path + "T_Wood_Color.png") as Texture2D
 	if color_tex:
 		mat.albedo_texture = color_tex
 		mat.albedo_color = Color(0.85, 0.75, 0.65)  # Slight darkening
 	else:
 		mat.albedo_color = Color(0.35, 0.25, 0.15)  # Fallback color
 	
-	var normal_tex = load(base_path + "T_Wood7_Normal.png") as Texture2D
+	var normal_tex = load(base_path + "T_Wood_Normal.png") as Texture2D
 	if normal_tex:
 		mat.normal_enabled = true
 		mat.normal_texture = normal_tex
 		mat.normal_scale = 1.0
 	
-	var height_tex = load(base_path + "T_Wood7_Height.png") as Texture2D
+	var height_tex = load(base_path + "T_Wood_Height.png") as Texture2D
 	if height_tex:
 		mat.heightmap_enabled = true
 		mat.heightmap_texture = height_tex
 		mat.heightmap_scale = 0.015
 	
-	var ao_tex = load(base_path + "T_Wood7_AO.png") as Texture2D
+	var ao_tex = load(base_path + "T_Wood_AO.png") as Texture2D
 	if ao_tex:
 		mat.ao_enabled = true
 		mat.ao_texture = ao_tex
@@ -205,11 +209,17 @@ static func keel_wood() -> StandardMaterial3D:
 	return mat
 
 
-## Keel wood with a specific wood texture (in prototype only Wood7 in ships/).
+## Keel wood with a specific wood texture. ships/ has T_Wood_*; wip_graphics has Wood1Textures, etc.
 static func keel_wood_variant(wood_id: int, base_folder: String = "ships") -> StandardMaterial3D:
-	var wood_name = "Wood" + str(wood_id)
-	var base_path = "res://game_rendering/ship/assets/textures/%s/%sTextures/" % [base_folder, wood_name]
-	var prefix = "T_" + wood_name + "_"
+	var base_path: String
+	var prefix: String
+	if base_folder == "ships":
+		base_path = "res://game_rendering/ship/assets/textures/ships/"
+		prefix = "T_Wood_"
+	else:
+		var wood_name = "Wood" + str(wood_id)
+		base_path = "res://game_rendering/ship/assets/textures/%s/%sTextures/" % [base_folder, wood_name]
+		prefix = "T_" + wood_name + "_"
 	var mat = StandardMaterial3D.new()
 	var color_tex = load(base_path + prefix + "Color.png") as Texture2D
 	if color_tex:
