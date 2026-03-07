@@ -118,26 +118,25 @@ func _setup_ship_preview() -> void:
 	var world_env = WorldEnvironment.new()
 	world_env.environment = env
 	_preview_viewport.add_child(world_env)
-	# Light
-	var sun = DirectionalLight3D.new()
-	sun.light_color = Color(1.0, 0.95, 0.85)
-	sun.light_energy = 1.2
-	sun.rotation_degrees = Vector3(-35, 30, 0)
-	_preview_viewport.add_child(sun)
-	# Camera: azimuth 0° = bow (+X), 90° = starboard (+Z), 180° = stern (-X), 270° = port (-Z).
-	# cam_pos = Vector3(distance * cos(deg_to_rad(azimuth)), height, distance * sin(deg_to_rad(azimuth)))
-	# 70° = nesten styrbord, 20° vridd mot forfra (90° - 20° = 70°)
-	const CAM_DISTANCE: float = 10.0
-	const CAM_AZIMUTH_DEG: float = 70.0  # starboard-ish, slight bow view
+	# Camera: azimuth 0° = bow (+X), 90° = starboard (+Z). 10° = bare litt fra foran.
+	const CAM_DISTANCE: float = 12.0
+	const CAM_AZIMUTH_DEG: float = 10.0
 	var cam_pos := Vector3(
 		CAM_DISTANCE * cos(deg_to_rad(CAM_AZIMUTH_DEG)),
 		4.0,
 		CAM_DISTANCE * sin(deg_to_rad(CAM_AZIMUTH_DEG))
 	)
-	var target := Vector3(0, 2, 0)
+	var target := Vector3(0, 4.0, 0)  # Høyere target = skip vises lenger ned i viewport
 	_preview_camera = Camera3D.new()
 	_preview_camera.transform = Transform3D.IDENTITY.looking_at(target - cam_pos, Vector3.UP).translated(cam_pos)
 	_preview_viewport.add_child(_preview_camera)
+	# Light: bak kamera, lyser mot skipet (fra kamera-retning)
+	var sun = DirectionalLight3D.new()
+	sun.light_color = Color(1.0, 0.95, 0.85)
+	sun.light_energy = 1.2
+	sun.position = cam_pos
+	sun.look_at(target, Vector3.UP)
+	_preview_viewport.add_child(sun)
 	_rebuild_preview_ship()
 
 
