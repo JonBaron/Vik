@@ -190,8 +190,8 @@ func _setup_ship_preview() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.25, 0.28, 0.32, 1.0)  # Opaque - no sea/water visible
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.5, 0.48, 0.45)
-	env.ambient_light_energy = 0.5
+	env.ambient_light_color = Color(0.6, 0.58, 0.55)
+	env.ambient_light_energy = 0.8  # Myk diffust belysning, mindre harde skygger
 	var world_env = WorldEnvironment.new()
 	world_env.environment = env
 	_preview_viewport.add_child(world_env)
@@ -200,8 +200,9 @@ func _setup_ship_preview() -> void:
 	var target := Vector3(0, 4.0, 0)
 	_preview_camera = Camera3D.new()
 	_preview_sun = DirectionalLight3D.new()
-	_preview_sun.light_color = Color(1.0, 0.95, 0.85)
-	_preview_sun.light_energy = 1.2
+	_preview_sun.light_color = Color(1.0, 0.97, 0.92)
+	_preview_sun.light_energy = 0.55  # Mykere, mindre intens
+	_preview_sun.shadow_enabled = false  # Ingen harde skygger
 	_preview_viewport.add_child(_preview_camera)
 	_preview_viewport.add_child(_preview_sun)
 	_update_preview_camera()
