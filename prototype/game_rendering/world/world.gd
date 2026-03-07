@@ -321,8 +321,8 @@ func _create_observer_log_ui() -> void:
 	_log_panel.anchor_bottom = 0.0
 	_log_panel.offset_left = 15.0
 	_log_panel.offset_top = 120.0
-	_log_panel.offset_right = 800.0
-	_log_panel.offset_bottom = 900.0
+	_log_panel.offset_right = 1400.0
+	_log_panel.offset_bottom = 1000.0
 	_log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var panel_style := StyleBoxFlat.new()
 	panel_style.bg_color = Color(0.0, 0.0, 0.0, 0.45)
