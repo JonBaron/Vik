@@ -21,6 +21,7 @@ const ROM_MAX: int = 8
 @onready var _size_label: Label = $CenterContainer/MainPanel/ShipSizePanel/SizeLabel
 @onready var _ship_name_edit: LineEdit = $CenterContainer/MainPanel/BuildShipRow/ShipNameEdit
 @onready var _build_btn: Button = $CenterContainer/MainPanel/BuildShipRow/BuildShipBtn
+@onready var _preview_container: SubViewportContainer = $CenterContainer/MainPanel/ShipPreviewContainer
 @onready var _preview_viewport: SubViewport = $CenterContainer/MainPanel/ShipPreviewContainer/SubViewport
 @onready var _seil_stripe1_btn: Button = $CenterContainer/MainPanel/ColorOptionsPanel/SeilStripe1Btn
 @onready var _seil_stripe2_btn: Button = $CenterContainer/MainPanel/ColorOptionsPanel/SeilStripe2Btn
@@ -34,6 +35,10 @@ var _top_strake_color_index: int = 0
 var _stem_ornament_color_index: int = 0
 var _preview_ship: Node3D = null
 var _preview_camera: Camera3D = null
+var _preview_sun: DirectionalLight3D = null
+var _preview_azimuth_deg: float = 80.0
+var _preview_pitch_deg: float = 15.0
+var _preview_dragging: bool = false
 
 
 func _ready() -> void:
@@ -47,6 +52,8 @@ func _ready() -> void:
 	_bordgang_btn.pressed.connect(_on_bordgang_cycle)
 	_stavn_btn.pressed.connect(_on_stavn_cycle)
 	_build_btn.pressed.connect(_on_build_ship)
+	_preview_container.gui_input.connect(_on_preview_gui_input)
+	_preview_container.mouse_default_cursor_shape = Control.CURSOR_DRAG
 	call_deferred("_update_display")
 	call_deferred("_apply_color_buttons")
 	call_deferred("_setup_ship_preview")
@@ -67,6 +74,12 @@ func _on_root_gui_input(event: InputEvent) -> void:
 	if not r.has_point(event.global_position):
 		closed.emit()
 		get_viewport().set_input_as_handled()
+
+
+func _input(event: InputEvent) -> void:
+	super._input(event)
+	if _preview_dragging and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		_preview_dragging = false
 
 
 func _on_size_minus() -> void:
@@ -144,26 +157,47 @@ func _setup_ship_preview() -> void:
 	var world_env = WorldEnvironment.new()
 	world_env.environment = env
 	_preview_viewport.add_child(world_env)
-	# Camera: azimuth 0° = bow (+X), 90° = starboard (+Z). 80° = siden av skip, ~10° foran styrbord.
+	# Camera: azimuth 0° = bow (+X), 90° = starboard (+Z). Dra for å rotere.
 	const CAM_DISTANCE: float = 12.0
-	const CAM_AZIMUTH_DEG: float = 80.0
-	var cam_pos := Vector3(
-		CAM_DISTANCE * cos(deg_to_rad(CAM_AZIMUTH_DEG)),
-		4.0,
-		CAM_DISTANCE * sin(deg_to_rad(CAM_AZIMUTH_DEG))
-	)
-	var target := Vector3(0, 4.0, 0)  # Høyere target = skip vises lenger ned i viewport
+	var target := Vector3(0, 4.0, 0)
 	_preview_camera = Camera3D.new()
-	_preview_camera.transform = Transform3D.IDENTITY.looking_at(target - cam_pos, Vector3.UP).translated(cam_pos)
+	_preview_sun = DirectionalLight3D.new()
+	_preview_sun.light_color = Color(1.0, 0.95, 0.85)
+	_preview_sun.light_energy = 1.2
 	_preview_viewport.add_child(_preview_camera)
-	# Light: bak kamera, lyser mot skipet (fra kamera-retning)
-	var sun = DirectionalLight3D.new()
-	sun.light_color = Color(1.0, 0.95, 0.85)
-	sun.light_energy = 1.2
-	sun.position = cam_pos
-	sun.look_at(target, Vector3.UP)
-	_preview_viewport.add_child(sun)
+	_preview_viewport.add_child(_preview_sun)
+	_update_preview_camera()
 	_rebuild_preview_ship()
+
+
+func _update_preview_camera() -> void:
+	if not is_instance_valid(_preview_camera) or not is_instance_valid(_preview_sun):
+		return
+	const CAM_DISTANCE: float = 12.0
+	var target := Vector3(0, 4.0, 0)
+	var pitch := deg_to_rad(_preview_pitch_deg)
+	var azi := deg_to_rad(_preview_azimuth_deg)
+	var cam_pos := target + Vector3(
+		CAM_DISTANCE * cos(pitch) * cos(azi),
+		CAM_DISTANCE * sin(pitch),
+		CAM_DISTANCE * cos(pitch) * sin(azi)
+	)
+	_preview_camera.transform = Transform3D.IDENTITY.looking_at(target - cam_pos, Vector3.UP).translated(cam_pos)
+	_preview_sun.position = cam_pos
+	_preview_sun.look_at(target, Vector3.UP)
+
+
+func _on_preview_gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			_preview_dragging = event.pressed
+			if _preview_dragging:
+				get_viewport().set_input_as_handled()
+	elif event is InputEventMouseMotion and _preview_dragging:
+		_preview_azimuth_deg -= event.relative.x * 0.5
+		_preview_pitch_deg = clampf(_preview_pitch_deg - event.relative.y * 0.3, -30.0, 60.0)
+		_update_preview_camera()
+		get_viewport().set_input_as_handled()
 
 
 func _rebuild_preview_ship() -> void:
