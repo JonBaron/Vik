@@ -554,6 +554,17 @@ func _update_tile_hover() -> void:
 	var camera = get_viewport().get_camera_3d()
 	if not camera or not world_grid:
 		return
+	# Don't hover/raycast 3D clickables when modal overlays block the view
+	if (langhus_instance and langhus_instance.visible) or (naust_instance and naust_instance.visible) or (event_modal_instance and event_modal_instance.visible):
+		_set_cursor_hand(false)
+		current_hover_clickable = null
+		if _ship_hover_panel:
+			_ship_hover_panel.visible = false
+		if _prev_hover_clickable:
+			_apply_hover_effect(_prev_hover_clickable, false)
+			_prev_hover_clickable = null
+		current_hover_tile = Vector2i(-1, -1)
+		return
 	var mouse_pos = get_viewport().get_mouse_position()
 	var from = camera.project_ray_origin(mouse_pos)
 	var to = from + camera.project_ray_normal(mouse_pos) * 2000
@@ -762,6 +773,9 @@ func _get_langhus_hover_text(node: Node) -> String:
 
 func _input(event: InputEvent) -> void:
 	if loading_screen and is_instance_valid(loading_screen):
+		return
+	# Block 3D world clicks when modal overlays are open (naust, langhus, event)
+	if (langhus_instance and langhus_instance.visible) or (naust_instance and naust_instance.visible) or (event_modal_instance and event_modal_instance.visible):
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if current_hover_clickable:

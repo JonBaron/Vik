@@ -6,7 +6,7 @@
 [ext_resource type="Texture2D" uid="uid://djk5dtslrrhh4" path="res://game_rendering/ui/langhus/assets/resources/iron.tres" id="4_iron"]
 [ext_resource type="Texture2D" uid="uid://34qm1fjs0ktw" path="res://game_rendering/ui/langhus/assets/resources/ship_parts.tres" id="5_ship_parts"]
 [ext_resource type="Texture2D" uid="uid://cjkd77xafl2jj" path="res://game_rendering/ui/langhus/assets/resources/cloth.tres" id="6_cloth"]
-[ext_resource type="StyleBoxFlat" path="res://game_rendering/ui/naust/color_button_style_base.tres" id="7_color_btn_base"]
+[ext_resource type="StyleBox" path="res://game_rendering/ui/naust/color_button_style_base.tres" id="7_color_btn_base"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_opaque"]
 content_margin_left = 16.0
@@ -152,6 +152,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+mouse_filter = 0
 color = Color(0, 0, 0, 0.45)
 
 [node name="CenterContainer" type="Control" parent="." unique_id=1848700217]
@@ -206,10 +207,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -468.0
-offset_top = -336.0
-offset_right = 467.0
-offset_bottom = 13.0
+offset_left = -470.0
+offset_top = -339.0
+offset_right = 469.0
+offset_bottom = 20.0
 grow_horizontal = 2
 grow_vertical = 2
 stretch = true
@@ -217,7 +218,7 @@ stretch = true
 [node name="SubViewport" type="SubViewport" parent="CenterContainer/MainPanel/ShipPreviewContainer" unique_id=1417704426]
 transparent_bg = true
 handle_input_locally = false
-size = Vector2i(935, 349)
+size = Vector2i(939, 359)
 render_target_update_mode = 4
 
 [node name="ShipSizePanel" type="HBoxContainer" parent="CenterContainer/MainPanel" unique_id=473837572]
@@ -279,44 +280,40 @@ grow_vertical = 2
 theme_override_constants/separation = 12
 
 [node name="SeilStripe1Btn" type="Button" parent="CenterContainer/MainPanel/ColorOptionsPanel" unique_id=1646114149]
-layout_mode = 2
 custom_minimum_size = Vector2(44, 36)
+layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 16
 theme_override_styles/normal = ExtResource("7_color_btn_base")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_opaque_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_opaque_hover")
-text = ""
 
 [node name="SeilStripe2Btn" type="Button" parent="CenterContainer/MainPanel/ColorOptionsPanel" unique_id=626354114]
-layout_mode = 2
 custom_minimum_size = Vector2(44, 36)
+layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 16
 theme_override_styles/normal = ExtResource("7_color_btn_base")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_opaque_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_opaque_hover")
-text = ""
 
 [node name="BordgangBtn" type="Button" parent="CenterContainer/MainPanel/ColorOptionsPanel" unique_id=582882955]
-layout_mode = 2
 custom_minimum_size = Vector2(44, 36)
+layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 16
 theme_override_styles/normal = ExtResource("7_color_btn_base")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_opaque_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_opaque_hover")
-text = ""
 
 [node name="StavnBtn" type="Button" parent="CenterContainer/MainPanel/ColorOptionsPanel" unique_id=1667540197]
-layout_mode = 2
 custom_minimum_size = Vector2(44, 36)
+layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 16
 theme_override_styles/normal = ExtResource("7_color_btn_base")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_opaque_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_opaque_hover")
-text = ""
 
 [node name="ShipInfoPanel" type="PanelContainer" parent="CenterContainer/MainPanel" unique_id=209514077]
 layout_mode = 1
@@ -459,12 +456,12 @@ theme_override_constants/separation = 12
 [node name="RandomNameBtn" type="Button" parent="CenterContainer/MainPanel/BuildShipRow" unique_id=1056275339]
 custom_minimum_size = Vector2(36, 36)
 layout_mode = 2
+tooltip_text = "Tilfeldig skipsnavn"
 theme_override_font_sizes/font_size = 18
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_opaque")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_opaque_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_opaque_hover")
 text = "?"
-tooltip_text = "Tilfeldig skipsnavn"
 
 [node name="ShipNameEdit" type="LineEdit" parent="CenterContainer/MainPanel/BuildShipRow" unique_id=1056275338]
 custom_minimum_size = Vector2(180, 0)
@@ -493,10 +490,10 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -152.0
-offset_top = 9.0
-offset_right = -110.0
-offset_bottom = 49.0
+offset_left = -195.0
+offset_top = 5.0
+offset_right = -149.0
+offset_bottom = 52.0
 grow_horizontal = 0
 theme_override_font_sizes/font_size = 22
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_opaque")
