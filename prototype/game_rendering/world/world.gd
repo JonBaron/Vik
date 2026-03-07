@@ -321,8 +321,8 @@ func _create_observer_log_ui() -> void:
 	_log_panel.anchor_top = 0.0
 	_log_panel.anchor_right = 0.0
 	_log_panel.anchor_bottom = 0.0
-	_log_panel.offset_left = 15.0
-	_log_panel.offset_top = 400.0
+	_log_panel.offset_left = 300.0
+	_log_panel.offset_top = 15.0
 	_log_panel.offset_right = 1400.0
 	_log_panel.offset_bottom = 1000.0
 	_log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1128,7 +1128,12 @@ func _on_request_ship_spawn(home_idx: int, rom: int, color_overrides: Dictionary
 		_apply_ship_colors(ship, home_idx)
 	else:
 		_apply_ship_colors_from_overrides(ship, color_overrides)
-	ship.name = ShipNameGenerator.get_unique_name()
+	var custom_name: String = str(color_overrides.get("ship_name", "")).strip_edges()
+	if not custom_name.is_empty():
+		ship.name = custom_name
+		ShipNameGenerator.use_name(custom_name)
+	else:
+		ship.name = ShipNameGenerator.get_unique_name()
 	ship.set_meta("rib_count", rom * 2)
 	ship.set_script(preload("res://game_rendering/ship/ship_motion.gd") as GDScript)
 	_position_ship_at_tile(ship, tile_pos)

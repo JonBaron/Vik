@@ -6,6 +6,7 @@ const BuildingConstants = preload("res://game_engine/buildings/building_constant
 const Resources = preload("res://game_engine/economy/resources.gd")
 const ShipGenerator = preload("res://game_rendering/ship/ship_generator.gd")
 const ShipMaterials = preload("res://game_rendering/ship/ship_materials.gd")
+const ShipNameGenerator = preload("res://game_engine/ship/ship_name_generator.gd")
 
 const SHIP_RESOURCES: Array[String] = ["planks", "iron", "ship_parts", "cloth"]
 const ROM_MIN: int = 2
@@ -17,7 +18,8 @@ const ROM_MAX: int = 8
 @onready var _size_minus_btn: Button = $CenterContainer/MainPanel/ShipSizePanel/SizeMinusBtn
 @onready var _size_plus_btn: Button = $CenterContainer/MainPanel/ShipSizePanel/SizePlusBtn
 @onready var _size_label: Label = $CenterContainer/MainPanel/ShipSizePanel/SizeLabel
-@onready var _build_btn: Button = $CenterContainer/MainPanel/BuildShipBtn
+@onready var _ship_name_edit: LineEdit = $CenterContainer/MainPanel/BuildShipRow/ShipNameEdit
+@onready var _build_btn: Button = $CenterContainer/MainPanel/BuildShipRow/BuildShipBtn
 @onready var _preview_viewport: SubViewport = $CenterContainer/MainPanel/ShipPreviewContainer/SubViewport
 @onready var _seil_stripe1_btn: Button = $CenterContainer/MainPanel/ColorOptionsPanel/SeilStripe1Btn
 @onready var _seil_stripe2_btn: Button = $CenterContainer/MainPanel/ColorOptionsPanel/SeilStripe2Btn
@@ -46,6 +48,12 @@ func _ready() -> void:
 	_build_btn.pressed.connect(_on_build_ship)
 	call_deferred("_update_display")
 	call_deferred("_setup_ship_preview")
+	call_deferred("_prefill_ship_name")
+
+
+func _prefill_ship_name() -> void:
+	if is_instance_valid(_ship_name_edit):
+		_ship_name_edit.text = ShipNameGenerator.get_suggested_name()
 
 
 func _on_root_gui_input(event: InputEvent) -> void:
@@ -235,6 +243,7 @@ func _on_build_ship() -> void:
 		if pl and pl.is_human:
 			human_idx = i
 			break
+	var ship_name: String = _ship_name_edit.text.strip_edges()
 	var overrides: Dictionary = {
 		"sail_1": _sail_color_1_index,
 		"sail_2": _sail_color_2_index,
@@ -242,5 +251,7 @@ func _on_build_ship() -> void:
 		"stem_ornament": _stem_ornament_color_index,
 		"flag": _stem_ornament_color_index,
 	}
+	if not ship_name.is_empty():
+		overrides["ship_name"] = ship_name
 	GameState.request_ship_spawn.emit(human_idx, _selected_rom, overrides)
 	closed.emit()

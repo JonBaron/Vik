@@ -107,6 +107,26 @@ const NAMES: PackedStringArray = [
 static var _used_names: Array = []
 
 
+## Get a suggested name for pre-fill (e.g. in naust UI). Does not consume the name.
+static func get_suggested_name() -> String:
+	var available: PackedStringArray = PackedStringArray()
+	for n in NAMES:
+		if n not in _used_names:
+			available.append(n)
+	if available.is_empty():
+		return "Skip_%d" % randi()
+	return available[randi() % available.size()]
+
+
+## Register a name as used (when ship is built with custom/suggested name from pool).
+static func use_name(name: String) -> void:
+	var n = name.strip_edges()
+	if n.is_empty():
+		return
+	if n in NAMES and n not in _used_names:
+		_used_names.append(n)
+
+
 ## Get a random unique ship name
 static func get_unique_name() -> String:
 	# If all names are used, reset

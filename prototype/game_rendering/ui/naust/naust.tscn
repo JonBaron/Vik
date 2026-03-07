@@ -436,19 +436,30 @@ text = "0 / 0"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="BuildShipBtn" type="Button" parent="CenterContainer/MainPanel" unique_id=1056275337]
+[node name="BuildShipRow" type="HBoxContainer" parent="CenterContainer/MainPanel" unique_id=1056275336]
 layout_mode = 1
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -198.0
+offset_left = -298.0
 offset_top = 325.0
-offset_right = 202.0
+offset_right = 302.0
 offset_bottom = 373.0
-grow_horizontal = 2
-grow_vertical = 2
+theme_override_constants/separation = 12
+
+[node name="ShipNameEdit" type="LineEdit" parent="CenterContainer/MainPanel/BuildShipRow" unique_id=1056275338]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Skipsnavn"
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_opaque")
+theme_override_styles/focus = SubResource("StyleBoxFlat_btn_opaque_hover")
+
+[node name="BuildShipBtn" type="Button" parent="CenterContainer/MainPanel/BuildShipRow" unique_id=1056275337]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.95, 0.98, 0.92, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.9, 0.82, 1)
 theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
