@@ -392,7 +392,7 @@ PART 6: NAUST (BOATHOUSE / SHIPYARD) UI
 
 **For this part (Part 6 only):**
 - **Background:** COMPLETELY BLACK (#000000) outside the drawn UI. No transparency.
-- **Resource bar:** Empty frames only. Do not draw any resource icons. Godot places icons and numbers.
+- **No resource fields** in the generated image. Bottom of frame: space for "Bygg skip" button only.
 
 ## What to GENERATE (the background image vik_naust_ui_empty_1920x1080.png)
 
@@ -403,7 +403,8 @@ Generate a single background image for the naust (skipsbyggeri / boathouse) ship
 - **Upper panel – scenic background:** A painted landscape: calm fjord/lake with water, rocky shores, vegetation (grass, bushes, trees), distant hills. Optional: Viking ships moored in the distance, small buildings on the far shore. Sky with soft dawn/dusk light. This scenic area is the **visual backdrop** only. The centre of this area will be **covered by a Godot SubViewport** showing a 3D ship preview—so the painted scene can be visible around the edges or as a border, but the central rectangle will be obscured by the live 3D preview. Do not draw a ship in the centre; Godot renders the 3D ship there.
 - **Lower panel – wood texture:** Solid dark wood grain texture, framed with the same Oseberg carving. This area has **two inset rectangles** (carved borders, empty inside) where Godot will place:
   - Upper inset: ship size selector and colour buttons (all Godot elements).
-  - Lower inset: resource icons + amounts, and "Bygg skip" button (all Godot elements).
+  - Lower inset: (empty; Godot may place elements here).
+- **Bottom of frame – button space:** At the very bottom of the frame, a clear area (carved border, empty centre) reserved for the "Bygg skip" button. Godot places the button here.
 - **No water mesh, no 3D elements** in the generated image. The image is purely 2D painted art.
 
 **DO NOT GENERATE (these are Godot UI elements):**
@@ -412,9 +413,8 @@ Generate a single background image for the naust (skipsbyggeri / boathouse) ship
 - Close "X" button (Godot Button)
 - Ship size − / + buttons and label (Godot)
 - Seil 1, Seil 2, Bordgang, Stavn colour buttons (Godot)
-- Resource icons (planks, iron, ship_parts, cloth) – from Part 5 sprite sheet
-- Resource amount labels (e.g. "0 / 56") (Godot)
-- "Bygg skip" button (Godot)
+- Resource fields, resource icons, or resource amount labels (Godot places these if needed)
+- "Bygg skip" button (Godot) – but the image must reserve space for it at the bottom
 - Any text, numbers, or interactive controls
 
 ## Layout summary
@@ -424,12 +424,9 @@ Generate a single background image for the naust (skipsbyggeri / boathouse) ship
 | Top | Title bar frame (empty) | "Skipsbyggeri" Label, Close Button |
 | Centre | Painted fjord/landscape (backdrop) | SubViewport with 3D ship preview |
 | Lower | Wood panel + 2 empty inset frames | Size −/+, Seil 1/2, Bordgang, Stavn buttons |
-| Bottom | Wood panel + empty resource slots | Resource icons, "X / Y" labels, Bygg skip Button |
+| Bottom | Empty button-shaped area (carved border) | "Bygg skip" Button |
 
-## Resource bar (in generated image)
-
-- **Exactly 4 empty boxes** (resource slots): planks, iron, ship_parts, cloth. Same style as langhus resource bar.
-- **Do not draw any resource icons inside the boxes.** Only empty frames. Icons and "current / required" numbers are added in Godot.
+**No resource fields in the generated image.** Godot adds resource icons and amounts only if needed.
 
 ## Rules
 
@@ -442,5 +439,5 @@ Generate a single background image for the naust (skipsbyggeri / boathouse) ship
 
 Sea air, anticipation of a voyage. A boathouse ready to receive a keel. Quiet industry, not celebration.
 
-**Regeneration prompt (concise):** Viking Age naust (boathouse / skipsbyggeri) UI background. Background COMPLETELY BLACK (#000000), no transparency. Oseberg carved-wood frame. Upper: painted fjord/lake landscape (water, shores, vegetation, distant ships, sky)—centre empty for Godot 3D ship preview. Lower: dark wood panel with two empty inset rectangles (carved borders) for Godot buttons and resource bar. Bottom: 4 empty resource slots (frames only, no icons). No text, no numbers, no 3D ship in the art. 16:9, painterly, Viking Age circa 700.
+**Regeneration prompt (concise):** Viking Age naust (boathouse / skipsbyggeri) UI background. Background COMPLETELY BLACK (#000000), no transparency. Oseberg carved-wood frame. Upper: painted fjord/lake landscape (water, shores, vegetation, distant ships, sky)—centre empty for Godot 3D ship preview. Lower: dark wood panel with two empty inset rectangles (carved borders) for Godot buttons. Bottom: one empty button-shaped area (carved border) for "Bygg skip" button. No resource fields, no resource slots. No text, no numbers, no 3D ship in the art. 16:9, painterly, Viking Age circa 700.
 
