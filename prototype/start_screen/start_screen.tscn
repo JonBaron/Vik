@@ -216,6 +216,21 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
 text = "Nature Pack"
 
+[node name="NaustTestBtn" type="Button" parent="MenuButtons" unique_id=290880152]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 143.0
+offset_right = 181.0
+offset_bottom = 191.0
+theme_override_colors/font_color = Color(0.5146154, 0.40109348, 0.1667535, 1)
+theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
+theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
+theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
+text = "Nausttest"
+
 [node name="CreditsLabel" type="Label" parent="." unique_id=1657258206]
 layout_mode = 1
 anchors_preset = 7

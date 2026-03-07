@@ -14,6 +14,7 @@ extends Control
 @onready var ship_movement_test_btn: Button = $MenuButtons/ShipMovementTestBtn
 @onready var nature_pack_test_btn: Button = $MenuButtons/NaturePackTestBtn
 @onready var tile_world_map_test_btn: Button = $MenuButtons/TileWorldMapTestBtn
+@onready var naust_test_btn: Button = $MenuButtons/NaustTestBtn
 @onready var credits_label: Label = $CreditsLabel
 @onready var progress_container: Control = $ProgressContainer
 @onready var progress_bar: ProgressBar = $ProgressContainer/ProgressBar
@@ -31,6 +32,7 @@ func _ready() -> void:
 	ship_movement_test_btn.pressed.connect(_on_ship_movement_test)
 	nature_pack_test_btn.pressed.connect(_on_nature_pack_test)
 	tile_world_map_test_btn.pressed.connect(_on_tile_world_map_test)
+	naust_test_btn.pressed.connect(_on_naust_test)
 	load_game_btn.disabled = not SaveSystem.save_exists()
 
 
@@ -112,3 +114,7 @@ func _on_nature_pack_test() -> void:
 
 func _on_tile_world_map_test() -> void:
 	get_tree().change_scene_to_file("res://dev_tools/tile_world_map_test.tscn")
+
+
+func _on_naust_test() -> void:
+	get_tree().change_scene_to_file("res://dev_tools/naust_test.tscn")
