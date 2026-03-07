@@ -202,12 +202,12 @@ func _on_terrain_generated() -> void:
 	if cam_ctrl and world_grid:
 		cam_ctrl.set_map_size(world_grid.grid_size * world_grid.TILE_SIZE)
 	await get_tree().process_frame
-	terrain_renderer.generate_terrain(Callable(self, "_update_loading"))
-	_update_loading(85, "Bygger...")
+	await terrain_renderer.generate_terrain(Callable(self, "_update_loading"))
+	_update_loading(92, "Setter opp spill...")
 	await get_tree().process_frame
 	_create_langhus_marker()
 	terrain_renderer.apply_season(GameState.season, false)
-	_update_loading(95, "Ferdig!")
+	_update_loading(98, "Ferdig!")
 	await get_tree().create_timer(0.3).timeout
 	# Ships are now built via resource spending in advance_turn; no initial spawn needed.
 	_hide_loading_screen()

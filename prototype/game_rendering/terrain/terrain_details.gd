@@ -86,21 +86,27 @@ func clear_foliage_tracking() -> void:
 
 
 ## Place trees and scatter on land tiles. Requires terrain mesh to exist for raycasts.
-func place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_container: Node3D) -> void:
+## progress_callback: optional Callable(progress_0_to_1: float) called periodically during placement.
+func place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_container: Node3D, progress_callback: Callable = Callable()) -> void:
 	clear_foliage_tracking()
-	_place_foliage(terrain_renderer, world_grid, foliage_container)
+	_place_foliage(terrain_renderer, world_grid, foliage_container, progress_callback)
 
 
-func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_container: Node3D) -> void:
+func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_container: Node3D, progress_callback: Callable = Callable()) -> void:
 	var water_level: float = 0.0
 	if terrain_renderer.has_method("get_water_level"):
 		water_level = terrain_renderer.get_water_level()
 	var grid_size = world_grid.grid_size
 	var tile_size = world_grid.TILE_SIZE
 	var placed = 0
+	var total_tiles = grid_size * grid_size
+	var tiles_done = 0
+	const PROGRESS_UPDATE_INTERVAL: int = 200  # Report progress every N tiles
+	const YIELD_INTERVAL: int = 400  # Yield to main thread every N tiles for UI updates
 
 	for x in range(grid_size):
 		for y in range(grid_size):
+			tiles_done += 1
 			if world_grid.is_tile_in_settlement(Vector2i(x, y)):
 				continue
 			var terrain_type = world_grid.get_terrain_at(Vector2i(x, y))
@@ -234,6 +240,11 @@ func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_conta
 				if scatter_obj:
 					foliage_container.add_child(scatter_obj)
 					placed += 1
+
+			if progress_callback.is_valid() and tiles_done % PROGRESS_UPDATE_INTERVAL == 0:
+				progress_callback.call(tiles_done / float(total_tiles))
+			if tiles_done % YIELD_INTERVAL == 0:
+				await terrain_renderer.get_tree().process_frame
 
 	var forest_counts = {Tiles.SoftWoodForest.Id: 0, Tiles.HardWoodForest.Id: 0}
 	for fx in range(grid_size):

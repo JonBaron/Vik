@@ -98,8 +98,9 @@ func generate_terrain(progress_callback: Callable = Callable()) -> void:
 			return
 	
 	var start_time = Time.get_ticks_msec()
+	# Progress range 40-90: clear(40), terrain mesh(42-50), water(52), foliage(55-88), done(90)
 	if progress_callback.is_valid():
-		progress_callback.call(41, "Rydder terreng...")
+		progress_callback.call(40, "Rydder terreng...")
 	print("TerrainRenderer: Generating terrain mesh...")
 	
 	# Remove old meshes
@@ -148,21 +149,26 @@ func generate_terrain(progress_callback: Callable = Callable()) -> void:
 	print("  Water mesh: %.2fs" % ((Time.get_ticks_msec() - t2) / 1000.0))
 	if skip_foliage:
 		if progress_callback.is_valid():
-			progress_callback.call(55, "Landskap ferdig")
+			progress_callback.call(90, "Landskap ferdig")
 		var total_time = (Time.get_ticks_msec() - start_time) / 1000.0
 		print("TerrainRenderer: Complete in %.2fs (no foliage)" % total_time)
 		return
 	
 	if progress_callback.is_valid():
-		progress_callback.call(52, "Plasserer trær og vegetasjon...")
+		progress_callback.call(55, "Plasserer trær og vegetasjon...")
 	
-	# Place foliage (trees, scatter) via TerrainDetails
+	# Place foliage (trees, scatter) via TerrainDetails - reports 0..1, we map to 55-88%
+	var foliage_progress := func(fol_progress: float) -> void:
+		if progress_callback.is_valid():
+			var pct := 55.0 + fol_progress * 33.0  # 55-88%
+			progress_callback.call(pct, "Plasserer trær og vegetasjon...")
+	
 	var t3 = Time.get_ticks_msec()
 	if terrain_details:
-		terrain_details.place_foliage(self, world_grid, foliage_container)
+		await terrain_details.place_foliage(self, world_grid, foliage_container, foliage_progress)
 	print("  Foliage: %.2fs" % ((Time.get_ticks_msec() - t3) / 1000.0))
 	if progress_callback.is_valid():
-		progress_callback.call(55, "Landskap ferdig")
+		progress_callback.call(90, "Landskap ferdig")
 	
 	var total_time = (Time.get_ticks_msec() - start_time) / 1000.0
 	print("TerrainRenderer: Complete in %.2fs with %d foliage objects" % [total_time, foliage_container.get_child_count()])
