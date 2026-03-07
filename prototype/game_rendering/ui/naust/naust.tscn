@@ -314,8 +314,8 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/planks" unique_id=1127875583]
-layout_mode = 2
 custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 3
 texture = ExtResource("3_planks")
@@ -335,8 +335,8 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/iron" unique_id=197954896]
-layout_mode = 2
 custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 3
 texture = ExtResource("4_iron")
@@ -356,8 +356,8 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/ship_parts" unique_id=1134483982]
-layout_mode = 2
 custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 3
 texture = ExtResource("5_ship_parts")
@@ -377,8 +377,8 @@ size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
 [node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/cloth" unique_id=1334161253]
-layout_mode = 2
 custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 3
 texture = ExtResource("6_cloth")
