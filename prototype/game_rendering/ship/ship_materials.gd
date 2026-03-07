@@ -24,13 +24,15 @@ static func wood(color: Color) -> StandardMaterial3D:
 	return mat
 
 
-## Solid paint for top strake (øverste bordgang) - no texture, matte and muted look
+## Solid paint for top strake (øverste bordgang) - no texture, matte and muted look.
+## Double-sided so bordgang is visible from inside hull too.
 static func top_strake_paint(color: Color) -> StandardMaterial3D:
 	var mat = StandardMaterial3D.new()
 	var muted = color.darkened(0.12).lerp(Color(0.45, 0.45, 0.45), 0.15)  # Slightly darker and desaturated
 	mat.albedo_color = muted
 	mat.roughness = 0.95   # Very matte, minimal specular
 	mat.metallic = 0.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED  # 2-faced: render from both sides
 	return mat
 
 
