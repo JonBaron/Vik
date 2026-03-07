@@ -287,7 +287,7 @@ func _apply_preview_colors() -> void:
 			(flag_node as MeshInstance3D).material_override = ShipMaterials.sail_colored(flag_color)
 
 
-func _update_display() -> void:
+func _update_display(_resource_id: String = "", _amount: int = 0) -> void:
 	if not is_instance_valid(_size_label):
 		return
 	_size_label.text = BuildingConstants.get_ship_type_name(_selected_rom)

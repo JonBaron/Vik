@@ -64,7 +64,7 @@ func _connect_slots_and_sync_state() -> void:
 	_update_idle_display()
 
 
-func _update_resources_bar() -> void:
+func _update_resources_bar(_resource_id: String = "", _amount: int = 0) -> void:
 	if not is_instance_valid(_resources_bar):
 		return
 	for resource_block in _resources_bar.get_children():
