@@ -330,11 +330,9 @@ theme_override_styles/panel = SubResource("StyleBoxFlat_info_panel")
 [node name="InfoLabel" type="Label" parent="CenterContainer/MainPanel/ShipInfoPanel" unique_id=209514078]
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "Skipstype: -
-Lengde: -
+text = "Lengde: -
 Bredde: -
 Rom: -
-Lasterom: -
 Årepar: -
 Mannskap: -
 Mast: -"

@@ -203,16 +203,13 @@ func _update_ship_info() -> void:
 	if not is_instance_valid(_info_label):
 		return
 	var dims: Dictionary = ShipGenerator.get_ship_dimensions_from_rom(_selected_rom)
-	var ship_name: String = ShipGenerator.get_ship_type_name(dims.length)
 	var mast_height_m: float = dims.length * 0.48
-	_info_label.text = """Skipstype: %s
-Lengde: %.1f m
+	_info_label.text = """Lengde: %.1f m
 Bredde: %.1f m
 Rom: %d (lasterom: %d)
 Årepar: %d
 Mannskap: %d
 Mast: %.1f m""" % [
-		ship_name,
 		dims.length,
 		dims.beam,
 		_selected_rom,
