@@ -713,7 +713,11 @@ static func _add_deck_mesh(
 	
 	# Deck height: fixed distance below gunwale at midship (ripe)
 	var gunwale_y = cd.gunwale_y_center
+	var keel_y = cd.keel_center.y
 	var deck_y = gunwale_y - DECK_OFFSET_BELOW_GUNWALE_M
+	# Clamp so deck stays within rib range (avoids empty deck on very small ships where 0.5 m would be below hull)
+	var rib_bottom_y = keel_y + _beam * 0.08 * 0.5  # same as rib_bottom in hull build
+	deck_y = clampf(deck_y, rib_bottom_y + 0.01, gunwale_y - 0.01)
 	
 	# Build deck edge points at constant Y; only use ribs so deck never sticks out at stem/bow
 	var deck_starboard: Array = []
@@ -728,7 +732,13 @@ static func _add_deck_mesh(
 
 	var n_stations = deck_starboard.size()
 	if n_stations < 2:
-		return
+		# Fallback: minimal deck quad at center so surface is never empty (e.g. 1-rom with all ribs skipped)
+		var cy = deck_y
+		var half_z = _beam * 0.25
+		var half_x = 0.5  # 1 m total length at center
+		deck_starboard = [Vector3(-half_x, cy, half_z), Vector3(half_x, cy, half_z)]
+		deck_port = [Vector3(-half_x, cy, -half_z), Vector3(half_x, cy, -half_z)]
+		n_stations = 2
 	
 	var deck_normal_up = Vector3(0, 1, 0)
 	var deck_normal_down = Vector3(0, -1, 0)
