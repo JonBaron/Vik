@@ -690,8 +690,11 @@ static func _add_stem_point_mesh(
 			indices.append(base + 3); indices.append(next_base + 0); indices.append(next_base + 3)
 
 
-## Add deck mesh. Flat deck at constant Y (same height as crew placement).
-## Uses deck_y = 60% up from keel to gunwale; fills hull at that height.
+## Deck is placed this many meters below the gunwale (ripe) at midship.
+const DECK_OFFSET_BELOW_GUNWALE_M: float = 0.5
+
+## Add deck mesh. Flat deck at constant Y.
+## Deck is approximately DECK_OFFSET_BELOW_GUNWALE_M below the gunwale at midship.
 static func _add_deck_mesh(
 	vertices: PackedVector3Array,
 	normals: PackedVector3Array,
@@ -708,11 +711,9 @@ static func _add_deck_mesh(
 	if rib_count < 2:
 		return
 	
-	# Same flat deck height as crew: 60% up from keel to gunwale
-	var keel_y = cd.keel_center.y
+	# Deck height: fixed distance below gunwale at midship (ripe)
 	var gunwale_y = cd.gunwale_y_center
-	var deck_height_ratio = 0.60
-	var deck_y = keel_y + (gunwale_y - keel_y) * deck_height_ratio
+	var deck_y = gunwale_y - DECK_OFFSET_BELOW_GUNWALE_M
 	
 	# Build deck edge points at constant Y; only use ribs so deck never sticks out at stem/bow
 	var deck_starboard: Array = []

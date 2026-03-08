@@ -766,8 +766,8 @@ func _add_ship_labels(ship: Node3D, dims: Dictionary, design: ShipDesignParams, 
 	keel_label.position = cd.keel_center + Vector3(0, -1.2, 0)
 	ship.add_child(keel_label)
 	
-	# Dekk (Deck) reference – midtskips
-	var deck_y = cd.keel_center.y + (cd.gunwale_y_center - cd.keel_center.y) * 0.6
+	# Dekk (Deck) reference – midtskips, 0.5 m below gunwale (same as HullMeshGenerator)
+	var deck_y = cd.gunwale_y_center - 0.5
 	var deck_label = _create_3d_label("DEKK")
 	deck_label.position = Vector3(0, deck_y, dims.beam * 0.5)
 	ship.add_child(deck_label)

@@ -12,13 +12,12 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData, flag_color:
 	var mast_height := design.length * 0.85  # mast total height = 85% of ship length
 	var mast_radius = 0.05 + design.rib_count * 0.002
 	
-	var keel_y = cd.keel_center.y
 	var gunwale_y = cd.gunwale_y_center
 	# Slightly lower so rigging meets bordgang
 	var rigging_drop = design.beam * 0.03
 	var attach_y = gunwale_y - rigging_drop
-	var deck_height_ratio = 0.60
-	var deck_y = keel_y + (gunwale_y - keel_y) * deck_height_ratio
+	# Same deck level as hull mesh (0.5 m below gunwale at midship)
+	var deck_y = gunwale_y - HullMeshGenerator.DECK_OFFSET_BELOW_GUNWALE_M
 	
 	var _mast_top = Vector3(0, deck_y + mast_height, 0)
 	# Rigging attaches ~10% below mast top (yard, stays, shrouds)
