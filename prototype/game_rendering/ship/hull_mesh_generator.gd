@@ -40,7 +40,7 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, woo
 	var rib_width = beam * 0.04
 	var half_rt = rib_thickness * 0.5
 	var half_rw = rib_width * 0.5
-	var rib_segments = 8
+	var rib_segments = 16  # Verticals per rib (was 8); doubled for more bordgang detail
 	
 	# Collect rib outer points for strake placement
 	var rib_points_starboard: Array = []
@@ -164,7 +164,7 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, woo
 	var norm_ts = PackedVector3Array()
 	var uv_ts = PackedVector2Array()
 	var idx_ts = PackedInt32Array()
-	var strake_count: int = max(2, int(rib_count / 3.0))
+	var strake_count: int = max(4, int(rib_count / 1.5))  # Doubled from rib_count/3 for more bordgang rows/faces
 	_add_strake_mesh_from_ribs(vertices, normals, uvs, indices,
 		vert_ts, norm_ts, uv_ts, idx_ts,
 		rib_points_starboard, rib_points_port, strake_count, rib_segments, beam, cd)
