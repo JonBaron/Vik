@@ -9,8 +9,8 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData, flag_color:
 	var mast_root = Node3D.new()
 	mast_root.name = "MastAndRigging"
 	
-	var mast_height := design.length * 0.85  # mast total height = 85% of ship length
-	var mast_radius = 0.05 + design.rib_count * 0.002
+	var mast_height := design.length * 0.75  # mast total height = 85% of ship length
+	var mast_radius = 0.05 + design.rib_count * 0.003
 	
 	var gunwale_y = cd.gunwale_y_center
 	# Slightly lower so rigging meets bordgang
@@ -180,7 +180,7 @@ static func _create_sail(yard_height: float, yard_length: float, sail_height: fl
 static func _create_flag(mast_top_y: float, beam: float, flag_color: Color) -> MeshInstance3D:
 	var flag = MeshInstance3D.new()
 	flag.name = "Flag"
-	var w := beam * 0.30  # Width (Z) – extends from mast to one side
+	var w := beam * 0.40  # Width (Z) – extends from mast to one side
 	var h := beam * 0.20  # Height (hangs down in -Y)
 	# Vertices: left edge at mast (Z=0), right edge at +Z
 	var verts := PackedVector3Array([

@@ -80,6 +80,9 @@ static func create_ship(length: float, beam: float, rib_count: int,
 	var steering_oar = ShipAccessoryGenerator.create_steering_oar(design, cd)
 	ship.add_child(steering_oar)
 	
+	# Place crew (game-wide people system; figures added after ship is built)
+	ShipCrewPlacer.place_crew_on_ship(ship, design, cd)	
+	
 	# Oar wake splashes only when ship has oars
 	if effective_include_oars:
 		var oar_wakes = ShipMeshGenerator.create_oar_wakes_for_ship_with_curves(design, cd)
@@ -93,9 +96,6 @@ static func create_ship(length: float, beam: float, rib_count: int,
 		# Stern wake (kjølvann): shown only while ship is moving; hidden when stationary
 		var stern_wake = ShipMeshGenerator.create_stern_wake(design, cd)
 		ship.add_child(stern_wake)
-
-		# Place crew (game-wide people system; figures added after ship is built)
-		ShipCrewPlacer.place_crew_on_ship(ship, design, cd)
 	
 	return ship
 
