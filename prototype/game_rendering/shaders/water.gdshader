@@ -36,6 +36,10 @@ uniform float shore_foam_noise_scale : hint_range(0.005, 0.2) = 0.06; // Noise s
 uniform vec3 sun_direction = vec3(0.3, 0.8, 0.3);
 uniform float sun_intensity : hint_range(0.0, 1.0) = 0.25;
 
+// Screen-space reflection: sample the rendered scene with perturbed UVs for a reflection effect
+uniform float reflection_strength : hint_range(0.0, 1.0) = 0.35;
+uniform float reflection_distortion : hint_range(0.0, 0.1) = 0.025;
+
 // Map edge: blend to fully opaque outside the play area
 uniform vec2 fade_center = vec2(0.0, 0.0);
 uniform float map_radius : hint_range(0.0, 10000.0) = 512.0;     // Half of play area; water goes opaque outside this
@@ -252,8 +256,14 @@ void fragment() {
     final_color += sss_color;
     final_color = mix(final_color, foam_color.rgb, foam_mask);
     
-    vec3 sky_color = vec3(0.5, 0.65, 0.8);
-    final_color = mix(final_color, sky_color, fresnel * 0.25);
+    // Reflection: sample screen texture with wave-normal perturbation for environment reflection
+    vec2 reflect_uv = SCREEN_UV + NORMAL.xz * reflection_distortion;
+    reflect_uv = clamp(reflect_uv, vec2(0.001), vec2(0.999));
+    vec3 reflected_scene = texture(screen_texture, reflect_uv).rgb;
+    // Blend between a tinted sky fallback and the sampled scene to soften artifacts
+    vec3 sky_tint = vec3(0.5, 0.65, 0.8);
+    vec3 reflection = mix(sky_tint, reflected_scene, 0.7);
+    final_color = mix(final_color, reflection, fresnel * reflection_strength);
     
     // Tile grid: line exactly at tile boundaries (when show_grid enabled)
     if (show_grid) {
