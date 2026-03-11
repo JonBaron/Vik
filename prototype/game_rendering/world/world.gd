@@ -1152,6 +1152,7 @@ func _on_request_ship_spawn(home_idx: int, rom: int, color_overrides: Dictionary
 	_position_ship_at_tile(ship, tile_pos)
 	add_child(ship)
 	ship.add_to_group("world_ships")
+	WaterRenderer.tag_ship_for_reflection(ship)
 	if color_overrides.is_empty():
 		_apply_ship_colors(ship, home_idx)
 	else:
@@ -1225,6 +1226,7 @@ func _on_request_outside_ship_spawn(target_idx: int, rom: int) -> void:
 	_position_ship_at_tile(ship, spawn_tile)
 	add_child(ship)
 	ship.add_to_group("world_ships")
+	WaterRenderer.tag_ship_for_reflection(ship)
 	var dims := ShipGenerator.get_ship_dimensions_from_rom(rom)
 	ship.set_meta("rom", rom)
 	ship.set_meta("length", dims.length)

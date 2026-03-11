@@ -1,6 +1,6 @@
 class_name WaterRenderer
 extends Node3D
-## Generates and manages water/ocean meshes and wave simulation
+## Generates and manages water/ocean meshes, wave simulation, and planar ship reflections
 
 @export var show_water: bool = true
 
@@ -8,8 +8,105 @@ var world_grid: WorldGrid
 var water_mesh_instance: MeshInstance3D
 var ocean_expanse_mesh_instance: MeshInstance3D
 
+# Planar reflection: SubViewport renders mirrored ships only
+var _reflection_viewport: SubViewport
+var _reflection_camera: Camera3D
+var _reflection_frame_skip: int = 0
+
 const WATER_LEVEL: float = 0.0
 const SEASON_TRANSITION_DURATION: float = 2.0
+const REFLECTION_LAYER: int = 2  # Visibility layer bit for ship reflections (1-indexed)
+const REFLECTION_VIEWPORT_SCALE: float = 0.35  # Fraction of screen resolution
+
+
+func _ready() -> void:
+	_setup_reflection_viewport()
+
+
+func _process(_delta: float) -> void:
+	_update_reflection_camera()
+
+
+func _setup_reflection_viewport() -> void:
+	_reflection_viewport = SubViewport.new()
+	_reflection_viewport.name = "ReflectionViewport"
+	var screen_size := DisplayServer.window_get_size()
+	_reflection_viewport.size = Vector2i(
+		int(screen_size.x * REFLECTION_VIEWPORT_SCALE),
+		int(screen_size.y * REFLECTION_VIEWPORT_SCALE)
+	)
+	_reflection_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_reflection_viewport.transparent_bg = true
+	_reflection_viewport.world_3d = get_viewport().world_3d
+	_reflection_viewport.msaa_3d = Viewport.MSAA_DISABLED
+	_reflection_viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+	_reflection_viewport.use_debanding = false
+	_reflection_viewport.positional_shadow_atlas_size = 0
+	add_child(_reflection_viewport)
+
+	_reflection_camera = Camera3D.new()
+	_reflection_camera.name = "ReflectionCamera"
+	_reflection_camera.cull_mask = 1 << (REFLECTION_LAYER - 1)
+	_reflection_camera.fov = 60.0
+	_reflection_camera.far = 2500.0
+	_reflection_camera.near = 1.0
+	_reflection_viewport.add_child(_reflection_camera)
+
+
+func _update_reflection_camera() -> void:
+	if not _reflection_camera:
+		return
+	var main_camera := get_viewport().get_camera_3d()
+	if not main_camera:
+		return
+
+	# Skip every other frame for performance
+	_reflection_frame_skip += 1
+	if _reflection_frame_skip % 2 != 0:
+		_reflection_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		return
+	_reflection_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+	# Mirror the main camera around Y = WATER_LEVEL
+	var cam_pos := main_camera.global_position
+	var mirrored_pos := Vector3(cam_pos.x, 2.0 * WATER_LEVEL - cam_pos.y, cam_pos.z)
+	_reflection_camera.global_position = mirrored_pos
+
+	# Mirror the look direction: reflect the forward vector around the Y axis
+	var cam_basis := main_camera.global_basis
+	var forward := -cam_basis.z
+	var up := cam_basis.y
+	var mirrored_forward := Vector3(forward.x, -forward.y, forward.z)
+	var mirrored_up := Vector3(up.x, -up.y, up.z)
+	_reflection_camera.look_at(mirrored_pos + mirrored_forward, mirrored_up)
+	_reflection_camera.fov = main_camera.fov
+
+	# Sync viewport size if screen changed
+	var screen_size := DisplayServer.window_get_size()
+	var target_size := Vector2i(
+		int(screen_size.x * REFLECTION_VIEWPORT_SCALE),
+		int(screen_size.y * REFLECTION_VIEWPORT_SCALE)
+	)
+	if _reflection_viewport.size != target_size:
+		_reflection_viewport.size = target_size
+
+
+## Set visibility layer on all MeshInstance3D children of a ship node so the reflection camera can see them.
+## Call this after adding a ship to the scene tree.
+static func tag_ship_for_reflection(ship_node: Node3D) -> void:
+	var layer_bit := 1 << (REFLECTION_LAYER - 1)
+	for child in ship_node.get_children():
+		if child is MeshInstance3D:
+			child.layers |= layer_bit
+		if child is Node3D:
+			tag_ship_for_reflection(child)
+
+
+## Get the reflection viewport texture (for passing to the water shader).
+func get_reflection_texture() -> Texture:
+	if _reflection_viewport:
+		return _reflection_viewport.get_texture()
+	return null
 
 
 func clear_water() -> void:
@@ -27,6 +124,19 @@ func generate_water(p_world_grid: WorldGrid) -> void:
 	ocean_expanse_mesh_instance = _create_ocean_expanse_mesh()
 	ocean_expanse_mesh_instance.visible = show_water
 	add_child(ocean_expanse_mesh_instance)
+	_bind_reflection_texture()
+
+
+func _bind_reflection_texture() -> void:
+	if not _reflection_viewport:
+		return
+	var tex := _reflection_viewport.get_texture()
+	if not tex:
+		return
+	var mat := _get_active_water_material()
+	if mat:
+		mat.set_shader_parameter("reflection_texture", tex)
+		mat.set_shader_parameter("has_reflection_texture", true)
 
 
 func set_water_visible(visible: bool) -> void:

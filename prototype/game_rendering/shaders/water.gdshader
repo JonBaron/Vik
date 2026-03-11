@@ -40,6 +40,11 @@ uniform float sun_intensity : hint_range(0.0, 1.0) = 0.25;
 uniform float reflection_strength : hint_range(0.0, 1.0) = 0.35;
 uniform float reflection_distortion : hint_range(0.0, 0.1) = 0.025;
 
+// Planar reflection: mirrored SubViewport texture (ships only)
+uniform sampler2D reflection_texture : hint_default_transparent;
+uniform bool has_reflection_texture = false;
+uniform float planar_reflection_strength : hint_range(0.0, 1.0) = 0.55;
+
 // Map edge: blend to fully opaque outside the play area
 uniform vec2 fade_center = vec2(0.0, 0.0);
 uniform float map_radius : hint_range(0.0, 10000.0) = 512.0;     // Half of play area; water goes opaque outside this
@@ -260,10 +265,19 @@ void fragment() {
     vec2 reflect_uv = SCREEN_UV + NORMAL.xz * reflection_distortion;
     reflect_uv = clamp(reflect_uv, vec2(0.001), vec2(0.999));
     vec3 reflected_scene = texture(screen_texture, reflect_uv).rgb;
-    // Blend between a tinted sky fallback and the sampled scene to soften artifacts
     vec3 sky_tint = vec3(0.5, 0.65, 0.8);
     vec3 reflection = mix(sky_tint, reflected_scene, 0.7);
     final_color = mix(final_color, reflection, fresnel * reflection_strength);
+    
+    // Planar reflection: sharp ship reflections from mirrored SubViewport
+    if (has_reflection_texture) {
+        vec2 planar_uv = SCREEN_UV + NORMAL.xz * reflection_distortion * 0.8;
+        planar_uv = clamp(planar_uv, vec2(0.001), vec2(0.999));
+        vec4 planar_sample = texture(reflection_texture, planar_uv);
+        // Only blend where there is actual ship geometry (alpha > 0 from transparent bg)
+        float ship_alpha = planar_sample.a * planar_reflection_strength * fresnel;
+        final_color = mix(final_color, planar_sample.rgb, clamp(ship_alpha, 0.0, 1.0));
+    }
     
     // Tile grid: line exactly at tile boundaries (when show_grid enabled)
     if (show_grid) {
