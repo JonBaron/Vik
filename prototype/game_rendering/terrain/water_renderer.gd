@@ -201,17 +201,17 @@ func _read_wave_params() -> Dictionary:
 func get_water_height_at(world_x: float, world_z: float) -> float:
 	if not ocean_expanse_mesh_instance:
 		return WATER_LEVEL - 0.3
-	var wp := _read_wave_params()
-	var time := Time.get_ticks_msec() / 1000.0 * wp.speed
-	var uv_large := Vector2(world_x, world_z) * (wp.frequency * 2.5)
-	var uv_medium := Vector2(world_x, world_z) * (wp.frequency * 6.0)
-	var uv_small := Vector2(world_x, world_z) * (wp.frequency * 18.0)
-	var h_large := _wave_sum(uv_large, time, wp.wind)
-	var h_medium := _wave_sum(uv_medium, time * 1.1, wp.wind + 0.3)
-	var h_small := _wave_sum(uv_small, time * 1.2, wp.wind - 0.2)
+	var wp = _read_wave_params()
+	var time: float = Time.get_ticks_msec() / 1000.0 * float(wp.speed)
+	var uv_large: Vector2 = Vector2(world_x, world_z) * (float(wp.frequency) * 2.5)
+	var uv_medium: Vector2 = Vector2(world_x, world_z) * (float(wp.frequency) * 6.0)
+	var uv_small: Vector2 = Vector2(world_x, world_z) * (float(wp.frequency) * 18.0)
+	var h_large := _wave_sum(uv_large, time, float(wp.wind))
+	var h_medium := _wave_sum(uv_medium, time * 1.1, float(wp.wind) + 0.3)
+	var h_small := _wave_sum(uv_small, time * 1.2, float(wp.wind) - 0.2)
 	const WAVE_SUM_RANGE := 2.8
 	var total_raw := 1.0 * h_large + 0.5 * h_medium + 0.2 * h_small
-	var displacement := total_raw * (wp.height / WAVE_SUM_RANGE)
+	var displacement := total_raw * (float(wp.height) / WAVE_SUM_RANGE)
 	return (WATER_LEVEL - 0.3) + displacement
 
 
@@ -219,19 +219,20 @@ func get_water_height_at(world_x: float, world_z: float) -> float:
 func get_water_gradient_at(world_x: float, world_z: float) -> Vector2:
 	if not ocean_expanse_mesh_instance:
 		return Vector2.ZERO
-	var wp := _read_wave_params()
-	var time := Time.get_ticks_msec() / 1000.0 * wp.speed
-	var scale_large := wp.frequency * 2.5
-	var scale_medium := wp.frequency * 6.0
-	var scale_small := wp.frequency * 18.0
+	var wp = _read_wave_params()
+	var time: float = Time.get_ticks_msec() / 1000.0 * float(wp.speed)
+	var scale_large: float = float(wp.frequency) * 2.5
+	var scale_medium: float = float(wp.frequency) * 6.0
+	var scale_small: float = float(wp.frequency) * 18.0
 	var uv_large := Vector2(world_x, world_z) * scale_large
 	var uv_medium := Vector2(world_x, world_z) * scale_medium
 	var uv_small := Vector2(world_x, world_z) * scale_small
-	var g_large := _wave_sum_derivatives(uv_large, time, wp.wind) * (1.0 * scale_large)
-	var g_medium := _wave_sum_derivatives(uv_medium, time * 1.1, wp.wind + 0.3) * (0.5 * scale_medium)
-	var g_small := _wave_sum_derivatives(uv_small, time * 1.2, wp.wind - 0.2) * (0.2 * scale_small)
+	var wind: float = float(wp.wind)
+	var g_large := _wave_sum_derivatives(uv_large, time, wind) * (1.0 * scale_large)
+	var g_medium := _wave_sum_derivatives(uv_medium, time * 1.1, wind + 0.3) * (0.5 * scale_medium)
+	var g_small := _wave_sum_derivatives(uv_small, time * 1.2, wind - 0.2) * (0.2 * scale_small)
 	const WAVE_SUM_RANGE := 2.8
-	return (g_large + g_medium + g_small) * (wp.height / WAVE_SUM_RANGE)
+	return (g_large + g_medium + g_small) * (float(wp.height) / WAVE_SUM_RANGE)
 
 
 # --- Mesh creation ---
