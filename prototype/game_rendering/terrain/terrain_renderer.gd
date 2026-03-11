@@ -12,9 +12,9 @@ var world_grid: WorldGrid
 
 # Terrain mesh
 var terrain_mesh_instance: MeshInstance3D
-var water_mesh_instance: MeshInstance3D
-# Visual-only ocean expanse beyond playable map (ships "disappear" into it)
-var ocean_expanse_mesh_instance: MeshInstance3D
+
+# Water rendering (ocean, waves, buoyancy)
+var water_renderer: WaterRenderer
 
 # Foliage container; details (trees, scatter) and season material lists live in TerrainDetails
 var foliage_container: Node3D
@@ -27,7 +27,6 @@ var _height_offset: float = 0.0
 var _surface_noise: FastNoiseLite = null
 
 # Constants
-const WATER_LEVEL: float = 0.0
 const TERRAIN_TRANSITION_MARGIN: float = 0.1  # Terrace model: 10% of tile at each edge is transition zone; 80% center is flat
 ## Below this max neighbor height diff (m): use bilinear (smooth slope, no flat center). Above TERRAIN_TERRACE_HEIGHT_THRESHOLD: terrace.
 const TERRAIN_SMOOTH_HEIGHT_THRESHOLD: float = 1.0
@@ -58,6 +57,11 @@ func _ready() -> void:
 
 
 func _setup_containers() -> void:
+	water_renderer = WaterRenderer.new()
+	water_renderer.name = "WaterRenderer"
+	water_renderer.show_water = show_water
+	add_child(water_renderer)
+
 	foliage_container = Node3D.new()
 	foliage_container.name = "Foliage"
 	add_child(foliage_container)
@@ -74,12 +78,8 @@ func clear_terrain() -> void:
 		terrain_mesh_instance.queue_free()
 		terrain_mesh_instance = null
 	
-	if water_mesh_instance:
-		water_mesh_instance.queue_free()
-		water_mesh_instance = null
-	if ocean_expanse_mesh_instance:
-		ocean_expanse_mesh_instance.queue_free()
-		ocean_expanse_mesh_instance = null
+	if water_renderer:
+		water_renderer.clear_water()
 
 	if terrain_details:
 		terrain_details.clear_foliage_tracking()
@@ -107,12 +107,8 @@ func generate_terrain(progress_callback: Callable = Callable()) -> void:
 	if terrain_mesh_instance:
 		terrain_mesh_instance.queue_free()
 		terrain_mesh_instance = null
-	if water_mesh_instance:
-		water_mesh_instance.queue_free()
-		water_mesh_instance = null
-	if ocean_expanse_mesh_instance:
-		ocean_expanse_mesh_instance.queue_free()
-		ocean_expanse_mesh_instance = null
+	if water_renderer:
+		water_renderer.clear_water()
 	
 	# Clear foliage and season tracking
 	if terrain_details:
@@ -141,11 +137,11 @@ func generate_terrain(progress_callback: Callable = Callable()) -> void:
 	if progress_callback.is_valid():
 		progress_callback.call(50, "Bygger vann...")
 	
-	# Single water: ocean expanse (covers play area and extends to horizon)
+	# Water mesh via WaterRenderer
 	var t2 = Time.get_ticks_msec()
-	ocean_expanse_mesh_instance = _create_ocean_expanse_mesh()
-	ocean_expanse_mesh_instance.visible = show_water
-	add_child(ocean_expanse_mesh_instance)
+	if water_renderer:
+		water_renderer.show_water = show_water
+		water_renderer.generate_water(world_grid)
 	print("  Water mesh: %.2fs" % ((Time.get_ticks_msec() - t2) / 1000.0))
 	if skip_foliage:
 		if progress_callback.is_valid():
@@ -181,15 +177,14 @@ func apply_season(season_index: int, animate: bool = true) -> void:
 	if not terrain_mesh_instance or not terrain_details:
 		return
 	var terrain_mat = terrain_mesh_instance.material_override as ShaderMaterial
-	var water_mat: ShaderMaterial = null
-	if water_mesh_instance:
-		water_mat = water_mesh_instance.material_override as ShaderMaterial
-	elif ocean_expanse_mesh_instance:
-		water_mat = ocean_expanse_mesh_instance.material_override as ShaderMaterial
 	if not terrain_mat or not terrain_mat.shader:
 		return
+
+	# Delegate water season to WaterRenderer
+	if water_renderer:
+		water_renderer.apply_season(season_index, animate)
+
 	var target_terrain = _get_terrain_season_colors(season_index)
-	var target_water = _get_water_season_colors(season_index)
 	var target_deciduous_colors = terrain_details.get_deciduous_season_colors(season_index)
 	var target_coniferous_colors = terrain_details.get_coniferous_season_colors(season_index)
 	var target_crop_color = terrain_details.get_farmland_crop_season_color(season_index)
@@ -198,8 +193,6 @@ func apply_season(season_index: int, animate: bool = true) -> void:
 	var crops = terrain_details.farmland_crops
 	if not animate:
 		_set_terrain_colors(terrain_mat, target_terrain)
-		if water_mat and water_mat.shader:
-			_set_water_colors(water_mat, target_water)
 		for i in range(deciduous_mats.size()):
 			if i < target_deciduous_colors.size():
 				deciduous_mats[i].albedo_color = target_deciduous_colors[i]
@@ -214,9 +207,6 @@ func apply_season(season_index: int, animate: bool = true) -> void:
 	var start_terrain: Dictionary = {}
 	if terrain_mat:
 		start_terrain = _get_current_terrain_colors(terrain_mat)
-	var start_water: Dictionary = {}
-	if water_mat and water_mat.shader:
-		start_water = _get_current_water_colors(water_mat)
 	var start_deciduous: Array[Color] = []
 	for i in range(deciduous_mats.size()):
 		start_deciduous.append(deciduous_mats[i].albedo_color)
@@ -234,9 +224,6 @@ func apply_season(season_index: int, animate: bool = true) -> void:
 	tween.tween_method(func(t: float) -> void:
 		var st = _lerp_terrain_colors(start_terrain, target_terrain, t)
 		_set_terrain_colors(terrain_mat, st)
-		if water_mat and water_mat.shader and not start_water.is_empty():
-			var sw = _lerp_water_colors(start_water, target_water, t)
-			_set_water_colors(water_mat, sw)
 		for i in range(deciduous_mats.size()):
 			if i < start_deciduous.size() and i < target_deciduous_colors.size():
 				deciduous_mats[i].albedo_color = start_deciduous[i].lerp(target_deciduous_colors[i], t)
@@ -328,40 +315,6 @@ func _get_terrain_season_colors(season_index: int) -> Dictionary:
 			return _get_terrain_season_colors(2)
 
 
-func _get_water_season_colors(season_index: int) -> Dictionary:
-	match season_index:
-		0:  # winter - dark, dangerous
-			return {
-				"deep_color": Color(0.02, 0.04, 0.1, 0.9),
-				"mid_color": Color(0.03, 0.06, 0.12, 0.88),
-				"shallow_color": Color(0.05, 0.1, 0.18, 0.82),
-				"foam_color": Color(0.6, 0.7, 0.8, 0.9)
-			}
-		1:  # spring
-			return {
-				"deep_color": Color(0.05, 0.14, 0.28, 0.86),
-				"mid_color": Color(0.12, 0.3, 0.42, 0.81),
-				"shallow_color": Color(0.2, 0.4, 0.52, 0.76),
-				"foam_color": Color(0.8, 0.88, 0.95, 0.93)
-			}
-		2:  # summer - azure, friendly
-			return {
-				"deep_color": Color(0.1, 0.25, 0.45, 0.85),
-				"mid_color": Color(0.2, 0.45, 0.6, 0.8),
-				"shallow_color": Color(0.35, 0.6, 0.75, 0.75),
-				"foam_color": Color(0.9, 0.95, 1.0, 0.95)
-			}
-		3:  # autumn
-			return {
-				"deep_color": Color(0.06, 0.18, 0.35, 0.87),
-				"mid_color": Color(0.14, 0.32, 0.48, 0.81),
-				"shallow_color": Color(0.22, 0.45, 0.58, 0.76),
-				"foam_color": Color(0.78, 0.9, 0.96, 0.94)
-			}
-		_:
-			return _get_water_season_colors(2)
-
-
 func _get_current_terrain_colors(mat: ShaderMaterial) -> Dictionary:
 	return {
 		"beach_color": mat.get_shader_parameter("beach_color"),
@@ -379,15 +332,6 @@ func _get_current_terrain_colors(mat: ShaderMaterial) -> Dictionary:
 		"forest_color": mat.get_shader_parameter("forest_color"),
 		"snow_color": mat.get_shader_parameter("snow_color"),
 		"farmland_color": mat.get_shader_parameter("farmland_color")
-	}
-
-
-func _get_current_water_colors(mat: ShaderMaterial) -> Dictionary:
-	return {
-		"deep_color": mat.get_shader_parameter("deep_color"),
-		"mid_color": mat.get_shader_parameter("mid_color"),
-		"shallow_color": mat.get_shader_parameter("shallow_color"),
-		"foam_color": mat.get_shader_parameter("foam_color")
 	}
 
 
@@ -422,21 +366,7 @@ func _lerp_terrain_colors(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
 	}
 
 
-func _lerp_water_colors(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
-	return {
-		"deep_color": _param_to_color(a.get("deep_color", Color.WHITE)).lerp(_param_to_color(b.get("deep_color", Color.WHITE)), t),
-		"mid_color": _param_to_color(a.get("mid_color", Color.WHITE)).lerp(_param_to_color(b.get("mid_color", Color.WHITE)), t),
-		"shallow_color": _param_to_color(a.get("shallow_color", Color.WHITE)).lerp(_param_to_color(b.get("shallow_color", Color.WHITE)), t),
-		"foam_color": _param_to_color(a.get("foam_color", Color.WHITE)).lerp(_param_to_color(b.get("foam_color", Color.WHITE)), t)
-	}
-
-
 func _set_terrain_colors(mat: ShaderMaterial, colors: Dictionary) -> void:
-	for key in colors:
-		mat.set_shader_parameter(key, colors[key])
-
-
-func _set_water_colors(mat: ShaderMaterial, colors: Dictionary) -> void:
 	for key in colors:
 		mat.set_shader_parameter(key, colors[key])
 
@@ -444,8 +374,8 @@ func _set_water_colors(mat: ShaderMaterial, colors: Dictionary) -> void:
 ## Show or hide water mesh (e.g. for terrain-only dev view). No need to regenerate.
 func set_water_visible(visible: bool) -> void:
 	show_water = visible
-	if ocean_expanse_mesh_instance:
-		ocean_expanse_mesh_instance.visible = visible
+	if water_renderer:
+		water_renderer.set_water_visible(visible)
 
 
 ## Set tile grid overlay on terrain and water. Use for UI toggle or after regenerate.
@@ -454,14 +384,8 @@ func set_grid_visible(visible: bool) -> void:
 		var terrain_mat = terrain_mesh_instance.material_override as ShaderMaterial
 		if terrain_mat and terrain_mat.shader:
 			terrain_mat.set_shader_parameter("show_grid", visible)
-	if water_mesh_instance:
-		var water_mat = water_mesh_instance.material_override as ShaderMaterial
-		if water_mat and water_mat.shader:
-			water_mat.set_shader_parameter("show_grid", visible)
-	if ocean_expanse_mesh_instance:
-		var ocean_mat = ocean_expanse_mesh_instance.material_override as ShaderMaterial
-		if ocean_mat and ocean_mat.shader:
-			ocean_mat.set_shader_parameter("show_grid", visible)
+	if water_renderer:
+		water_renderer.set_grid_visible(visible)
 
 
 ## Toggle tile grid overlay on terrain and water. Called by World on T key.
@@ -583,24 +507,24 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("grass_variation_scale", 0.02)
 		shader_mat.set_shader_parameter("rock_variation_scale", 0.03)
 		
-		shader_mat.set_shader_parameter("water_level", WATER_LEVEL)  # Below = under water (flat→beach, steep→rock)
-		shader_mat.set_shader_parameter("beach_band_height", 4.0)  # Height above water over which sand blends to grass
-		shader_mat.set_shader_parameter("deep_water_color", Color(0.02, 0.04, 0.12))  # Terrain under water blends to deep dark blue
-		shader_mat.set_shader_parameter("deep_water_depth_range", 25.0)  # Depth (m) over which color goes to deep_water_color
-		shader_mat.set_shader_parameter("beach_height", 6.0)   # Bog zone lower bound
-		shader_mat.set_shader_parameter("bog_height", 18.0)    # Bog zone 5-18m (flat areas)
+		shader_mat.set_shader_parameter("water_level", WaterRenderer.WATER_LEVEL)
+		shader_mat.set_shader_parameter("beach_band_height", 4.0)
+		shader_mat.set_shader_parameter("deep_water_color", Color(0.02, 0.04, 0.12))
+		shader_mat.set_shader_parameter("deep_water_depth_range", 25.0)
+		shader_mat.set_shader_parameter("beach_height", 6.0)
+		shader_mat.set_shader_parameter("bog_height", 18.0)
 		
 		shader_mat.set_shader_parameter("detail_scale", 0.08)
 		shader_mat.set_shader_parameter("detail_strength", 0.25)
-		shader_mat.set_shader_parameter("slope_rock_threshold", 0.04)  # Lower so bratte overganger (terrasse) får fjellfarge selv med glatte normals
-		shader_mat.set_shader_parameter("slope_rock_blend_width", 0.35)  # Wider = softer grass↔rock transition
-		shader_mat.set_shader_parameter("beach_grass_blend_width", 14.0)  # Height range for fuzzy sand↔grass
-		shader_mat.set_shader_parameter("beach_transition_noise", 0.6)  # Extra noise for patchy sand/grass
-		shader_mat.set_shader_parameter("transition_noise_strength", 0.4)  # Noise to break up sharp boundaries
-		shader_mat.set_shader_parameter("bog_flatness_threshold", 0.12)  # Bog only on flat terrain
+		shader_mat.set_shader_parameter("slope_rock_threshold", 0.04)
+		shader_mat.set_shader_parameter("slope_rock_blend_width", 0.35)
+		shader_mat.set_shader_parameter("beach_grass_blend_width", 14.0)
+		shader_mat.set_shader_parameter("beach_transition_noise", 0.6)
+		shader_mat.set_shader_parameter("transition_noise_strength", 0.4)
+		shader_mat.set_shader_parameter("bog_flatness_threshold", 0.12)
 		# Map edge fade: blend seabed into horizon (match WorldEnvironment ground_horizon_color)
 		shader_mat.set_shader_parameter("world_size", grid_size * tile_size)
-		shader_mat.set_shader_parameter("edge_fade_world", 64.0)  # ~2 tiles: only outer sea ring fades
+		shader_mat.set_shader_parameter("edge_fade_world", 64.0)
 		shader_mat.set_shader_parameter("horizon_blend_color", Color(0.22, 0.38, 0.52))
 		# Tile grid: line drawn exactly at tile boundaries (toggle with T; default off)
 		shader_mat.set_shader_parameter("show_grid", false)
@@ -887,308 +811,25 @@ func _get_terrain_color(terrain_type: String) -> Color:
 			return Color(0.40, 0.42, 0.38)  # Nøytral grønngrå
 
 
-## Wave formula (must match water.gdshader): spectrum-inspired sum of 10 sinusoids.
-func _wave_sum(uv: Vector2, time: float, wind_angle: float) -> float:
-	var h := 0.0
-	for i in range(10):
-		var fi := float(i)
-		var angle := wind_angle + (fi - 4.5) * 0.12
-		var freq := 0.8 + fi * 0.25
-		var amp := 1.0 / (1.0 + fi * 0.4)
-		var phase := fi * 0.7 + fi * fi * 0.1
-		var k := Vector2(cos(angle), sin(angle)) * freq
-		var omega := sqrt(freq) * 1.4
-		h += amp * sin(uv.dot(k) - omega * time + phase)
-	return h
-
-
-## Gradient of wave_sum (for ship pitch/roll from wave slope).
-func _wave_sum_derivatives(uv: Vector2, time: float, wind_angle: float) -> Vector2:
-	var grad := Vector2.ZERO
-	for i in range(10):
-		var fi := float(i)
-		var angle := wind_angle + (fi - 4.5) * 0.12
-		var freq := 0.8 + fi * 0.25
-		var amp := 1.0 / (1.0 + fi * 0.4)
-		var phase := fi * 0.7 + fi * fi * 0.1
-		var k := Vector2(cos(angle), sin(angle)) * freq
-		var omega := sqrt(freq) * 1.4
-		var phi := uv.dot(k) - omega * time + phase
-		grad += Vector2(amp * cos(phi) * k.x, amp * cos(phi) * k.y)
-	return grad
+# --- Proxy methods for backward compatibility (delegates to WaterRenderer) ---
 
 
 ## Returns world-space water surface height at (world_x, world_z). Used by ships for buoyancy.
 func get_water_height_at(world_x: float, world_z: float) -> float:
-	if not ocean_expanse_mesh_instance:
-		return WATER_LEVEL - 0.3
-	var mat := ocean_expanse_mesh_instance.material_override as ShaderMaterial
-	var wave_speed: float = 0.3
-	var wave_height: float = 1.5
-	var wave_frequency: float = 0.026
-	var wind_direction: float = 0.2
-	if mat and mat.shader:
-		var p: Variant = mat.get_shader_parameter("wave_speed")
-		if p != null: wave_speed = float(p)
-		p = mat.get_shader_parameter("wave_height")
-		if p != null: wave_height = float(p)
-		p = mat.get_shader_parameter("wave_frequency")
-		if p != null: wave_frequency = float(p)
-		p = mat.get_shader_parameter("wind_direction")
-		if p != null: wind_direction = float(p)
-	var time := Time.get_ticks_msec() / 1000.0 * wave_speed
-	var uv_large := Vector2(world_x, world_z) * (wave_frequency * 2.5)
-	var uv_medium := Vector2(world_x, world_z) * (wave_frequency * 6.0)
-	var uv_small := Vector2(world_x, world_z) * (wave_frequency * 18.0)
-	var h_large := _wave_sum(uv_large, time, wind_direction)
-	var h_medium := _wave_sum(uv_medium, time * 1.1, wind_direction + 0.3)
-	var h_small := _wave_sum(uv_small, time * 1.2, wind_direction - 0.2)
-	const WAVE_SUM_RANGE := 2.8
-	var total_raw := 1.0 * h_large + 0.5 * h_medium + 0.2 * h_small
-	var displacement := total_raw * (wave_height / WAVE_SUM_RANGE)
-	return (WATER_LEVEL - 0.3) + displacement
+	if water_renderer:
+		return water_renderer.get_water_height_at(world_x, world_z)
+	return WaterRenderer.WATER_LEVEL - 0.3
 
 
-## Returns wave slope (dx, dz) at (world_x, world_z) for ship pitch/roll. X = d(height)/d(world_x), Y = d(height)/d(world_z).
+## Returns wave slope (dx, dz) at (world_x, world_z) for ship pitch/roll.
 func get_water_gradient_at(world_x: float, world_z: float) -> Vector2:
-	if not ocean_expanse_mesh_instance:
-		return Vector2.ZERO
-	var mat := ocean_expanse_mesh_instance.material_override as ShaderMaterial
-	var wave_speed: float = 0.3
-	var wave_height: float = 1.5
-	var wave_frequency: float = 0.026
-	var wind_direction: float = 0.2
-	if mat and mat.shader:
-		var p: Variant = mat.get_shader_parameter("wave_speed")
-		if p != null: wave_speed = float(p)
-		p = mat.get_shader_parameter("wave_height")
-		if p != null: wave_height = float(p)
-		p = mat.get_shader_parameter("wave_frequency")
-		if p != null: wave_frequency = float(p)
-		p = mat.get_shader_parameter("wind_direction")
-		if p != null: wind_direction = float(p)
-	var time := Time.get_ticks_msec() / 1000.0 * wave_speed
-	var scale_large := wave_frequency * 2.5
-	var scale_medium := wave_frequency * 6.0
-	var scale_small := wave_frequency * 18.0
-	var uv_large := Vector2(world_x, world_z) * scale_large
-	var uv_medium := Vector2(world_x, world_z) * scale_medium
-	var uv_small := Vector2(world_x, world_z) * scale_small
-	var g_large := _wave_sum_derivatives(uv_large, time, wind_direction) * (1.0 * scale_large)
-	var g_medium := _wave_sum_derivatives(uv_medium, time * 1.1, wind_direction + 0.3) * (0.5 * scale_medium)
-	var g_small := _wave_sum_derivatives(uv_small, time * 1.2, wind_direction - 0.2) * (0.2 * scale_small)
-	const WAVE_SUM_RANGE := 2.8
-	return (g_large + g_medium + g_small) * (wave_height / WAVE_SUM_RANGE)
+	if water_renderer:
+		return water_renderer.get_water_gradient_at(world_x, world_z)
+	return Vector2.ZERO
 
 
-## Builds a 1D list of positions from 0 to extent with variable step: inner_step from 0 to inner_radius,
-## then mid_step to mid_radius, then outer_step to extent. Returns sorted unique positions including 0 and extent.
-func _ocean_grid_axis_positions(inner_radius: float, mid_radius: float, extent: float, inner_step: float) -> PackedFloat32Array:
-	var positions: PackedFloat32Array = []
-	var mid_step := inner_step * 2.0
-	var outer_step := inner_step * 4.0
-	var x: float = 0.0
-	positions.append(0.0)
-	while x < inner_radius:
-		x += inner_step
-		if x <= inner_radius:
-			positions.append(x)
-	x = inner_radius
-	while x < mid_radius:
-		x += mid_step
-		if x <= mid_radius:
-			positions.append(x)
-	x = mid_radius
-	while x < extent:
-		x += outer_step
-		if x <= extent:
-			positions.append(x)
-	if positions[positions.size() - 1] < extent - 0.01:
-		positions.append(extent)
-	return positions
-
-
-## Generates ocean mesh with variable LOD: high detail over tile world, 1/2 detail just outside, 1/4 detail toward horizon.
-func _create_ocean_variable_lod_mesh(world_size: float, ocean_half_extent: float, inner_subdiv: int) -> ArrayMesh:
-	var inner_radius := world_size * 0.5
-	var mid_radius := inner_radius + (ocean_half_extent - inner_radius) * 0.35
-	var inner_step := world_size / float(inner_subdiv)
-	var x_positions := _ocean_grid_axis_positions(inner_radius, mid_radius, ocean_half_extent, inner_step)
-	var z_positions := _ocean_grid_axis_positions(inner_radius, mid_radius, ocean_half_extent, inner_step)
-	# Mirror for full -extent to +extent (symmetric)
-	var x_list: PackedFloat32Array = []
-	for i in range(x_positions.size() - 1, -1, -1):
-		if x_positions[i] > 0.0:
-			x_list.append(-x_positions[i])
-	for v in x_positions:
-		x_list.append(v)
-	var z_list: PackedFloat32Array = []
-	for i in range(z_positions.size() - 1, -1, -1):
-		if z_positions[i] > 0.0:
-			z_list.append(-z_positions[i])
-	for v in z_positions:
-		z_list.append(v)
-	var vertices := PackedVector3Array()
-	var normals := PackedVector3Array()
-	for z in z_list:
-		for x in x_list:
-			vertices.append(Vector3(x, 0.0, z))
-			normals.append(Vector3.UP)
-	var indices := PackedInt32Array()
-	var nx := x_list.size()
-	var nz := z_list.size()
-	for j in range(nz - 1):
-		for i in range(nx - 1):
-			var a := j * nx + i
-			var b := j * nx + (i + 1)
-			var c := (j + 1) * nx + (i + 1)
-			var d := (j + 1) * nx + i
-			indices.append_array([a, b, c, a, c, d])
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var arr_mesh = ArrayMesh.new()
-	arr_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return arr_mesh
-
-
-## Visual-only ocean beyond the playable map. Same center; extends to horizon. Variable LOD: high detail over tile world, coarser toward horizon.
-func _create_ocean_expanse_mesh() -> MeshInstance3D:
-	var grid_size = world_grid.grid_size
-	var tile_size = world_grid.TILE_SIZE
-	var world_size = grid_size * tile_size
-	
-	const OCEAN_EXPANSE_SIZE: float = 5000.0  # World units; not part of gameplay
-	var mesh_instance = MeshInstance3D.new()
-	mesh_instance.name = "OceanExpanse"
-	
-	var ocean_half := OCEAN_EXPANSE_SIZE * 0.5
-	var inner_subdiv := 120  # high detail over tile world (~world_size/120 spacing at center)
-	var ocean_mesh := _create_ocean_variable_lod_mesh(world_size, ocean_half, inner_subdiv)
-	mesh_instance.mesh = ocean_mesh
-	# Same center as playable map; only water surface now
-	mesh_instance.position = Vector3(world_size / 2, WATER_LEVEL - 0.3, world_size / 2)
-	
-	var shader = load("res://game_rendering/shaders/water.gdshader")
-	if shader:
-		var shader_mat = ShaderMaterial.new()
-		shader_mat.shader = shader
-		# Deep, dark, dangerous water – where ships "vanish" into the fog
-		shader_mat.set_shader_parameter("water_alpha", 0.78)  # Slightly transparent so seabed/terrain shows through
-		shader_mat.set_shader_parameter("deep_color", Color(0.01, 0.03, 0.08, 0.95))
-		shader_mat.set_shader_parameter("mid_color", Color(0.02, 0.06, 0.12, 0.92))
-		shader_mat.set_shader_parameter("shallow_color", Color(0.03, 0.10, 0.16, 0.88))
-		shader_mat.set_shader_parameter("foam_color", Color(0.5, 0.6, 0.7, 0.8))
-		shader_mat.set_shader_parameter("wave_speed", 0.3)
-		shader_mat.set_shader_parameter("wave_height", 1.5)   # ~50% lower; displacement ~-1.5 to +1.5
-		shader_mat.set_shader_parameter("wave_frequency", 0.026)  # tighter waves (more per distance)
-		shader_mat.set_shader_parameter("ripple_speed", 0.6)
-		shader_mat.set_shader_parameter("ripple_scale", 0.04)
-		shader_mat.set_shader_parameter("ripple_frequency", 0.05)
-		shader_mat.set_shader_parameter("foam_amount", 0.12)
-		shader_mat.set_shader_parameter("foam_sharpness", 4.0)
-		shader_mat.set_shader_parameter("metallic", 0.15)
-		shader_mat.set_shader_parameter("roughness", 0.25)
-		shader_mat.set_shader_parameter("sun_direction", Vector3(0.5, 0.707, 0.5))
-		shader_mat.set_shader_parameter("sun_intensity", 0.04)
-		# Inside map_radius = depth-based transparency; outside = fully opaque
-		shader_mat.set_shader_parameter("fade_center", Vector2(world_size / 2.0, world_size / 2.0))
-		shader_mat.set_shader_parameter("map_radius", world_size * 0.5)
-		shader_mat.set_shader_parameter("depth_fade_near", 50.0)
-		shader_mat.set_shader_parameter("depth_fade_far", 1200.0)  # Wide range = smooth transparent -> opaque
-		shader_mat.set_shader_parameter("map_edge_blend", 150.0)   # Soft blend at map boundary
-		# Depth-based light absorption: shallow=turquoise, deep=blue (depth/screen from engine after opaque pass)
-		shader_mat.set_shader_parameter("use_depth_color_tint", true)
-		shader_mat.set_shader_parameter("depth_color_consumption", Vector3(7.5, 22.0, 38.0))
-		# Tile grid on water (toggle with T; default off)
-		shader_mat.set_shader_parameter("show_grid", false)
-		shader_mat.set_shader_parameter("tile_size", tile_size)
-		shader_mat.set_shader_parameter("grid_line_color", Color(0.08, 0.12, 0.18, 0.7))
-		shader_mat.set_shader_parameter("grid_line_width", 0.015)
-		mesh_instance.material_override = shader_mat
-	else:
-		var mat = StandardMaterial3D.new()
-		mat.albedo_color = Color(0.02, 0.05, 0.10, 1.0)
-		mat.roughness = 0.3
-		mat.metallic = 0.2
-		mesh_instance.material_override = mat
-	
-	return mesh_instance
-
-
-func _create_water_mesh() -> MeshInstance3D:
-	var mesh_instance = MeshInstance3D.new()
-	mesh_instance.name = "WaterMesh"
-	
-	var grid_size = world_grid.grid_size
-	var tile_size = world_grid.TILE_SIZE
-	var world_size = grid_size * tile_size
-	
-	# Create a higher-detail plane for water (more subdivisions = smoother waves)
-	var plane_mesh = PlaneMesh.new()
-	plane_mesh.size = Vector2(world_size, world_size)
-	plane_mesh.subdivide_width = 200
-	plane_mesh.subdivide_depth = 200
-	
-	mesh_instance.mesh = plane_mesh
-	mesh_instance.position = Vector3(world_size / 2, WATER_LEVEL - 0.3, world_size / 2)
-	
-	# Try to load water shader for animated waves
-	var shader = load("res://game_rendering/shaders/water.gdshader")
-	if shader:
-		var shader_mat = ShaderMaterial.new()
-		shader_mat.shader = shader
-		
-		# Nordic fjord water - deep, cold, slightly transparent
-		shader_mat.set_shader_parameter("deep_color", Color(0.02, 0.08, 0.15, 0.88))
-		shader_mat.set_shader_parameter("mid_color", Color(0.05, 0.18, 0.28, 0.82))
-		shader_mat.set_shader_parameter("shallow_color", Color(0.08, 0.28, 0.38, 0.75))
-		shader_mat.set_shader_parameter("foam_color", Color(0.85, 0.92, 0.98, 0.95))
-		
-		# Wave parameters - calm Nordic sea
-		shader_mat.set_shader_parameter("wave_speed", 0.3)
-		shader_mat.set_shader_parameter("wave_height", 0.2)
-		shader_mat.set_shader_parameter("wave_frequency", 0.012)
-		
-		# Small ripples
-		shader_mat.set_shader_parameter("ripple_speed", 1.0)
-		shader_mat.set_shader_parameter("ripple_scale", 0.06)
-		shader_mat.set_shader_parameter("ripple_frequency", 0.08)
-		
-		# Foam
-		shader_mat.set_shader_parameter("foam_amount", 0.1)
-		shader_mat.set_shader_parameter("foam_sharpness", 6.0)
-		
-		# Material
-		shader_mat.set_shader_parameter("metallic", 0.2)
-		shader_mat.set_shader_parameter("roughness", 0.15)
-		
-		# Sun direction (matching DirectionalLight3D) - subtle, no harsh flashes
-		shader_mat.set_shader_parameter("sun_direction", Vector3(0.5, 0.707, 0.5))
-		shader_mat.set_shader_parameter("sun_intensity", 0.2)
-		# Tile grid: line at tile boundaries (toggle with T; default off)
-		shader_mat.set_shader_parameter("show_grid", false)
-		shader_mat.set_shader_parameter("tile_size", tile_size)
-		shader_mat.set_shader_parameter("grid_line_color", Color(0.08, 0.12, 0.18, 0.7))
-		shader_mat.set_shader_parameter("grid_line_width", 0.015)
-		
-		mesh_instance.material_override = shader_mat
-		print("TerrainRenderer: Using advanced water shader with foam")
-	else:
-		# Fallback to standard material
-		var mat = StandardMaterial3D.new()
-		mat.albedo_color = Color(0.08, 0.18, 0.28, 1.0)
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-		mat.roughness = 0.05
-		mat.metallic = 0.6
-		mat.rim_enabled = true
-		mat.rim = 0.3
-		mesh_instance.material_override = mat
-		print("TerrainRenderer: Using fallback water material")
-	
-	return mesh_instance
+func get_water_level() -> float:
+	return WaterRenderer.WATER_LEVEL
 
 
 ## Returns terrain mesh surface height at (world_x, world_z) by raycasting down; returns -INF if no hit (fallback to interpolated height).
@@ -1213,10 +854,6 @@ func get_terrain_surface_height_at(world_x: float, world_z: float) -> float:
 ## Returns terrain surface at (world_x, world_z): { "position": Vector3, "normal": Vector3 } or empty if no hit. Used by TerrainDetails for slope/placement.
 func get_terrain_surface_at(world_x: float, world_z: float) -> Dictionary:
 	return _get_terrain_surface_at(world_x, world_z)
-
-
-func get_water_level() -> float:
-	return WATER_LEVEL
 
 
 ## Internal: terrain surface at (world_x, world_z) via raycast.

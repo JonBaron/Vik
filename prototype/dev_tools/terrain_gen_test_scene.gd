@@ -310,7 +310,7 @@ func _on_water_alpha_plus() -> void:
 func _apply_water_alpha() -> void:
 	if not terrain_renderer:
 		return
-	var ocean = terrain_renderer.ocean_expanse_mesh_instance
+	var ocean = terrain_renderer.water_renderer.ocean_expanse_mesh_instance
 	if ocean and ocean.material_override is ShaderMaterial:
 		(ocean.material_override as ShaderMaterial).set_shader_parameter("water_alpha", _water_alpha)
 

@@ -228,8 +228,8 @@ func _on_terrain_generated() -> void:
 		ObserverLog.log_tile_map(world_grid)
 		_start_observer_timer()
 	# Grab water shader material so we can update ship wake uniforms each frame.
-	if terrain_renderer and terrain_renderer.ocean_expanse_mesh_instance:
-		var mi := terrain_renderer.ocean_expanse_mesh_instance as MeshInstance3D
+	if terrain_renderer and terrain_renderer.water_renderer and terrain_renderer.water_renderer.ocean_expanse_mesh_instance:
+		var mi := terrain_renderer.water_renderer.ocean_expanse_mesh_instance as MeshInstance3D
 		if mi:
 			var mat := mi.get_surface_override_material(0)
 			if mat is ShaderMaterial:
