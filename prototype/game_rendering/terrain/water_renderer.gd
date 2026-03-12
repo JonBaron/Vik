@@ -68,11 +68,6 @@ func _update_reflection_camera() -> void:
 	if not main_camera:
 		return
 
-	# Skip every other frame for performance
-	_reflection_frame_skip += 1
-	if _reflection_frame_skip % 2 != 0:
-		_reflection_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		return
 	_reflection_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 	# Mirror the main camera around Y = WATER_LEVEL
