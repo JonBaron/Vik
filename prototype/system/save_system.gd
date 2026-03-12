@@ -1,66 +1,139 @@
 extends Node
 class_name SaveSystem
-## Handles saving and loading game state to disk
+## Handles saving and loading game state to disk. Supports multiple save files.
 
 const SAVE_DIR = "user://saves/"
-const SAVE_FILE = "savegame.json"
-const SAVE_PATH = SAVE_DIR + SAVE_FILE
 
 
-static func save_exists() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
-
-
-## world_grid: Node with grid_size, terrain, heightmap (e.g. WorldGrid / tile_world.gd)
-static func save_game(world_grid: Node) -> bool:
-	# Ensure save directory exists
+static func _ensure_save_dir() -> void:
 	if not DirAccess.dir_exists_absolute(SAVE_DIR):
 		var dir = DirAccess.open("user://")
 		if dir:
 			dir.make_dir("saves")
-	
+
+
+static func save_exists() -> bool:
+	return not list_saves().is_empty()
+
+
+## Save game to a new timestamped file. Returns filename or "" on failure.
+static func save_game(world_grid: Node) -> bool:
+	_ensure_save_dir()
+	var dt := Time.get_datetime_dict_from_system()
+	var filename := "save_%04d%02d%02d_%02d%02d%02d.json" % [dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second]
+	var path := SAVE_DIR + filename
+
 	var save_data = {
 		"version": 1,
 		"timestamp": Time.get_datetime_string_from_system(),
 		"game_state": _serialize_game_state(),
 		"world": _serialize_world(world_grid)
 	}
-	
+
 	var json_string = JSON.stringify(save_data, "\t")
-	
-	var file = FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	var file = FileAccess.open(path, FileAccess.WRITE)
 	if not file:
-		push_error("SaveSystem: Could not open save file for writing")
+		push_error("SaveSystem: Could not open save file for writing: %s" % path)
 		return false
-	
+
 	file.store_string(json_string)
 	file.close()
-	
-	print("SaveSystem: Game saved to %s" % SAVE_PATH)
+	print("SaveSystem: Game saved to %s" % path)
 	return true
 
 
-static func load_game() -> Dictionary:
-	if not save_exists():
-		push_warning("SaveSystem: No save file found")
-		return {}
-	
-	var file = FileAccess.open(SAVE_PATH, FileAccess.READ)
+## List all save files sorted newest first. Returns Array[Dictionary] with keys:
+## filename, path, timestamp, tick_count, season, season_display, year, grid_size
+static func list_saves() -> Array:
+	_ensure_save_dir()
+	var dir := DirAccess.open(SAVE_DIR)
+	if not dir:
+		return []
+	var files: Array = []
+	dir.list_dir_begin()
+	var fname := dir.get_next()
+	while fname != "":
+		if not dir.current_is_dir() and fname.ends_with(".json"):
+			var info := _read_save_header(SAVE_DIR + fname)
+			if not info.is_empty():
+				info["filename"] = fname
+				info["path"] = SAVE_DIR + fname
+				files.append(info)
+		fname = dir.get_next()
+	dir.list_dir_end()
+	files.sort_custom(func(a, b): return a.timestamp > b.timestamp)
+	return files
+
+
+## Read only the metadata from a save file (without loading the full world data).
+static func _read_save_header(path: String) -> Dictionary:
+	var file := FileAccess.open(path, FileAccess.READ)
 	if not file:
-		push_error("SaveSystem: Could not open save file for reading")
 		return {}
-	
+	var json_string := file.get_as_text()
+	file.close()
+	var json := JSON.new()
+	if json.parse(json_string) != OK:
+		return {}
+	var data: Dictionary = json.data
+	var gs: Dictionary = data.get("game_state", {})
+	var world: Dictionary = data.get("world", {})
+	var tick: int = int(gs.get("tick_count", 0))
+	var season_idx: int = int(gs.get("season", 0))
+	var season_names: Array[String] = ["Vinter", "Vår", "Sommer", "Høst"]
+	var half: String = "Tidlig" if tick % GameState.TICKS_PER_SEASON == 0 else "Sen"
+	var season_name: String = season_names[clampi(season_idx, 0, 3)]
+	return {
+		"timestamp": data.get("timestamp", "?"),
+		"tick_count": tick,
+		"season": season_idx,
+		"season_display": "%s %s" % [half, season_name.to_lower()],
+		"year": tick / GameState.TICKS_PER_YEAR + 1,
+		"grid_size": int(world.get("grid_size", 0)),
+	}
+
+
+## Load a specific save file by path. Falls back to newest save if path is empty.
+static func load_game(save_path: String = "") -> Dictionary:
+	if save_path.is_empty():
+		var saves := list_saves()
+		if saves.is_empty():
+			push_warning("SaveSystem: No save files found")
+			return {}
+		save_path = saves[0].path
+
+	var file = FileAccess.open(save_path, FileAccess.READ)
+	if not file:
+		push_error("SaveSystem: Could not open save file: %s" % save_path)
+		return {}
+
 	var json_string = file.get_as_text()
 	file.close()
-	
+
 	var json = JSON.new()
 	var error = json.parse(json_string)
 	if error != OK:
-		push_error("SaveSystem: Failed to parse save file")
+		push_error("SaveSystem: Failed to parse save file: %s" % save_path)
 		return {}
-	
-	print("SaveSystem: Game loaded from %s" % SAVE_PATH)
+
+	print("SaveSystem: Game loaded from %s" % save_path)
 	return json.data
+
+
+## Delete a save file.
+static func delete_save(save_path: String) -> bool:
+	if not FileAccess.file_exists(save_path):
+		return false
+	var dir := DirAccess.open(SAVE_DIR)
+	if not dir:
+		return false
+	var fname := save_path.get_file()
+	var err := dir.remove(fname)
+	if err == OK:
+		print("SaveSystem: Deleted %s" % save_path)
+		return true
+	push_error("SaveSystem: Failed to delete %s" % save_path)
+	return false
 
 
 static func _serialize_game_state() -> Dictionary:

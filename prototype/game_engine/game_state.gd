@@ -70,6 +70,8 @@ var on_ship_exit: Callable = Callable()
 # Flow: set by start screen before switching to loading, read by World in _ready()
 # "new_game" | "load_game" | ""
 var pending_action: String = ""
+# Path to save file to load (set by load game panel, read by World)
+var pending_save_file: String = ""
 
 const HUMAN_ID := PlayerConstants.Id.HUMAN
 

@@ -1130,7 +1130,9 @@ func _on_save_and_exit() -> void:
 
 func _load_saved_game() -> void:
 	_spawn_initial_ship = false
-	var save_data = SaveSystem.load_game()
+	var save_path: String = GameState.pending_save_file
+	GameState.pending_save_file = ""
+	var save_data = SaveSystem.load_game(save_path)
 	if save_data.is_empty():
 		push_warning("World: No save data, generating new world")
 		GameSession.start_new_game(world_grid)
