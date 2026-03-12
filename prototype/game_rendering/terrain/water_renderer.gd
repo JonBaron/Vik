@@ -50,6 +50,10 @@ func _setup_reflection_viewport() -> void:
 	_reflection_camera.fov = 60.0
 	_reflection_camera.far = 2500.0
 	_reflection_camera.near = 1.0
+	var refl_env := Environment.new()
+	refl_env.background_mode = Environment.BG_COLOR
+	refl_env.background_color = Color(0, 0, 0, 0)
+	_reflection_camera.environment = refl_env
 	_reflection_viewport.add_child(_reflection_camera)
 
 
