@@ -1168,10 +1168,10 @@ func _load_saved_game() -> void:
 		return
 	_update_loading(30, "Gjenoppretter verden...")
 	await get_tree().process_frame
-	SaveSystem.apply_game_state(save_data)
-	_update_loading(50, "Bygger kart...")
-	await get_tree().process_frame
 	SaveSystem.apply_world_data(world_grid, save_data)
+	_update_loading(50, "Gjenoppretter spilltilstand...")
+	await get_tree().process_frame
+	SaveSystem.apply_game_state(save_data)
 	world_grid.terrain_generated.emit()
 
 
