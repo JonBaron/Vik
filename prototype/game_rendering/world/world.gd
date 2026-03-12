@@ -41,11 +41,14 @@ var _ship_movement_tweens: Dictionary = {}
 ## When true, spawn one ship on water after terrain is ready (new game only; set false when loading).
 var _spawn_initial_ship: bool = true
 
-## Observer / AI-only mode: auto-advance turns every N seconds.
-var _observer_mode: bool = false
-var _observer_timer: Timer = null
-const OBSERVER_TURN_INTERVAL_SEC: float = 6.0
-const OBSERVER_MAX_TURNS: int = 200
+## Auto-advance turns every N seconds. SPACE to pause.
+var _auto_tick_timer: Timer = null
+const AUTO_TICK_INTERVAL_SEC: float = 6.0
+const AI_ONLY_MAX_TURNS: int = 200
+
+## Pause state (SPACE to toggle)
+var _game_paused: bool = false
+var _paused_label: Label = null
 
 ## Water material reference for ship wake/foam uniforms (set when terrain is ready).
 var _water_material: ShaderMaterial = null
@@ -149,7 +152,6 @@ func _ready() -> void:
 		_load_saved_game()
 	elif GameState.pending_action == "ai_only_game":
 		GameState.pending_action = ""
-		_observer_mode = true
 		_update_loading(20, "Genererer verden (AI-kun)...")
 		print("World: Starting AI-only game...")
 		await get_tree().process_frame
@@ -222,11 +224,11 @@ func _on_terrain_generated() -> void:
 	var langhus_btn = get_node_or_null("UI/LanghusBtn") as Button
 	if langhus_btn:
 		langhus_btn.visible = GameSession.has_human_player()
-	# Observer mode: auto-advance turns on a timer + log UI
-	if _observer_mode:
-		_create_observer_log_ui()
-		ObserverLog.log_tile_map(world_grid)
-		_start_observer_timer()
+	# Observer log + auto-tick timer + pause label
+	_create_observer_log_ui()
+	ObserverLog.log_tile_map(world_grid)
+	_create_paused_label()
+	_start_auto_tick_timer()
 	# Grab water shader material so we can update ship wake uniforms each frame.
 	if terrain_renderer and terrain_renderer.water_renderer and terrain_renderer.water_renderer.ocean_expanse_mesh_instance:
 		var mi := terrain_renderer.water_renderer.ocean_expanse_mesh_instance as MeshInstance3D
@@ -266,6 +268,8 @@ func _on_turn_advanced(_tick_count: int, _season: int) -> void:
 
 
 func _advance_turn() -> void:
+	if _game_paused:
+		return
 	if loading_screen and is_instance_valid(loading_screen):
 		return
 	if (langhus_instance and langhus_instance.visible) or (naust_instance and naust_instance.visible):
@@ -274,28 +278,56 @@ func _advance_turn() -> void:
 	GameState.perform_action(player_id, "advance_turn", {})
 
 
-func _start_observer_timer() -> void:
-	if _observer_timer and is_instance_valid(_observer_timer):
-		_observer_timer.queue_free()
-	_observer_timer = Timer.new()
-	_observer_timer.name = "ObserverTimer"
-	_observer_timer.wait_time = OBSERVER_TURN_INTERVAL_SEC
-	_observer_timer.autostart = false
-	_observer_timer.timeout.connect(_on_observer_timer_tick)
-	add_child(_observer_timer)
-	_observer_timer.start()
-	print("World: Observer mode — auto-advancing turns every %.1fs" % OBSERVER_TURN_INTERVAL_SEC)
+func _start_auto_tick_timer() -> void:
+	if _auto_tick_timer and is_instance_valid(_auto_tick_timer):
+		_auto_tick_timer.queue_free()
+	_auto_tick_timer = Timer.new()
+	_auto_tick_timer.name = "AutoTickTimer"
+	_auto_tick_timer.wait_time = AUTO_TICK_INTERVAL_SEC
+	_auto_tick_timer.autostart = false
+	_auto_tick_timer.timeout.connect(_on_auto_tick)
+	add_child(_auto_tick_timer)
+	_auto_tick_timer.start()
+	print("World: Auto-advancing turns every %.1fs" % AUTO_TICK_INTERVAL_SEC)
 
 
-func _on_observer_timer_tick() -> void:
-	if not _observer_mode:
+func _on_auto_tick() -> void:
+	if _game_paused:
 		return
-	if GameState.tick_count >= OBSERVER_MAX_TURNS:
-		_observer_timer.stop()
-		_observer_mode = false
-		ObserverLog.log("=== Observatormodus avsluttet etter %d runder ===" % OBSERVER_MAX_TURNS)
+	if not GameSession.has_human_player() and GameState.tick_count >= AI_ONLY_MAX_TURNS:
+		_auto_tick_timer.stop()
+		ObserverLog.log("=== AI-kun avsluttet etter %d runder ===" % AI_ONLY_MAX_TURNS)
 		return
 	_advance_turn()
+
+
+func _toggle_pause() -> void:
+	_game_paused = not _game_paused
+	if _paused_label:
+		_paused_label.visible = _game_paused
+	if _auto_tick_timer and is_instance_valid(_auto_tick_timer):
+		if _game_paused:
+			_auto_tick_timer.stop()
+		else:
+			_auto_tick_timer.start()
+
+
+func _create_paused_label() -> void:
+	_paused_label = Label.new()
+	_paused_label.name = "PausedLabel"
+	_paused_label.text = "Paused"
+	_paused_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_paused_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_paused_label.add_theme_font_size_override("font_size", 72)
+	_paused_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.7))
+	_paused_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.5))
+	_paused_label.add_theme_constant_override("shadow_offset_x", 3)
+	_paused_label.add_theme_constant_override("shadow_offset_y", 3)
+	_paused_label.set_anchors_preset(Control.PRESET_CENTER)
+	_paused_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_paused_label.grow_vertical = Control.GROW_DIRECTION_BOTH
+	_paused_label.visible = false
+	$UI.add_child(_paused_label)
 
 
 func _create_observer_log_ui() -> void:
@@ -580,9 +612,8 @@ func _update_tile_hover() -> void:
 	if result_clickable and result_clickable.collider is StaticBody3D:
 		var body = result_clickable.collider as StaticBody3D
 		var hovered = body.get_parent()
-		# Hover effect + cursor only when actually clickable (not observer mode)
 		var treat_as_clickable := false
-		if not _observer_mode:
+		if GameSession.has_human_player():
 			treat_as_clickable = true
 			if hovered.is_in_group("world_ships"):
 				treat_as_clickable = _is_ship_at_goal(hovered) and _ship_has_unresolved_event(hovered)
@@ -776,6 +807,11 @@ func _get_langhus_hover_text(node: Node) -> String:
 
 func _input(event: InputEvent) -> void:
 	if loading_screen and is_instance_valid(loading_screen):
+		return
+	# SPACE toggles pause regardless of modal state
+	if event is InputEventKey and event.pressed and event.keycode == KEY_SPACE:
+		_toggle_pause()
+		get_viewport().set_input_as_handled()
 		return
 	# Block 3D world clicks when modal overlays are open (naust, langhus, event)
 	if (langhus_instance and langhus_instance.visible) or (naust_instance and naust_instance.visible) or (event_modal_instance and event_modal_instance.visible):
