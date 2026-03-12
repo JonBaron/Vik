@@ -6,8 +6,9 @@ const CELL_SIZE_PX: int = 28
 const LEFT_PANEL_WIDTH: int = 320
 
 # Gradient: position (0–1) -> Color. Based on CSS linear-gradient.
-# First = lowest height, last = highest. Positions from user's gradient.
+# First = lowest height, last = highest. Light blue (water) added for images that use it.
 const _HEIGHT_GRADIENT: Array = [
+	{"t": 0.0, "c": Color(0.65, 0.85, 0.95)},  # Light blue (lowest - water)
 	{"t": 0.0053, "c": Color(0.757, 0.988, 0.698)},
 	{"t": 0.1294, "c": Color(0.992, 1.0, 0.690)},
 	{"t": 0.2544, "c": Color(0.039, 0.478, 0.110)},
@@ -39,6 +40,7 @@ var scroll_container: ScrollContainer
 var path_edit: LineEdit
 var min_meter_spin: SpinBox
 var max_meter_spin: SpinBox
+var sea_level_spin: SpinBox
 var file_dialog: FileDialog
 var image_preview: TextureRect
 var heightmap_preview: TextureRect  ## Gradient bar between min/max
@@ -233,6 +235,23 @@ func _create_ui() -> void:
 	heightmap_panel.add_child(heightmap_grid_preview)
 	vbox.add_child(heightmap_panel)
 
+	# Sea level offset (m) - shifts water/land boundary in tile map
+	vbox.add_child(HSeparator.new())
+	var sea_lbl = Label.new()
+	sea_lbl.text = "Vannstand (m)\nForskyvning av vann/land-grensesnitt"
+	sea_lbl.add_theme_font_size_override("font_size", 13)
+	sea_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(sea_lbl)
+	sea_level_spin = SpinBox.new()
+	sea_level_spin.min_value = -200.0
+	sea_level_spin.max_value = 200.0
+	sea_level_spin.step = 1.0
+	sea_level_spin.value = 0.0
+	sea_level_spin.custom_minimum_size = Vector2(90, 0)
+	sea_level_spin.tooltip_text = "0 = vann under 0 m. +5 = vann under 5 m (mer vann). -5 = vann under -5 m (mindre vann)."
+	vbox.add_child(sea_level_spin)
+	sea_level_spin.value_changed.connect(_on_range_changed)
+
 	vbox.add_child(HSeparator.new())
 
 	var load_btn = Button.new()
@@ -383,7 +402,8 @@ func _on_load_image() -> void:
 		heightmap_data = cropped
 
 	world_grid.set_grid_size(size)
-	world_grid.build_from_heightmap(heightmap_data)
+	var config := {"sea_level_offset": sea_level_spin.value}
+	world_grid.build_from_heightmap(heightmap_data, config)
 	_update_map_size()
 	if map_control:
 		map_control.queue_redraw()
@@ -433,7 +453,8 @@ func _on_make_save_game() -> void:
 		return
 
 	GameSession.setup_for_custom_world(world_grid, 0)
-	if SaveSystem.save_game(world_grid):
+	var image_path: String = path_edit.text.strip_edges()
+	if SaveSystem.save_game(world_grid, image_path):
 		print("HeightmapImageTest: Save opprettet")
 	else:
 		push_error("HeightmapImageTest: Kunne ikke lagre")

@@ -234,11 +234,14 @@ func generate_world(seed_value: int = 0, heightmap_config: Dictionary = {}, play
 
 
 ## Build terrain from pre-computed heightmap (e.g. from image). heightmap_data[x][y] in metres.
+## config: optional { sea_level_offset: float } - shifts water/land boundary (0 = default).
 ## Used by heightmap_image_test dev tool.
-func build_from_heightmap(heightmap_data: Array) -> void:
+func build_from_heightmap(heightmap_data: Array, config: Dictionary = {}) -> void:
 	world_seed = randi()
 	seed(world_seed)
-	_heightmap_config = {}
+	_heightmap_config = {
+		"sea_level_offset": config.get("sea_level_offset", 0.0)
+	}
 	_setup_noise()
 	for x in range(grid_size):
 		for y in range(grid_size):
@@ -267,16 +270,19 @@ func _setup_noise() -> void:
 
 
 ## Assigns terrain from heightmap: DeepSea / Coast from height; land from _determine_land_type (no height).
+## sea_level_offset shifts the water/land boundary (from heightmap dev tool).
 func _generate_terrain() -> void:
+	var sea_level: float = _heightmap_config.get("sea_level_offset", 0.0)
+	var deep_thresh: float = sea_level + DEEP_SEA_HEIGHT_THRESHOLD  # -50 relative to sea
+	var coast_max: float = sea_level + COAST_HEIGHT_MAX  # -15 relative to sea
 	for x in range(grid_size):
 		for y in range(grid_size):
 			var h = heightmap[x][y]
-			var deep_thresh: float = _heightmap_config.get("deep_sea_threshold", DEEP_SEA_HEIGHT_THRESHOLD)
 			if h <= deep_thresh:
 				terrain[x][y] = Tiles.DeepSea.Id
-			elif h < COAST_HEIGHT_MAX:
+			elif h < coast_max:
 				terrain[x][y] = Tiles.DeepSea.Id
-			elif h < 0.0:
+			elif h < sea_level:
 				terrain[x][y] = Tiles.Coast.Id
 			else:
 				terrain[x][y] = _determine_land_type(x, y)
@@ -371,6 +377,8 @@ func _determine_land_type(x: int, y: int) -> String:
 
 ## Overwrites land tiles to Rocks where: (1) low height above water and adjacent to sea = skerries, or (2) very high = above treeline.
 func _apply_rocks() -> void:
+	var sea_level: float = _heightmap_config.get("sea_level_offset", 0.0)
+	var skerry_max: float = sea_level + ROCKS_SKERRY_HEIGHT_MAX
 	for x in range(grid_size):
 		for y in range(grid_size):
 			var t = terrain[x][y]
@@ -379,7 +387,7 @@ func _apply_rocks() -> void:
 			var h = heightmap[x][y]
 			if h >= ROCKS_TREELINE_HEIGHT:
 				terrain[x][y] = Tiles.Rocks.Id
-			elif h >= 0.0 and h < ROCKS_SKERRY_HEIGHT_MAX and _has_water_neighbor(x, y):
+			elif h >= sea_level and h < skerry_max and _has_water_neighbor(x, y):
 				terrain[x][y] = Tiles.Rocks.Id
 
 
