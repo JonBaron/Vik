@@ -1,11 +1,25 @@
 extends Node
 ## Dev tool: build tile world from a heightmap PNG image.
-## 1 pixel = 1 tile (32×32 m). Luminance → height; sea_level sets water line.
+## 1 pixel = 1 tile (32×32 m). Colors mapped via gradient; min/max meter set height range.
 
 const CELL_SIZE_PX: int = 28
 const LEFT_PANEL_WIDTH: int = 320
-const HEIGHT_LAND_MAX: float = 150.0
-const HEIGHT_SEA_DEEP: float = -80.0
+
+# Gradient: position (0–1) -> Color. Based on CSS linear-gradient.
+# First = lowest height, last = highest. Positions from user's gradient.
+const _HEIGHT_GRADIENT: Array = [
+	{"t": 0.0053, "c": Color(0.757, 0.988, 0.698)},
+	{"t": 0.1294, "c": Color(0.992, 1.0, 0.690)},
+	{"t": 0.2544, "c": Color(0.039, 0.478, 0.110)},
+	{"t": 0.3785, "c": Color(1.0, 0.765, 0.157)},
+	{"t": 0.5052, "c": Color(0.580, 0.071, 0.071)},
+	{"t": 0.6354, "c": Color(0.380, 0.184, 0.184)},
+	{"t": 0.7604, "c": Color(0.408, 0.318, 0.184)},
+	{"t": 0.875, "c": Color(0.604, 0.604, 0.604)},
+	{"t": 1.0, "c": Color(1.0, 1.0, 1.0)},
+]
+const _GRADIENT_SAMPLES: int = 256
+var _gradient_lut: Array = []
 
 # Terrain type ID -> Color for map cells
 const _TERRAIN_COLORS: Dictionary = {
@@ -23,16 +37,61 @@ var world_grid: WorldGrid
 var map_control: Control
 var scroll_container: ScrollContainer
 var path_edit: LineEdit
-var sea_level_spin: SpinBox
+var min_meter_spin: SpinBox
+var max_meter_spin: SpinBox
 var file_dialog: FileDialog
 var image_preview: TextureRect
-var heightmap_preview: TextureRect
+var heightmap_preview: TextureRect  ## Gradient bar between min/max
+var heightmap_grid_preview: TextureRect  ## 2D extracted heightmap
 
 
 func _ready() -> void:
+	_build_gradient_lut()
 	_create_world_grid()
 	_create_ui()
-	print("HeightmapImageTest: Load PNG, set sea level, Last inn, Make save game. ESC tilbake.")
+	print("HeightmapImageTest: Load PNG, min/max meter, Last inn, Make save game. ESC tilbake.")
+
+
+func _build_gradient_lut() -> void:
+	_gradient_lut.clear()
+	for i in _GRADIENT_SAMPLES:
+		var t: float = float(i) / float(_GRADIENT_SAMPLES - 1)
+		var c: Color = _sample_gradient(t)
+		_gradient_lut.append({"t": t, "c": c})
+
+
+func _sample_gradient(t: float) -> Color:
+	for i in range(_HEIGHT_GRADIENT.size() - 1):
+		var a = _HEIGHT_GRADIENT[i]
+		var b = _HEIGHT_GRADIENT[i + 1]
+		if t >= a.t and t <= b.t:
+			var local: float = (t - a.t) / (b.t - a.t) if a.t != b.t else 1.0
+			return a.c.lerp(b.c, local)
+	return _HEIGHT_GRADIENT[-1].c
+
+
+func _create_gradient_bar_texture(w: int, h: int) -> ImageTexture:
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for x in range(w):
+		var t: float = float(x) / float(w - 1) if w > 1 else 1.0
+		var c: Color = _sample_gradient(t)
+		for y in range(h):
+			img.set_pixel(x, y, c)
+	return ImageTexture.create_from_image(img)
+
+
+## Map pixel color to gradient position (0–1). Returns best-matching t.
+func _color_to_gradient_position(c: Color) -> float:
+	var best_t: float = 0.0
+	var best_dist: float = INF
+	var cv := Vector3(c.r, c.g, c.b)
+	for entry in _gradient_lut:
+		var ev := Vector3(entry.c.r, entry.c.g, entry.c.b)
+		var d: float = cv.distance_to(ev)
+		if d < best_dist:
+			best_dist = d
+			best_t = entry.t
+	return best_t
 
 
 func _create_world_grid() -> void:
@@ -120,9 +179,45 @@ func _create_ui() -> void:
 	preview_panel.add_child(image_preview)
 	vbox.add_child(preview_panel)
 
-	# Heightmap interpretation preview (terrain as interpreted from image)
+	# Min/max meter with height profile gradient between
+	vbox.add_child(HSeparator.new())
+	var range_lbl = Label.new()
+	range_lbl.text = "Min meter / Max meter\nHøydeområde for bildet"
+	range_lbl.add_theme_font_size_override("font_size", 13)
+	range_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(range_lbl)
+
+	var range_hbox = HBoxContainer.new()
+	range_hbox.add_theme_constant_override("separation", 8)
+	min_meter_spin = SpinBox.new()
+	min_meter_spin.min_value = -500.0
+	min_meter_spin.max_value = 500.0
+	min_meter_spin.step = 5.0
+	min_meter_spin.value = -80.0
+	min_meter_spin.custom_minimum_size = Vector2(90, 0)
+	range_hbox.add_child(min_meter_spin)
+	# Height profile gradient bar (min = left, max = right)
+	heightmap_preview = TextureRect.new()
+	heightmap_preview.custom_minimum_size = Vector2(100, 24)
+	heightmap_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	heightmap_preview.stretch_mode = TextureRect.STRETCH_SCALE
+	heightmap_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heightmap_preview.texture = _create_gradient_bar_texture(100, 24)
+	range_hbox.add_child(heightmap_preview)
+	max_meter_spin = SpinBox.new()
+	max_meter_spin.min_value = -500.0
+	max_meter_spin.max_value = 500.0
+	max_meter_spin.step = 5.0
+	max_meter_spin.value = 200.0
+	max_meter_spin.custom_minimum_size = Vector2(90, 0)
+	range_hbox.add_child(max_meter_spin)
+	min_meter_spin.value_changed.connect(_on_range_changed)
+	max_meter_spin.value_changed.connect(_on_range_changed)
+	vbox.add_child(range_hbox)
+
+	# Extracted heightmap preview (2D grid, shown after load)
 	var heightmap_lbl = Label.new()
-	heightmap_lbl.text = "Tolkning som terreng:"
+	heightmap_lbl.text = "Høydeprofil (ekstrahert):"
 	heightmap_lbl.add_theme_font_size_override("font_size", 13)
 	vbox.add_child(heightmap_lbl)
 	var heightmap_panel = PanelContainer.new()
@@ -131,27 +226,12 @@ func _create_ui() -> void:
 	heightmap_bg.set_corner_radius_all(4)
 	heightmap_bg.set_content_margin_all(4)
 	heightmap_panel.add_theme_stylebox_override("panel", heightmap_bg)
-	heightmap_preview = TextureRect.new()
-	heightmap_preview.custom_minimum_size = Vector2(280, 200)
-	heightmap_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	heightmap_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-	heightmap_panel.add_child(heightmap_preview)
+	heightmap_grid_preview = TextureRect.new()
+	heightmap_grid_preview.custom_minimum_size = Vector2(280, 200)
+	heightmap_grid_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	heightmap_grid_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	heightmap_panel.add_child(heightmap_grid_preview)
 	vbox.add_child(heightmap_panel)
-
-	# Sea level
-	vbox.add_child(HSeparator.new())
-	var sea_lbl = Label.new()
-	sea_lbl.text = "Havnivå (0–1)\nLavere = mer land"
-	sea_lbl.add_theme_font_size_override("font_size", 13)
-	sea_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vbox.add_child(sea_lbl)
-
-	sea_level_spin = SpinBox.new()
-	sea_level_spin.min_value = 0.0
-	sea_level_spin.max_value = 1.0
-	sea_level_spin.step = 0.05
-	sea_level_spin.value = 0.30
-	vbox.add_child(sea_level_spin)
 
 	vbox.add_child(HSeparator.new())
 
@@ -224,17 +304,29 @@ func _update_image_preview_from_image(img: Image) -> void:
 		image_preview.texture = ImageTexture.create_from_image(img)
 
 
+func _on_range_changed(_val: float) -> void:
+	_update_heightmap_preview()
+	if map_control:
+		map_control.queue_redraw()
+
+
 func _update_heightmap_preview() -> void:
-	if not heightmap_preview or not world_grid or world_grid.terrain.is_empty():
+	if not heightmap_grid_preview or not world_grid or world_grid.heightmap.is_empty():
 		return
 	var gs := world_grid.grid_size
+	var min_m: float = min_meter_spin.value
+	var max_m: float = max_meter_spin.value
+	if min_m >= max_m:
+		max_m = min_m + 1.0
 	var img := Image.create(gs, gs, false, Image.FORMAT_RGBA8)
 	for x in range(gs):
 		for y in range(gs):
-			var tid: String = world_grid.terrain[x][y]
-			var c: Color = _TERRAIN_COLORS.get(tid, Color(0.3, 0.3, 0.3))
+			var h: float = world_grid.heightmap[x][y]
+			var t: float = (h - min_m) / (max_m - min_m) if max_m != min_m else 0.0
+			t = clampf(t, 0.0, 1.0)
+			var c: Color = _sample_gradient(t)
 			img.set_pixel(x, y, c)
-	heightmap_preview.texture = ImageTexture.create_from_image(img)
+	heightmap_grid_preview.texture = ImageTexture.create_from_image(img)
 
 
 func _on_file_selected(path: String) -> void:
@@ -263,25 +355,23 @@ func _on_load_image() -> void:
 		push_warning("HeightmapImageTest: Bilde for lite (min 8×8)")
 		return
 
-	var sea_level: float = sea_level_spin.value
+	var min_m: float = min_meter_spin.value
+	var max_m: float = max_meter_spin.value
+	if min_m >= max_m:
+		max_m = min_m + 100.0
 	var heightmap_data: Array = []
 
 	for x in range(w):
 		var row: Array = []
 		for y in range(h):
 			var c: Color = img.get_pixel(x, y)
-			var lum: float = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b
-			var height: float
-			if lum < sea_level:
-				height = lerpf(HEIGHT_SEA_DEEP, 0.0, lum / sea_level) if sea_level > 0 else HEIGHT_SEA_DEEP
-			else:
-				var t: float = (lum - sea_level) / (1.0 - sea_level) if sea_level < 1.0 else 1.0
-				height = lerpf(0.0, HEIGHT_LAND_MAX, t)
+			var t: float = _color_to_gradient_position(c)
+			var height: float = lerpf(min_m, max_m, t)
 			row.append(height)
 		heightmap_data.append(row)
 
 	var size := mini(w, h)
-	size = clampi(size, 8, 48)
+	size = clampi(size, 8, 96)
 	# Crop to top-left size×size if image is larger
 	if w > size or h > size:
 		var cropped: Array = []
