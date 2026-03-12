@@ -53,6 +53,10 @@ func _setup_reflection_viewport() -> void:
 	var refl_env := Environment.new()
 	refl_env.background_mode = Environment.BG_COLOR
 	refl_env.background_color = Color(0, 0, 0, 0)
+	refl_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	refl_env.ambient_light_color = Color(0.6, 0.65, 0.7)
+	refl_env.ambient_light_energy = 0.6
+	refl_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	_reflection_camera.environment = refl_env
 	_reflection_viewport.add_child(_reflection_camera)
 
