@@ -153,6 +153,33 @@ func pick_settlement_positions_from_candidates(candidates: Array, count: int, mi
 	return result
 
 
+## Add a settlement at pos (for heightmap dev tool click-to-place). Flattens 3x3 to langhus base.
+## Returns true if added. Fails if water, invalid, or overlaps existing settlement.
+func add_settlement_at(pos: Vector2i) -> bool:
+	if not _is_valid_pos(pos) or _is_water(pos):
+		return false
+	for s in settlement_tiles:
+		if abs(pos.x - s.x) <= 1 and abs(pos.y - s.y) <= 1:
+			return false  # Overlaps existing
+	settlement_tiles.append(pos)
+	_flatten_to_settlement(pos)
+	return true
+
+
+## Remove settlement at pos. Restores terrain to Meadow (heightmap dev tool).
+func remove_settlement_at(pos: Vector2i) -> bool:
+	var idx := settlement_tiles.find(pos)
+	if idx < 0:
+		return false
+	settlement_tiles.remove_at(idx)
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			var p := Vector2i(pos.x + dx, pos.y + dy)
+			if _is_valid_pos(p) and not _is_water(p):
+				terrain[p.x][p.y] = Tiles.Meadow.Id
+	return true
+
+
 ## Set human settlement index. Settlements are already placed by generate_world. human_index=-1 = all AI.
 func set_settlements(_positions: Array[Vector2i], human_index: int = 0) -> void:
 	# Positions ignored; settlements placed in generate_world. Only human_index matters.
@@ -240,7 +267,8 @@ func build_from_heightmap(heightmap_data: Array, config: Dictionary = {}) -> voi
 	world_seed = randi()
 	seed(world_seed)
 	_heightmap_config = {
-		"sea_level_offset": config.get("sea_level_offset", 0.0)
+		"sea_level_offset": config.get("sea_level_offset", 0.0),
+		"skip_settlements": config.get("skip_settlements", false)
 	}
 	_setup_noise()
 	for x in range(grid_size):
@@ -250,8 +278,9 @@ func build_from_heightmap(heightmap_data: Array, config: Dictionary = {}) -> voi
 	_generate_terrain()
 	_apply_rocks()
 	_validate_map()
-	var player_count := maxi(1, (grid_size / 10) - 1)
-	_place_settlements(player_count)
+	if not config.get("skip_settlements", false):
+		var player_count := maxi(1, (grid_size / 10) - 1)
+		_place_settlements(player_count)
 	print("TileWorld: Built from heightmap %dx%d, seed %d, %d settlements" % [grid_size, grid_size, world_seed, settlement_tiles.size()])
 
 

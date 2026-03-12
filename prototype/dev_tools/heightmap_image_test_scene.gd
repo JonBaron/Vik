@@ -268,7 +268,7 @@ func _create_ui() -> void:
 
 	vbox.add_child(HSeparator.new())
 	var hint = Label.new()
-	hint.text = "1 pixel = 1 tile (32×32 m)\nESC tilbake"
+	hint.text = "1 pixel = 1 tile (32×32 m)\nKlikk på land for å plassere langhus\nESC tilbake"
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.modulate = Color(0.85, 0.85, 0.85)
 	vbox.add_child(hint)
@@ -302,7 +302,37 @@ func _create_ui() -> void:
 	map_control = Control.new()
 	map_control.name = "TileMapView"
 	map_control.draw.connect(_on_map_draw)
+	map_control.gui_input.connect(_on_map_gui_input)
+	map_control.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	scroll_container.add_child(map_control)
+
+
+func _on_map_gui_input(event: InputEvent) -> void:
+	if not world_grid or world_grid.terrain.is_empty():
+		return
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			var tile_x := int(mb.position.x / CELL_SIZE_PX)
+			var tile_y := int(mb.position.y / CELL_SIZE_PX)
+			var gs := world_grid.grid_size
+			if tile_x < 0 or tile_x >= gs or tile_y < 0 or tile_y >= gs:
+				return
+			var pos := Vector2i(tile_x, tile_y)
+			if world_grid.terrain[pos.x][pos.y] in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
+				return
+			# Toggle: if clicking on existing settlement (center or 3x3), remove it
+			var to_remove: Vector2i = Vector2i(-1, -1)
+			for s in world_grid.settlement_tiles:
+				if abs(pos.x - s.x) <= 1 and abs(pos.y - s.y) <= 1:
+					to_remove = s
+					break
+			if to_remove.x >= 0:
+				world_grid.remove_settlement_at(to_remove)
+			else:
+				world_grid.add_settlement_at(pos)
+			map_control.queue_redraw()
+			_update_heightmap_preview()
 
 
 func _on_open_image() -> void:
@@ -402,7 +432,10 @@ func _on_load_image() -> void:
 		heightmap_data = cropped
 
 	world_grid.set_grid_size(size)
-	var config := {"sea_level_offset": sea_level_spin.value}
+	var config := {
+		"sea_level_offset": sea_level_spin.value,
+		"skip_settlements": true
+	}
 	world_grid.build_from_heightmap(heightmap_data, config)
 	_update_map_size()
 	if map_control:
@@ -450,6 +483,9 @@ func _on_map_draw() -> void:
 func _on_make_save_game() -> void:
 	if not world_grid or world_grid.terrain.is_empty():
 		push_warning("HeightmapImageTest: Last inn et bilde først")
+		return
+	if world_grid.settlement_tiles.is_empty():
+		push_warning("HeightmapImageTest: Plasser minst ett langhus (klikk på land) før lagring")
 		return
 
 	GameSession.setup_for_custom_world(world_grid, 0)
