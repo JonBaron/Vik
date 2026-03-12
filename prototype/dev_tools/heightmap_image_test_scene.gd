@@ -475,8 +475,9 @@ func _on_map_draw() -> void:
 			var cell_color: Color = Color(1.0, 1.0, 1.0) if is_settlement else (_TERRAIN_COLORS[world_grid.terrain[x][y]] if world_grid.terrain[x][y] in _TERRAIN_COLORS else Color(0.3, 0.3, 0.3))
 			map_control.draw_rect(rect, cell_color)
 			map_control.draw_rect(rect, Color(0.2, 0.2, 0.2, 0.5), false)
-			var height: float = world_grid.heightmap[x][y]
-			var height_text: String = "H:%d" % int(height)
+			var raw_height: float = world_grid.heightmap[x][y]
+			var display_height: int = int(raw_height - sea_level_spin.value)
+			var height_text: String = str(display_height)
 			map_control.draw_string(font, Vector2(px + 2, py + line_height), height_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 
 
