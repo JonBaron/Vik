@@ -211,9 +211,6 @@ func _on_terrain_generated() -> void:
 	await get_tree().create_timer(0.3).timeout
 	# Ships are now built via resource spending in advance_turn; no initial spawn needed.
 	_hide_loading_screen()
-	var en_turn_btn = $UI/EnTurnBtn as BaseButton
-	if en_turn_btn:
-		en_turn_btn.grab_focus()
 	_update_turn_info()
 	# AI-only: hide langhus button (no human to manage it)
 	var langhus_btn = get_node_or_null("UI/LanghusBtn") as Button
@@ -408,7 +405,7 @@ func _on_observer_log_message(msg: String) -> void:
 
 
 func _on_en_turn_btn_hover(entered: bool) -> void:
-	var btn = $UI/EnTurnBtn as Control
+	var btn = get_node_or_null("UI/EnTurnBtn") as Control
 	if btn:
 		btn.modulate = Color(1.15, 1.15, 1.15) if entered else Color.WHITE
 
@@ -892,7 +889,7 @@ func close_langhus() -> void:
 		if _loading_screen_hidden_for_langhus and loading_screen and is_instance_valid(loading_screen):
 			loading_screen.visible = true
 			_loading_screen_hidden_for_langhus = false
-		var en_turn_btn = $UI/EnTurnBtn as BaseButton
+		var en_turn_btn = get_node_or_null("UI/EnTurnBtn") as BaseButton
 		if en_turn_btn:
 			en_turn_btn.grab_focus()
 		print("Langhus closed")
@@ -919,7 +916,7 @@ func close_naust() -> void:
 		if _loading_screen_hidden_for_langhus and loading_screen and is_instance_valid(loading_screen):
 			loading_screen.visible = true
 			_loading_screen_hidden_for_langhus = false
-		var en_turn_btn = $UI/EnTurnBtn as BaseButton
+		var en_turn_btn = get_node_or_null("UI/EnTurnBtn") as BaseButton
 		if en_turn_btn:
 			en_turn_btn.grab_focus()
 		print("Naust closed")
@@ -975,7 +972,7 @@ func close_ship_event_modal() -> void:
 		event_modal_instance.queue_free()
 		event_modal_instance = null
 		_event_modal_is_no_food = false
-		var en_turn_btn = $UI/EnTurnBtn as BaseButton
+		var en_turn_btn = get_node_or_null("UI/EnTurnBtn") as BaseButton
 		if en_turn_btn:
 			en_turn_btn.grab_focus()
 	if was_no_food and _pending_game_over_reason != "":
