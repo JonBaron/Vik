@@ -16,18 +16,25 @@ static func save_exists() -> bool:
 	return not list_saves().is_empty()
 
 
-## Save game to a new timestamped file. Returns filename or "" on failure.
-static func save_game(world_grid: Node) -> bool:
+## Save game. Uses custom_filename if provided (e.g. from heightmap image name), else timestamped.
+## Saves to user://saves/ (same as all other saves).
+## height_offset: subtract from each tile height when saving (from heightmap tool sea level).
+static func save_game(world_grid: Node, custom_filename: String = "", height_offset: float = 0.0) -> bool:
 	_ensure_save_dir()
-	var dt := Time.get_datetime_dict_from_system()
-	var filename := "save_%04d%02d%02d_%02d%02d%02d.json" % [dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second]
+	var filename: String
+	if not custom_filename.is_empty():
+		var base := custom_filename.get_file().get_basename()
+		filename = (base if base.length() > 0 else "heightmap") + ".json"
+	else:
+		var dt := Time.get_datetime_dict_from_system()
+		filename = "save_%04d%02d%02d_%02d%02d%02d.json" % [dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second]
 	var path := SAVE_DIR + filename
 
 	var save_data = {
 		"version": 1,
 		"timestamp": Time.get_datetime_string_from_system(),
 		"game_state": _serialize_game_state(),
-		"world": _serialize_world(world_grid)
+		"world": _serialize_world(world_grid, height_offset)
 	}
 
 	var json_string = JSON.stringify(save_data, "\t")
@@ -156,7 +163,7 @@ static func _serialize_game_state() -> Dictionary:
 	}
 
 
-static func _serialize_world(world_grid: Node) -> Dictionary:
+static func _serialize_world(world_grid: Node, height_offset: float = 0.0) -> Dictionary:
 	var grid_size = world_grid.grid_size
 	var terrain_data: Array = []
 	var height_data: Array = []
@@ -166,7 +173,8 @@ static func _serialize_world(world_grid: Node) -> Dictionary:
 		for y in range(grid_size):
 			var pos = Vector2i(x, y)
 			terrain_row.append(world_grid.get_terrain_at(pos))
-			height_row.append(world_grid.get_height_at(pos))
+			var h: float = world_grid.get_height_at(pos) - height_offset
+			height_row.append(h)
 		terrain_data.append(terrain_row)
 		height_data.append(height_row)
 	return {

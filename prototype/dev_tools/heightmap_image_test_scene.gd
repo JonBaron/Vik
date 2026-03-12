@@ -491,7 +491,8 @@ func _on_make_save_game() -> void:
 
 	GameSession.setup_for_custom_world(world_grid, 0)
 	var image_path: String = path_edit.text.strip_edges()
-	if SaveSystem.save_game(world_grid, image_path):
+	var height_offset: float = sea_level_spin.value
+	if SaveSystem.save_game(world_grid, image_path, height_offset):
 		print("HeightmapImageTest: Save opprettet")
 	else:
 		push_error("HeightmapImageTest: Kunne ikke lagre")
