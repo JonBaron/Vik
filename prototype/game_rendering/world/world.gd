@@ -101,12 +101,6 @@ func _ready() -> void:
 	GameState.game_over.connect(_on_game_over)
 	world_grid.terrain_generated.connect(_on_terrain_generated)
 
-	# EnTurnBtn: size and position are set in world.tscn only; edit in 2D scene editor.
-	var en_turn_btn = $UI/EnTurnBtn as BaseButton
-	if en_turn_btn:
-		en_turn_btn.pressed.connect(_advance_turn)
-		en_turn_btn.mouse_entered.connect(_on_en_turn_btn_hover.bind(true))
-		en_turn_btn.mouse_exited.connect(_on_en_turn_btn_hover.bind(false))
 	var new_game_btn = get_node_or_null("UI/NewGameBtn") as Button
 	if new_game_btn:
 		new_game_btn.pressed.connect(new_game)
@@ -269,6 +263,9 @@ func _on_turn_advanced(_tick_count: int, _season: int) -> void:
 		_prev_season = GameState.season
 		terrain_renderer.apply_season(GameState.season, true)
 	_update_ships_arrival_visibility()
+	# Auto-open event modals for ships arriving at human player's base
+	if GameSession.has_human_player():
+		_auto_open_pending_event()
 
 
 func _advance_turn() -> void:
@@ -574,10 +571,7 @@ func _update_clickable_hint_visibility() -> void:
 			continue
 		var hint = ship.get_node_or_null(CLICKABLE_HINT_NAME)
 		if hint:
-			var show_ship_hint: bool = _is_ship_at_goal(ship) and _ship_has_unresolved_event(ship) and ship.get_meta("event_modal_opened_once", false) == false
-			hint.visible = show_ship_hint
-			if hint.visible:
-				hint.modulate = _get_pulse_green_color()
+			hint.visible = false
 
 
 func _process(_delta: float) -> void:
@@ -615,9 +609,10 @@ func _update_tile_hover() -> void:
 		var hovered = body.get_parent()
 		var treat_as_clickable := false
 		if GameSession.has_human_player():
-			treat_as_clickable = true
 			if hovered.is_in_group("world_ships"):
-				treat_as_clickable = _is_ship_at_goal(hovered) and _ship_has_unresolved_event(hovered)
+				treat_as_clickable = false  # Ship events auto-popup; no click needed
+			else:
+				treat_as_clickable = true
 		if treat_as_clickable:
 			current_hover_clickable = hovered
 			current_hover_tile = Vector2i(-1, -1)
@@ -809,10 +804,11 @@ func _get_langhus_hover_text(node: Node) -> String:
 func _input(event: InputEvent) -> void:
 	if loading_screen and is_instance_valid(loading_screen):
 		return
-	# SPACE toggles pause regardless of modal state
+	# SPACE toggles pause (blocked during event modals — player must resolve first)
 	if event is InputEventKey and event.pressed and event.keycode == KEY_SPACE:
-		_toggle_pause()
-		get_viewport().set_input_as_handled()
+		if not (event_modal_instance and is_instance_valid(event_modal_instance)):
+			_toggle_pause()
+			get_viewport().set_input_as_handled()
 		return
 	# Block 3D world clicks when modal overlays are open (naust, langhus, event)
 	if (langhus_instance and langhus_instance.visible) or (naust_instance and naust_instance.visible) or (event_modal_instance and event_modal_instance.visible):
@@ -823,8 +819,6 @@ func _input(event: InputEvent) -> void:
 				open_naust()
 			elif current_hover_clickable == langhus_marker or (current_hover_clickable.name == "LanghusMarker"):
 				open_langhus()
-			elif current_hover_clickable.is_in_group("world_ships"):
-				open_ship_event_modal(current_hover_clickable)
 			return
 		if current_hover_tile != Vector2i(-1, -1):
 			_handle_tile_click(current_hover_tile)
@@ -931,6 +925,27 @@ func close_naust() -> void:
 		print("Naust closed")
 
 
+## Find the first ship at the human player's base with an unresolved event and auto-open its modal.
+func _auto_open_pending_event() -> void:
+	if event_modal_instance and is_instance_valid(event_modal_instance):
+		return
+	var goal_tiles := _get_goal_water_tiles()
+	for ai in GameState.ai_players:
+		for unit in ai.units:
+			if unit.get("event") == null or unit.get("event_resolved", false) or unit.get("returning", false):
+				continue
+			if unit.tile_pos not in goal_tiles:
+				continue
+			var ev: Dictionary = unit.get("event", {})
+			var target_id: String = ev.get("target_player_id", "")
+			if target_id != GameState.get_current_human_player_id():
+				continue
+			var node = unit.get("node")
+			if node and is_instance_valid(node):
+				open_ship_event_modal(node)
+				return
+
+
 func open_ship_event_modal(ship: Node) -> void:
 	if not GameSession.has_human_player():
 		return
@@ -943,12 +958,12 @@ func open_ship_event_modal(ship: Node) -> void:
 	ship.set_meta("event_modal_opened_once", true)
 	_update_clickable_hint_visibility()
 	_event_modal_is_no_food = false
+	_set_event_pause(true)
 	event_modal_instance = event_modal_scene.instantiate()
 	event_modal_instance.closed.connect(close_ship_event_modal)
 	event_modal_instance.yes_pressed.connect(_on_ship_event_yes.bind(ship))
 	event_modal_instance.no_pressed.connect(_on_ship_event_no.bind(ship))
 	$UI.add_child(event_modal_instance)
-	# Set text and illustration after add_child so @onready nodes are initialized in _ready()
 	event_modal_instance.set_title(ev.get("title", ""))
 	event_modal_instance.set_body(ev.get("body", ""))
 	event_modal_instance.set_event_type(ev.get("type", "Trade"))
@@ -966,6 +981,22 @@ func close_ship_event_modal() -> void:
 	if was_no_food and _pending_game_over_reason != "":
 		_show_game_over_dialog(_pending_game_over_reason)
 		_pending_game_over_reason = ""
+		return
+	# Check for more pending events; if none, unpause
+	if GameSession.has_human_player():
+		_auto_open_pending_event()
+	if not (event_modal_instance and is_instance_valid(event_modal_instance)):
+		_set_event_pause(false)
+
+
+## Pause/unpause for event modals — stops the timer but does NOT show "Paused" text.
+func _set_event_pause(paused: bool) -> void:
+	_game_paused = paused
+	if _auto_tick_timer and is_instance_valid(_auto_tick_timer):
+		if paused:
+			_auto_tick_timer.stop()
+		else:
+			_auto_tick_timer.start()
 
 
 func _on_ship_event_yes(ship: Node) -> void:
@@ -992,6 +1023,7 @@ func _on_event_no_food(event_dict: Dictionary) -> void:
 	if event_modal_instance and is_instance_valid(event_modal_instance):
 		return
 	_event_modal_is_no_food = true
+	_set_event_pause(true)
 	event_modal_instance = event_modal_scene.instantiate()
 	event_modal_instance.closed.connect(close_ship_event_modal)
 	event_modal_instance.yes_pressed.connect(close_ship_event_modal)

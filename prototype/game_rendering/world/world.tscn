@@ -5,7 +5,6 @@
 [ext_resource type="Script" uid="uid://dvwentityview" path="res://game_rendering/world_entity_view.gd" id="4_entity"]
 [ext_resource type="Script" uid="uid://be7lfaf42xeow" path="res://game_rendering/world/world.gd" id="5_main"]
 [ext_resource type="Script" uid="uid://jklac44cilwy" path="res://game_rendering/world/minimap.gd" id="5_minimap"]
-[ext_resource type="Texture2D" uid="uid://icb1kdmadk25" path="res://game_rendering/world/assets/nextturn.png" id="6_nextturn"]
 [ext_resource type="Shader" uid="uid://ri2fp7swmai8" path="res://game_rendering/shaders/sky_multistep.gdshader" id="7_sky_shader"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
@@ -32,9 +31,6 @@ ambient_light_color = Color(0.6, 0.65, 0.7, 1)
 ambient_light_energy = 0.5
 tonemap_mode = 2
 ssr_enabled = true
-ssr_max_steps = 64
-ssr_fade_in = 0.15
-ssr_fade_out = 2.0
 ssr_depth_tolerance = 0.2
 ssao_enabled = true
 ssil_enabled = true
@@ -65,11 +61,11 @@ script = ExtResource("4_entity")
 [node name="UI" type="CanvasLayer" parent="." unique_id=1083928294]
 
 [node name="TurnInfo" type="Label" parent="UI" unique_id=1083928296]
-offset_left = 1383.0
-offset_top = 1019.0
-offset_right = 1722.0
-offset_bottom = 1074.0
-theme_override_font_sizes/font_size = 18
+offset_left = 1355.0
+offset_top = 1003.0
+offset_right = 1876.0
+offset_bottom = 1076.0
+theme_override_font_sizes/font_size = 25
 text = "Runde 0
 Vår, år 1"
 horizontal_alignment = 2
@@ -108,31 +104,9 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 18
 text = "Save & Exit"
 
-[node name="EnTurnBtn" type="TextureButton" parent="UI" unique_id=981139511]
-custom_minimum_size = Vector2(80, 80)
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -204.00024
-offset_top = -200.0
-offset_right = 895.99976
-offset_bottom = 800.0
-grow_horizontal = 0
-grow_vertical = 0
-scale = Vector2(0.19714582, 0.19714582)
-mouse_default_cursor_shape = 2
-texture_normal = ExtResource("6_nextturn")
-stretch_mode = 5
-
 [node name="Minimap" type="Control" parent="UI" unique_id=290598856]
 layout_mode = 3
 anchors_preset = 0
-anchor_left = 0.0
-anchor_top = 0.0
-anchor_right = 0.0
-anchor_bottom = 0.0
 offset_left = 10.0
 offset_top = 10.0
 offset_right = 250.0
