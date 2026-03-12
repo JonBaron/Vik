@@ -43,7 +43,7 @@ var _spawn_initial_ship: bool = true
 
 ## Auto-advance turns every N seconds. SPACE to pause.
 var _auto_tick_timer: Timer = null
-const AUTO_TICK_INTERVAL_SEC: float = 6.0
+const AUTO_TICK_INTERVAL_SEC: float = 8.0
 const AI_ONLY_MAX_TURNS: int = 200
 
 ## Pause state (SPACE to toggle)
