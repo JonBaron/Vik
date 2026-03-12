@@ -90,14 +90,26 @@ func _input(event: InputEvent) -> void:
 		_preview_dragging = false
 
 
+func _save_rom_to_player() -> void:
+	var p = GameState.get_player(GameState.get_current_human_player_id())
+	if p:
+		p.naust_preferred_rom = _selected_rom
+		for pl in GameSession.players:
+			if pl and pl.is_human:
+				pl.naust_preferred_rom = _selected_rom
+				break
+
+
 func _on_size_minus() -> void:
 	_selected_rom = maxi(ROM_MIN, _selected_rom - 1)
+	_save_rom_to_player()
 	_update_display()
 	_rebuild_preview_ship()
 
 
 func _on_size_plus() -> void:
 	_selected_rom = mini(ROM_MAX, _selected_rom + 1)
+	_save_rom_to_player()
 	_update_display()
 	_rebuild_preview_ship()
 
@@ -109,6 +121,7 @@ func _load_colors_from_player() -> void:
 		_sail_color_2_index = p.sail_color_2 % ShipMaterials.TOP_STRAKE_COLORS.size()
 		_top_strake_color_index = p.top_strake_color % ShipMaterials.TOP_STRAKE_COLORS.size()
 		_stem_ornament_color_index = p.stem_ornament_color % ShipMaterials.TOP_STRAKE_COLORS.size()
+		_selected_rom = clampi(p.naust_preferred_rom, ROM_MIN, ROM_MAX)
 
 
 func _save_colors_to_player() -> void:

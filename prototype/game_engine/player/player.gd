@@ -23,6 +23,9 @@ var sail_color_2: int = 0
 var top_strake_color: int = 0
 var stem_ornament_color: int = 0
 
+# --- Naust UI: preferred ship size (rom 2–8) between dialog openings. ---
+var naust_preferred_rom: int = 2
+
 
 func _init(
 	p_id: String,
@@ -98,6 +101,7 @@ func to_dict() -> Dictionary:
 		"sail_color_2": sail_color_2,
 		"top_strake_color": top_strake_color,
 		"stem_ornament_color": stem_ornament_color,
+		"naust_preferred_rom": naust_preferred_rom,
 		"resources": resources.duplicate(),
 		"langhus_population": langhus_population,
 		"active_langhus_slots": active_langhus_slots.duplicate(),
@@ -122,4 +126,5 @@ static func from_session_dict(d: Dictionary) -> Player:
 	p.sail_color_2 = d.get("sail_color_2", 0)
 	p.top_strake_color = d.get("top_strake_color", 0)
 	p.stem_ornament_color = d.get("stem_ornament_color", 0)
+	p.naust_preferred_rom = clampi(d.get("naust_preferred_rom", 2), 2, 8)
 	return p

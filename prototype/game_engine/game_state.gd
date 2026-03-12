@@ -195,6 +195,7 @@ func _ensure_players_from_session() -> void:
 			player.sail_color_2 = p.sail_color_2
 			player.top_strake_color = p.top_strake_color
 			player.stem_ornament_color = p.stem_ornament_color
+			player.naust_preferred_rom = clampi(p.naust_preferred_rom, 2, 8)
 			if p.id == HUMAN_ID:
 				player.resources["stone"] = 20
 				player.resources[ResourceConstants.Id.CROPS] = 10
