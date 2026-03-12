@@ -271,10 +271,9 @@ void fragment() {
     
     // Planar reflection: sharp ship reflections from mirrored SubViewport
     if (has_reflection_texture) {
-        vec2 planar_uv = SCREEN_UV + NORMAL.xz * reflection_distortion * 0.8;
+        vec2 planar_uv = vec2(SCREEN_UV.x, 1.0 - SCREEN_UV.y) + NORMAL.xz * reflection_distortion * 0.8;
         planar_uv = clamp(planar_uv, vec2(0.001), vec2(0.999));
         vec4 planar_sample = texture(reflection_texture, planar_uv);
-        // Only blend where there is actual ship geometry (alpha > 0 from transparent bg)
         float ship_alpha = planar_sample.a * planar_reflection_strength * fresnel;
         final_color = mix(final_color, planar_sample.rgb, clamp(ship_alpha, 0.0, 1.0));
     }
