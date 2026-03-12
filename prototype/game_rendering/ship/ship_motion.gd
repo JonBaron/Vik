@@ -55,8 +55,10 @@ func set_ship_size(ribs: int) -> void:
 
 ## Apply hull, sail, flag colors from naust UI overrides (stored as meta "color_overrides").
 func _apply_color_overrides() -> void:
-	var overrides = get_meta("color_overrides", null)
-	if overrides == null or not overrides is Dictionary:
+	if not has_meta("color_overrides"):
+		return
+	var overrides = get_meta("color_overrides")
+	if not overrides is Dictionary:
 		return
 	remove_meta("color_overrides")
 	var hull_node = get_node_or_null("Hull")
