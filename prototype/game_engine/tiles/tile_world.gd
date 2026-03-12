@@ -233,6 +233,25 @@ func generate_world(seed_value: int = 0, heightmap_config: Dictionary = {}, play
 	print("TileWorld: Generated world %dx%d with seed %d, %d settlements" % [grid_size, grid_size, world_seed, settlement_tiles.size()])
 
 
+## Build terrain from pre-computed heightmap (e.g. from image). heightmap_data[x][y] in metres.
+## Used by heightmap_image_test dev tool.
+func build_from_heightmap(heightmap_data: Array) -> void:
+	world_seed = randi()
+	seed(world_seed)
+	_heightmap_config = {}
+	_setup_noise()
+	for x in range(grid_size):
+		for y in range(grid_size):
+			if x < heightmap_data.size() and y < heightmap_data[x].size():
+				heightmap[x][y] = float(heightmap_data[x][y])
+	_generate_terrain()
+	_apply_rocks()
+	_validate_map()
+	var player_count := maxi(1, (grid_size / 10) - 1)
+	_place_settlements(player_count)
+	print("TileWorld: Built from heightmap %dx%d, seed %d, %d settlements" % [grid_size, grid_size, world_seed, settlement_tiles.size()])
+
+
 func _setup_noise() -> void:
 	moisture_noise = FastNoiseLite.new()
 	moisture_noise.seed = world_seed + 1

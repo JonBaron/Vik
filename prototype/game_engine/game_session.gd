@@ -48,6 +48,22 @@ func create_ai_only_session(tile_world_node: Node) -> void:
 	_start_session(tile_world_node, -1)
 
 
+## Set up session for a pre-built world (e.g. from heightmap image). Settlements must already be placed.
+## human_index=0 means first settlement is human. Used by heightmap_image_test dev tool.
+func setup_for_custom_world(tile_world_node: Node, human_index: int = 0) -> void:
+	if not tile_world_node.has_method("get_terrain_at") or not tile_world_node.has_method("get_height_at"):
+		push_error("GameSession: expects a tile world node (get_terrain_at, get_height_at)")
+		return
+	set_tile_world(tile_world_node)
+	var positions: Array = tile_world_node.settlement_tiles if tile_world_node is WorldGrid else []
+	_set_players_for_positions(positions, human_index < 0)
+	if tile_world_node is WorldGrid:
+		tile_world_node.set_settlements(positions, human_index)
+	if tile_world_node.has_signal("terrain_generated"):
+		tile_world_node.terrain_generated.emit()
+	GameState.reset_for_new_game()
+
+
 ## Shared session start: generate world (settlements placed inside), set players. human_index = which settlement is human (-1 = all AI).
 func _start_session(tile_world_node: Node, human_index: int) -> void:
 	if not tile_world_node.has_method("set_grid_size") or not tile_world_node.has_method("generate_world"):

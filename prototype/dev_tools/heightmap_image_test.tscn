@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://b7og203fdw15s"]
+
+[ext_resource type="Script" path="res://dev_tools/heightmap_image_test_scene.gd" id="1_main"]
+
+[node name="HeightmapImageTest" type="Node" unique_id=201862985]
+script = ExtResource("1_main")
