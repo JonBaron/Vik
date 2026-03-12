@@ -43,9 +43,7 @@ func _apply_theme() -> void:
 	if dev_label:
 		dev_label.add_theme_font_size_override("font_size", 18)
 		dev_label.add_theme_color_override("font_color", Color(0.7, 0.65, 0.5))
-	# Credits (JonTech, version)
-	credits_label.add_theme_font_size_override("font_size", 18)
-	credits_label.add_theme_color_override("font_color", Color(0.65, 0.60, 0.50))
+
 	# Progress
 	progress_bar.show_percentage = false
 	var bg_style = StyleBoxFlat.new()

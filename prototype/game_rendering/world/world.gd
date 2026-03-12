@@ -212,6 +212,7 @@ func _on_terrain_generated() -> void:
 	if cam_ctrl and langhus_marker and is_instance_valid(langhus_marker):
 		cam_ctrl.focus_on(langhus_marker.global_position)
 	terrain_renderer.apply_season(GameState.season, false)
+	_prev_season = GameState.season
 	_update_loading(98, "Ferdig!")
 	await get_tree().create_timer(0.3).timeout
 	# Ships are now built via resource spending in advance_turn; no initial spawn needed.
@@ -260,9 +261,12 @@ func _update_ship_wake_uniforms() -> void:
 	_water_material.set_shader_parameter("ship_data", data)
 
 
+var _prev_season: int = -1
+
 func _on_turn_advanced(_tick_count: int, _season: int) -> void:
 	_update_turn_info()
-	if terrain_renderer and terrain_renderer.terrain_mesh_instance:
+	if terrain_renderer and terrain_renderer.terrain_mesh_instance and GameState.season != _prev_season:
+		_prev_season = GameState.season
 		terrain_renderer.apply_season(GameState.season, true)
 	_update_ships_arrival_visibility()
 
@@ -415,10 +419,7 @@ func _on_en_turn_btn_hover(entered: bool) -> void:
 func _update_turn_info() -> void:
 	var label = get_node_or_null("UI/TurnInfo") as Label
 	if label:
-		const SEASON_NAMES: Array[String] = ["Vinter", "Vår", "Sommer", "Høst"]
-		var season_name: String = SEASON_NAMES[clampi(GameState.season, 0, 3)]
-		var year: int = GameState.tick_count / 4 + 1
-		label.text = "Runde %d\n%s, år %d" % [GameState.tick_count, season_name, year]
+		label.text = "Runde %d\n%s, år %d" % [GameState.tick_count, GameState.get_season_display_name(), GameState.get_year()]
 	_update_resources_info()
 
 

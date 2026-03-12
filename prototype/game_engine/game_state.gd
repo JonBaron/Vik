@@ -28,9 +28,24 @@ signal event_no_food(event_dict: Dictionary)
 ## Emitted when langhus_population reaches 0 (e.g. all died of hunger). reason: e.g. "Alle er døde av sult"
 signal game_over(reason: String)
 
-# Game time (turn-based: one turn = one season)
+# Game time: each tick is half a season (2 ticks per season, 8 ticks per year)
+const TICKS_PER_SEASON: int = 2
+const TICKS_PER_YEAR: int = 8
+const SEASON_NAMES: Array[String] = ["Vinter", "Vår", "Sommer", "Høst"]
+
 var tick_count: int = 0
 var season: int = 1  # 0=winter, 1=spring, 2=summer, 3=autumn; game starts in spring
+
+
+func get_year() -> int:
+	return tick_count / TICKS_PER_YEAR + 1
+
+
+func get_season_display_name() -> String:
+	var name: String = SEASON_NAMES[clampi(season, 0, 3)]
+	var half: String = "Tidlig" if tick_count % TICKS_PER_SEASON == 0 else "Sen"
+	return "%s %s" % [half, name.to_lower()]
+
 
 # Players: Dictionary keyed by player_id. Values are Player objects.
 var _players: Dictionary = {}
@@ -407,13 +422,10 @@ func spend_resources(requirements: Dictionary) -> bool:
 
 
 func advance_turn() -> void:
-	season = (season + 1) % 4  # winter -> spring -> summer -> autumn -> winter
 	tick_count += 1
+	season = ((tick_count / TICKS_PER_SEASON) + 1) % 4  # +1 offset so tick 0 = spring
 	
-	var season_names: Array[String] = ["Vinter", "Vår", "Sommer", "Høst"]
-	var season_name: String = season_names[clampi(season, 0, 3)]
-	var year: int = tick_count / 4 + 1
-	ObserverLog.log("─── Runde %d · %s, år %d ───" % [tick_count, season_name, year])
+	ObserverLog.log("─── Runde %d · %s, år %d ───" % [tick_count, get_season_display_name(), get_year()])
 	
 	# Ship building: each AI player may build a ship if they can afford one larger than their current largest
 	for idx in range(GameSession.players.size()):

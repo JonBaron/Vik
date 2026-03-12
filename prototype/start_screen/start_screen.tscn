@@ -244,6 +244,7 @@ offset_right = 200.0
 offset_bottom = -24.0
 grow_horizontal = 2
 grow_vertical = 0
+theme_override_colors/font_color = Color(0.18431373, 0.10980392, 0.10980392, 1)
 text = "Laget av JonTech  •  v0.1"
 horizontal_alignment = 1
 vertical_alignment = 1
