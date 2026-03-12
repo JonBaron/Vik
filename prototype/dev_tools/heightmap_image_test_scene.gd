@@ -26,6 +26,7 @@ var path_edit: LineEdit
 var sea_level_spin: SpinBox
 var file_dialog: FileDialog
 var image_preview: TextureRect
+var heightmap_preview: TextureRect
 
 
 func _ready() -> void:
@@ -119,6 +120,24 @@ func _create_ui() -> void:
 	preview_panel.add_child(image_preview)
 	vbox.add_child(preview_panel)
 
+	# Heightmap interpretation preview (terrain as interpreted from image)
+	var heightmap_lbl = Label.new()
+	heightmap_lbl.text = "Tolkning som terreng:"
+	heightmap_lbl.add_theme_font_size_override("font_size", 13)
+	vbox.add_child(heightmap_lbl)
+	var heightmap_panel = PanelContainer.new()
+	var heightmap_bg = StyleBoxFlat.new()
+	heightmap_bg.bg_color = Color(0.08, 0.08, 0.1, 1.0)
+	heightmap_bg.set_corner_radius_all(4)
+	heightmap_bg.set_content_margin_all(4)
+	heightmap_panel.add_theme_stylebox_override("panel", heightmap_bg)
+	heightmap_preview = TextureRect.new()
+	heightmap_preview.custom_minimum_size = Vector2(280, 200)
+	heightmap_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	heightmap_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	heightmap_panel.add_child(heightmap_preview)
+	vbox.add_child(heightmap_panel)
+
 	# Sea level
 	vbox.add_child(HSeparator.new())
 	var sea_lbl = Label.new()
@@ -205,6 +224,19 @@ func _update_image_preview_from_image(img: Image) -> void:
 		image_preview.texture = ImageTexture.create_from_image(img)
 
 
+func _update_heightmap_preview() -> void:
+	if not heightmap_preview or not world_grid or world_grid.terrain.is_empty():
+		return
+	var gs := world_grid.grid_size
+	var img := Image.create(gs, gs, false, Image.FORMAT_RGBA8)
+	for x in range(gs):
+		for y in range(gs):
+			var tid: String = world_grid.terrain[x][y]
+			var c: Color = _TERRAIN_COLORS.get(tid, Color(0.3, 0.3, 0.3))
+			img.set_pixel(x, y, c)
+	heightmap_preview.texture = ImageTexture.create_from_image(img)
+
+
 func _on_file_selected(path: String) -> void:
 	path_edit.text = path
 	_update_image_preview(path)
@@ -266,6 +298,7 @@ func _on_load_image() -> void:
 	if map_control:
 		map_control.queue_redraw()
 	_update_image_preview_from_image(img)
+	_update_heightmap_preview()
 	print("HeightmapImageTest: Lastet %dx%d fra %s" % [size, size, path])
 
 
