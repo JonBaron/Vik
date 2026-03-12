@@ -43,7 +43,7 @@ uniform float reflection_distortion : hint_range(0.0, 0.1) = 0.025;
 // Planar reflection: mirrored SubViewport texture (ships only)
 uniform sampler2D reflection_texture : hint_default_transparent;
 uniform bool has_reflection_texture = false;
-uniform float planar_reflection_strength : hint_range(0.0, 1.0) = 0.55;
+uniform float planar_reflection_strength : hint_range(0.0, 1.0) = 0.75;
 uniform mat4 reflection_vp_matrix;
 
 // Map edge: blend to fully opaque outside the play area
@@ -274,6 +274,7 @@ void fragment() {
     if (has_reflection_texture) {
         vec4 refl_clip = reflection_vp_matrix * vec4(world_pos, 1.0);
         vec2 planar_uv = (refl_clip.xy / refl_clip.w) * 0.5 + 0.5;
+        planar_uv.y = 1.0 - planar_uv.y;
         planar_uv += NORMAL.xz * reflection_distortion * 0.8;
         planar_uv = clamp(planar_uv, vec2(0.001), vec2(0.999));
         vec4 planar_sample = texture(reflection_texture, planar_uv);
