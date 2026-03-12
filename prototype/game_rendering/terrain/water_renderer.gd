@@ -98,6 +98,20 @@ func _update_reflection_camera() -> void:
 	if _reflection_viewport.size != target_size:
 		_reflection_viewport.size = target_size
 
+	# Pass reflection VP matrix to water shader for correct UV projection
+	_update_reflection_vp_matrix()
+
+
+func _update_reflection_vp_matrix() -> void:
+	var mat := _get_active_water_material()
+	if not mat:
+		return
+	var aspect := float(_reflection_viewport.size.x) / float(_reflection_viewport.size.y)
+	var proj := Projection.create_perspective(_reflection_camera.fov, aspect, _reflection_camera.near, _reflection_camera.far)
+	var view := Projection(_reflection_camera.global_transform.affine_inverse())
+	var vp := proj * view
+	mat.set_shader_parameter("reflection_vp_matrix", vp)
+
 
 ## Set visibility layer on all MeshInstance3D children of a ship node so the reflection camera can see them.
 ## Call this after adding a ship to the scene tree.
