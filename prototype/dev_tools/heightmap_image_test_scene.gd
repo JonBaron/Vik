@@ -25,6 +25,7 @@ var scroll_container: ScrollContainer
 var path_edit: LineEdit
 var sea_level_spin: SpinBox
 var file_dialog: FileDialog
+var image_preview: TextureRect
 
 
 func _ready() -> void:
@@ -100,6 +101,24 @@ func _create_ui() -> void:
 	open_btn.pressed.connect(_on_open_image)
 	vbox.add_child(open_btn)
 
+	# Image preview
+	var preview_lbl = Label.new()
+	preview_lbl.text = "Forhåndsvisning:"
+	preview_lbl.add_theme_font_size_override("font_size", 13)
+	vbox.add_child(preview_lbl)
+	var preview_panel = PanelContainer.new()
+	var preview_bg = StyleBoxFlat.new()
+	preview_bg.bg_color = Color(0.08, 0.08, 0.1, 1.0)
+	preview_bg.set_corner_radius_all(4)
+	preview_bg.set_content_margin_all(4)
+	preview_panel.add_theme_stylebox_override("panel", preview_bg)
+	image_preview = TextureRect.new()
+	image_preview.custom_minimum_size = Vector2(280, 200)
+	image_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	preview_panel.add_child(image_preview)
+	vbox.add_child(preview_panel)
+
 	# Sea level
 	vbox.add_child(HSeparator.new())
 	var sea_lbl = Label.new()
@@ -172,8 +191,23 @@ func _on_open_image() -> void:
 	file_dialog.popup_centered(Vector2i(600, 400))
 
 
+func _update_image_preview(path: String) -> void:
+	if not image_preview or path.is_empty() or not FileAccess.file_exists(path):
+		return
+	var img = Image.new()
+	if img.load(path) != OK:
+		return
+	_update_image_preview_from_image(img)
+
+
+func _update_image_preview_from_image(img: Image) -> void:
+	if image_preview:
+		image_preview.texture = ImageTexture.create_from_image(img)
+
+
 func _on_file_selected(path: String) -> void:
 	path_edit.text = path
+	_update_image_preview(path)
 
 
 func _on_load_image() -> void:
@@ -231,6 +265,7 @@ func _on_load_image() -> void:
 	_update_map_size()
 	if map_control:
 		map_control.queue_redraw()
+	_update_image_preview_from_image(img)
 	print("HeightmapImageTest: Lastet %dx%d fra %s" % [size, size, path])
 
 
