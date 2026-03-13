@@ -163,8 +163,8 @@ func _process(delta: float) -> void:
 	var cam = get_viewport().get_camera_3d()
 	if not cam:
 		return
-	var cam_pos := cam.global_position
-	var tile_size := _world_grid.TILE_SIZE
+	var cam_pos: Vector3 = cam.global_position
+	var tile_size: float = _world_grid.TILE_SIZE
 	var cam_chunk := Vector2i(int(cam_pos.x / tile_size) / CHUNK_SIZE, int(cam_pos.z / tile_size) / CHUNK_SIZE)
 	if cam_chunk == _last_camera_chunk:
 		return
@@ -172,12 +172,12 @@ func _process(delta: float) -> void:
 	# Unload chunks outside radius
 	var to_remove: Array[Vector2i] = []
 	for chunk_key in _chunks:
-		var dx := abs(chunk_key.x - cam_chunk.x)
-		var dy := abs(chunk_key.y - cam_chunk.y)
+		var dx: int = abs(chunk_key.x - cam_chunk.x)
+		var dy: int = abs(chunk_key.y - cam_chunk.y)
 		if dx > CHUNK_LOAD_RADIUS or dy > CHUNK_LOAD_RADIUS:
 			to_remove.append(chunk_key)
 	for key in to_remove:
-		var container = _chunks[key]
+		var container: Node3D = _chunks[key] as Node3D
 		_chunks.erase(key)
 		if is_instance_valid(container):
 			container.queue_free()
@@ -201,14 +201,14 @@ func _place_foliage_for_chunk(terrain_renderer: Node, world_grid: WorldGrid, fol
 		return 0
 	var container := Node3D.new()
 	container.name = "Chunk_%d_%d" % [chunk_cx, chunk_cy]
-	var placed := _place_foliage_in_tile_range(terrain_renderer, world_grid, container, tile_start_x, tile_end_x, tile_start_y, tile_end_y, Callable())
+	var placed: int = _place_foliage_in_tile_range_sync(terrain_renderer, world_grid, container, tile_start_x, tile_end_x, tile_start_y, tile_end_y)
 	foliage_container.add_child(container)
 	_chunks[key] = container
 	return placed
 
 
 func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_container: Node3D, progress_callback: Callable = Callable()) -> void:
-	var placed = _place_foliage_in_tile_range(terrain_renderer, world_grid, foliage_container, 0, world_grid.grid_size, 0, world_grid.grid_size, progress_callback)
+	var placed: int = await _place_foliage_in_tile_range(terrain_renderer, world_grid, foliage_container, 0, world_grid.grid_size, 0, world_grid.grid_size, progress_callback)
 	var forest_counts = {Tiles.SoftWoodForest.Id: 0, Tiles.HardWoodForest.Id: 0}
 	for fx in range(world_grid.grid_size):
 		for fy in range(world_grid.grid_size):
@@ -217,6 +217,181 @@ func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_conta
 				forest_counts[t] += 1
 	print("TerrainDetails: Forest tiles - barskog: %d, eikeskog: %d" % [forest_counts[Tiles.SoftWoodForest.Id], forest_counts[Tiles.HardWoodForest.Id]])
 	print("TerrainDetails: Placed %d foliage objects" % placed)
+
+
+## Synchronous version for chunk loading (no await). Use from _process.
+func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: WorldGrid, container: Node3D, tile_start_x: int, tile_end_x: int, tile_start_y: int, tile_end_y: int) -> int:
+	var water_level: float = 0.0
+	if terrain_renderer.has_method("get_water_level"):
+		water_level = terrain_renderer.get_water_level()
+	var grid_size: int = world_grid.grid_size
+	var tile_size: float = world_grid.TILE_SIZE
+	var placed: int = 0
+	var total_tiles: int = grid_size * grid_size
+	var tiles_done: int = 0
+
+	var density_scale: float = 1.0
+	if grid_size > DENSITY_SCALE_GRID_THRESHOLD:
+		density_scale = float(DENSITY_SCALE_GRID_THRESHOLD) / float(grid_size)
+
+	var deciduous_data: Array[Dictionary] = []
+	var coniferous_data: Array[Dictionary] = []
+
+	for x in range(tile_start_x, tile_end_x):
+		for y in range(tile_start_y, tile_end_y):
+			tiles_done += 1
+			if world_grid.is_tile_in_settlement(Vector2i(x, y)):
+				continue
+			var terrain_type: String = world_grid.get_terrain_at(Vector2i(x, y))
+			if terrain_type in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
+				continue
+			var tile_type = Tiles.get_by_id(terrain_type)
+			if not tile_type:
+				continue
+			var foliage_list = tile_type.Foliage
+			var density = tile_type.FoliageDensity
+
+			if not foliage_list.is_empty() and density > 0:
+				var trees_per_tile: int = 0
+				if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id]:
+					trees_per_tile = randi_range(10, 20)
+				elif terrain_type == Tiles.Meadow.Id:
+					trees_per_tile = randi_range(1, 5)
+				elif terrain_type == Tiles.Farmland.Id:
+					trees_per_tile = randi_range(0, 2)
+				elif terrain_type == Tiles.Bog.Id:
+					trees_per_tile = randi_range(2, 5)
+				elif terrain_type == Tiles.Rocks.Id:
+					trees_per_tile = 0
+				else:
+					if randf() < density:
+						trees_per_tile = randi_range(0, 4)
+
+				trees_per_tile = max(0, int(round(trees_per_tile * 1.44 * density_scale)))
+				trees_per_tile = maxi(1, trees_per_tile) if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id] else trees_per_tile
+
+				var tree_types: Array = ["oak_tree", "ash_tree", "birch_tree", "pine_tree", "spruce_tree"]
+				var filtered_list: Array = []
+
+				if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id]:
+					for f in foliage_list:
+						var f_str: String = str(f)
+						if tree_types.has(f_str):
+							filtered_list.append(f_str)
+					if filtered_list.is_empty():
+						match terrain_type:
+							Tiles.SoftWoodForest.Id:
+								filtered_list = ["pine_tree", "spruce_tree"]
+							Tiles.HardWoodForest.Id:
+								filtered_list = ["oak_tree", "ash_tree"]
+							_:
+								filtered_list = ["pine_tree"]
+				else:
+					filtered_list = foliage_list
+
+				for _i in range(trees_per_tile):
+					var foliage_type: String = filtered_list[randi() % filtered_list.size()]
+					var margin: float = tile_size * 0.05
+					var local_x: float = randf_range(margin, tile_size - margin)
+					var local_z: float = randf_range(margin, tile_size - margin)
+					var world_x: float = x * tile_size + local_x
+					var world_z: float = y * tile_size + local_z
+
+					var surface: Dictionary = _get_terrain_surface_via_renderer(terrain_renderer, world_x, world_z)
+					var pos: Vector3
+					if surface.is_empty():
+						var height: float = _get_height_via_renderer(terrain_renderer, world_x, world_z, grid_size, tile_size)
+						if height < water_level + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
+							continue
+						pos = Vector3(world_x, height, world_z)
+					else:
+						var pos_val: Vector3 = surface.position
+						if pos_val.y < water_level + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
+							continue
+						if _slope_from_normal(surface.normal) > FOLIAGE_MAX_SLOPE:
+							continue
+						pos = pos_val
+					var size_scale: float = randf_range(0.7, 1.3)
+					var is_deciduous: bool = foliage_type in ["oak_tree", "ash_tree", "birch_tree"]
+					if USE_MULTIMESH_TREES:
+						var data: Dictionary = {"pos": pos, "scale": size_scale, "rotation_y": randf() * TAU}
+						if is_deciduous:
+							deciduous_data.append(data)
+						else:
+							coniferous_data.append(data)
+					else:
+						var foliage_obj = _create_placeholder_foliage(foliage_type, pos, size_scale)
+						if foliage_obj:
+							container.add_child(foliage_obj)
+							_apply_visibility_range(foliage_obj)
+							placed += 1
+
+				if terrain_type == Tiles.Farmland.Id:
+					var crops_count: int = maxi(1, int(round(randi_range(2, 5) * density_scale)))
+					var margin: float = tile_size * 0.05
+					for _c in range(crops_count):
+						var local_x: float = randf_range(margin, tile_size - margin)
+						var local_z: float = randf_range(margin, tile_size - margin)
+						var world_x: float = x * tile_size + local_x
+						var world_z: float = y * tile_size + local_z
+						var surface: Dictionary = _get_terrain_surface_via_renderer(terrain_renderer, world_x, world_z)
+						var pos: Vector3
+						if surface.is_empty():
+							var height: float = _get_height_via_renderer(terrain_renderer, world_x, world_z, grid_size, tile_size)
+							if height < water_level + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
+								continue
+							pos = Vector3(world_x, height, world_z)
+						else:
+							var pos_val: Vector3 = surface.position
+							if pos_val.y < water_level + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
+								continue
+							if _slope_from_normal(surface.normal) > FOLIAGE_MAX_SLOPE:
+								continue
+							pos = pos_val
+						var scene_name: String = _QUATERNIUS_CROP_SCENES[randi() % _QUATERNIUS_CROP_SCENES.size()]
+						var crop_obj = _instantiate_quaternius_decoration(scene_name, pos, randf_range(0.7, 1.3))
+						if crop_obj:
+							container.add_child(crop_obj)
+							_apply_visibility_range(crop_obj)
+							_track_farmland_crop(crop_obj)
+							placed += 1
+
+			var num_scatter: int = maxi(1, int(round(randi_range(QUATERNIUS_RANDOM_PER_TILE_MIN, QUATERNIUS_RANDOM_PER_TILE_MAX) * density_scale)))
+			for _k in range(num_scatter):
+				var margin: float = tile_size * 0.05
+				var local_x: float = randf_range(margin, tile_size - margin)
+				var local_z: float = randf_range(margin, tile_size - margin)
+				var world_x: float = x * tile_size + local_x
+				var world_z: float = y * tile_size + local_z
+				var surface: Dictionary = _get_terrain_surface_via_renderer(terrain_renderer, world_x, world_z)
+				var pos: Vector3
+				if surface.is_empty():
+					var height: float = _get_height_via_renderer(terrain_renderer, world_x, world_z, grid_size, tile_size)
+					if height < water_level + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
+						continue
+					pos = Vector3(world_x, height, world_z)
+				else:
+					var pos_val: Vector3 = surface.position
+					if pos_val.y < water_level + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
+						continue
+					if _slope_from_normal(surface.normal) > FOLIAGE_MAX_SLOPE:
+						continue
+					pos = pos_val
+				var scene_name: String = _QUATERNIUS_OTHER_SCENES[randi() % _QUATERNIUS_OTHER_SCENES.size()]
+				var scatter_obj = _instantiate_quaternius_decoration(scene_name, pos, randf_range(0.7, 1.3))
+				if scatter_obj:
+					container.add_child(scatter_obj)
+					_apply_visibility_range(scatter_obj)
+					placed += 1
+
+	if USE_MULTIMESH_TREES and (deciduous_data.size() > 0 or coniferous_data.size() > 0):
+		var mm_nodes: Array = _create_tree_multimeshes(deciduous_data, coniferous_data)
+		for mm in mm_nodes:
+			container.add_child(mm)
+			_apply_visibility_range(mm)
+		placed += deciduous_data.size() + coniferous_data.size()
+
+	return placed
 
 
 func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid, container: Node3D, tile_start_x: int, tile_end_x: int, tile_start_y: int, tile_end_y: int, progress_callback: Callable = Callable()) -> int:
@@ -315,7 +490,7 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 							continue
 						pos = pos_val
 					var size_scale = randf_range(0.7, 1.3)
-					var is_deciduous := foliage_type in ["oak_tree", "ash_tree", "birch_tree"]
+					var is_deciduous: bool = str(foliage_type) in ["oak_tree", "ash_tree", "birch_tree"]
 					if USE_MULTIMESH_TREES:
 						var data := {"pos": pos, "scale": size_scale, "rotation_y": randf() * TAU}
 						if is_deciduous:
