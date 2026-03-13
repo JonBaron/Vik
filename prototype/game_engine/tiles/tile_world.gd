@@ -260,6 +260,17 @@ func generate_world(seed_value: int = 0, heightmap_config: Dictionary = {}, play
 	print("TileWorld: Generated world %dx%d with seed %d, %d settlements" % [grid_size, grid_size, world_seed, settlement_tiles.size()])
 
 
+## Regenerate terrain types from current heightmap with new config (e.g. sea_level_offset).
+## Preserves settlements. Call when water level changes in dev tool.
+func regenerate_terrain_from_heightmap(config: Dictionary = {}) -> void:
+	_heightmap_config.merge(config)
+	_generate_terrain()
+	_apply_rocks()
+	for pos in settlement_tiles:
+		_flatten_to_settlement(pos)
+	_validate_map()
+
+
 ## Build terrain from pre-computed heightmap (e.g. from image). heightmap_data[x][y] in metres.
 ## config: optional { sea_level_offset: float } - shifts water/land boundary (0 = default).
 ## Used by heightmap_image_test dev tool.

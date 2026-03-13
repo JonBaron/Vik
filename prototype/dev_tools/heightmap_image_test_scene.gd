@@ -250,7 +250,7 @@ func _create_ui() -> void:
 	sea_level_spin.custom_minimum_size = Vector2(90, 0)
 	sea_level_spin.tooltip_text = "0 = vann under 0 m. +5 = vann under 5 m (mer vann). -5 = vann under -5 m (mindre vann)."
 	vbox.add_child(sea_level_spin)
-	sea_level_spin.value_changed.connect(_on_range_changed)
+	sea_level_spin.value_changed.connect(_on_sea_level_changed)
 
 	vbox.add_child(HSeparator.new())
 
@@ -358,6 +358,14 @@ func _on_range_changed(_val: float) -> void:
 	_update_heightmap_preview()
 	if map_control:
 		map_control.queue_redraw()
+
+
+func _on_sea_level_changed(_val: float) -> void:
+	if world_grid and not world_grid.terrain.is_empty():
+		world_grid.regenerate_terrain_from_heightmap({
+			"sea_level_offset": sea_level_spin.value,
+		})
+	_on_range_changed(_val)
 
 
 func _update_heightmap_preview() -> void:
