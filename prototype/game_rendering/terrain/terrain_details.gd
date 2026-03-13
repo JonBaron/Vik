@@ -67,8 +67,10 @@ const CHUNK_UPDATE_INTERVAL: float = 0.5
 const USE_MULTIMESH_TREES: bool = false
 ## Add billboard impostor for distant trees (saves GPU when camera is far).
 const USE_BILLBOARD_IMPOSTOR: bool = true
-const BILLBOARD_TRANSITION_DISTANCE: float = 300.0  # Full mesh ends, billboard begins (trees show detail up close)
-const BILLBOARD_FAR_DISTANCE: float = 1600.0  # Billboard ends (tuned for ~3km world)
+## Simple green billboards beyond full-tree range. Works with individual tree instances.
+const USE_DISTANT_BILLBOARDS: bool = true
+const BILLBOARD_TRANSITION_DISTANCE: float = 300.0  # Full mesh ends, billboard begins (when MultiMesh trees)
+const BILLBOARD_FAR_DISTANCE: float = 1400.0  # Distant billboards end (beyond VISIBILITY_RANGE_END)
 
 # Scene cache: path -> PackedScene. Avoids loading same FBX for every instance.
 var _scene_cache: Dictionary = {}
@@ -313,12 +315,13 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 						pos = pos_val
 					var size_scale: float = randf_range(0.7, 1.3)
 					var is_deciduous: bool = foliage_type in ["oak_tree", "ash_tree", "birch_tree"]
+					var data: Dictionary = {"pos": pos, "scale": size_scale, "rotation_y": randf() * TAU}
+					if is_deciduous:
+						deciduous_data.append(data)
+					else:
+						coniferous_data.append(data)
 					if USE_MULTIMESH_TREES:
-						var data: Dictionary = {"pos": pos, "scale": size_scale, "rotation_y": randf() * TAU}
-						if is_deciduous:
-							deciduous_data.append(data)
-						else:
-							coniferous_data.append(data)
+						pass  # Data collected above
 					else:
 						var foliage_obj = _create_placeholder_foliage(foliage_type, pos, size_scale)
 						if foliage_obj:
@@ -390,6 +393,10 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 			container.add_child(mm)
 			# Tree MultiMesh nodes have custom visibility (near/far) set in _create_tree_multimeshes
 		placed += deciduous_data.size() + coniferous_data.size()
+	elif USE_DISTANT_BILLBOARDS and (deciduous_data.size() > 0 or coniferous_data.size() > 0):
+		var billboard_nodes: Array = _create_distant_billboard_multimeshes(deciduous_data, coniferous_data)
+		for bb in billboard_nodes:
+			container.add_child(bb)
 
 	return placed
 
@@ -491,13 +498,12 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 						pos = pos_val
 					var size_scale = randf_range(0.7, 1.3)
 					var is_deciduous: bool = str(foliage_type) in ["oak_tree", "ash_tree", "birch_tree"]
-					if USE_MULTIMESH_TREES:
-						var data := {"pos": pos, "scale": size_scale, "rotation_y": randf() * TAU}
-						if is_deciduous:
-							deciduous_data.append(data)
-						else:
-							coniferous_data.append(data)
+					var data := {"pos": pos, "scale": size_scale, "rotation_y": randf() * TAU}
+					if is_deciduous:
+						deciduous_data.append(data)
 					else:
+						coniferous_data.append(data)
+					if not USE_MULTIMESH_TREES:
 						var foliage_obj = _create_placeholder_foliage(foliage_type, pos, size_scale)
 						if foliage_obj:
 							container.add_child(foliage_obj)
@@ -582,6 +588,10 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 			container.add_child(mm)
 			# Tree MultiMesh nodes have custom visibility (near/far) set in _create_tree_multimeshes
 		placed += deciduous_data.size() + coniferous_data.size()
+	elif USE_DISTANT_BILLBOARDS and (deciduous_data.size() > 0 or coniferous_data.size() > 0):
+		var billboard_nodes: Array = _create_distant_billboard_multimeshes(deciduous_data, coniferous_data)
+		for bb in billboard_nodes:
+			container.add_child(bb)
 
 	return placed
 
@@ -704,6 +714,45 @@ func _create_billboard_tree_mesh() -> Mesh:
 	var quad = QuadMesh.new()
 	quad.size = Vector2(8.0, 12.0)  # Approximate tree silhouette (w x h)
 	return quad
+
+
+## Simple green billboards beyond full-tree visibility. 1 quad per tree, always faces camera.
+func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_data: Array) -> Array[Node3D]:
+	var result: Array[Node3D] = []
+	var billboard_mesh: Mesh = _create_billboard_tree_mesh()
+	for is_deciduous in [true, false]:
+		var data_arr: Array = coniferous_data if not is_deciduous else deciduous_data
+		if data_arr.is_empty():
+			continue
+		var tree_color: Color = Color(0.4, 0.6, 0.35) if is_deciduous else Color(0.2, 0.38, 0.22)
+		var mmi := MultiMeshInstance3D.new()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = billboard_mesh
+		mm.instance_count = data_arr.size()
+		for i in data_arr.size():
+			var d: Dictionary = data_arr[i]
+			var pos: Vector3 = d.pos
+			var scale_val: float = d.get("scale", 1.0) * QUATERNIUS_TREE_SCALE
+			var ry: float = d.get("rotation_y", 0.0)
+			var t := Transform3D().scaled(Vector3(scale_val, scale_val, scale_val))
+			t = t.rotated(Vector3.UP, ry)
+			t = t.translated(pos)
+			mm.set_instance_transform(i, t)
+		mmi.multimesh = mm
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = tree_color
+		mat.roughness = 0.9
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mmi.material_override = mat
+		if is_deciduous:
+			deciduous_foliage_materials.append(mat)
+		else:
+			coniferous_foliage_materials.append(mat)
+		mmi.visibility_range_begin = VISIBILITY_RANGE_END  # Only visible beyond full-tree range
+		mmi.visibility_range_end = BILLBOARD_FAR_DISTANCE
+		result.append(mmi)
+	return result
 
 
 func _create_tree_multimeshes(deciduous_data: Array, coniferous_data: Array) -> Array[Node3D]:
