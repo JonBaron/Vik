@@ -59,15 +59,15 @@ const DENSITY_SCALE_GRID_THRESHOLD: int = 64
 const CHUNK_MODE_GRID_THRESHOLD: int = 48
 ## Tiles per chunk (8x8).
 const CHUNK_SIZE: int = 8
-## Chunk radius around camera (load chunks within this distance).
-const CHUNK_LOAD_RADIUS: int = 3
+## Chunk radius around camera (load chunks within this distance). 6 = full 96x96 world from center.
+const CHUNK_LOAD_RADIUS: int = 6
 ## Seconds between chunk update checks (throttle _process).
 const CHUNK_UPDATE_INTERVAL: float = 0.5
 ## Use MultiMeshInstance3D for trees (batch rendering). Reduces draw calls.
 const USE_MULTIMESH_TREES: bool = true
 ## Add billboard impostor for distant trees (saves GPU when camera is far).
 const USE_BILLBOARD_IMPOSTOR: bool = true
-const BILLBOARD_TRANSITION_DISTANCE: float = 150.0  # Full mesh ends, billboard begins
+const BILLBOARD_TRANSITION_DISTANCE: float = 300.0  # Full mesh ends, billboard begins (trees show detail up close)
 const BILLBOARD_FAR_DISTANCE: float = 1600.0  # Billboard ends (tuned for ~3km world)
 
 # Scene cache: path -> PackedScene. Avoids loading same FBX for every instance.
@@ -388,7 +388,7 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 		var mm_nodes: Array = _create_tree_multimeshes(deciduous_data, coniferous_data)
 		for mm in mm_nodes:
 			container.add_child(mm)
-			_apply_visibility_range(mm)
+			# Tree MultiMesh nodes have custom visibility (near/far) set in _create_tree_multimeshes
 		placed += deciduous_data.size() + coniferous_data.size()
 
 	return placed
@@ -580,7 +580,7 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 		var mm_nodes := _create_tree_multimeshes(deciduous_data, coniferous_data)
 		for mm in mm_nodes:
 			container.add_child(mm)
-			_apply_visibility_range(mm)
+			# Tree MultiMesh nodes have custom visibility (near/far) set in _create_tree_multimeshes
 		placed += deciduous_data.size() + coniferous_data.size()
 
 	return placed
@@ -690,7 +690,11 @@ func _extract_mesh_from_tree_scene(scene_path: String) -> Mesh:
 				for i in normals.size():
 					new_normals[i] = (basis * normals[i]).normalized()
 				arrays[ArrayMesh.ARRAY_NORMAL] = new_normals
+			var surf_idx: int = array_mesh.get_surface_count()
 			array_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			var orig_mat: Material = mi.mesh.surface_get_material(surface_idx)
+			if orig_mat:
+				array_mesh.surface_set_material(surf_idx, orig_mat.duplicate())
 	remove_child(instance)
 	instance.queue_free()
 	return array_mesh
@@ -734,14 +738,14 @@ func _create_tree_multimeshes(deciduous_data: Array, coniferous_data: Array) -> 
 			t = t.translated(pos)
 			mm.set_instance_transform(i, t)
 		mmi.multimesh = mm
-		var mat = StandardMaterial3D.new()
-		mat.albedo_color = tree_color
-		mat.roughness = 0.9
-		mmi.material_override = mat
-		if is_deciduous:
-			deciduous_foliage_materials.append(mat)
-		else:
-			coniferous_foliage_materials.append(mat)
+		# Use mesh materials (trunk + foliage) instead of override - preserves proper tree appearance
+		for surf_idx in range(base_mesh.get_surface_count()):
+			var mat: Material = base_mesh.surface_get_material(surf_idx)
+			if mat and mat is StandardMaterial3D and _is_green_material(mat):
+				if is_deciduous:
+					deciduous_foliage_materials.append(mat as StandardMaterial3D)
+				else:
+					coniferous_foliage_materials.append(mat as StandardMaterial3D)
 		mmi.visibility_range_end = BILLBOARD_TRANSITION_DISTANCE if USE_BILLBOARD_IMPOSTOR else VISIBILITY_RANGE_END
 		result.append(mmi)
 		# Billboard impostor (far)
