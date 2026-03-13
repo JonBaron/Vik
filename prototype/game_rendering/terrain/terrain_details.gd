@@ -51,8 +51,8 @@ const _QUATERNIUS_FLOWERS_SCENE: String = "Flowers.fbx"
 # Foliage placement
 const FOLIAGE_MIN_HEIGHT_ABOVE_WATER: float = 0.5  # Do not place foliage where terrain surface is below this above water
 const FOLIAGE_MAX_SLOPE: float = 0.55  # Max slope for placing FBX/foliage (0=flat, 1=vertical)
-## Distance (m) beyond which foliage is culled. Tuned for ~3km world (96x96 tiles).
-const VISIBILITY_RANGE_END: float = 1400.0
+## Distance (m) beyond which foliage is culled. Lower = less draw distance, better performance.
+const VISIBILITY_RANGE_END: float = 700.0
 ## Grid size above which foliage density is scaled down to keep object count manageable.
 const DENSITY_SCALE_GRID_THRESHOLD: int = 64
 ## Grid size above which chunk-based lazy loading is used (faster startup).
