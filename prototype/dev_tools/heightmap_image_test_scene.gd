@@ -176,11 +176,6 @@ func _create_ui() -> void:
 
 	# Min/max meter with height profile gradient between
 	vbox.add_child(HSeparator.new())
-	var range_lbl = Label.new()
-	range_lbl.text = "Min meter / Max meter\nHøydeområde for bildet"
-	range_lbl.add_theme_font_size_override("font_size", 13)
-	range_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	vbox.add_child(range_lbl)
 
 	var range_hbox = HBoxContainer.new()
 	range_hbox.add_theme_constant_override("separation", 8)
@@ -212,7 +207,7 @@ func _create_ui() -> void:
 
 	# Extracted heightmap preview (2D grid, shown after load)
 	var heightmap_lbl = Label.new()
-	heightmap_lbl.text = "Høydeprofil (ekstrahert):"
+	heightmap_lbl.text = "Tolket høydeprofil:"
 	heightmap_lbl.add_theme_font_size_override("font_size", 13)
 	vbox.add_child(heightmap_lbl)
 	var heightmap_panel = PanelContainer.new()
@@ -231,7 +226,7 @@ func _create_ui() -> void:
 	# Sea level offset (m) - shifts water/land boundary in tile map
 	vbox.add_child(HSeparator.new())
 	var sea_lbl = Label.new()
-	sea_lbl.text = "Vannstand (m)\nForskyvning av vann/land-grensesnitt"
+	sea_lbl.text = "Forskyvning av vann/land-grense"
 	sea_lbl.add_theme_font_size_override("font_size", 13)
 	sea_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	vbox.add_child(sea_lbl)
@@ -248,7 +243,7 @@ func _create_ui() -> void:
 	vbox.add_child(HSeparator.new())
 
 	var load_btn = Button.new()
-	load_btn.text = "Last inn"
+	load_btn.text = "Tolk data"
 	load_btn.custom_minimum_size.y = 40
 	load_btn.pressed.connect(_on_load_image)
 	vbox.add_child(load_btn)
@@ -447,6 +442,7 @@ func _on_load_image() -> void:
 		heightmap_data = cropped
 
 	world_grid.set_grid_size(size)
+	world_grid.settlement_tiles.clear()
 	var config := {
 		"sea_level_offset": sea_level_spin.value,
 		"skip_settlements": true
