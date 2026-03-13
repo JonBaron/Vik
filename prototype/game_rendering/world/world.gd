@@ -329,6 +329,10 @@ func _create_paused_label() -> void:
 
 
 func _create_observer_log_ui() -> void:
+	# Skip if already created (e.g. terrain_generated emitted again on New Game)
+	if _log_panel and is_instance_valid(_log_panel) and _log_panel.get_parent():
+		return
+
 	var ui := $UI as CanvasLayer
 
 	# Toggle button — next to Help/Save in top-right
@@ -389,8 +393,9 @@ func _create_observer_log_ui() -> void:
 	if not existing.is_empty():
 		_log_label.text = existing
 
-	# Connect to future log messages
-	ObserverLog.message_logged.connect(_on_observer_log_message)
+	# Connect to future log messages (guard: _create_observer_log_ui can run again on terrain regen)
+	if not ObserverLog.message_logged.is_connected(_on_observer_log_message):
+		ObserverLog.message_logged.connect(_on_observer_log_message)
 
 
 func _on_log_toggle() -> void:
