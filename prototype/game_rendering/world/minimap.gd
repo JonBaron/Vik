@@ -66,13 +66,12 @@ func _draw() -> void:
 	var h = size.y
 	var cell_w = w / float(gs)
 	var cell_h = h / float(gs)
-	# Draw so minimap matches 3D view: grid (x,y) -> world (X,Z). Camera looks with +Z "up" on screen,
-	# so we flip Y: minimap screen y = (gs-1-y)*cell_h so grid y=0 is bottom, grid y=gs-1 is top.
+	# North up: grid y=0 at top (matches heightmap dev tool, tile views).
 	for x in range(gs):
 		for y in range(gs):
 			var terrain_id = world_grid.terrain[x][y]
 			var col: Color = _TERRAIN_COLORS[terrain_id] if terrain_id in _TERRAIN_COLORS else Color(0.3, 0.3, 0.3)
-			var screen_y = (gs - 1 - y) * cell_h
+			var screen_y = y * cell_h
 			var rect = Rect2(x * cell_w, screen_y, cell_w, cell_h)
 			draw_rect(rect, col)
 	var dot_r = maxf(3.0, minf(cell_w, cell_h) * 0.4)
@@ -80,7 +79,7 @@ func _draw() -> void:
 	for sc in world_grid.settlement_tiles:
 		if sc.x >= 0 and sc.x < gs and sc.y >= 0 and sc.y < gs:
 			var cx = (sc.x + 0.5) * cell_w
-			var cy = (gs - 1 - sc.y + 0.5) * cell_h
+			var cy = (sc.y + 0.5) * cell_h
 			draw_arc(Vector2(cx, cy), dot_r, 0.0, TAU, 24, Color.WHITE, -1.0)
 			draw_arc(Vector2(cx, cy), dot_r, 0.0, TAU, 24, Color(0.15, 0.15, 0.25), 1.5)
 	# Gul prikk for hvert skip
@@ -90,7 +89,7 @@ func _draw() -> void:
 				var pos: Vector2i = unit.get("tile_pos", Vector2i(-1, -1))
 				if pos.x >= 0 and pos.x < gs and pos.y >= 0 and pos.y < gs:
 					var cx = (pos.x + 0.5) * cell_w
-					var cy = (gs - 1 - pos.y + 0.5) * cell_h
+					var cy = (pos.y + 0.5) * cell_h
 					draw_arc(Vector2(cx, cy), dot_r * 0.8, 0.0, TAU, 24, Color.YELLOW, -1.0)
 					draw_arc(Vector2(cx, cy), dot_r * 0.8, 0.0, TAU, 24, Color(0.2, 0.18, 0.1), 1.0)
 	# V marker: camera focus position and look direction
@@ -107,12 +106,11 @@ func _draw_camera_marker(gs: int, cell_w: float, cell_h: float) -> void:
 	var tile_size: float = world_grid.TILE_SIZE
 	var focus: Vector3 = cam_ctrl.focus_point
 	var cam_pos: Vector3 = cam_node.global_position
-	# World (X,Z) -> minimap screen. grid (x,y) = (wx/tile_size, wz/tile_size)
-	# screen: (tx*cell_w, (gs-1-ty)*cell_h)
+	# World (X,Z) -> minimap screen. grid (x,y) = (wx/tile_size, wz/tile_size). North up.
 	var tx: float = clampf(focus.x / tile_size, 0.0, float(gs - 1))
 	var ty: float = clampf(focus.z / tile_size, 0.0, float(gs - 1))
 	var px: float = tx * cell_w
-	var py: float = (gs - 1 - ty) * cell_h
+	var py: float = ty * cell_h
 	# Look direction in XZ plane (camera toward focus)
 	var dx: float = focus.x - cam_pos.x
 	var dz: float = focus.z - cam_pos.z
@@ -120,8 +118,8 @@ func _draw_camera_marker(gs: int, cell_w: float, cell_h: float) -> void:
 	if len_sq < 0.01:
 		return
 	var inv_len: float = 1.0 / sqrt(len_sq)
-	# In minimap: +screen_x = +world X, +screen_y = -world Z
-	var dir_screen = Vector2(dx * cell_w / tile_size * inv_len, -dz * cell_h / tile_size * inv_len)
+	# In minimap: +screen_x = +world X, +screen_y = +world Z (north up)
+	var dir_screen = Vector2(dx * cell_w / tile_size * inv_len, dz * cell_h / tile_size * inv_len)
 	dir_screen = dir_screen.normalized()
 	# V shape: tip points in look direction
 	var v_len: float = maxf(8.0, minf(cell_w, cell_h) * 1.2)
