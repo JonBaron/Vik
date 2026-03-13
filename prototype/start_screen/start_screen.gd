@@ -267,12 +267,13 @@ func _create_save_entry(info: Dictionary) -> PanelContainer:
 	info_btn.add_theme_color_override("font_hover_color", Color(1.0, 0.95, 0.8))
 	info_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
+	var filename: String = info.get("filename", "?")
 	var ts: String = info.get("timestamp", "?")
 	var display_date := _format_timestamp(ts)
 	var season_str: String = info.get("season_display", "?")
 	var year: int = info.get("year", 0)
 	var grid: int = info.get("grid_size", 0)
-	info_btn.text = "%s   —   %s, år %d   (%dx%d kart)" % [display_date, season_str.capitalize(), year, grid, grid]
+	info_btn.text = "%s   —   %s   —   %s, år %d   (%dx%d kart)" % [filename, display_date, season_str.capitalize(), year, grid, grid]
 	info_btn.pressed.connect(_on_save_selected.bind(info.path))
 	hbox.add_child(info_btn)
 
