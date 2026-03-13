@@ -51,8 +51,8 @@ const _QUATERNIUS_FLOWERS_SCENE: String = "Flowers.fbx"
 # Foliage placement
 const FOLIAGE_MIN_HEIGHT_ABOVE_WATER: float = 0.5  # Do not place foliage where terrain surface is below this above water
 const FOLIAGE_MAX_SLOPE: float = 0.55  # Max slope for placing FBX/foliage (0=flat, 1=vertical)
-## Distance (m) beyond which foliage is culled. Reduces draw calls when viewing nearby areas.
-const VISIBILITY_RANGE_END: float = 400.0
+## Distance (m) beyond which foliage is culled. Tuned for ~3km world (96x96 tiles).
+const VISIBILITY_RANGE_END: float = 1400.0
 ## Grid size above which foliage density is scaled down to keep object count manageable.
 const DENSITY_SCALE_GRID_THRESHOLD: int = 64
 ## Grid size above which chunk-based lazy loading is used (faster startup).
@@ -68,7 +68,7 @@ const USE_MULTIMESH_TREES: bool = true
 ## Add billboard impostor for distant trees (saves GPU when camera is far).
 const USE_BILLBOARD_IMPOSTOR: bool = true
 const BILLBOARD_TRANSITION_DISTANCE: float = 150.0  # Full mesh ends, billboard begins
-const BILLBOARD_FAR_DISTANCE: float = 500.0  # Billboard ends
+const BILLBOARD_FAR_DISTANCE: float = 1600.0  # Billboard ends (tuned for ~3km world)
 
 # Scene cache: path -> PackedScene. Avoids loading same FBX for every instance.
 var _scene_cache: Dictionary = {}
@@ -655,12 +655,45 @@ func _extract_mesh_from_tree_scene(scene_path: String) -> Mesh:
 	if not scene:
 		return null
 	var instance = scene.instantiate()
+	add_child(instance)  # Required for correct global_transform of nested meshes
 	var mesh_instances = _find_mesh_instances(instance)
-	instance.queue_free()
 	if mesh_instances.is_empty():
+		remove_child(instance)
+		instance.queue_free()
 		return null
-	var first_mi = mesh_instances[0]
-	return first_mi.mesh
+	# Combine all meshes (trunk + foliage) - first mesh alone is often just trunk/skeleton
+	if mesh_instances.size() == 1:
+		var m = mesh_instances[0].mesh
+		remove_child(instance)
+		instance.queue_free()
+		return m
+	var array_mesh := ArrayMesh.new()
+	for mi in mesh_instances:
+		if not mi.mesh:
+			continue
+		var xform: Transform3D = mi.global_transform
+		for surface_idx in range(mi.mesh.get_surface_count()):
+			var arrays: Array = mi.mesh.surface_get_arrays(surface_idx)
+			if arrays.size() < ArrayMesh.ARRAY_VERTEX:
+				continue
+			var verts: PackedVector3Array = arrays[ArrayMesh.ARRAY_VERTEX]
+			var new_verts := PackedVector3Array()
+			new_verts.resize(verts.size())
+			for i in verts.size():
+				new_verts[i] = xform * verts[i]
+			arrays[ArrayMesh.ARRAY_VERTEX] = new_verts
+			if arrays.size() > ArrayMesh.ARRAY_NORMAL and arrays[ArrayMesh.ARRAY_NORMAL] != null:
+				var normals: PackedVector3Array = arrays[ArrayMesh.ARRAY_NORMAL]
+				var basis: Basis = xform.basis
+				var new_normals := PackedVector3Array()
+				new_normals.resize(normals.size())
+				for i in normals.size():
+					new_normals[i] = (basis * normals[i]).normalized()
+				arrays[ArrayMesh.ARRAY_NORMAL] = new_normals
+			array_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	remove_child(instance)
+	instance.queue_free()
+	return array_mesh
 
 
 func _create_billboard_tree_mesh() -> Mesh:
