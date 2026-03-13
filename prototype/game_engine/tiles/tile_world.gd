@@ -307,8 +307,8 @@ func _get_tile_slope(px: int, py: int) -> float:
 	var h: float = heightmap[px][py]
 	var max_diff: float = 0.0
 	for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]:
-		var nx := px + d.x
-		var ny := py + d.y
+		var nx: int = px + d.x
+		var ny: int = py + d.y
 		if nx >= 0 and nx < grid_size and ny >= 0 and ny < grid_size:
 			var diff := absf(h - heightmap[nx][ny])
 			max_diff = maxf(max_diff, diff)
@@ -321,8 +321,8 @@ func _get_curvature(px: int, py: int) -> float:
 	var sum: float = 0.0
 	var n_count: int = 0
 	for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]:
-		var nx := px + d.x
-		var ny := py + d.y
+		var nx: int = px + d.x
+		var ny: int = py + d.y
 		if nx >= 0 and nx < grid_size and ny >= 0 and ny < grid_size:
 			sum += heightmap[nx][ny]
 			n_count += 1
