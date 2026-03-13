@@ -72,6 +72,8 @@ var on_ship_exit: Callable = Callable()
 var pending_action: String = ""
 # Path to save file to load (set by load game panel, read by World)
 var pending_save_file: String = ""
+# When loading: start in AI observation mode (all players AI, no human control)
+var pending_load_ai_observation: bool = false
 
 const HUMAN_ID := PlayerConstants.Id.HUMAN
 

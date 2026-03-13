@@ -23,6 +23,7 @@ extends Control
 
 var _load_panel: PanelContainer = null
 var _load_panel_list: VBoxContainer = null
+var _load_ai_observation_check: CheckBox = null
 
 
 func _ready() -> void:
@@ -175,6 +176,14 @@ func _create_load_panel() -> PanelContainer:
 	title.add_theme_color_override("font_color", Color(0.95, 0.85, 0.65))
 	vbox.add_child(title)
 
+	# AI observation checkbox
+	_load_ai_observation_check = CheckBox.new()
+	_load_ai_observation_check.text = "AI observasjon (kun se på, ingen spiller)"
+	_load_ai_observation_check.add_theme_font_size_override("font_size", 16)
+	_load_ai_observation_check.add_theme_color_override("font_color", Color(0.9, 0.85, 0.7))
+	_load_ai_observation_check.add_theme_color_override("font_hover_color", Color(1.0, 0.95, 0.8))
+	vbox.add_child(_load_ai_observation_check)
+
 	# Separator
 	var sep := HSeparator.new()
 	sep.add_theme_color_override("separator", Color(0.5, 0.4, 0.25, 0.6))
@@ -309,6 +318,7 @@ func _format_timestamp(ts: String) -> String:
 func _on_save_selected(save_path: String) -> void:
 	GameState.pending_action = "load_game"
 	GameState.pending_save_file = save_path
+	GameState.pending_load_ai_observation = _load_ai_observation_check.button_pressed if _load_ai_observation_check else false
 	_hide_load_panel()
 	_set_loading_visible(true)
 	await get_tree().process_frame

@@ -222,4 +222,5 @@ static func apply_world_data(world_grid: Node, data: Dictionary) -> void:
 		for s in settlements:
 			if s is Array and s.size() >= 2:
 				world_grid.settlement_tiles.append(Vector2i(int(s[0]), int(s[1])))
-		GameSession.setup_for_custom_world(world_grid, 0)
+		var human_idx: int = -1 if GameState.pending_load_ai_observation else 0
+		GameSession.setup_for_custom_world(world_grid, human_idx)
