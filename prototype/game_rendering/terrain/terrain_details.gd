@@ -51,6 +51,13 @@ const _QUATERNIUS_FLOWERS_SCENE: String = "Flowers.fbx"
 # Foliage placement
 const FOLIAGE_MIN_HEIGHT_ABOVE_WATER: float = 0.5  # Do not place foliage where terrain surface is below this above water
 const FOLIAGE_MAX_SLOPE: float = 0.55  # Max slope for placing FBX/foliage (0=flat, 1=vertical)
+## Distance (m) beyond which foliage is culled. Reduces draw calls when viewing nearby areas.
+const VISIBILITY_RANGE_END: float = 400.0
+## Grid size above which foliage density is scaled down to keep object count manageable.
+const DENSITY_SCALE_GRID_THRESHOLD: int = 64
+
+# Scene cache: path -> PackedScene. Avoids loading same FBX for every instance.
+var _scene_cache: Dictionary = {}
 
 # Autumn palette for deciduous trees - varied yellows, oranges, reds, browns
 const _AUTUMN_DECIDUOUS_PALETTE: Array[Color] = [
@@ -104,6 +111,11 @@ func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_conta
 	const PROGRESS_UPDATE_INTERVAL: int = 200  # Report progress every N tiles
 	const YIELD_INTERVAL: int = 400  # Yield to main thread every N tiles for UI updates
 
+	# Scale down foliage density for large worlds (100x100+) to keep object count manageable
+	var density_scale: float = 1.0
+	if grid_size > DENSITY_SCALE_GRID_THRESHOLD:
+		density_scale = float(DENSITY_SCALE_GRID_THRESHOLD) / float(grid_size)
+
 	for x in range(grid_size):
 		for y in range(grid_size):
 			tiles_done += 1
@@ -134,7 +146,8 @@ func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_conta
 					if randf() < density:
 						trees_per_tile = randi_range(0, 4)
 
-				trees_per_tile = max(0, int(round(trees_per_tile * 1.44)))
+				trees_per_tile = max(0, int(round(trees_per_tile * 1.44 * density_scale)))
+				trees_per_tile = maxi(1, trees_per_tile) if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id] else trees_per_tile
 
 				var tree_types: Array = ["oak_tree", "ash_tree", "birch_tree", "pine_tree", "spruce_tree"]
 				var filtered_list: Array = []
@@ -181,11 +194,12 @@ func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_conta
 					var foliage_obj = _create_placeholder_foliage(foliage_type, pos, size_scale)
 					if foliage_obj:
 						foliage_container.add_child(foliage_obj)
+						_apply_visibility_range(foliage_obj)
 						placed += 1
 
 				# Farmland: place 2-5 Quaternius crop models
 				if terrain_type == Tiles.Farmland.Id:
-					var crops_count = randi_range(2, 5)
+					var crops_count = maxi(1, int(round(randi_range(2, 5) * density_scale)))
 					var margin = tile_size * 0.05
 					for _c in range(crops_count):
 						var local_x = randf_range(margin, tile_size - margin)
@@ -210,11 +224,12 @@ func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_conta
 						var crop_obj = _instantiate_quaternius_decoration(scene_name, pos, randf_range(0.7, 1.3))
 						if crop_obj:
 							foliage_container.add_child(crop_obj)
+							_apply_visibility_range(crop_obj)
 							_track_farmland_crop(crop_obj)
 							placed += 1
 
 			# Random Quaternius scatter on every land tile
-			var num_scatter = randi_range(QUATERNIUS_RANDOM_PER_TILE_MIN, QUATERNIUS_RANDOM_PER_TILE_MAX)
+			var num_scatter = maxi(1, int(round(randi_range(QUATERNIUS_RANDOM_PER_TILE_MIN, QUATERNIUS_RANDOM_PER_TILE_MAX) * density_scale)))
 			for _k in range(num_scatter):
 				var margin = tile_size * 0.05
 				var local_x = randf_range(margin, tile_size - margin)
@@ -239,6 +254,7 @@ func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_conta
 				var scatter_obj = _instantiate_quaternius_decoration(scene_name, pos, randf_range(0.7, 1.3))
 				if scatter_obj:
 					foliage_container.add_child(scatter_obj)
+					_apply_visibility_range(scatter_obj)
 					placed += 1
 
 			if progress_callback.is_valid() and tiles_done % PROGRESS_UPDATE_INTERVAL == 0:
@@ -314,9 +330,22 @@ func _apply_foliage_season_to_instance(instance: Node, is_deciduous: bool, mater
 			materials_out.append(mat)
 
 
+func _get_cached_scene(path: String) -> PackedScene:
+	if not _scene_cache.has(path):
+		_scene_cache[path] = load(path) as PackedScene
+	return _scene_cache[path] as PackedScene
+
+
+func _apply_visibility_range(node: Node3D) -> void:
+	if node is GeometryInstance3D:
+		(node as GeometryInstance3D).visibility_range_end = VISIBILITY_RANGE_END
+	for child in node.find_children("*", "GeometryInstance3D"):
+		(child as GeometryInstance3D).visibility_range_end = VISIBILITY_RANGE_END
+
+
 func _instantiate_quaternius_decoration(scene_name: String, pos: Vector3, size_scale: float) -> Node3D:
 	var path = QUATERNIUS_FBX_BASE.path_join(scene_name)
-	var scene = load(path) as PackedScene
+	var scene = _get_cached_scene(path)
 	if not scene:
 		return null
 	var instance = scene.instantiate()
@@ -329,7 +358,7 @@ func _instantiate_quaternius_decoration(scene_name: String, pos: Vector3, size_s
 
 func _create_quaternius_tree(scene_name: String, pos: Vector3, size_scale: float, rotation_y: float, is_deciduous: bool) -> Node3D:
 	var path = QUATERNIUS_FBX_BASE.path_join(scene_name)
-	var scene = load(path) as PackedScene
+	var scene = _get_cached_scene(path)
 	if not scene:
 		push_warning("TerrainDetails: Could not load tree: %s" % path)
 		return null
