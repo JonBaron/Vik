@@ -150,11 +150,6 @@ func _create_ui() -> void:
 	vbox.add_child(HSeparator.new())
 
 	# File path
-	var path_lbl = Label.new()
-	path_lbl.text = "Filbane (PNG):"
-	path_lbl.add_theme_font_size_override("font_size", 13)
-	vbox.add_child(path_lbl)
-
 	path_edit = LineEdit.new()
 	path_edit.placeholder_text = "Lim inn eller velg fil..."
 	path_edit.add_theme_font_size_override("font_size", 12)
@@ -166,10 +161,6 @@ func _create_ui() -> void:
 	vbox.add_child(open_btn)
 
 	# Image preview
-	var preview_lbl = Label.new()
-	preview_lbl.text = "Forhåndsvisning:"
-	preview_lbl.add_theme_font_size_override("font_size", 13)
-	vbox.add_child(preview_lbl)
 	var preview_panel = PanelContainer.new()
 	var preview_bg = StyleBoxFlat.new()
 	preview_bg.bg_color = Color(0.08, 0.08, 0.1, 1.0)
