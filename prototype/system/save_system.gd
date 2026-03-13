@@ -172,7 +172,7 @@ static func _serialize_world(world_grid: Node, height_offset: float = 0.0, flip_
 		var terrain_row: Array = []
 		var height_row: Array = []
 		for y in range(grid_size):
-			var y_src := grid_size - 1 - y if flip_vertical else y
+			var y_src: int = grid_size - 1 - y if flip_vertical else y
 			var pos = Vector2i(x, y_src)
 			terrain_row.append(world_grid.get_terrain_at(pos))
 			var h: float = world_grid.get_height_at(pos) - height_offset
@@ -182,7 +182,7 @@ static func _serialize_world(world_grid: Node, height_offset: float = 0.0, flip_
 	var settlements: Array = []
 	if world_grid is WorldGrid:
 		for s in world_grid.settlement_tiles:
-			var y_src := grid_size - 1 - s.y if flip_vertical else s.y
+			var y_src: int = grid_size - 1 - s.y if flip_vertical else s.y
 			settlements.append([s.x, y_src])
 	return {
 		"seed": world_grid.world_seed,
