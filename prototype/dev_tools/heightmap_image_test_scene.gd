@@ -38,10 +38,12 @@ var world_grid: WorldGrid
 var map_control: Control
 var scroll_container: ScrollContainer
 var path_edit: LineEdit
+var save_name_edit: LineEdit
 var min_meter_spin: SpinBox
 var max_meter_spin: SpinBox
 var sea_level_spin: SpinBox
 var file_dialog: FileDialog
+var error_dialog: AcceptDialog
 var image_preview: TextureRect
 var heightmap_preview: TextureRect  ## Gradient bar between min/max
 var heightmap_grid_preview: TextureRect  ## 2D extracted heightmap
@@ -254,6 +256,16 @@ func _create_ui() -> void:
 
 	vbox.add_child(HSeparator.new())
 
+	var save_name_lbl = Label.new()
+	save_name_lbl.text = "Lagringsnavn"
+	vbox.add_child(save_name_lbl)
+	save_name_edit = LineEdit.new()
+	save_name_edit.placeholder_text = "f.eks. Gokstad96"
+	save_name_edit.custom_minimum_size = Vector2(200, 0)
+	vbox.add_child(save_name_edit)
+
+	vbox.add_child(HSeparator.new())
+
 	var load_btn = Button.new()
 	load_btn.text = "Last inn"
 	load_btn.custom_minimum_size.y = 40
@@ -282,6 +294,11 @@ func _create_ui() -> void:
 	close_btn.offset_bottom = 50
 	close_btn.pressed.connect(_go_to_start_screen)
 	root.add_child(close_btn)
+
+	# Error dialog
+	error_dialog = AcceptDialog.new()
+	error_dialog.title = "Lagring feilet"
+	root.add_child(error_dialog)
 
 	# File dialog
 	file_dialog = FileDialog.new()
@@ -451,6 +468,8 @@ func _on_load_image() -> void:
 		map_control.queue_redraw()
 	_update_image_preview_from_image(img)
 	_update_heightmap_preview()
+	if save_name_edit:
+		save_name_edit.text = path.get_file().get_basename()
 	print("HeightmapImageTest: Lastet %dx%d fra %s" % [size, size, path])
 
 
@@ -493,19 +512,28 @@ func _on_map_draw() -> void:
 
 func _on_make_save_game() -> void:
 	if not world_grid or world_grid.terrain.is_empty():
-		push_warning("HeightmapImageTest: Last inn et bilde først")
+		_show_save_error("Last inn et bilde først.")
 		return
 	if world_grid.settlement_tiles.is_empty():
-		push_warning("HeightmapImageTest: Plasser minst ett langhus (klikk på land) før lagring")
+		_show_save_error("Plasser minst ett langhus (klikk på land) før lagring.")
 		return
 
+	var save_name: String = save_name_edit.text.strip_edges()
+	if save_name.is_empty():
+		save_name = path_edit.text.get_file().get_basename() if not path_edit.text.is_empty() else "heightmap"
+
 	GameSession.setup_for_custom_world(world_grid, 0)
-	var image_path: String = path_edit.text.strip_edges()
 	var height_offset: float = sea_level_spin.value
-	if SaveSystem.save_game(world_grid, image_path, height_offset):
-		print("HeightmapImageTest: Save opprettet")
+	if SaveSystem.save_game(world_grid, save_name, height_offset):
+		print("HeightmapImageTest: Save opprettet: %s" % save_name)
 	else:
-		push_error("HeightmapImageTest: Kunne ikke lagre")
+		_show_save_error("Kunne ikke lagre spillfilen.")
+		return
+
+
+func _show_save_error(message: String) -> void:
+	error_dialog.dialog_text = message
+	error_dialog.popup_centered()
 
 
 func _go_to_start_screen() -> void:
