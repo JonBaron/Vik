@@ -63,8 +63,8 @@ const CHUNK_SIZE: int = 8
 const CHUNK_LOAD_RADIUS: int = 6
 ## Seconds between chunk update checks (throttle _process).
 const CHUNK_UPDATE_INTERVAL: float = 0.5
-## Use MultiMeshInstance3D for trees (batch rendering). Reduces draw calls.
-const USE_MULTIMESH_TREES: bool = true
+## Use MultiMeshInstance3D for trees (batch rendering). Disabled: mesh extraction breaks Quaternius FBX.
+const USE_MULTIMESH_TREES: bool = false
 ## Add billboard impostor for distant trees (saves GPU when camera is far).
 const USE_BILLBOARD_IMPOSTOR: bool = true
 const BILLBOARD_TRANSITION_DISTANCE: float = 300.0  # Full mesh ends, billboard begins (trees show detail up close)
