@@ -256,6 +256,12 @@ func _create_ui() -> void:
 
 	vbox.add_child(HSeparator.new())
 
+	var load_btn = Button.new()
+	load_btn.text = "Last inn"
+	load_btn.custom_minimum_size.y = 40
+	load_btn.pressed.connect(_on_load_image)
+	vbox.add_child(load_btn)
+
 	var save_name_lbl = Label.new()
 	save_name_lbl.text = "Lagringsnavn"
 	vbox.add_child(save_name_lbl)
@@ -263,14 +269,6 @@ func _create_ui() -> void:
 	save_name_edit.placeholder_text = "f.eks. Gokstad96"
 	save_name_edit.custom_minimum_size = Vector2(200, 0)
 	vbox.add_child(save_name_edit)
-
-	vbox.add_child(HSeparator.new())
-
-	var load_btn = Button.new()
-	load_btn.text = "Last inn"
-	load_btn.custom_minimum_size.y = 40
-	load_btn.pressed.connect(_on_load_image)
-	vbox.add_child(load_btn)
 
 	var save_btn = Button.new()
 	save_btn.text = "Make save game"
