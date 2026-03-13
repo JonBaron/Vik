@@ -33,8 +33,6 @@ const MOISTURE_CURVATURE_SCALE_M: float = 12.0
 const BOG_SLOPE_MAX_M: float = 6.0
 ## Bog: height threshold for growing depression from local minima.
 const BOG_DEPRESSION_GROWTH_M: float = 4.0
-## Flat height (m) for bog tiles after raise+flatten. Slightly above sea level.
-const BOG_FLAT_HEIGHT: float = 1.5
 ## Min tiles in a depression to qualify as bog (filters noise).
 const BOG_MIN_TILES: int = 2
 
@@ -258,7 +256,6 @@ func generate_world(seed_value: int = 0, heightmap_config: Dictionary = {}, play
 			heightmap[x][y] = raw[x][y]
 	_generate_terrain()
 	var bog_tiles: Array[Vector2i] = _find_depressions_above_sea()
-	_flatten_and_raise_for_bog(bog_tiles)
 	_apply_bogs(bog_tiles)
 	_apply_rocks()
 	_validate_map()
@@ -273,7 +270,6 @@ func regenerate_terrain_from_heightmap(config: Dictionary = {}) -> void:
 	_heightmap_config.merge(config)
 	_generate_terrain()
 	var bog_tiles: Array[Vector2i] = _find_depressions_above_sea()
-	_flatten_and_raise_for_bog(bog_tiles)
 	_apply_bogs(bog_tiles)
 	_apply_rocks()
 	for pos in settlement_tiles:
@@ -297,7 +293,6 @@ func build_from_heightmap(heightmap_data: Array, config: Dictionary = {}) -> voi
 				heightmap[x][y] = float(heightmap_data[x][y])
 	_generate_terrain()
 	var bog_tiles: Array[Vector2i] = _find_depressions_above_sea()
-	_flatten_and_raise_for_bog(bog_tiles)
 	_apply_bogs(bog_tiles)
 	_apply_rocks()
 	_validate_map()
@@ -426,16 +421,7 @@ func _find_depressions_above_sea() -> Array[Vector2i]:
 	return result
 
 
-## Raises and flattens heightmap at bog tiles to create flat wetland terrain.
-func _flatten_and_raise_for_bog(bog_tiles: Array[Vector2i]) -> void:
-	var sea_level: float = _heightmap_config.get("sea_level_offset", 0.0)
-	var flat_h: float = sea_level + BOG_FLAT_HEIGHT
-	for p in bog_tiles:
-		if _is_valid_pos(p):
-			heightmap[p.x][p.y] = flat_h
-
-
-## Sets terrain to Bog for the given tiles. Skips langhus and water.
+## Sets terrain to Bog for the given tiles. Skips langhus and water. Does not modify heightmap.
 func _apply_bogs(bog_tiles: Array[Vector2i]) -> void:
 	for p in bog_tiles:
 		if _is_valid_pos(p) and not _is_water(p):
