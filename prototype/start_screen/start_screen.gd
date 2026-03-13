@@ -155,7 +155,7 @@ func _create_load_panel() -> PanelContainer:
 	panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	panel.custom_minimum_size = Vector2(600, 500)
+	panel.custom_minimum_size = Vector2(750, 625)
 
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.08, 0.06, 0.04, 0.92)
@@ -192,7 +192,7 @@ func _create_load_panel() -> PanelContainer:
 	# Scrollable list
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.custom_minimum_size.y = 350
+	scroll.custom_minimum_size.y = 438
 
 	_load_panel_list = VBoxContainer.new()
 	_load_panel_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
