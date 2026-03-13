@@ -2,7 +2,7 @@ extends Node
 ## Dev tool: build tile world from a heightmap PNG image.
 ## 1 pixel = 1 tile (32×32 m). Colors mapped via gradient; min/max meter set height range.
 
-const CELL_SIZE_PX: int = 28
+const CELL_SIZE_PX: int = 20
 const LEFT_PANEL_WIDTH: int = 320
 
 # Gradient: position (0–1) -> Color. Based on CSS linear-gradient.
@@ -314,9 +314,9 @@ func _on_map_gui_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
 			var gs := world_grid.grid_size
-			# Same orientation as minimap: screen y flipped (grid y=0 at bottom)
+			# North up: grid y=0 at top (matches preview and extracted height profile)
 			var tile_x := int(mb.position.x / CELL_SIZE_PX)
-			var tile_y := gs - 1 - int(mb.position.y / CELL_SIZE_PX)
+			var tile_y := int(mb.position.y / CELL_SIZE_PX)
 			if tile_x < 0 or tile_x >= gs or tile_y < 0 or tile_y >= gs:
 				return
 			var pos := Vector2i(tile_x, tile_y)
@@ -462,11 +462,11 @@ func _on_map_draw() -> void:
 	var line_height = 12
 	var gs = world_grid.grid_size
 	var settlement_candidates: Array = world_grid.settlement_tiles
-	# Same orientation as in-game minimap: grid y=0 at bottom (North), grid y=gs-1 at top (South)
+	# North up: grid y=0 at top (matches preview and extracted height profile)
 	for x in range(gs):
 		for y in range(gs):
 			var px = x * CELL_SIZE_PX
-			var py = (gs - 1 - y) * CELL_SIZE_PX
+			var py = y * CELL_SIZE_PX
 			var rect = Rect2(px, py, CELL_SIZE_PX, CELL_SIZE_PX)
 			var pos = Vector2i(x, y)
 			var is_settlement := false
