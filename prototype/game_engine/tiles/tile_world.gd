@@ -82,6 +82,11 @@ func _initialize_grid() -> void:
 			heightmap[x].append(5.0)
 
 
+## Sea level offset used for terrain generation. Use same value for display to avoid mismatch.
+func get_sea_level_offset() -> float:
+	return _heightmap_config.get("sea_level_offset", 0.0)
+
+
 ## Grid position of the human player's settlement tile. Set by GameSession via set_settlement_tiles().
 func get_human_settlement_tile() -> Vector2i:
 	if _human_settlement_index >= 0 and _human_settlement_index < settlement_tiles.size():

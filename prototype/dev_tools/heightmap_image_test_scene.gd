@@ -505,7 +505,7 @@ func _on_map_draw() -> void:
 			map_control.draw_rect(rect, cell_color)
 			map_control.draw_rect(rect, Color(0.2, 0.2, 0.2, 0.5), false)
 			var raw_height: float = world_grid.heightmap[x][y]
-			var display_height: int = int(raw_height - sea_level_spin.value)
+			var display_height: int = int(raw_height - world_grid.get_sea_level_offset())
 			var height_text: String = str(display_height)
 			map_control.draw_string(font, Vector2(px + 2, py + line_height), height_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 
