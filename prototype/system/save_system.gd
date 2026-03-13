@@ -19,7 +19,8 @@ static func save_exists() -> bool:
 ## Save game. Uses custom_filename if provided (e.g. from heightmap image name), else timestamped.
 ## Saves to user://saves/ (same as all other saves).
 ## height_offset: subtract from each tile height when saving (from heightmap tool sea level).
-## flip_vertical: when true, flip north/south so map matches game orientation.
+## flip_vertical: DEPRECATED - use false. Canonical format stores grid directly (row 0 = North).
+## Legacy: when true, flips N-S during save; load applies inverse. Use false for new saves.
 static func save_game(world_grid: Node, custom_filename: String = "", height_offset: float = 0.0, flip_vertical: bool = false) -> bool:
 	_ensure_save_dir()
 	var filename: String
@@ -190,7 +191,9 @@ static func _serialize_world(world_grid: Node, height_offset: float = 0.0, flip_
 		"tile_size": world_grid.TILE_SIZE,
 		"terrain": terrain_data,
 		"heights": height_data,
-		"settlements": settlements
+		"settlements": settlements,
+		# When true, save flipped N-S; load must apply inverse. Canonical format uses false.
+		"flip_vertical": flip_vertical
 	}
 
 
@@ -205,6 +208,8 @@ static func apply_world_data(world_grid: Node, data: Dictionary) -> void:
 	
 	var world = data.world
 	var grid_size = world.get("grid_size", WorldGrid.DEFAULT_GRID_SIZE)
+	# Legacy saves from heightmap tool used flip_vertical=true; apply inverse when loading.
+	var flip_vertical: bool = world.get("flip_vertical", true)
 	
 	# Initialize grid to saved size first (GameEngine state)
 	world_grid.set_grid_size(grid_size)
@@ -214,7 +219,9 @@ static func apply_world_data(world_grid: Node, data: Dictionary) -> void:
 	var height_data = world.get("heights", [])
 	for x in range(min(grid_size, terrain_data.size())):
 		for y in range(min(grid_size, terrain_data[x].size())):
-			var pos = Vector2i(x, y)
+			# Inverse flip: saved row y (from flipped save) = grid (x, grid_size-1-y)
+			var grid_y: int = grid_size - 1 - y if flip_vertical else y
+			var pos = Vector2i(x, grid_y)
 			if x < terrain_data.size() and y < terrain_data[x].size():
 				world_grid.set_terrain_at(pos, terrain_data[x][y])
 			if x < height_data.size() and y < height_data[x].size():
@@ -224,5 +231,7 @@ static func apply_world_data(world_grid: Node, data: Dictionary) -> void:
 		world_grid.settlement_tiles.clear()
 		for s in settlements:
 			if s is Array and s.size() >= 2:
-				world_grid.settlement_tiles.append(Vector2i(int(s[0]), int(s[1])))
+				var sx: int = int(s[0])
+				var sy: int = grid_size - 1 - int(s[1]) if flip_vertical else int(s[1])
+				world_grid.settlement_tiles.append(Vector2i(sx, sy))
 		GameSession.setup_for_custom_world(world_grid, 0)
