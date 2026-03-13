@@ -55,9 +55,32 @@ const FOLIAGE_MAX_SLOPE: float = 0.55  # Max slope for placing FBX/foliage (0=fl
 const VISIBILITY_RANGE_END: float = 400.0
 ## Grid size above which foliage density is scaled down to keep object count manageable.
 const DENSITY_SCALE_GRID_THRESHOLD: int = 64
+## Grid size above which chunk-based lazy loading is used (faster startup).
+const CHUNK_MODE_GRID_THRESHOLD: int = 48
+## Tiles per chunk (8x8).
+const CHUNK_SIZE: int = 8
+## Chunk radius around camera (load chunks within this distance).
+const CHUNK_LOAD_RADIUS: int = 3
+## Seconds between chunk update checks (throttle _process).
+const CHUNK_UPDATE_INTERVAL: float = 0.5
+## Use MultiMeshInstance3D for trees (batch rendering). Reduces draw calls.
+const USE_MULTIMESH_TREES: bool = true
+## Add billboard impostor for distant trees (saves GPU when camera is far).
+const USE_BILLBOARD_IMPOSTOR: bool = true
+const BILLBOARD_TRANSITION_DISTANCE: float = 150.0  # Full mesh ends, billboard begins
+const BILLBOARD_FAR_DISTANCE: float = 500.0  # Billboard ends
 
 # Scene cache: path -> PackedScene. Avoids loading same FBX for every instance.
 var _scene_cache: Dictionary = {}
+
+# Chunk-based lazy loading state
+var _chunk_mode: bool = false
+var _chunks: Dictionary = {}  # Vector2i (chunk coord) -> Node3D (container)
+var _terrain_renderer: Node = null
+var _world_grid: WorldGrid = null
+var _foliage_container: Node3D = null
+var _last_camera_chunk: Vector2i = Vector2i(-99999, -99999)
+var _chunk_update_timer: float = 0.0
 
 # Autumn palette for deciduous trees - varied yellows, oranges, reds, browns
 const _AUTUMN_DECIDUOUS_PALETTE: Array[Color] = [
@@ -85,21 +108,118 @@ var coniferous_foliage_materials: Array[StandardMaterial3D] = []
 var farmland_crops: Array[MeshInstance3D] = []
 
 
-## Clear material/crop lists (call before regenerating foliage).
+## Clear material/crop lists and chunk state (call before regenerating foliage).
 func clear_foliage_tracking() -> void:
 	deciduous_foliage_materials.clear()
 	coniferous_foliage_materials.clear()
 	farmland_crops.clear()
+	_chunk_mode = false
+	set_process(false)
+	_chunks.clear()
+	_terrain_renderer = null
+	_world_grid = null
+	_foliage_container = null
 
 
 ## Place trees and scatter on land tiles. Requires terrain mesh to exist for raycasts.
 ## progress_callback: optional Callable(progress_0_to_1: float) called periodically during placement.
+## For large worlds (grid_size > CHUNK_MODE_GRID_THRESHOLD), uses chunk-based lazy loading.
 func place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_container: Node3D, progress_callback: Callable = Callable()) -> void:
 	clear_foliage_tracking()
-	_place_foliage(terrain_renderer, world_grid, foliage_container, progress_callback)
+	_chunk_mode = world_grid.grid_size > CHUNK_MODE_GRID_THRESHOLD
+	if _chunk_mode:
+		_terrain_renderer = terrain_renderer
+		_world_grid = world_grid
+		_foliage_container = foliage_container
+		_chunks.clear()
+		_last_camera_chunk = Vector2i(-99999, -99999)
+		_chunk_update_timer = 0.0
+		# Place initial chunks around human settlement or map center
+		var center_tile := world_grid.get_human_settlement_tile()
+		if center_tile.x < 0 or center_tile.y < 0:
+			center_tile = Vector2i(world_grid.grid_size / 2, world_grid.grid_size / 2)
+		var center_chunk := Vector2i(center_tile.x / CHUNK_SIZE, center_tile.y / CHUNK_SIZE)
+		var placed := 0
+		for cx in range(center_chunk.x - CHUNK_LOAD_RADIUS, center_chunk.x + CHUNK_LOAD_RADIUS + 1):
+			for cy in range(center_chunk.y - CHUNK_LOAD_RADIUS, center_chunk.y + CHUNK_LOAD_RADIUS + 1):
+				placed += _place_foliage_for_chunk(terrain_renderer, world_grid, foliage_container, cx, cy)
+		_last_camera_chunk = center_chunk
+		set_process(true)
+		if progress_callback.is_valid():
+			progress_callback.call(1.0)
+		print("TerrainDetails: Chunk mode - placed initial %d foliage objects around settlement" % placed)
+	else:
+		set_process(false)
+		await _place_foliage(terrain_renderer, world_grid, foliage_container, progress_callback)
+
+
+func _process(delta: float) -> void:
+	if not _chunk_mode or not _terrain_renderer or not _world_grid or not _foliage_container:
+		return
+	_chunk_update_timer += delta
+	if _chunk_update_timer < CHUNK_UPDATE_INTERVAL:
+		return
+	_chunk_update_timer = 0.0
+	var cam = get_viewport().get_camera_3d()
+	if not cam:
+		return
+	var cam_pos := cam.global_position
+	var tile_size := _world_grid.TILE_SIZE
+	var cam_chunk := Vector2i(int(cam_pos.x / tile_size) / CHUNK_SIZE, int(cam_pos.z / tile_size) / CHUNK_SIZE)
+	if cam_chunk == _last_camera_chunk:
+		return
+	_last_camera_chunk = cam_chunk
+	# Unload chunks outside radius
+	var to_remove: Array[Vector2i] = []
+	for chunk_key in _chunks:
+		var dx := abs(chunk_key.x - cam_chunk.x)
+		var dy := abs(chunk_key.y - cam_chunk.y)
+		if dx > CHUNK_LOAD_RADIUS or dy > CHUNK_LOAD_RADIUS:
+			to_remove.append(chunk_key)
+	for key in to_remove:
+		var container = _chunks[key]
+		_chunks.erase(key)
+		if is_instance_valid(container):
+			container.queue_free()
+	# Load new chunks
+	for cx in range(cam_chunk.x - CHUNK_LOAD_RADIUS, cam_chunk.x + CHUNK_LOAD_RADIUS + 1):
+		for cy in range(cam_chunk.y - CHUNK_LOAD_RADIUS, cam_chunk.y + CHUNK_LOAD_RADIUS + 1):
+			var key := Vector2i(cx, cy)
+			if not _chunks.has(key):
+				_place_foliage_for_chunk(_terrain_renderer, _world_grid, _foliage_container, cx, cy)
+
+
+func _place_foliage_for_chunk(terrain_renderer: Node, world_grid: WorldGrid, foliage_container: Node3D, chunk_cx: int, chunk_cy: int) -> int:
+	var key := Vector2i(chunk_cx, chunk_cy)
+	if _chunks.has(key):
+		return 0
+	var tile_start_x := maxi(0, chunk_cx * CHUNK_SIZE)
+	var tile_start_y := maxi(0, chunk_cy * CHUNK_SIZE)
+	var tile_end_x := mini(tile_start_x + CHUNK_SIZE, world_grid.grid_size)
+	var tile_end_y := mini(tile_start_y + CHUNK_SIZE, world_grid.grid_size)
+	if tile_start_x >= tile_end_x or tile_start_y >= tile_end_y:
+		return 0
+	var container := Node3D.new()
+	container.name = "Chunk_%d_%d" % [chunk_cx, chunk_cy]
+	var placed := _place_foliage_in_tile_range(terrain_renderer, world_grid, container, tile_start_x, tile_end_x, tile_start_y, tile_end_y, Callable())
+	foliage_container.add_child(container)
+	_chunks[key] = container
+	return placed
 
 
 func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_container: Node3D, progress_callback: Callable = Callable()) -> void:
+	var placed = _place_foliage_in_tile_range(terrain_renderer, world_grid, foliage_container, 0, world_grid.grid_size, 0, world_grid.grid_size, progress_callback)
+	var forest_counts = {Tiles.SoftWoodForest.Id: 0, Tiles.HardWoodForest.Id: 0}
+	for fx in range(world_grid.grid_size):
+		for fy in range(world_grid.grid_size):
+			var t = world_grid.get_terrain_at(Vector2i(fx, fy))
+			if t in forest_counts:
+				forest_counts[t] += 1
+	print("TerrainDetails: Forest tiles - barskog: %d, eikeskog: %d" % [forest_counts[Tiles.SoftWoodForest.Id], forest_counts[Tiles.HardWoodForest.Id]])
+	print("TerrainDetails: Placed %d foliage objects" % placed)
+
+
+func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid, container: Node3D, tile_start_x: int, tile_end_x: int, tile_start_y: int, tile_end_y: int, progress_callback: Callable = Callable()) -> int:
 	var water_level: float = 0.0
 	if terrain_renderer.has_method("get_water_level"):
 		water_level = terrain_renderer.get_water_level()
@@ -108,16 +228,20 @@ func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_conta
 	var placed = 0
 	var total_tiles = grid_size * grid_size
 	var tiles_done = 0
-	const PROGRESS_UPDATE_INTERVAL: int = 200  # Report progress every N tiles
-	const YIELD_INTERVAL: int = 400  # Yield to main thread every N tiles for UI updates
+	const PROGRESS_UPDATE_INTERVAL: int = 200
+	const YIELD_INTERVAL: int = 400
+	const MAX_OBJECTS_PER_FRAME: int = 80  # Incremental placement: yield to keep UI responsive
 
-	# Scale down foliage density for large worlds (100x100+) to keep object count manageable
 	var density_scale: float = 1.0
 	if grid_size > DENSITY_SCALE_GRID_THRESHOLD:
 		density_scale = float(DENSITY_SCALE_GRID_THRESHOLD) / float(grid_size)
 
-	for x in range(grid_size):
-		for y in range(grid_size):
+	# Collect tree data for MultiMesh (when enabled)
+	var deciduous_data: Array[Dictionary] = []
+	var coniferous_data: Array[Dictionary] = []
+
+	for x in range(tile_start_x, tile_end_x):
+		for y in range(tile_start_y, tile_end_y):
 			tiles_done += 1
 			if world_grid.is_tile_in_settlement(Vector2i(x, y)):
 				continue
@@ -191,11 +315,21 @@ func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_conta
 							continue
 						pos = pos_val
 					var size_scale = randf_range(0.7, 1.3)
-					var foliage_obj = _create_placeholder_foliage(foliage_type, pos, size_scale)
-					if foliage_obj:
-						foliage_container.add_child(foliage_obj)
-						_apply_visibility_range(foliage_obj)
-						placed += 1
+					var is_deciduous := foliage_type in ["oak_tree", "ash_tree", "birch_tree"]
+					if USE_MULTIMESH_TREES:
+						var data := {"pos": pos, "scale": size_scale, "rotation_y": randf() * TAU}
+						if is_deciduous:
+							deciduous_data.append(data)
+						else:
+							coniferous_data.append(data)
+					else:
+						var foliage_obj = _create_placeholder_foliage(foliage_type, pos, size_scale)
+						if foliage_obj:
+							container.add_child(foliage_obj)
+							_apply_visibility_range(foliage_obj)
+							placed += 1
+							if placed % MAX_OBJECTS_PER_FRAME == 0 and placed > 0:
+								await terrain_renderer.get_tree().process_frame
 
 				# Farmland: place 2-5 Quaternius crop models
 				if terrain_type == Tiles.Farmland.Id:
@@ -223,10 +357,12 @@ func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_conta
 						var scene_name = _QUATERNIUS_CROP_SCENES[randi() % _QUATERNIUS_CROP_SCENES.size()]
 						var crop_obj = _instantiate_quaternius_decoration(scene_name, pos, randf_range(0.7, 1.3))
 						if crop_obj:
-							foliage_container.add_child(crop_obj)
+							container.add_child(crop_obj)
 							_apply_visibility_range(crop_obj)
 							_track_farmland_crop(crop_obj)
 							placed += 1
+							if placed % MAX_OBJECTS_PER_FRAME == 0 and placed > 0:
+								await terrain_renderer.get_tree().process_frame
 
 			# Random Quaternius scatter on every land tile
 			var num_scatter = maxi(1, int(round(randi_range(QUATERNIUS_RANDOM_PER_TILE_MIN, QUATERNIUS_RANDOM_PER_TILE_MAX) * density_scale)))
@@ -253,23 +389,26 @@ func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_conta
 				var scene_name = _QUATERNIUS_OTHER_SCENES[randi() % _QUATERNIUS_OTHER_SCENES.size()]
 				var scatter_obj = _instantiate_quaternius_decoration(scene_name, pos, randf_range(0.7, 1.3))
 				if scatter_obj:
-					foliage_container.add_child(scatter_obj)
+					container.add_child(scatter_obj)
 					_apply_visibility_range(scatter_obj)
 					placed += 1
+					if placed % MAX_OBJECTS_PER_FRAME == 0 and placed > 0:
+						await terrain_renderer.get_tree().process_frame
 
 			if progress_callback.is_valid() and tiles_done % PROGRESS_UPDATE_INTERVAL == 0:
 				progress_callback.call(tiles_done / float(total_tiles))
 			if tiles_done % YIELD_INTERVAL == 0:
 				await terrain_renderer.get_tree().process_frame
 
-	var forest_counts = {Tiles.SoftWoodForest.Id: 0, Tiles.HardWoodForest.Id: 0}
-	for fx in range(grid_size):
-		for fy in range(grid_size):
-			var t = world_grid.get_terrain_at(Vector2i(fx, fy))
-			if t in forest_counts:
-				forest_counts[t] += 1
-	print("TerrainDetails: Forest tiles - barskog: %d, eikeskog: %d" % [forest_counts[Tiles.SoftWoodForest.Id], forest_counts[Tiles.HardWoodForest.Id]])
-	print("TerrainDetails: Placed %d foliage objects" % placed)
+	# Create MultiMesh for trees (batch rendering)
+	if USE_MULTIMESH_TREES and (deciduous_data.size() > 0 or coniferous_data.size() > 0):
+		var mm_nodes := _create_tree_multimeshes(deciduous_data, coniferous_data)
+		for mm in mm_nodes:
+			container.add_child(mm)
+			_apply_visibility_range(mm)
+		placed += deciduous_data.size() + coniferous_data.size()
+
+	return placed
 
 
 func _get_terrain_surface_via_renderer(terrain_renderer: Node, world_x: float, world_z: float) -> Dictionary:
@@ -334,6 +473,99 @@ func _get_cached_scene(path: String) -> PackedScene:
 	if not _scene_cache.has(path):
 		_scene_cache[path] = load(path) as PackedScene
 	return _scene_cache[path] as PackedScene
+
+
+func _extract_mesh_from_tree_scene(scene_path: String) -> Mesh:
+	var scene = _get_cached_scene(scene_path)
+	if not scene:
+		return null
+	var instance = scene.instantiate()
+	var mesh_instances = _find_mesh_instances(instance)
+	instance.queue_free()
+	if mesh_instances.is_empty():
+		return null
+	var first_mi = mesh_instances[0]
+	return first_mi.mesh
+
+
+func _create_billboard_tree_mesh() -> Mesh:
+	var quad = QuadMesh.new()
+	quad.size = Vector2(8.0, 12.0)  # Approximate tree silhouette (w x h)
+	return quad
+
+
+func _create_tree_multimeshes(deciduous_data: Array, coniferous_data: Array) -> Array[Node3D]:
+	var result: Array[Node3D] = []
+	var dec_path := QUATERNIUS_FBX_BASE.path_join(_QUATERNIUS_DECIDUOUS_SCENES[0])
+	var con_path := QUATERNIUS_FBX_BASE.path_join(_QUATERNIUS_CONIFEROUS_SCENES[0])
+	var dec_mesh := _extract_mesh_from_tree_scene(dec_path)
+	var con_mesh := _extract_mesh_from_tree_scene(con_path)
+	if not dec_mesh or not con_mesh:
+		push_warning("TerrainDetails: Could not extract mesh for MultiMesh trees")
+		return result
+	var billboard_mesh: Mesh = _create_billboard_tree_mesh() if USE_BILLBOARD_IMPOSTOR else null
+	for is_deciduous in [true, false]:
+		var data_arr: Array = coniferous_data if not is_deciduous else deciduous_data
+		var base_mesh: Mesh = dec_mesh if is_deciduous else con_mesh
+		if data_arr.is_empty():
+			continue
+		var tree_color := Color(0.4, 0.6, 0.35) if is_deciduous else Color(0.2, 0.38, 0.22)
+		# Full mesh (near)
+		var mmi = MultiMeshInstance3D.new()
+		var mm = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = base_mesh
+		mm.instance_count = data_arr.size()
+		for i in data_arr.size():
+			var d: Dictionary = data_arr[i]
+			var pos: Vector3 = d.pos
+			var scale_val: float = d.get("scale", 1.0) * QUATERNIUS_TREE_SCALE
+			var ry: float = d.get("rotation_y", 0.0)
+			var t := Transform3D().scaled(Vector3(scale_val, scale_val, scale_val))
+			t = t.rotated(Vector3.UP, ry)
+			t = t.translated(pos)
+			mm.set_instance_transform(i, t)
+		mmi.multimesh = mm
+		var mat = StandardMaterial3D.new()
+		mat.albedo_color = tree_color
+		mat.roughness = 0.9
+		mmi.material_override = mat
+		if is_deciduous:
+			deciduous_foliage_materials.append(mat)
+		else:
+			coniferous_foliage_materials.append(mat)
+		mmi.visibility_range_end = BILLBOARD_TRANSITION_DISTANCE if USE_BILLBOARD_IMPOSTOR else VISIBILITY_RANGE_END
+		result.append(mmi)
+		# Billboard impostor (far)
+		if USE_BILLBOARD_IMPOSTOR and billboard_mesh:
+			var mmi_far = MultiMeshInstance3D.new()
+			var mm_far = MultiMesh.new()
+			mm_far.transform_format = MultiMesh.TRANSFORM_3D
+			mm_far.mesh = billboard_mesh
+			mm_far.instance_count = data_arr.size()
+			for i in data_arr.size():
+				var d: Dictionary = data_arr[i]
+				var pos: Vector3 = d.pos
+				var scale_val: float = d.get("scale", 1.0) * QUATERNIUS_TREE_SCALE
+				var ry: float = d.get("rotation_y", 0.0)
+				var t := Transform3D().scaled(Vector3(scale_val, scale_val, scale_val))
+				t = t.rotated(Vector3.UP, ry)
+				t = t.translated(pos)
+				mm_far.set_instance_transform(i, t)
+			mmi_far.multimesh = mm_far
+			var mat_far = StandardMaterial3D.new()
+			mat_far.albedo_color = tree_color
+			mat_far.roughness = 0.9
+			mat_far.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			mmi_far.material_override = mat_far
+			if is_deciduous:
+				deciduous_foliage_materials.append(mat_far)
+			else:
+				coniferous_foliage_materials.append(mat_far)
+			mmi_far.visibility_range_begin = BILLBOARD_TRANSITION_DISTANCE
+			mmi_far.visibility_range_end = BILLBOARD_FAR_DISTANCE
+			result.append(mmi_far)
+	return result
 
 
 func _apply_visibility_range(node: Node3D) -> void:

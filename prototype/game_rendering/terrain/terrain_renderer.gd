@@ -162,7 +162,12 @@ func generate_terrain(progress_callback: Callable = Callable()) -> void:
 	var t3 = Time.get_ticks_msec()
 	if terrain_details:
 		await terrain_details.place_foliage(self, world_grid, foliage_container, foliage_progress)
-	print("  Foliage: %.2fs" % ((Time.get_ticks_msec() - t3) / 1000.0))
+	var total_foliage := foliage_container.get_child_count()
+	if terrain_details and terrain_details._chunk_mode:
+		total_foliage = 0
+		for chunk in foliage_container.get_children():
+			total_foliage += chunk.get_child_count()
+	print("  Foliage: %.2fs with %d objects" % [(Time.get_ticks_msec() - t3) / 1000.0, total_foliage])
 	if progress_callback.is_valid():
 		progress_callback.call(90, "Landskap ferdig")
 	
