@@ -24,6 +24,9 @@ const ROCKS_SKERRY_HEIGHT_MAX: float = 1.0
 ## Land at or above this height becomes Rocks (above treeline, no vegetation).
 const ROCKS_TREELINE_HEIGHT: float = 80.0
 
+## Moisture from slope: flat tiles (low slope) = high moisture, steep = low. Scale in meters per tile.
+const MOISTURE_SLOPE_SCALE_M: float = 20.0
+
 ## Bog (myr): placed in depressions/valleys above sea level. Height threshold for growing depression from local minima.
 const BOG_DEPRESSION_GROWTH_M: float = 4.0
 ## Flat height (m) for bog tiles after raise+flatten. Slightly above sea level.
@@ -39,10 +42,6 @@ var terrain: Array[Array] = []
 
 # Heightmap for 3D rendering (per-tile base height)
 var heightmap: Array[Array] = []
-
-# Noise generators (for land type only; heightmap from HeightmapGenerator)
-var moisture_noise: FastNoiseLite
-var forest_noise: FastNoiseLite
 
 # Random seed
 var world_seed: int = 0
@@ -244,7 +243,6 @@ func generate_world(seed_value: int = 0, heightmap_config: Dictionary = {}, play
 	seed(world_seed)
 
 	_heightmap_config = heightmap_config
-	_setup_noise()
 	var raw = HeightmapGenerator.generate_heightmap(grid_size, world_seed, heightmap_config)
 	for x in range(grid_size):
 		for y in range(grid_size):
@@ -270,7 +268,6 @@ func build_from_heightmap(heightmap_data: Array, config: Dictionary = {}) -> voi
 		"sea_level_offset": config.get("sea_level_offset", 0.0),
 		"skip_settlements": config.get("skip_settlements", false)
 	}
-	_setup_noise()
 	for x in range(grid_size):
 		for y in range(grid_size):
 			if x < heightmap_data.size() and y < heightmap_data[x].size():
@@ -284,18 +281,22 @@ func build_from_heightmap(heightmap_data: Array, config: Dictionary = {}) -> voi
 	print("TileWorld: Built from heightmap %dx%d, seed %d, %d settlements" % [grid_size, grid_size, world_seed, settlement_tiles.size()])
 
 
-func _setup_noise() -> void:
-	moisture_noise = FastNoiseLite.new()
-	moisture_noise.seed = world_seed + 1
-	moisture_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	moisture_noise.frequency = 0.04
-	moisture_noise.fractal_octaves = 3
+## Max absolute height difference to 4 neighbors (meters). Used to derive moisture from slope.
+func _get_tile_slope(px: int, py: int) -> float:
+	var h: float = heightmap[px][py]
+	var max_diff: float = 0.0
+	for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]:
+		var nx := px + d.x
+		var ny := py + d.y
+		if nx >= 0 and nx < grid_size and ny >= 0 and ny < grid_size:
+			var diff := absf(h - heightmap[nx][ny])
+			max_diff = maxf(max_diff, diff)
+	return max_diff
 
-	forest_noise = FastNoiseLite.new()
-	forest_noise.seed = world_seed + 2
-	forest_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	forest_noise.frequency = 0.05
-	forest_noise.fractal_octaves = 2
+
+## Moisture from slope: flat (low slope) = high moisture, steep = low. Range 0–1.
+func _get_moisture_from_slope(slope: float) -> float:
+	return clampf(1.0 - slope / MOISTURE_SLOPE_SCALE_M, 0.0, 1.0)
 
 
 ## Assigns terrain from heightmap: DeepSea / Coast from height; land from _determine_land_type (no height).
@@ -389,18 +390,14 @@ func _apply_bogs(bog_tiles: Array[Vector2i]) -> void:
 			terrain[p.x][p.y] = Tiles.Bog.Id
 
 
-## Land tile type from moisture and forest noise only (no height). Bog is placed by _apply_bogs from depressions.
+## Land tile type from moisture map derived from slope (flat = high moisture, steep = low). Bog from _apply_bogs.
 func _determine_land_type(x: int, y: int) -> String:
-	var moisture = moisture_noise.get_noise_2d(x, y)
-	var forest = forest_noise.get_noise_2d(x, y)
-	if forest > 0.4:
+	var slope := _get_tile_slope(x, y)
+	var moisture := _get_moisture_from_slope(slope)
+	if moisture > 0.6:
 		return Tiles.HardWoodForest.Id
-	if forest > 0.0:
+	if moisture > 0.35:
 		return Tiles.SoftWoodForest.Id
-	if forest > -0.35:
-		return Tiles.SoftWoodForest.Id
-	if forest < -0.7 and moisture < -0.3:
-		return Tiles.Meadow.Id
 	return Tiles.Meadow.Id
 
 
