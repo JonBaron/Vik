@@ -29,12 +29,14 @@ const MOISTURE_SLOPE_SCALE_M: float = 20.0
 ## Curvature scale: avg_neighbor - center. Positive = valley (water collects), negative = peak (drains).
 const MOISTURE_CURVATURE_SCALE_M: float = 12.0
 
-## Bog (myr): flat depressions above sea level. Max slope for bog tiles (steep = rocks).
-const BOG_SLOPE_MAX_M: float = 6.0
-## Bog: height threshold for growing depression from local minima.
-const BOG_DEPRESSION_GROWTH_M: float = 4.0
-## Min tiles in a depression to qualify as bog (filters noise).
-const BOG_MIN_TILES: int = 2
+## Bog (myr): only in valleys where water collects. Curvature = avg_neighbor - center; positive = valley.
+const BOG_CURVATURE_MIN_M: float = 5.0
+## Bog: max slope (flat valleys only).
+const BOG_SLOPE_MAX_M: float = 4.0
+## Bog: height threshold for growing from local minima (strict = true valleys only).
+const BOG_DEPRESSION_GROWTH_M: float = 2.0
+## Min tiles in a valley to qualify as bog.
+const BOG_MIN_TILES: int = 6
 
 ## Settlement: flat height (m) for 3x3 area. Center = Farmland (langhus), ring = Meadow.
 const SETTLEMENT_FLAT_HEIGHT: float = 3.0
@@ -357,8 +359,8 @@ func _generate_terrain() -> void:
 				terrain[x][y] = _determine_land_type(x, y)
 
 
-## Finds depressions and valleys in the heightmap (above sea level). Returns tiles to become bog.
-## Uses local minima as seeds, grows to include connected flat low areas within BOG_DEPRESSION_GROWTH_M.
+## Finds valleys (daler) in the heightmap where water collects. Returns tiles to become bog.
+## Requires: local minimum, positive curvature (concave), flat, substantial size.
 func _find_depressions_above_sea() -> Array[Vector2i]:
 	var sea_level: float = _heightmap_config.get("sea_level_offset", 0.0)
 	var result: Array[Vector2i] = []
@@ -377,19 +379,20 @@ func _find_depressions_above_sea() -> Array[Vector2i]:
 			var p := Vector2i(x, y)
 			if p in in_bog:
 				continue
-			# Check if local minimum (all 8 neighbors >= this height)
 			var h: float = heightmap[x][y]
+			var curvature: float = _get_curvature(x, y)
+			if curvature < BOG_CURVATURE_MIN_M:
+				continue
 			var is_min := true
 			for d in dirs_8:
-				var nx := x + d.x
-				var ny := y + d.y
+				var nx: int = x + d.x
+				var ny: int = y + d.y
 				if nx >= 0 and nx < grid_size and ny >= 0 and ny < grid_size:
 					if heightmap[nx][ny] < h:
 						is_min = false
 						break
 			if not is_min:
 				continue
-			# Grow depression from this seed; include tiles within BOG_DEPRESSION_GROWTH_M of the minimum
 			var seed_h: float = h
 			var region: Array[Vector2i] = []
 			var queue: Array[Vector2i] = [p]
@@ -410,13 +413,15 @@ func _find_depressions_above_sea() -> Array[Vector2i]:
 						visited[n] = true
 						queue.append(n)
 			if region.size() >= BOG_MIN_TILES:
-				var flat_tiles: Array[Vector2i] = []
+				var valley_tiles: Array[Vector2i] = []
 				for pos in region:
 					in_bog[pos] = true
-					if _get_tile_slope(pos.x, pos.y) <= BOG_SLOPE_MAX_M:
-						flat_tiles.append(pos)
-				if flat_tiles.size() >= BOG_MIN_TILES:
-					for pos in flat_tiles:
+					var slope: float = _get_tile_slope(pos.x, pos.y)
+					var pos_curvature: float = _get_curvature(pos.x, pos.y)
+					if slope <= BOG_SLOPE_MAX_M and pos_curvature >= BOG_CURVATURE_MIN_M:
+						valley_tiles.append(pos)
+				if valley_tiles.size() >= BOG_MIN_TILES:
+					for pos in valley_tiles:
 						result.append(pos)
 	return result
 
