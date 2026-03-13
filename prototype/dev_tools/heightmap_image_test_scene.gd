@@ -313,9 +313,10 @@ func _on_map_gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-			var tile_x := int(mb.position.x / CELL_SIZE_PX)
-			var tile_y := int(mb.position.y / CELL_SIZE_PX)
 			var gs := world_grid.grid_size
+			# Same orientation as minimap: screen y flipped (grid y=0 at bottom)
+			var tile_x := int(mb.position.x / CELL_SIZE_PX)
+			var tile_y := gs - 1 - int(mb.position.y / CELL_SIZE_PX)
 			if tile_x < 0 or tile_x >= gs or tile_y < 0 or tile_y >= gs:
 				return
 			var pos := Vector2i(tile_x, tile_y)
@@ -461,10 +462,11 @@ func _on_map_draw() -> void:
 	var line_height = 12
 	var gs = world_grid.grid_size
 	var settlement_candidates: Array = world_grid.settlement_tiles
+	# Same orientation as in-game minimap: grid y=0 at bottom (North), grid y=gs-1 at top (South)
 	for x in range(gs):
 		for y in range(gs):
 			var px = x * CELL_SIZE_PX
-			var py = y * CELL_SIZE_PX
+			var py = (gs - 1 - y) * CELL_SIZE_PX
 			var rect = Rect2(px, py, CELL_SIZE_PX, CELL_SIZE_PX)
 			var pos = Vector2i(x, y)
 			var is_settlement := false
@@ -492,8 +494,7 @@ func _on_make_save_game() -> void:
 	GameSession.setup_for_custom_world(world_grid, 0)
 	var image_path: String = path_edit.text.strip_edges()
 	var height_offset: float = sea_level_spin.value
-	# Canonical format: no flip. Grid matches Godot coords (grid y=0 = North / -Z edge).
-	if SaveSystem.save_game(world_grid, image_path, height_offset, false):
+	if SaveSystem.save_game(world_grid, image_path, height_offset):
 		print("HeightmapImageTest: Save opprettet")
 	else:
 		push_error("HeightmapImageTest: Kunne ikke lagre")

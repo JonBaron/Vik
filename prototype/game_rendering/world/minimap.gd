@@ -1,5 +1,6 @@
 extends Control
 ## In-game minimap: terrain colors, white dots for langhus bases, yellow dots for ships.
+## V marker shows camera focus position and look direction.
 
 var world_grid: WorldGrid = null:
 	set(v):
@@ -42,6 +43,21 @@ func _on_terrain_generated() -> void:
 	queue_redraw()
 
 
+func _process(_delta: float) -> void:
+	# Redraw when camera moves so V marker updates
+	if world_grid != null and _get_camera_controller() != null:
+		queue_redraw()
+
+
+func _get_camera_controller() -> Node:
+	var parent = get_parent()
+	if parent:
+		parent = parent.get_parent()
+		if parent:
+			return parent.get_node_or_null("CameraController")
+	return null
+
+
 func _draw() -> void:
 	if world_grid == null or world_grid.terrain.is_empty():
 		return
@@ -77,3 +93,43 @@ func _draw() -> void:
 					var cy = (gs - 1 - pos.y + 0.5) * cell_h
 					draw_arc(Vector2(cx, cy), dot_r * 0.8, 0.0, TAU, 24, Color.YELLOW, -1.0)
 					draw_arc(Vector2(cx, cy), dot_r * 0.8, 0.0, TAU, 24, Color(0.2, 0.18, 0.1), 1.0)
+	# V marker: camera focus position and look direction
+	_draw_camera_marker(gs, cell_w, cell_h)
+
+
+func _draw_camera_marker(gs: int, cell_w: float, cell_h: float) -> void:
+	var cam_ctrl = _get_camera_controller()
+	if cam_ctrl == null or not "focus_point" in cam_ctrl or not "camera" in cam_ctrl:
+		return
+	var cam_node: Camera3D = cam_ctrl.camera
+	if cam_node == null:
+		return
+	var tile_size: float = world_grid.TILE_SIZE
+	var focus: Vector3 = cam_ctrl.focus_point
+	var cam_pos: Vector3 = cam_node.global_position
+	# World (X,Z) -> minimap screen. grid (x,y) = (wx/tile_size, wz/tile_size)
+	# screen: (tx*cell_w, (gs-1-ty)*cell_h)
+	var tx: float = clampf(focus.x / tile_size, 0.0, float(gs - 1))
+	var ty: float = clampf(focus.z / tile_size, 0.0, float(gs - 1))
+	var px: float = tx * cell_w
+	var py: float = (gs - 1 - ty) * cell_h
+	# Look direction in XZ plane (camera toward focus)
+	var dx: float = focus.x - cam_pos.x
+	var dz: float = focus.z - cam_pos.z
+	var len_sq: float = dx * dx + dz * dz
+	if len_sq < 0.01:
+		return
+	var inv_len: float = 1.0 / sqrt(len_sq)
+	# In minimap: +screen_x = +world X, +screen_y = -world Z
+	var dir_screen = Vector2(dx * cell_w / tile_size * inv_len, -dz * cell_h / tile_size * inv_len)
+	dir_screen = dir_screen.normalized()
+	# V shape: tip points in look direction
+	var v_len: float = maxf(8.0, minf(cell_w, cell_h) * 1.2)
+	var v_width: float = v_len * 0.6
+	var tip = Vector2(px, py) + dir_screen * v_len
+	var perp = Vector2(-dir_screen.y, dir_screen.x)
+	var base_left = Vector2(px, py) - dir_screen * v_len * 0.5 + perp * v_width * 0.5
+	var base_right = Vector2(px, py) - dir_screen * v_len * 0.5 - perp * v_width * 0.5
+	var pts: PackedVector2Array = [tip, base_left, base_right]
+	draw_colored_polygon(pts, Color(1.0, 0.9, 0.2, 0.95))
+	draw_polyline(pts, Color(0.2, 0.18, 0.1, 1.0))

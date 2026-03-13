@@ -44,7 +44,4 @@ Minimap tegner for å samsvare med 3D-kamera:
 
 Save-filen lagrer grid i **kanonisk rekkefølge**:
 - `terrain[x][y]` og `heights[x][y]` i filen = grid `(x, y)` i minnet (direkte mapping)
-- Ny lagring (heightmap-verktøy) bruker `flip_vertical=false` – ingen transformasjon
-- Load leser `world.flip_vertical`: hvis true (gammel lagring), brukes invers mapping for å korrigere
-
-Gamle lagringer (v1) fra heightmap-verktøyet brukte `flip_vertical=true` og lagret grid med nord/sør snudd. Ved lasting reverserer vi dette når `world.flip_vertical` er true (standard for filer uten feltet, for bakoverkompatibilitet).
+- Ingen flip eller transformasjon – både save og load bruker samme rekkefølge
