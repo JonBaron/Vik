@@ -19,17 +19,19 @@ const DEEP_SEA_HEIGHT_THRESHOLD: float = -50.0
 var _heightmap_config: Dictionary = {}
 ## Only heights above this count as Coast (shallow water); below this is DeepSea.
 const COAST_HEIGHT_MAX: float = -15.0
-## Land with height below this (and adjacent to water) becomes Rocks (skerries). Meters above water.
-const ROCKS_SKERRY_HEIGHT_MAX: float = 1.0
-## Land at or above this height becomes Rocks (above treeline, no vegetation).
-const ROCKS_TREELINE_HEIGHT: float = 80.0
+## Steep slope (m per tile): good drainage → Rocks. Relative, not absolute height.
+const ROCKS_SLOPE_THRESHOLD_M: float = 14.0
+## Peak curvature: avg_neighbor - center < this = peak (drains all sides) → Rocks.
+const ROCKS_CURVATURE_THRESHOLD: float = -6.0
 
 ## Moisture from slope and curvature. Flat + valley = high moisture; steep or peak = low.
 const MOISTURE_SLOPE_SCALE_M: float = 20.0
 ## Curvature scale: avg_neighbor - center. Positive = valley (water collects), negative = peak (drains).
 const MOISTURE_CURVATURE_SCALE_M: float = 12.0
 
-## Bog (myr): placed in depressions/valleys above sea level. Height threshold for growing depression from local minima.
+## Bog (myr): flat depressions above sea level. Max slope for bog tiles (steep = rocks).
+const BOG_SLOPE_MAX_M: float = 6.0
+## Bog: height threshold for growing depression from local minima.
 const BOG_DEPRESSION_GROWTH_M: float = 4.0
 ## Flat height (m) for bog tiles after raise+flatten. Slightly above sea level.
 const BOG_FLAT_HEIGHT: float = 1.5
@@ -249,10 +251,10 @@ func generate_world(seed_value: int = 0, heightmap_config: Dictionary = {}, play
 	for x in range(grid_size):
 		for y in range(grid_size):
 			heightmap[x][y] = raw[x][y]
-	#var bog_tiles: Array[Vector2i] = _find_depressions_above_sea()
-	#_flatten_and_raise_for_bog(bog_tiles)
 	_generate_terrain()
-	#_apply_bogs(bog_tiles)
+	var bog_tiles: Array[Vector2i] = _find_depressions_above_sea()
+	_flatten_and_raise_for_bog(bog_tiles)
+	_apply_bogs(bog_tiles)
 	_apply_rocks()
 	_validate_map()
 	_place_settlements(maxi(1, player_count))
@@ -265,6 +267,9 @@ func generate_world(seed_value: int = 0, heightmap_config: Dictionary = {}, play
 func regenerate_terrain_from_heightmap(config: Dictionary = {}) -> void:
 	_heightmap_config.merge(config)
 	_generate_terrain()
+	var bog_tiles: Array[Vector2i] = _find_depressions_above_sea()
+	_flatten_and_raise_for_bog(bog_tiles)
+	_apply_bogs(bog_tiles)
 	_apply_rocks()
 	for pos in settlement_tiles:
 		_flatten_to_settlement(pos)
@@ -286,6 +291,9 @@ func build_from_heightmap(heightmap_data: Array, config: Dictionary = {}) -> voi
 			if x < heightmap_data.size() and y < heightmap_data[x].size():
 				heightmap[x][y] = float(heightmap_data[x][y])
 	_generate_terrain()
+	var bog_tiles: Array[Vector2i] = _find_depressions_above_sea()
+	_flatten_and_raise_for_bog(bog_tiles)
+	_apply_bogs(bog_tiles)
 	_apply_rocks()
 	_validate_map()
 	if not config.get("skip_settlements", false):
@@ -350,8 +358,9 @@ func _generate_terrain() -> void:
 
 
 ## Finds depressions and valleys in the heightmap (above sea level). Returns tiles to become bog.
-## Uses local minima as seeds, grows to include connected low areas within BOG_DEPRESSION_GROWTH_M.
+## Uses local minima as seeds, grows to include connected flat low areas within BOG_DEPRESSION_GROWTH_M.
 func _find_depressions_above_sea() -> Array[Vector2i]:
+	var sea_level: float = _heightmap_config.get("sea_level_offset", 0.0)
 	var result: Array[Vector2i] = []
 	var in_bog: Dictionary = {}  # Vector2i -> bool for O(1) lookup
 	var dirs_4: Array[Vector2i] = [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]
@@ -363,7 +372,7 @@ func _find_depressions_above_sea() -> Array[Vector2i]:
 
 	for x in range(grid_size):
 		for y in range(grid_size):
-			if heightmap[x][y] < 0.0:
+			if heightmap[x][y] < sea_level:
 				continue
 			var p := Vector2i(x, y)
 			if p in in_bog:
@@ -395,23 +404,30 @@ func _find_depressions_above_sea() -> Array[Vector2i]:
 					if n in visited:
 						continue
 					var n_h: float = heightmap[n.x][n.y]
-					if n_h < 0.0:
+					if n_h < sea_level:
 						continue
 					if n_h <= seed_h + BOG_DEPRESSION_GROWTH_M:
 						visited[n] = true
 						queue.append(n)
 			if region.size() >= BOG_MIN_TILES:
+				var flat_tiles: Array[Vector2i] = []
 				for pos in region:
 					in_bog[pos] = true
-					result.append(pos)
+					if _get_tile_slope(pos.x, pos.y) <= BOG_SLOPE_MAX_M:
+						flat_tiles.append(pos)
+				if flat_tiles.size() >= BOG_MIN_TILES:
+					for pos in flat_tiles:
+						result.append(pos)
 	return result
 
 
 ## Raises and flattens heightmap at bog tiles to create flat wetland terrain.
 func _flatten_and_raise_for_bog(bog_tiles: Array[Vector2i]) -> void:
+	var sea_level: float = _heightmap_config.get("sea_level_offset", 0.0)
+	var flat_h: float = sea_level + BOG_FLAT_HEIGHT
 	for p in bog_tiles:
 		if _is_valid_pos(p):
-			heightmap[p.x][p.y] = BOG_FLAT_HEIGHT
+			heightmap[p.x][p.y] = flat_h
 
 
 ## Sets terrain to Bog for the given tiles. Skips langhus and water.
@@ -433,19 +449,18 @@ func _determine_land_type(x: int, y: int) -> String:
 	return Tiles.Meadow.Id
 
 
-## Overwrites land tiles to Rocks where: (1) low height above water and adjacent to sea = skerries, or (2) very high = above treeline.
+## Overwrites land tiles to Rocks: steep (good drainage), peaks (drain all sides), or low+steep near water (skerries).
 func _apply_rocks() -> void:
-	var sea_level: float = _heightmap_config.get("sea_level_offset", 0.0)
-	var skerry_max: float = sea_level + ROCKS_SKERRY_HEIGHT_MAX
 	for x in range(grid_size):
 		for y in range(grid_size):
 			var t = terrain[x][y]
 			if t in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
 				continue
-			var h = heightmap[x][y]
-			if h >= ROCKS_TREELINE_HEIGHT:
-				terrain[x][y] = Tiles.Rocks.Id
-			elif h >= sea_level and h < skerry_max and _has_water_neighbor(x, y):
+			var slope := _get_tile_slope(x, y)
+			var curvature := _get_curvature(x, y)
+			var is_steep := slope >= ROCKS_SLOPE_THRESHOLD_M
+			var is_peak := curvature <= ROCKS_CURVATURE_THRESHOLD
+			if is_steep or is_peak:
 				terrain[x][y] = Tiles.Rocks.Id
 
 
