@@ -24,8 +24,10 @@ const ROCKS_SKERRY_HEIGHT_MAX: float = 1.0
 ## Land at or above this height becomes Rocks (above treeline, no vegetation).
 const ROCKS_TREELINE_HEIGHT: float = 80.0
 
-## Moisture from slope: flat tiles (low slope) = high moisture, steep = low. Scale in meters per tile.
+## Moisture from slope and curvature. Flat + valley = high moisture; steep or peak = low.
 const MOISTURE_SLOPE_SCALE_M: float = 20.0
+## Curvature scale: avg_neighbor - center. Positive = valley (water collects), negative = peak (drains).
+const MOISTURE_CURVATURE_SCALE_M: float = 12.0
 
 ## Bog (myr): placed in depressions/valleys above sea level. Height threshold for growing depression from local minima.
 const BOG_DEPRESSION_GROWTH_M: float = 4.0
@@ -281,7 +283,7 @@ func build_from_heightmap(heightmap_data: Array, config: Dictionary = {}) -> voi
 	print("TileWorld: Built from heightmap %dx%d, seed %d, %d settlements" % [grid_size, grid_size, world_seed, settlement_tiles.size()])
 
 
-## Max absolute height difference to 4 neighbors (meters). Used to derive moisture from slope.
+## Max absolute height difference to 4 neighbors (meters). Steep = water runs off.
 func _get_tile_slope(px: int, py: int) -> float:
 	var h: float = heightmap[px][py]
 	var max_diff: float = 0.0
@@ -294,9 +296,27 @@ func _get_tile_slope(px: int, py: int) -> float:
 	return max_diff
 
 
-## Moisture from slope: flat (low slope) = high moisture, steep = low. Range 0–1.
-func _get_moisture_from_slope(slope: float) -> float:
-	return clampf(1.0 - slope / MOISTURE_SLOPE_SCALE_M, 0.0, 1.0)
+## Avg neighbor height minus center. Positive = valley (water collects), negative = peak (all sides drain).
+func _get_curvature(px: int, py: int) -> float:
+	var h: float = heightmap[px][py]
+	var sum: float = 0.0
+	var n_count: int = 0
+	for d in [Vector2i(0, -1), Vector2i(0, 1), Vector2i(1, 0), Vector2i(-1, 0)]:
+		var nx := px + d.x
+		var ny := py + d.y
+		if nx >= 0 and nx < grid_size and ny >= 0 and ny < grid_size:
+			sum += heightmap[nx][ny]
+			n_count += 1
+	if n_count == 0:
+		return 0.0
+	return (sum / float(n_count)) - h
+
+
+## Moisture from slope and curvature. Valleys (water collects) = fertile; peaks (drains) = dry.
+func _get_moisture_from_slope(slope: float, curvature: float = 0.0) -> float:
+	var from_slope := clampf(1.0 - slope / MOISTURE_SLOPE_SCALE_M, 0.0, 1.0)
+	var from_curvature := clampf(1.0 + curvature / MOISTURE_CURVATURE_SCALE_M, 0.3, 1.5)
+	return clampf(from_slope * from_curvature, 0.0, 1.0)
 
 
 ## Assigns terrain from heightmap: DeepSea / Coast from height; land from _determine_land_type (no height).
@@ -390,10 +410,11 @@ func _apply_bogs(bog_tiles: Array[Vector2i]) -> void:
 			terrain[p.x][p.y] = Tiles.Bog.Id
 
 
-## Land tile type from moisture map derived from slope (flat = high moisture, steep = low). Bog from _apply_bogs.
+## Land tile type from moisture (slope + curvature). Valleys = fertile forest; peaks/slopes = meadow.
 func _determine_land_type(x: int, y: int) -> String:
 	var slope := _get_tile_slope(x, y)
-	var moisture := _get_moisture_from_slope(slope)
+	var curvature := _get_curvature(x, y)
+	var moisture := _get_moisture_from_slope(slope, curvature)
 	if moisture > 0.6:
 		return Tiles.HardWoodForest.Id
 	if moisture > 0.35:
