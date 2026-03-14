@@ -355,8 +355,10 @@ func _input(event: InputEvent) -> void:
 				Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			camera_distance = max(20.0, camera_distance - 5.0)
+			_update_camera()
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			camera_distance = min(200.0, camera_distance + 5.0)
+			_update_camera()
 
 	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 		camera_angle += event.relative.x * 0.01
