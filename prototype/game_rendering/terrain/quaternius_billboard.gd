@@ -3,7 +3,7 @@ extends RefCounted
 ## Shared billboard logic for Quaternius tree LOD.
 ## Used by TerrainDetails (in-game) and nature_pack_test_scene (dev tools).
 
-const BILLBOARD_SIZE: Vector2 = Vector2(8.0, 12.0)
+const BILLBOARD_SIZE: Vector2 = Vector2(12.0, 18.0)  # Larger to match tree crown
 const DECIDUOUS_COLOR: Color = Color(0.4, 0.6, 0.35)
 const CONIFEROUS_COLOR: Color = Color(0.2, 0.38, 0.22)
 
@@ -18,16 +18,24 @@ static func get_tree_color(is_deciduous: bool) -> Color:
 	return DECIDUOUS_COLOR if is_deciduous else CONIFEROUS_COLOR
 
 
-static func create_instance(pos: Vector3, is_deciduous: bool, scale_val: float = QuaterniusScale.ASSET_SCALE) -> MeshInstance3D:
+## Y offset so billboard bottom sits on ground (QuadMesh is centered).
+static func get_ground_offset(scale_val: float = QuaterniusScale.ASSET_SCALE) -> float:
+	return BILLBOARD_SIZE.y * 0.5 * scale_val
+
+
+static func create_instance(pos: Vector3, is_deciduous: bool, scale_val: float = QuaterniusScale.ASSET_SCALE, color_override: Color = Color(-1, -1, -1), materials_out: Array = []) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = create_mesh()
-	mi.position = pos
+	var ground_y: float = get_ground_offset(scale_val)
+	mi.position = pos + Vector3(0.0, ground_y, 0.0)
 	mi.scale = Vector3(scale_val, scale_val, scale_val)
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = get_tree_color(is_deciduous)
+	mat.albedo_color = color_override if color_override.r >= 0.0 else get_tree_color(is_deciduous)
 	mat.roughness = 0.9
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	mi.material_override = mat
+	if materials_out:
+		materials_out.append(mat)
 	return mi
 
 
