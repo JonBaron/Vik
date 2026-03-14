@@ -62,6 +62,9 @@ var _log_toggle_btn: Button = null
 var _langhus_opened_once: bool = false
 const CLICKABLE_HINT_NAME: String = "ClickableHint"
 
+## First-person camera on board ship. Created in _ready.
+var _ship_first_person_camera: ShipFirstPersonCamera = null
+
 
 func _ready() -> void:
 	_show_loading_screen()
@@ -137,6 +140,11 @@ func _ready() -> void:
 	_ship_hover_label.add_theme_color_override("font_color", Color(0.95, 0.90, 0.78))
 	_ship_hover_panel.add_child(_ship_hover_label)
 	$UI.add_child(_ship_hover_panel)
+
+	# First-person camera for ship view (click ship to enter, Escape to exit)
+	_ship_first_person_camera = ShipFirstPersonCamera.new()
+	_ship_first_person_camera.name = "ShipFirstPersonCamera"
+	add_child(_ship_first_person_camera)
 
 	if GameState.pending_action == "load_game":
 		_update_loading(20, "Laster lagret spill...")
@@ -586,6 +594,17 @@ func _update_tile_hover() -> void:
 	var camera = get_viewport().get_camera_3d()
 	if not camera or not world_grid:
 		return
+	# Don't hover/raycast when in ship first-person view (mouse captured for look)
+	if _ship_first_person_camera and _ship_first_person_camera.camera.current:
+		_set_cursor_hand(false)
+		current_hover_clickable = null
+		if _ship_hover_panel:
+			_ship_hover_panel.visible = false
+		if _prev_hover_clickable:
+			_apply_hover_effect(_prev_hover_clickable, false)
+			_prev_hover_clickable = null
+		current_hover_tile = Vector2i(-1, -1)
+		return
 	# Don't hover/raycast 3D clickables when modal overlays block the view
 	if (langhus_instance and langhus_instance.visible) or (naust_instance and naust_instance.visible) or (event_modal_instance and event_modal_instance.visible):
 		_set_cursor_hand(false)
@@ -612,7 +631,7 @@ func _update_tile_hover() -> void:
 		var treat_as_clickable := false
 		if GameSession.has_human_player():
 			if hovered.is_in_group("world_ships"):
-				treat_as_clickable = false  # Ship events auto-popup; no click needed
+				treat_as_clickable = true  # Click to enter first-person view on ship
 			else:
 				treat_as_clickable = true
 		if treat_as_clickable:
@@ -821,6 +840,8 @@ func _input(event: InputEvent) -> void:
 				open_naust()
 			elif current_hover_clickable == langhus_marker or (current_hover_clickable.name == "LanghusMarker"):
 				open_langhus()
+			elif current_hover_clickable.is_in_group("world_ships"):
+				_enter_ship_first_person(current_hover_clickable as Node3D)
 			return
 		if current_hover_tile != Vector2i(-1, -1):
 			_handle_tile_click(current_hover_tile)
@@ -840,7 +861,9 @@ func _input(event: InputEvent) -> void:
 				if event.ctrl_pressed:
 					save_game()
 			KEY_ESCAPE:
-				if naust_instance and naust_instance.visible:
+				if _ship_first_person_camera and _ship_first_person_camera.camera.current:
+					_ship_first_person_camera.exit_camera()
+				elif naust_instance and naust_instance.visible:
 					close_naust()
 				elif langhus_instance and langhus_instance.visible:
 					close_langhus()
@@ -859,6 +882,19 @@ func _handle_tile_click(tile_pos: Vector2i) -> void:
 		open_langhus()
 		return
 	print("Clicked tile: (%d, %d)" % [tile_pos.x, tile_pos.y])
+
+
+func _enter_ship_first_person(ship: Node3D) -> void:
+	if not _ship_first_person_camera or not ship or not is_instance_valid(ship):
+		return
+	_ship_first_person_camera.enter(ship, _exit_ship_first_person)
+
+
+func _exit_ship_first_person() -> void:
+	## Callback from ShipFirstPersonCamera.exit_camera() – restore orbit camera.
+	var cam_ctrl := get_node_or_null("CameraController") as CameraController
+	if cam_ctrl and cam_ctrl.camera:
+		cam_ctrl.camera.make_current()
 
 
 func _on_help_pressed() -> void:
