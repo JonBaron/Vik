@@ -51,6 +51,10 @@ uniform vec2 fade_center = vec2(0.0, 0.0);
 uniform float map_radius : hint_range(0.0, 10000.0) = 512.0;     // Half of play area; water goes opaque outside this
 uniform float map_edge_blend : hint_range(0.0, 500.0) = 150.0;   // Blend zone in world units at map boundary
 
+// Horizon fade: outer edge of ocean fades to transparent, blending with skybox
+uniform float horizon_fade_start : hint_range(0.0, 5000.0) = 800.0;   // Distance from fade_center where full alpha ends
+uniform float horizon_fade_extent : hint_range(0.0, 3000.0) = 1200.0; // Fade zone width; beyond start+extent alpha=0
+
 // Ship wake + hull foam: positions/headings passed from world.gd each frame.
 // ship_data[i] = vec4(world_x, world_z, fwd_x, fwd_z)  fwd = normalized bow direction in XZ
 uniform int ship_count : hint_range(0, 8) = 0;
@@ -351,6 +355,10 @@ void fragment() {
     float edge_t = smoothstep(map_radius - map_edge_blend, map_radius, dist_from_center);
     float base_alpha = mix(water_alpha, 1.0, edge_t);
     ALPHA = mix(base_alpha, 1.0, max(shore_foam_t, ship_foam_total));
-    
+
+    // Horizon fade: outer edge fades to transparent, blending with skybox
+    float horizon_alpha = smoothstep(horizon_fade_start + horizon_fade_extent, horizon_fade_start, dist_from_center);
+    ALPHA *= horizon_alpha;
+
     EMISSION = vec3(0.0);
 }
