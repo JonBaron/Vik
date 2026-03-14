@@ -1,6 +1,6 @@
 extends Node3D
 ## Dev tool: test TerrainRenderer. Choose fixed tile patterns or random generated world.
-## Fixed: stripes, checkerboard, terrace, island per quadrant. Generated: HeightmapGenerator like main game.
+## Fixed: full-width horizontal stripes (repeating all terrain types). Generated: HeightmapGenerator like main game.
 
 const TILE_SIZE_STEP: float = 8.0
 const TILE_SIZE_MIN: float = 16.0
@@ -363,7 +363,8 @@ func _build_fixed_test_terrain() -> void:
 	world_grid.set_grid_size(world_grid.grid_size)
 	var g := world_grid.grid_size
 	var half := g / 2
-	# NW: horizontal stripes (each type 2 rows)
+	# Full-width horizontal stripes across the ENTIRE map so billboard LOD can be tested.
+	# Each terrain type gets 2 rows; pattern repeats if grid is tall enough.
 	var stripe_types: Array[String] = [
 		Tiles.DeepSea.Id, Tiles.Coast.Id, Tiles.Meadow.Id, Tiles.SoftWoodForest.Id,
 		Tiles.HardWoodForest.Id, Tiles.Bog.Id, Tiles.Farmland.Id, Tiles.Rocks.Id
@@ -372,47 +373,10 @@ func _build_fixed_test_terrain() -> void:
 		_HEIGHT_DEEP_SEA, _HEIGHT_COAST, _HEIGHT_MEADOW, _HEIGHT_FOREST,
 		_HEIGHT_FOREST, _HEIGHT_BOG, _HEIGHT_FARMLAND, _HEIGHT_ROCKS
 	]
-	for x in range(half):
-		for y in range(half):
-			var row := y
-			var idx := row / 2
-			if idx >= stripe_types.size():
-				idx = stripe_types.size() - 1
+	for x in range(g):
+		for y in range(g):
+			var idx := (y / 2) % stripe_types.size()
 			_set_tile(Vector2i(x, y), stripe_types[idx], stripe_heights[idx])
-	# NE: checkerboard Meadow / Coast
-	for x in range(half, g):
-		for y in range(half):
-			var id_val := (x + y) % 2
-			if id_val == 0:
-				_set_tile(Vector2i(x, y), Tiles.Meadow.Id, _HEIGHT_MEADOW)
-			else:
-				_set_tile(Vector2i(x, y), Tiles.Coast.Id, _HEIGHT_COAST)
-	# SW: stepped terrace (Meadow with height increasing every 2 rows) so terrace mesh is clearly visible
-	const STEP_HEIGHT: float = 10.0
-	for x in range(half):
-		for y in range(half, g):
-			var row_in_quad := y - half
-			var step_index := row_in_quad / 2
-			var h := _HEIGHT_MEADOW + step_index * STEP_HEIGHT
-			_set_tile(Vector2i(x, y), Tiles.Meadow.Id, h)
-	# SE: island (DeepSea border, Coast ring, Meadow center, one Rocks)
-	var q := half
-	var c := q / 2
-	for x in range(half, g):
-		for y in range(half, g):
-			var lx := x - half
-			var ly := y - half
-			var edge := lx == 0 or lx == q - 1 or ly == 0 or ly == q - 1
-			var ring := lx <= 1 or lx >= q - 2 or ly <= 1 or ly >= q - 2
-			var center_tile := lx == c and ly == c
-			if edge:
-				_set_tile(Vector2i(x, y), Tiles.DeepSea.Id, _HEIGHT_DEEP_SEA)
-			elif ring:
-				_set_tile(Vector2i(x, y), Tiles.Coast.Id, _HEIGHT_COAST)
-			elif center_tile:
-				_set_tile(Vector2i(x, y), Tiles.Rocks.Id, _HEIGHT_ROCKS)
-			else:
-				_set_tile(Vector2i(x, y), Tiles.Meadow.Id, _HEIGHT_MEADOW)
 
 
 func _regenerate() -> void:

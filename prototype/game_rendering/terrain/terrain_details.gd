@@ -153,7 +153,8 @@ func place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_contai
 		set_process(true)
 		if progress_callback.is_valid():
 			progress_callback.call(1.0)
-		print("TerrainDetails: Chunk mode - placed initial %d foliage objects around settlement" % placed)
+		var total_bb_materials := billboard_foliage_materials.size()
+		print("TerrainDetails: Chunk mode - placed %d foliage objects, %d billboard materials, %d chunks loaded" % [placed, total_bb_materials, _chunks.size()])
 	else:
 		set_process(false)
 		await _place_foliage(terrain_renderer, world_grid, foliage_container, progress_callback)
