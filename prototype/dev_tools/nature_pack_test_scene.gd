@@ -234,7 +234,7 @@ func _create_models_grid() -> void:
 		_apply_foliage_season_to_instance(instance, 0)
 
 		if _is_tree_with_billboard(filename):
-			var billboard_pos := pos + Vector3(BILLBOARD_OFFSET_X, 0.0, 0.0)
+			var billboard_pos: Vector3 = pos + Vector3(BILLBOARD_OFFSET_X, 0.0, 0.0)
 			var billboard := _create_billboard_instance(billboard_pos, _is_deciduous_tree(filename))
 			billboard.name = "Billboard_" + filename.get_basename()
 			models_container.add_child(billboard)
