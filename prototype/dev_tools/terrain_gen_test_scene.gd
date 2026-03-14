@@ -29,6 +29,7 @@ var _landscape_option: OptionButton
 var _seed_label: Label
 var _ny_seed_btn: Button
 var _last_generated_seed: int = 0
+var _camera_pos_label: Label
 
 @onready var camera: Camera3D = $Camera3D
 
@@ -41,6 +42,7 @@ func _ready() -> void:
 	_update_tile_size_label()
 	_update_grid_size_label()
 	_update_water_alpha_label()
+	_update_camera_pos_label()
 	print("TerrainGenTest: Fixed test patterns. WASD move, scroll zoom, right-drag orbit, ESC back.")
 
 
@@ -251,6 +253,11 @@ func _create_ui() -> void:
 	hint.add_theme_font_size_override("font_size", 14)
 	hint.modulate = Color(0.85, 0.85, 0.85)
 	vbox.add_child(hint)
+
+	_camera_pos_label = Label.new()
+	_camera_pos_label.add_theme_font_size_override("font_size", 12)
+	_camera_pos_label.modulate = Color(0.7, 0.7, 0.7)
+	vbox.add_child(_camera_pos_label)
 
 	var close_btn = Button.new()
 	close_btn.text = "Lukk"
@@ -468,3 +475,10 @@ func _process(delta: float) -> void:
 	move.y = 0.0
 	if move != Vector3.ZERO:
 		camera.global_position += move.normalized() * 80.0 * delta
+	_update_camera_pos_label()
+
+
+func _update_camera_pos_label() -> void:
+	if _camera_pos_label and camera:
+		var p = camera.global_position
+		_camera_pos_label.text = "Kamera: (%.0f, %.0f, %.0f)" % [p.x, p.y, p.z]
