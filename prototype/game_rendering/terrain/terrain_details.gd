@@ -8,9 +8,10 @@ extends Node
 ## Quaternius FBX: scaled by ASSET_SCALE (6.0) to match world. Billboards: BILLBOARD_SIZE (9.6×18 m) in world units.
 ##
 ## LOD strategy: Godot visibility_range on all GeometryInstance3D nodes.
-##   Full mesh trees: visible 0..BILLBOARD_START_DISTANCE (300m)
-##   Billboard quads: visible BILLBOARD_START_DISTANCE.._billboard_far_distance()
+##   Full mesh trees: visible 0..BILLBOARD_START_DISTANCE (1000m)
+##   Billboard quads: visible (BILLBOARD_START_DISTANCE - chunk_half_diag).._billboard_far_distance()
 ##   Scatter (rocks, grass): visible 0..SCATTER_VISIBILITY_DISTANCE (200m)
+##   Billboard begin is reduced by chunk half-diagonal to prevent gap between full mesh and billboard.
 
 const QuaterniusBillboard = preload("res://game_rendering/terrain/quaternius_billboard.gd")
 const QuaterniusScale = preload("res://game_rendering/terrain/quaternius_scale.gd")
@@ -83,8 +84,8 @@ const CHUNK_SIZE: int = 8
 const CHUNK_LOAD_RADIUS: int = 16
 ## Seconds between chunk update checks (throttle _process).
 const CHUNK_UPDATE_INTERVAL: float = 0.5
-## Full mesh ends / billboard begins (~9 tiles at 32m). Godot visibility_range handles the LOD transition.
-const BILLBOARD_START_DISTANCE: float = 300.0
+## Full mesh ends / billboard begins (~31 tiles at 32m). Godot visibility_range handles the LOD transition.
+const BILLBOARD_START_DISTANCE: float = 1000.0
 ## Scatter (rocks, grass, bushes) visibility: smaller objects fade sooner than trees.
 const SCATTER_VISIBILITY_DISTANCE: float = 200.0
 ## Fallback when map size unknown. Normally computed from grid_size * tile_size (map diagonal * 1.5).
@@ -232,6 +233,7 @@ func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_conta
 
 ## Place foliage (trees, crops, scatter) and billboards in a tile range.
 ## billboard_origin: coordinate offset for local positioning (chunk center in chunk mode, Vector3.ZERO for full map).
+## chunk_tiles_x/y: tile dimensions of this range (for billboard begin compensation).
 func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid, container: Node3D, tile_start_x: int, tile_end_x: int, tile_start_y: int, tile_end_y: int, billboard_origin: Vector3 = Vector3.ZERO) -> int:
 	var water_level: float = 0.0
 	if terrain_renderer.has_method("get_water_level"):
@@ -400,7 +402,10 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 
 	if deciduous_data.size() > 0 or coniferous_data.size() > 0:
 		var far_dist: float = _billboard_far_distance(grid_size, tile_size)
-		var billboard_nodes: Array = _create_distant_billboard_multimeshes(deciduous_data, coniferous_data, billboard_origin, far_dist)
+		var range_w: float = (tile_end_x - tile_start_x) * tile_size * 0.5
+		var range_h: float = (tile_end_y - tile_start_y) * tile_size * 0.5
+		var chunk_half_diag: float = sqrt(range_w * range_w + range_h * range_h)
+		var billboard_nodes: Array = _create_distant_billboard_multimeshes(deciduous_data, coniferous_data, billboard_origin, far_dist, chunk_half_diag)
 		for bb in billboard_nodes:
 			container.add_child(bb)
 
@@ -495,7 +500,9 @@ func _billboard_far_distance(grid_size: int, tile_size: float) -> float:
 
 ## Billboard multimeshes: one MultiMeshInstance3D per tree variant.
 ## origin: container position (for local coords). far_distance: visibility end (m).
-func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_data: Array, origin: Vector3, far_distance: float) -> Array[Node3D]:
+## chunk_half_diag: half-diagonal of the tile range in meters, used to set billboard begin
+## earlier than BILLBOARD_START_DISTANCE so trees on the far side of a chunk don't disappear.
+func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_data: Array, origin: Vector3, far_distance: float, chunk_half_diag: float = 0.0) -> Array[Node3D]:
 	var result: Array[Node3D] = []
 	var billboard_mesh: Mesh = QuaterniusBillboard.create_mesh()
 	var season: int = _get_current_season()
@@ -534,7 +541,7 @@ func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_dat
 		mmi.material_override = mat
 		billboard_foliage_materials.append(mat)
 		billboard_foliage_variants.append(variant)
-		mmi.visibility_range_begin = BILLBOARD_START_DISTANCE
+		mmi.visibility_range_begin = max(0.0, BILLBOARD_START_DISTANCE - chunk_half_diag)
 		mmi.visibility_range_end = far_distance
 		result.append(mmi)
 	return result
