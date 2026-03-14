@@ -3,6 +3,7 @@ extends Node3D
 ## from the pack, places them on a flat ground in a grid, and shows each filename with a Label3D.
 
 const QuaterniusScale = preload("res://game_rendering/terrain/quaternius_scale.gd")
+const QuaterniusBillboard = preload("res://game_rendering/terrain/quaternius_billboard.gd")
 
 @onready var camera: Camera3D = $Camera3D
 
@@ -13,7 +14,6 @@ const FBX_BASE_PATH: String = "res://game_rendering/world/assets/Ultimate Nature
 const GRID_COLS: int = 8
 const GRID_SPACING: float = 20.0  # Double spacing between assets
 const BILLBOARD_OFFSET_X: float = 10.0  # Billboard placed to the right of model for comparison
-const BILLBOARD_SIZE: Vector2 = Vector2(8.0, 12.0)  # Match terrain_details.gd
 
 # Ground plane size (4x)
 const GROUND_SIZE_X: float = 400.0
@@ -145,38 +145,6 @@ func _create_measurement_scale() -> void:
 		container.add_child(box)
 
 
-func _is_tree_with_billboard(filename: String) -> bool:
-	## Only live trees have billboards in-game. Dead trees, rocks, grass etc. do not.
-	var base := filename.get_basename()
-	if "Dead" in base:
-		return false
-	return base.begins_with("CommonTree_") or base.begins_with("BirchTree_") or base.begins_with("Willow_") or base.begins_with("PineTree_")
-
-
-func _is_deciduous_tree(filename: String) -> bool:
-	var base := filename.get_basename()
-	return base.begins_with("CommonTree_") or base.begins_with("BirchTree_") or base.begins_with("Willow_")
-
-
-func _create_billboard_mesh() -> Mesh:
-	var quad = QuadMesh.new()
-	quad.size = BILLBOARD_SIZE
-	return quad
-
-
-func _create_billboard_instance(pos: Vector3, is_deciduous: bool) -> MeshInstance3D:
-	var quad = MeshInstance3D.new()
-	quad.mesh = _create_billboard_mesh()
-	quad.position = pos
-	quad.scale = Vector3(QuaterniusScale.ASSET_SCALE, QuaterniusScale.ASSET_SCALE, QuaterniusScale.ASSET_SCALE)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.4, 0.6, 0.35) if is_deciduous else Color(0.2, 0.38, 0.22)
-	mat.roughness = 0.9
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	quad.material_override = mat
-	return quad
-
-
 func _get_fbx_files() -> PackedStringArray:
 	var files: PackedStringArray = []
 	var dir = DirAccess.open(FBX_BASE_PATH)
@@ -233,9 +201,9 @@ func _create_models_grid() -> void:
 		models_container.add_child(instance)
 		_apply_foliage_season_to_instance(instance, 0)
 
-		if _is_tree_with_billboard(filename):
+		if QuaterniusBillboard.is_tree_with_billboard(filename):
 			var billboard_pos: Vector3 = pos + Vector3(BILLBOARD_OFFSET_X, 0.0, 0.0)
-			var billboard := _create_billboard_instance(billboard_pos, _is_deciduous_tree(filename))
+			var billboard: MeshInstance3D = QuaterniusBillboard.create_instance(billboard_pos, QuaterniusBillboard.is_deciduous_tree(filename))
 			billboard.name = "Billboard_" + filename.get_basename()
 			models_container.add_child(billboard)
 

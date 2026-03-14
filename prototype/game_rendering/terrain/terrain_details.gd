@@ -637,7 +637,7 @@ func _find_mesh_instances(node: Node) -> Array[MeshInstance3D]:
 
 
 func _apply_foliage_season_to_instance(instance: Node, is_deciduous: bool, materials_out: Array) -> void:
-	var initial_color: Color = Color(0.4, 0.6, 0.35) if is_deciduous else Color(0.2, 0.38, 0.22)
+	var initial_color: Color = QuaterniusBillboard.get_tree_color(is_deciduous)
 	for mesh_instance in _find_mesh_instances(instance):
 		var mesh = mesh_instance.mesh
 		if not mesh:
@@ -708,21 +708,15 @@ func _extract_mesh_from_tree_scene(scene_path: String) -> Mesh:
 	return array_mesh
 
 
-func _create_billboard_tree_mesh() -> Mesh:
-	var quad = QuadMesh.new()
-	quad.size = Vector2(8.0, 12.0)  # Approximate tree silhouette (w x h)
-	return quad
-
-
 ## Simple green billboards beyond full-tree visibility. 1 quad per tree, always faces camera.
 func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_data: Array) -> Array[Node3D]:
 	var result: Array[Node3D] = []
-	var billboard_mesh: Mesh = _create_billboard_tree_mesh()
+	var billboard_mesh: Mesh = QuaterniusBillboard.create_mesh()
 	for is_deciduous in [true, false]:
 		var data_arr: Array = coniferous_data if not is_deciduous else deciduous_data
 		if data_arr.is_empty():
 			continue
-		var tree_color: Color = Color(0.4, 0.6, 0.35) if is_deciduous else Color(0.2, 0.38, 0.22)
+		var tree_color: Color = QuaterniusBillboard.get_tree_color(is_deciduous)
 		var mmi := MultiMeshInstance3D.new()
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -762,13 +756,13 @@ func _create_tree_multimeshes(deciduous_data: Array, coniferous_data: Array) -> 
 	if not dec_mesh or not con_mesh:
 		push_warning("TerrainDetails: Could not extract mesh for MultiMesh trees")
 		return result
-	var billboard_mesh: Mesh = _create_billboard_tree_mesh() if USE_BILLBOARD_IMPOSTOR else null
+	var billboard_mesh: Mesh = QuaterniusBillboard.create_mesh() if USE_BILLBOARD_IMPOSTOR else null
 	for is_deciduous in [true, false]:
 		var data_arr: Array = coniferous_data if not is_deciduous else deciduous_data
 		var base_mesh: Mesh = dec_mesh if is_deciduous else con_mesh
 		if data_arr.is_empty():
 			continue
-		var tree_color := Color(0.4, 0.6, 0.35) if is_deciduous else Color(0.2, 0.38, 0.22)
+		var tree_color: Color = QuaterniusBillboard.get_tree_color(is_deciduous)
 		# Full mesh (near)
 		var mmi = MultiMeshInstance3D.new()
 		var mm = MultiMesh.new()
