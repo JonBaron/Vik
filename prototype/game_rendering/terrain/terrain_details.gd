@@ -49,9 +49,7 @@ const _QUATERNIUS_FLOWERS_SCENE: String = "Flowers.fbx"
 # Foliage placement
 const FOLIAGE_MIN_HEIGHT_ABOVE_WATER: float = 0.8  # Do not place foliage where terrain surface is below this above water
 const FOLIAGE_MAX_SLOPE: float = 0.55  # Max slope for placing FBX/foliage (0=flat, 1=vertical)
-const FOLIAGE_DENSITY_FACTOR: float = 0.72  # Trees 1.44*0.5, scatter/crops halved
-## Distance (m) beyond which foliage is culled. Lower = less draw distance, better performance.
-const VISIBILITY_RANGE_END: float = 700.0
+const FOLIAGE_DENSITY_FACTOR: float = 0.4
 ## Grid size above which foliage density is scaled down to keep object count manageable.
 const DENSITY_SCALE_GRID_THRESHOLD: int = 64
 ## Grid size above which chunk-based lazy loading is used (faster startup).
@@ -68,8 +66,9 @@ const USE_MULTIMESH_TREES: bool = false
 const USE_BILLBOARD_IMPOSTOR: bool = true
 ## Simple green billboards beyond full-tree range. Works with individual tree instances.
 const USE_DISTANT_BILLBOARDS: bool = true
-const BILLBOARD_TRANSITION_DISTANCE: float = 300.0  # Full mesh ends, billboard begins (when MultiMesh trees)
-const BILLBOARD_FAR_DISTANCE: float = 1400.0  # Distant billboards end (beyond VISIBILITY_RANGE_END)
+## Distance (m) beyond which foliage is culled. Full mesh ends, billboard begins. Lower = less draw distance.
+const VISIBILITY_RANGE_END: float = 800.0
+const BILLBOARD_FAR_DISTANCE: float = 3000.0  # Distant billboards end (beyond VISIBILITY_RANGE_END)
 
 # Scene cache: path -> PackedScene. Avoids loading same FBX for every instance.
 var _scene_cache: Dictionary = {}
@@ -794,7 +793,7 @@ func _create_tree_multimeshes(deciduous_data: Array, coniferous_data: Array) -> 
 					deciduous_foliage_materials.append(mat as StandardMaterial3D)
 				else:
 					coniferous_foliage_materials.append(mat as StandardMaterial3D)
-		mmi.visibility_range_end = BILLBOARD_TRANSITION_DISTANCE if USE_BILLBOARD_IMPOSTOR else VISIBILITY_RANGE_END
+		mmi.visibility_range_end = VISIBILITY_RANGE_END
 		result.append(mmi)
 		# Billboard impostor (far)
 		if USE_BILLBOARD_IMPOSTOR and billboard_mesh:
@@ -822,7 +821,7 @@ func _create_tree_multimeshes(deciduous_data: Array, coniferous_data: Array) -> 
 				deciduous_foliage_materials.append(mat_far)
 			else:
 				coniferous_foliage_materials.append(mat_far)
-			mmi_far.visibility_range_begin = BILLBOARD_TRANSITION_DISTANCE
+			mmi_far.visibility_range_begin = VISIBILITY_RANGE_END
 			mmi_far.visibility_range_end = BILLBOARD_FAR_DISTANCE
 			result.append(mmi_far)
 	return result
