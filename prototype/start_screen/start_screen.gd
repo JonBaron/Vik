@@ -107,6 +107,7 @@ func _generate_billboard_textures() -> void:
 
 	var success: bool = await gen.generate_all(progress_cb)
 	gen.queue_free()
+	progress_bar.visible = false
 	_set_loading_visible(false)
 	if not success:
 		status_label.text = "Kunne ikke generere billboard-teksturer"
