@@ -294,8 +294,8 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 							filtered_list.append(f_str)
 					if filtered_list.is_empty():
 						match terrain_type:
-						Tiles.SoftWoodForest.Id:
-							filtered_list = ["pine_tree", "birch_tree", "birch_tree"]  # Barskog med bjørkeinnslag
+							Tiles.SoftWoodForest.Id:
+								filtered_list = ["pine_tree", "birch_tree", "birch_tree"]  # Barskog med bjørkeinnslag
 							Tiles.HardWoodForest.Id:
 								filtered_list = ["oak_tree", "ash_tree"]
 							_:
