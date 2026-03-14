@@ -18,7 +18,15 @@ const _QUATERNIUS_CONIFEROUS_SCENES: Array[String] = [
 	"PineTree_1.fbx", "PineTree_2.fbx", "PineTree_3.fbx", "PineTree_4.fbx", "PineTree_5.fbx"
 ]
 
-# Random scatter objects (rocks, grass, bushes, plants, etc.) placed on any land tile
+# Random scatter on forest tiles: exclude dead trees/logs to avoid "doubled" look with live trees.
+const _QUATERNIUS_FOREST_SCATTER_SCENES: Array[String] = [
+	"Rock_1.fbx", "Rock_2.fbx", "Rock_3.fbx", "Rock_4.fbx", "Rock_5.fbx", "Rock_6.fbx", "Rock_7.fbx",
+	"Rock_Moss_1.fbx", "Rock_Moss_2.fbx", "Rock_Moss_3.fbx", "Rock_Moss_4.fbx", "Rock_Moss_5.fbx", "Rock_Moss_6.fbx", "Rock_Moss_7.fbx",
+	"Bush_1.fbx", "Bush_2.fbx", "BushBerries_1.fbx", "BushBerries_2.fbx",
+	"Grass.fbx", "Grass_2.fbx", "Grass_Short.fbx",
+	"Plant_1.fbx", "Plant_2.fbx", "Plant_3.fbx", "Flowers.fbx"
+]
+# Random scatter objects (rocks, grass, bushes, plants, etc.) placed on non-forest land tiles
 const _QUATERNIUS_OTHER_SCENES: Array[String] = [
 	"Rock_1.fbx", "Rock_2.fbx", "Rock_3.fbx", "Rock_4.fbx", "Rock_5.fbx", "Rock_6.fbx", "Rock_7.fbx",
 	"Rock_Moss_1.fbx", "Rock_Moss_2.fbx", "Rock_Moss_3.fbx", "Rock_Moss_4.fbx", "Rock_Moss_5.fbx", "Rock_Moss_6.fbx", "Rock_Moss_7.fbx",
@@ -74,7 +82,7 @@ const USE_BILLBOARD_IMPOSTOR: bool = true
 const USE_DISTANT_BILLBOARDS: bool = true
 ## Full mesh ends, billboard begins. Lower = less draw distance.
 const BILLBOARD_START_DISTANCE: float = 1000.0
-const BILLBOARD_FAR_DISTANCE: float = 10000.0  # Billboards visible to horizon (was 3000, cut off mid-map)
+const BILLBOARD_FAR_DISTANCE: float = 25000.0  # Billboards visible to horizon (was 10000; empty zone at far strip)
 
 # Scene cache: path -> PackedScene. Avoids loading same FBX for every instance.
 var _scene_cache: Dictionary = {}
@@ -248,7 +256,9 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 
 			if not foliage_list.is_empty() and density > 0:
 				var trees_per_tile: int = 0
-				if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id]:
+				if terrain_type == Tiles.SoftWoodForest.Id:
+					trees_per_tile = randi_range(8, 14)  # Fewer; birch adds variety
+				elif terrain_type == Tiles.HardWoodForest.Id:
 					trees_per_tile = randi_range(10, 20)
 				elif terrain_type == Tiles.Meadow.Id:
 					trees_per_tile = randi_range(1, 5)
@@ -276,7 +286,7 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 					if filtered_list.is_empty():
 						match terrain_type:
 							Tiles.SoftWoodForest.Id:
-								filtered_list = ["pine_tree", "spruce_tree"]
+								filtered_list = ["pine_tree", "spruce_tree", "birch_tree"]  # Mixed barskog
 							Tiles.HardWoodForest.Id:
 								filtered_list = ["oak_tree", "ash_tree"]
 							_:
@@ -376,7 +386,8 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 					if _slope_from_normal(surface.normal) > FOLIAGE_MAX_SLOPE:
 						continue
 					pos = pos_val
-				var scene_name: String = _QUATERNIUS_OTHER_SCENES[randi() % _QUATERNIUS_OTHER_SCENES.size()]
+				var scatter_scenes: Array = _QUATERNIUS_FOREST_SCATTER_SCENES if terrain_type in [Tiles.SoftWoodForest.Id, Tiles.HardWoodForest.Id] else _QUATERNIUS_OTHER_SCENES
+				var scene_name: String = scatter_scenes[randi() % scatter_scenes.size()]
 				var scatter_local: Vector3 = pos - billboard_origin
 				var scatter_obj = _instantiate_quaternius_decoration(scene_name, scatter_local, randf_range(0.7, 1.3))
 				if scatter_obj:
@@ -435,7 +446,9 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 
 			if not foliage_list.is_empty() and density > 0:
 				var trees_per_tile: int = 0
-				if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id]:
+				if terrain_type == Tiles.SoftWoodForest.Id:
+					trees_per_tile = randi_range(8, 14)  # Fewer; birch adds variety
+				elif terrain_type == Tiles.HardWoodForest.Id:
 					trees_per_tile = randi_range(10, 20)
 				elif terrain_type == Tiles.Meadow.Id:
 					trees_per_tile = randi_range(1, 5)
@@ -463,7 +476,7 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 					if filtered_list.is_empty():
 						match terrain_type:
 							Tiles.SoftWoodForest.Id:
-								filtered_list = ["pine_tree", "spruce_tree"]
+								filtered_list = ["pine_tree", "spruce_tree", "birch_tree"]  # Mixed barskog
 							Tiles.HardWoodForest.Id:
 								filtered_list = ["oak_tree", "ash_tree"]
 							_:
@@ -565,7 +578,8 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 					if _slope_from_normal(surface.normal) > FOLIAGE_MAX_SLOPE:
 						continue
 					pos = pos_val
-				var scene_name = _QUATERNIUS_OTHER_SCENES[randi() % _QUATERNIUS_OTHER_SCENES.size()]
+				var scatter_scenes = _QUATERNIUS_FOREST_SCATTER_SCENES if terrain_type in [Tiles.SoftWoodForest.Id, Tiles.HardWoodForest.Id] else _QUATERNIUS_OTHER_SCENES
+				var scene_name = scatter_scenes[randi() % scatter_scenes.size()]
 				var scatter_obj = _instantiate_quaternius_decoration(scene_name, pos, randf_range(0.7, 1.3))
 				if scatter_obj:
 					container.add_child(scatter_obj)
