@@ -10,7 +10,7 @@ extends Node
 ## LOD strategy: Godot visibility_range on all GeometryInstance3D nodes.
 ##   Full mesh trees: visible 0..BILLBOARD_START_DISTANCE (1000m)
 ##   Billboard quads: visible (BILLBOARD_START_DISTANCE - chunk_half_diag).._billboard_far_distance()
-##   Scatter (rocks, grass): visible 0..SCATTER_VISIBILITY_DISTANCE (200m)
+##   Scatter (rocks, grass): visible 0..SCATTER_VISIBILITY_DISTANCE (600m)
 ##   Billboard begin is reduced by chunk half-diagonal to prevent gap between full mesh and billboard.
 
 const QuaterniusBillboard = preload("res://game_rendering/terrain/quaternius_billboard.gd")
@@ -86,8 +86,8 @@ const CHUNK_LOAD_RADIUS: int = 16
 const CHUNK_UPDATE_INTERVAL: float = 0.5
 ## Full mesh ends / billboard begins (~31 tiles at 32m). Godot visibility_range handles the LOD transition.
 const BILLBOARD_START_DISTANCE: float = 1000.0
-## Scatter (rocks, grass, bushes) visibility: smaller objects fade sooner than trees.
-const SCATTER_VISIBILITY_DISTANCE: float = 200.0
+## Scatter (rocks, grass, bushes) visibility: shorter than trees but far enough to avoid empty terrain.
+const SCATTER_VISIBILITY_DISTANCE: float = 600.0
 ## Fallback when map size unknown. Normally computed from grid_size * tile_size (map diagonal * 1.5).
 const BILLBOARD_FAR_DISTANCE_FALLBACK: float = 5000.0
 
@@ -293,8 +293,8 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 							filtered_list.append(f_str)
 					if filtered_list.is_empty():
 						match terrain_type:
-							Tiles.SoftWoodForest.Id:
-								filtered_list = ["pine_tree", "spruce_tree", "birch_tree"]  # Mixed barskog
+						Tiles.SoftWoodForest.Id:
+							filtered_list = ["pine_tree", "birch_tree", "birch_tree"]  # Barskog med bjørkeinnslag
 							Tiles.HardWoodForest.Id:
 								filtered_list = ["oak_tree", "ash_tree"]
 							_:
@@ -405,9 +405,12 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 		var range_w: float = (tile_end_x - tile_start_x) * tile_size * 0.5
 		var range_h: float = (tile_end_y - tile_start_y) * tile_size * 0.5
 		var chunk_half_diag: float = sqrt(range_w * range_w + range_h * range_h)
+		var bb_begin: float = max(0.0, BILLBOARD_START_DISTANCE - chunk_half_diag)
 		var billboard_nodes: Array = _create_distant_billboard_multimeshes(deciduous_data, coniferous_data, billboard_origin, far_dist, chunk_half_diag)
 		for bb in billboard_nodes:
 			container.add_child(bb)
+		if billboard_nodes.size() > 0:
+			print("  Billboards: %d variants, %d+%d trees, begin=%.0fm end=%.0fm" % [billboard_nodes.size(), deciduous_data.size(), coniferous_data.size(), bb_begin, far_dist])
 
 	return placed
 

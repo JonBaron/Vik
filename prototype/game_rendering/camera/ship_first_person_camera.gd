@@ -4,8 +4,8 @@ extends Node3D
 ## Follows the ship, mouse look to look around. Escape to exit.
 
 @export var mouse_sensitivity: float = 0.002
-@export var stern_offset_ratio: float = 0.45  # How far back from center (0.5 = at stern)
-@export var eye_height_ratio: float = 0.25   # Height above deck (beam * ratio)
+@export var stern_offset_ratio: float = 0.25  # How far back from center (0.5 = at stern)
+@export var eye_height_ratio: float = 1.25   # Height above deck (beam * ratio)
 
 var camera: Camera3D
 var _target_ship: Node3D = null

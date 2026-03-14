@@ -376,7 +376,7 @@ func _create_observer_log_ui() -> void:
 	panel_style.set_corner_radius_all(6)
 	panel_style.set_content_margin_all(8)
 	_log_panel.add_theme_stylebox_override("panel", panel_style)
-	_log_panel.visible = true
+	_log_panel.visible = false
 	ui.add_child(_log_panel)
 
 	# RichTextLabel inside panel — mono font for ASCII map alignment
