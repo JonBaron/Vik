@@ -82,26 +82,6 @@ var _foliage_container: Node3D = null
 var _last_camera_chunk: Vector2i = Vector2i(-99999, -99999)
 var _chunk_update_timer: float = 0.0
 
-# Autumn palette for deciduous trees - varied yellows, oranges, reds, browns
-const _AUTUMN_DECIDUOUS_PALETTE: Array[Color] = [
-	Color(0.75, 0.45, 0.12),   # orange
-	Color(0.85, 0.55, 0.08),   # golden yellow
-	Color(0.65, 0.28, 0.15),   # rust / dark orange
-	Color(0.72, 0.35, 0.18),   # red-orange
-	Color(0.55, 0.32, 0.18),   # brown
-	Color(0.82, 0.48, 0.22),   # light orange
-	Color(0.58, 0.25, 0.12),   # dark red-brown
-	Color(0.78, 0.52, 0.15),   # amber
-]
-
-# Slight variation for coniferous in autumn (darker, browner greens)
-const _AUTUMN_CONIFEROUS_PALETTE: Array[Color] = [
-	Color(0.22, 0.28, 0.20),
-	Color(0.26, 0.30, 0.22),
-	Color(0.20, 0.26, 0.18),
-	Color(0.28, 0.32, 0.24),
-]
-
 # Foliage material lists for season updates (filled during place_foliage)
 var deciduous_foliage_materials: Array[StandardMaterial3D] = []
 var coniferous_foliage_materials: Array[StandardMaterial3D] = []
@@ -894,40 +874,12 @@ func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale:
 
 ## Season colors for deciduous foliage (for TerrainRenderer.apply_season).
 func get_deciduous_season_colors(season_index: int) -> Array[Color]:
-	var single: Color
-	match season_index:
-		0: single = Color(0.88, 0.9, 0.92)   # winter
-		1: single = Color(0.4, 0.6, 0.35)    # spring
-		2: single = Color(0.18, 0.32, 0.18)  # summer
-		3:
-			var autumn_colors: Array[Color] = []
-			for i in range(deciduous_foliage_materials.size()):
-				autumn_colors.append(_AUTUMN_DECIDUOUS_PALETTE[i % _AUTUMN_DECIDUOUS_PALETTE.size()])
-			return autumn_colors
-		_: single = Color(0.18, 0.32, 0.18)
-	var out: Array[Color] = []
-	for _i in range(deciduous_foliage_materials.size()):
-		out.append(single)
-	return out
+	return QuaterniusSeasonColors.get_deciduous_colors_for_materials(season_index, deciduous_foliage_materials.size())
 
 
 ## Season colors for coniferous foliage (for TerrainRenderer.apply_season).
 func get_coniferous_season_colors(season_index: int) -> Array[Color]:
-	var single: Color
-	match season_index:
-		0: single = Color(0.85, 0.9, 0.92)   # winter
-		1: single = Color(0.2, 0.38, 0.22)   # spring
-		2: single = Color(0.12, 0.24, 0.14)  # summer
-		3:
-			var out_autumn: Array[Color] = []
-			for i in range(coniferous_foliage_materials.size()):
-				out_autumn.append(_AUTUMN_CONIFEROUS_PALETTE[i % _AUTUMN_CONIFEROUS_PALETTE.size()])
-			return out_autumn
-		_: single = Color(0.12, 0.24, 0.14)
-	var out: Array[Color] = []
-	for _i in range(coniferous_foliage_materials.size()):
-		out.append(single)
-	return out
+	return QuaterniusSeasonColors.get_coniferous_colors_for_materials(season_index, coniferous_foliage_materials.size())
 
 
 ## Season color for farmland crops (for TerrainRenderer.apply_season).

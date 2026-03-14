@@ -4,6 +4,7 @@ extends Node3D
 
 const QuaterniusScale = preload("res://game_rendering/terrain/quaternius_scale.gd")
 const QuaterniusBillboard = preload("res://game_rendering/terrain/quaternius_billboard.gd")
+const QuaterniusSeasonColors = preload("res://game_rendering/terrain/quaternius_season_colors.gd")
 
 @onready var camera: Camera3D = $Camera3D
 
@@ -35,16 +36,8 @@ const SEASON_TRANSITION_DURATION: float = 2.0  # Smooth fade like in-game (terra
 var season_index: int = 0
 var season_timer: float = 0.0
 var foliage_materials: Array[StandardMaterial3D] = []
+var foliage_is_deciduous: Array[bool] = []  # Parallel to foliage_materials
 var title_label: Label
-
-const _SEASON_WINTER: Color = Color(0.88, 0.9, 0.92)
-const _SEASON_SPRING: Color = Color(0.4, 0.6, 0.35)
-const _SEASON_SUMMER: Color = Color(0.18, 0.32, 0.18)
-const _AUTUMN_PALETTE: Array[Color] = [
-	Color(0.75, 0.45, 0.12), Color(0.85, 0.55, 0.08), Color(0.65, 0.28, 0.15),
-	Color(0.72, 0.35, 0.18), Color(0.55, 0.32, 0.18), Color(0.82, 0.48, 0.22),
-	Color(0.58, 0.25, 0.12), Color(0.78, 0.52, 0.15)
-]
 
 
 func _ready() -> void:
@@ -199,14 +192,16 @@ func _create_models_grid() -> void:
 		instance.scale = Vector3(QuaterniusScale.ASSET_SCALE, QuaterniusScale.ASSET_SCALE, QuaterniusScale.ASSET_SCALE)
 		instance.name = filename.get_basename()
 		models_container.add_child(instance)
-		_apply_foliage_season_to_instance(instance, 0)
+		var is_deciduous: bool = QuaterniusBillboard.is_deciduous_tree(filename)
+		_apply_foliage_season_to_instance(instance, season_index, is_deciduous)
 
 		if QuaterniusBillboard.is_tree_with_billboard(filename):
 			var billboard_pos: Vector3 = pos + Vector3(BILLBOARD_OFFSET_X, 0.0, 0.0)
-			var season_color: Color = _get_season_color(season_index, foliage_materials.size())
-			var billboard: MeshInstance3D = QuaterniusBillboard.create_instance(billboard_pos, QuaterniusBillboard.is_deciduous_tree(filename), QuaterniusScale.ASSET_SCALE, season_color, foliage_materials)
+			var season_color: Color = QuaterniusSeasonColors.get_foliage_color(season_index, foliage_materials.size(), is_deciduous)
+			var billboard: MeshInstance3D = QuaterniusBillboard.create_instance(billboard_pos, is_deciduous, QuaterniusScale.ASSET_SCALE, season_color, foliage_materials)
 			billboard.name = "Billboard_" + filename.get_basename()
 			models_container.add_child(billboard)
+			foliage_is_deciduous.append(is_deciduous)
 
 		var label = _create_3d_label(filename)
 		label.position = pos + Vector3(0.0, 2.0, GRID_SPACING * 0.4)
@@ -235,7 +230,7 @@ func _find_mesh_instances(node: Node) -> Array[MeshInstance3D]:
 	return out
 
 
-func _apply_foliage_season_to_instance(instance: Node, season: int) -> void:
+func _apply_foliage_season_to_instance(instance: Node, season: int, is_deciduous: bool) -> void:
 	for mesh_instance in _find_mesh_instances(instance):
 		var mesh = mesh_instance.mesh
 		if not mesh:
@@ -245,23 +240,16 @@ func _apply_foliage_season_to_instance(instance: Node, season: int) -> void:
 			if not orig_mat or not _is_green_material(orig_mat):
 				continue
 			var mat = orig_mat.duplicate() as StandardMaterial3D
-			mat.albedo_color = _get_season_color(season, foliage_materials.size())
+			mat.albedo_color = QuaterniusSeasonColors.get_foliage_color(season, foliage_materials.size(), is_deciduous)
 			mesh_instance.set_surface_override_material(surface_idx, mat)
 			foliage_materials.append(mat)
-
-
-func _get_season_color(season: int, foliage_index: int) -> Color:
-	match season:
-		0: return _SEASON_WINTER
-		1: return _SEASON_SPRING
-		2: return _SEASON_SUMMER
-		3: return _AUTUMN_PALETTE[foliage_index % _AUTUMN_PALETTE.size()]
-		_: return _SEASON_SUMMER
+			foliage_is_deciduous.append(is_deciduous)
 
 
 func _apply_season(season: int) -> void:
 	for i in range(foliage_materials.size()):
-		foliage_materials[i].albedo_color = _get_season_color(season, i)
+		var is_deciduous: bool = foliage_is_deciduous[i] if i < foliage_is_deciduous.size() else true
+		foliage_materials[i].albedo_color = QuaterniusSeasonColors.get_foliage_color(season, i, is_deciduous)
 
 
 func _apply_season_animated(season: int) -> void:
@@ -272,7 +260,8 @@ func _apply_season_animated(season: int) -> void:
 		start_colors.append(foliage_materials[i].albedo_color)
 	var target_colors: Array[Color] = []
 	for i in range(foliage_materials.size()):
-		target_colors.append(_get_season_color(season, i))
+		var is_deciduous: bool = foliage_is_deciduous[i] if i < foliage_is_deciduous.size() else true
+		target_colors.append(QuaterniusSeasonColors.get_foliage_color(season, i, is_deciduous))
 	var tween = create_tween()
 	tween.tween_method(func(t: float) -> void:
 		for i in range(foliage_materials.size()):
