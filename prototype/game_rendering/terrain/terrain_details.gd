@@ -570,8 +570,9 @@ func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_dat
 		mmi.material_override = mat
 		billboard_foliage_materials.append(mat)
 		billboard_foliage_variants.append(variant)
-		# Billboards only from BILLBOARD_START_DISTANCE onwards (full mesh covers 0-1000m)
-		mmi.visibility_range_begin = BILLBOARD_START_DISTANCE
+		# Billboards visible 0-far; full mesh (per-tree visibility 0-1000m) is in front when close.
+		# Cannot use visibility_range_begin=1000: billboard node is at map_center, so camera at center would hide all.
+		mmi.visibility_range_begin = 0.0
 		mmi.visibility_range_end = far_distance
 		result.append(mmi)
 	return result
