@@ -56,8 +56,8 @@ const FOLIAGE_MAX_SLOPE: float = 0.55  # Max slope for placing FBX/foliage (0=fl
 const FOLIAGE_DENSITY_FACTOR: float = 0.3
 ## Grid size above which foliage density is scaled down to keep object count manageable.
 const DENSITY_SCALE_GRID_THRESHOLD: int = 64
-## Grid size above which chunk-based lazy loading is used. Disabled (9999) - load all foliage at once.
-const CHUNK_MODE_GRID_THRESHOLD: int = 9999
+## Grid size above which chunk-based lazy loading is used. Chunk mode = per-chunk billboard visibility.
+const CHUNK_MODE_GRID_THRESHOLD: int = 48
 ## Tiles per chunk (8x8).
 const CHUNK_SIZE: int = 8
 ## Chunk radius around camera (load chunks within this distance).
@@ -73,7 +73,7 @@ const USE_BILLBOARD_IMPOSTOR: bool = true
 const USE_DISTANT_BILLBOARDS: bool = true
 ## Full mesh ends, billboard begins. Lower = less draw distance.
 const BILLBOARD_START_DISTANCE: float = 1000.0
-const BILLBOARD_FAR_DISTANCE: float = 3000.0  # Billboards end
+const BILLBOARD_FAR_DISTANCE: float = 10000.0  # Billboards visible to horizon (was 3000, cut off mid-map)
 
 # Scene cache: path -> PackedScene. Avoids loading same FBX for every instance.
 var _scene_cache: Dictionary = {}
