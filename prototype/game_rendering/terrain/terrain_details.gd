@@ -97,6 +97,7 @@ var _scene_cache: Dictionary = {}
 # Chunk-based lazy loading state
 var _chunk_mode: bool = false
 var _chunks: Dictionary = {}  # Vector2i (chunk coord) -> Node3D (container)
+var _billboard_container: Node3D = null  # At map center; all billboards here so visibility works from any camera pos
 var _terrain_renderer: Node = null
 var _world_grid: WorldGrid = null
 var _foliage_container: Node3D = null
@@ -122,6 +123,9 @@ func clear_foliage_tracking() -> void:
 	_chunk_mode = false
 	set_process(false)
 	_chunks.clear()
+	if _billboard_container and is_instance_valid(_billboard_container):
+		_billboard_container.queue_free()
+	_billboard_container = null
 	_terrain_renderer = null
 	_world_grid = null
 	_foliage_container = null
@@ -140,6 +144,12 @@ func place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_contai
 		_chunks.clear()
 		_last_camera_chunk = Vector2i(-99999, -99999)
 		_chunk_update_timer = 0.0
+		# Billboard container at map center so visibility (distance to center) works from any camera position
+		var map_center := Vector3(world_grid.grid_size * world_grid.TILE_SIZE * 0.5, 0.0, world_grid.grid_size * world_grid.TILE_SIZE * 0.5)
+		_billboard_container = Node3D.new()
+		_billboard_container.name = "Billboards"
+		_billboard_container.position = map_center
+		foliage_container.add_child(_billboard_container)
 		# Place initial chunks around human settlement or map center
 		var center_tile := world_grid.get_human_settlement_tile()
 		if center_tile.x < 0 or center_tile.y < 0:
@@ -148,7 +158,7 @@ func place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_contai
 		var placed := 0
 		for cx in range(center_chunk.x - CHUNK_LOAD_RADIUS, center_chunk.x + CHUNK_LOAD_RADIUS + 1):
 			for cy in range(center_chunk.y - CHUNK_LOAD_RADIUS, center_chunk.y + CHUNK_LOAD_RADIUS + 1):
-				placed += _place_foliage_for_chunk(terrain_renderer, world_grid, foliage_container, cx, cy)
+				placed += _place_foliage_for_chunk(terrain_renderer, world_grid, foliage_container, cx, cy, map_center)
 		_last_camera_chunk = center_chunk
 		set_process(true)
 		if progress_callback.is_valid():
@@ -196,14 +206,15 @@ func _process(delta: float) -> void:
 	var cx_max := mini(num_chunks - 1, effective_cam_chunk.x + CHUNK_LOAD_RADIUS)
 	var cy_min := maxi(0, effective_cam_chunk.y - CHUNK_LOAD_RADIUS)
 	var cy_max := mini(num_chunks - 1, effective_cam_chunk.y + CHUNK_LOAD_RADIUS)
+	var map_center := Vector3(_world_grid.grid_size * _world_grid.TILE_SIZE * 0.5, 0.0, _world_grid.grid_size * _world_grid.TILE_SIZE * 0.5)
 	for cx in range(cx_min, cx_max + 1):
 		for cy in range(cy_min, cy_max + 1):
 			var key := Vector2i(cx, cy)
 			if not _chunks.has(key):
-				_place_foliage_for_chunk(_terrain_renderer, _world_grid, _foliage_container, cx, cy)
+				_place_foliage_for_chunk(_terrain_renderer, _world_grid, _foliage_container, cx, cy, map_center)
 
 
-func _place_foliage_for_chunk(terrain_renderer: Node, world_grid: WorldGrid, foliage_container: Node3D, chunk_cx: int, chunk_cy: int) -> int:
+func _place_foliage_for_chunk(terrain_renderer: Node, world_grid: WorldGrid, foliage_container: Node3D, chunk_cx: int, chunk_cy: int, map_center: Vector3 = Vector3.ZERO) -> int:
 	var key := Vector2i(chunk_cx, chunk_cy)
 	if _chunks.has(key):
 		return 0
@@ -224,7 +235,7 @@ func _place_foliage_for_chunk(terrain_renderer: Node, world_grid: WorldGrid, fol
 	var container := Node3D.new()
 	container.name = "Chunk_%d_%d" % [chunk_cx, chunk_cy]
 	container.position = chunk_center
-	var placed: int = _place_foliage_in_tile_range(terrain_renderer, world_grid, container, tile_start_x, tile_end_x, tile_start_y, tile_end_y, chunk_center, true)
+	var placed: int = _place_foliage_in_tile_range(terrain_renderer, world_grid, container, tile_start_x, tile_end_x, tile_start_y, tile_end_y, chunk_center, true, _billboard_container, map_center)
 	foliage_container.add_child(container)
 	_chunks[key] = container
 	return placed
@@ -248,7 +259,9 @@ func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_conta
 ## Place foliage (trees, crops, scatter) and billboards in a tile range.
 ## billboard_origin: coordinate offset for local positioning (chunk center in chunk mode, Vector3.ZERO for full map).
 ## create_meshes: if false, skip full mesh objects (trees, scatter) and only collect billboard data.
-func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid, container: Node3D, tile_start_x: int, tile_end_x: int, tile_start_y: int, tile_end_y: int, billboard_origin: Vector3 = Vector3.ZERO, create_meshes: bool = true) -> int:
+## billboard_target: when set (chunk mode), add billboards here at map center so visibility works from any camera pos.
+## billboard_origin_for_instances: when billboard_target set, use this (map_center) for instance positions.
+func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid, container: Node3D, tile_start_x: int, tile_end_x: int, tile_start_y: int, tile_end_y: int, billboard_origin: Vector3 = Vector3.ZERO, create_meshes: bool = true, billboard_target: Node3D = null, billboard_origin_for_instances: Vector3 = Vector3.ZERO) -> int:
 	var water_level: float = 0.0
 	if terrain_renderer.has_method("get_water_level"):
 		water_level = terrain_renderer.get_water_level()
@@ -418,9 +431,11 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 
 	if deciduous_data.size() > 0 or coniferous_data.size() > 0:
 		var far_dist: float = _billboard_far_distance(grid_size, tile_size)
-		var billboard_nodes: Array = _create_distant_billboard_multimeshes(deciduous_data, coniferous_data, billboard_origin, far_dist)
+		var bb_origin: Vector3 = billboard_origin_for_instances if billboard_target else billboard_origin
+		var billboard_nodes: Array = _create_distant_billboard_multimeshes(deciduous_data, coniferous_data, bb_origin, far_dist)
+		var target: Node3D = billboard_target if billboard_target else container
 		for bb in billboard_nodes:
-			container.add_child(bb)
+			target.add_child(bb)
 		if billboard_nodes.size() > 0:
 			print("  Billboards: %d variants, %d+%d trees, end=%.0fm" % [billboard_nodes.size(), deciduous_data.size(), coniferous_data.size(), far_dist])
 
