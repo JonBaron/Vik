@@ -47,9 +47,9 @@ const _QUATERNIUS_PLANT_SCENES: Array[String] = ["Plant_1.fbx", "Plant_2.fbx", "
 const _QUATERNIUS_FLOWERS_SCENE: String = "Flowers.fbx"
 
 # Foliage placement
-const FOLIAGE_MIN_HEIGHT_ABOVE_WATER: float = 0.8  # Do not place foliage where terrain surface is below this above water
+const FOLIAGE_MIN_HEIGHT_ABOVE_WATER: float = 1.0  # Do not place foliage where terrain surface is below this above water
 const FOLIAGE_MAX_SLOPE: float = 0.55  # Max slope for placing FBX/foliage (0=flat, 1=vertical)
-const FOLIAGE_DENSITY_FACTOR: float = 0.4
+const FOLIAGE_DENSITY_FACTOR: float = 0.3
 ## Grid size above which foliage density is scaled down to keep object count manageable.
 const DENSITY_SCALE_GRID_THRESHOLD: int = 64
 ## Grid size above which chunk-based lazy loading is used (faster startup).
@@ -67,7 +67,7 @@ const USE_BILLBOARD_IMPOSTOR: bool = true
 ## Simple green billboards beyond full-tree range. Works with individual tree instances.
 const USE_DISTANT_BILLBOARDS: bool = true
 ## Full mesh ends, billboard begins. Lower = less draw distance.
-const BILLBOARD_START_DISTANCE: float = 800.0
+const BILLBOARD_START_DISTANCE: float = 1000.0
 const BILLBOARD_FAR_DISTANCE: float = 3000.0  # Billboards end
 
 # Scene cache: path -> PackedScene. Avoids loading same FBX for every instance.
@@ -616,8 +616,12 @@ func _find_mesh_instances(node: Node) -> Array[MeshInstance3D]:
 	return out
 
 
+func _get_current_season() -> int:
+	return GameState.season
+
+
 func _apply_foliage_season_to_instance(instance: Node, is_deciduous: bool, materials_out: Array) -> void:
-	var initial_color: Color = QuaterniusBillboard.get_tree_color(is_deciduous)
+	var season: int = _get_current_season()
 	for mesh_instance in _find_mesh_instances(instance):
 		var mesh = mesh_instance.mesh
 		if not mesh:
@@ -627,7 +631,7 @@ func _apply_foliage_season_to_instance(instance: Node, is_deciduous: bool, mater
 			if not orig_mat or not _is_green_material(orig_mat):
 				continue
 			var mat = orig_mat.duplicate() as StandardMaterial3D
-			mat.albedo_color = initial_color
+			mat.albedo_color = QuaterniusSeasonColors.get_foliage_color(season, materials_out.size(), is_deciduous)
 			mesh_instance.set_surface_override_material(surface_idx, mat)
 			materials_out.append(mat)
 
@@ -692,11 +696,12 @@ func _extract_mesh_from_tree_scene(scene_path: String) -> Mesh:
 func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_data: Array) -> Array[Node3D]:
 	var result: Array[Node3D] = []
 	var billboard_mesh: Mesh = QuaterniusBillboard.create_mesh()
+	var season: int = _get_current_season()
 	for is_deciduous in [true, false]:
 		var data_arr: Array = coniferous_data if not is_deciduous else deciduous_data
 		if data_arr.is_empty():
 			continue
-		var tree_color: Color = QuaterniusBillboard.get_tree_color(is_deciduous)
+		var tree_color: Color = QuaterniusSeasonColors.get_foliage_color(season, 0, is_deciduous)
 		var mmi := MultiMeshInstance3D.new()
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -738,12 +743,13 @@ func _create_tree_multimeshes(deciduous_data: Array, coniferous_data: Array) -> 
 		push_warning("TerrainDetails: Could not extract mesh for MultiMesh trees")
 		return result
 	var billboard_mesh: Mesh = QuaterniusBillboard.create_mesh() if USE_BILLBOARD_IMPOSTOR else null
+	var season: int = _get_current_season()
 	for is_deciduous in [true, false]:
 		var data_arr: Array = coniferous_data if not is_deciduous else deciduous_data
 		var base_mesh: Mesh = dec_mesh if is_deciduous else con_mesh
 		if data_arr.is_empty():
 			continue
-		var tree_color: Color = QuaterniusBillboard.get_tree_color(is_deciduous)
+		var tree_color: Color = QuaterniusSeasonColors.get_foliage_color(season, 0, is_deciduous)
 		# Full mesh (near)
 		var mmi = MultiMeshInstance3D.new()
 		var mm = MultiMesh.new()
