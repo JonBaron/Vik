@@ -583,7 +583,6 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 			# Tree MultiMesh nodes have custom visibility (near/far) set in _create_tree_multimeshes
 		placed += deciduous_data.size() + coniferous_data.size()
 	elif USE_DISTANT_BILLBOARDS and (deciduous_data.size() > 0 or coniferous_data.size() > 0):
-		var tile_size: float = world_grid.TILE_SIZE
 		var map_center := Vector3((tile_start_x + tile_end_x) / 2.0 * tile_size, 0.0, (tile_start_y + tile_end_y) / 2.0 * tile_size)
 		var billboard_container := Node3D.new()
 		billboard_container.name = "BillboardContainer"
