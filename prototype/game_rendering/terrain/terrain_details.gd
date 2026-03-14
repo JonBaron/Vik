@@ -151,6 +151,7 @@ func place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_contai
 				placed += _place_foliage_for_chunk(terrain_renderer, world_grid, foliage_container, cx, cy)
 		_last_camera_chunk = center_chunk
 		set_process(true)
+		_update_chunk_full_mesh_visibility()
 		if progress_callback.is_valid():
 			progress_callback.call(1.0)
 		print("TerrainDetails: Chunk mode - placed initial %d foliage objects around settlement" % placed)
@@ -159,19 +160,35 @@ func place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_contai
 		await _place_foliage(terrain_renderer, world_grid, foliage_container, progress_callback)
 
 
-func _process(delta: float) -> void:
-	if not _chunk_mode or not _terrain_renderer or not _world_grid or not _foliage_container:
-		return
-	_chunk_update_timer += delta
-	if _chunk_update_timer < CHUNK_UPDATE_INTERVAL:
-		return
-	_chunk_update_timer = 0.0
+func _update_chunk_full_mesh_visibility() -> void:
 	var cam = get_viewport().get_camera_3d()
 	if not cam:
 		return
 	var cam_pos: Vector3 = cam.global_position
+	for chunk_key in _chunks:
+		var chunk_node: Node3D = _chunks[chunk_key] as Node3D
+		if not is_instance_valid(chunk_node):
+			continue
+		var full_mesh: Node = chunk_node.get_node_or_null("FullMesh")
+		if full_mesh:
+			var dist: float = cam_pos.distance_to(chunk_node.global_position)
+			full_mesh.visible = dist < BILLBOARD_START_DISTANCE
+
+
+func _process(delta: float) -> void:
+	if not _chunk_mode or not _terrain_renderer or not _world_grid or not _foliage_container:
+		return
+	var cam = get_viewport().get_camera_3d()
+	if not cam:
+		return
+	_update_chunk_full_mesh_visibility()
+	var cam_pos: Vector3 = cam.global_position
 	var tile_size: float = _world_grid.TILE_SIZE
 	var cam_chunk := Vector2i(int(cam_pos.x / tile_size) / CHUNK_SIZE, int(cam_pos.z / tile_size) / CHUNK_SIZE)
+	_chunk_update_timer += delta
+	if _chunk_update_timer < CHUNK_UPDATE_INTERVAL:
+		return
+	_chunk_update_timer = 0.0
 	if cam_chunk == _last_camera_chunk:
 		return
 	_last_camera_chunk = cam_chunk
@@ -229,7 +246,7 @@ func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_conta
 
 
 ## Synchronous version for chunk loading (no await). Use from _process.
-## billboard_origin: for chunk mode, chunk center for correct visibility distance. For full map, pass Vector3(0,0,0).
+## billboard_origin: for chunk mode, chunk center. Full mesh in wrapper for chunk-based visibility (mutual exclusion with billboards).
 func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: WorldGrid, container: Node3D, tile_start_x: int, tile_end_x: int, tile_start_y: int, tile_end_y: int, billboard_origin: Vector3 = Vector3(0.0, 0.0, 0.0)) -> int:
 	var water_level: float = 0.0
 	if terrain_renderer.has_method("get_water_level"):
@@ -239,6 +256,12 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 	var placed: int = 0
 	var total_tiles: int = grid_size * grid_size
 	var tiles_done: int = 0
+
+	var full_mesh_container: Node3D = container
+	if billboard_origin != Vector3.ZERO:
+		full_mesh_container = Node3D.new()
+		full_mesh_container.name = "FullMesh"
+		container.add_child(full_mesh_container)
 
 	var density_scale: float = 1.0
 	if grid_size > DENSITY_SCALE_GRID_THRESHOLD:
@@ -337,8 +360,9 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 						var local_pos: Vector3 = pos - billboard_origin
 						var foliage_obj = _create_placeholder_foliage(foliage_type, local_pos, size_scale, scene_name)
 						if foliage_obj:
-							container.add_child(foliage_obj)
-							_apply_visibility_range(foliage_obj)
+							full_mesh_container.add_child(foliage_obj)
+							if full_mesh_container == container:
+								_apply_visibility_range(foliage_obj)
 							placed += 1
 
 				if terrain_type == Tiles.Farmland.Id:
@@ -367,8 +391,9 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 						var crop_local: Vector3 = pos - billboard_origin
 						var crop_obj = _instantiate_quaternius_decoration(scene_name, crop_local, randf_range(0.7, 1.3))
 						if crop_obj:
-							container.add_child(crop_obj)
-							_apply_visibility_range(crop_obj)
+							full_mesh_container.add_child(crop_obj)
+							if full_mesh_container == container:
+								_apply_visibility_range(crop_obj)
 							_track_farmland_crop(crop_obj)
 							placed += 1
 
@@ -398,14 +423,15 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 				var scatter_local: Vector3 = pos - billboard_origin
 				var scatter_obj = _instantiate_quaternius_decoration(scene_name, scatter_local, randf_range(0.7, 1.3))
 				if scatter_obj:
-					container.add_child(scatter_obj)
-					_apply_visibility_range(scatter_obj)
+					full_mesh_container.add_child(scatter_obj)
+					if full_mesh_container == container:
+						_apply_visibility_range(scatter_obj)
 					placed += 1
 
 	if USE_MULTIMESH_TREES and (deciduous_data.size() > 0 or coniferous_data.size() > 0):
 		var mm_nodes: Array = _create_tree_multimeshes(deciduous_data, coniferous_data)
 		for mm in mm_nodes:
-			container.add_child(mm)
+			full_mesh_container.add_child(mm)
 			# Tree MultiMesh nodes have custom visibility (near/far) set in _create_tree_multimeshes
 		placed += deciduous_data.size() + coniferous_data.size()
 	elif USE_DISTANT_BILLBOARDS and (deciduous_data.size() > 0 or coniferous_data.size() > 0):
