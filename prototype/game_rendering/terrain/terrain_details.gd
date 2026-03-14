@@ -13,7 +13,7 @@ const _QUATERNIUS_DECIDUOUS_SCENES: Array[String] = [
 const _QUATERNIUS_CONIFEROUS_SCENES: Array[String] = [
 	"PineTree_1.fbx", "PineTree_2.fbx", "PineTree_3.fbx", "PineTree_4.fbx", "PineTree_5.fbx"
 ]
-const QUATERNIUS_TREE_SCALE: float = 3.0  # FBX models are small; scale up to match tile/world
+const QUATERNIUS_TREE_SCALE: float = 6.0  # FBX models are small; scale up to match tile/world (2x)
 
 # Random scatter objects (rocks, grass, bushes, plants, etc.) placed on any land tile
 const _QUATERNIUS_OTHER_SCENES: Array[String] = [
@@ -28,7 +28,7 @@ const _QUATERNIUS_OTHER_SCENES: Array[String] = [
 	"BirchTree_Dead_1.fbx", "BirchTree_Dead_2.fbx", "BirchTree_Dead_3.fbx", "BirchTree_Dead_4.fbx", "BirchTree_Dead_5.fbx",
 	"Willow_Dead_1.fbx", "Willow_Dead_2.fbx", "Willow_Dead_3.fbx", "Willow_Dead_4.fbx", "Willow_Dead_5.fbx"
 ]
-const QUATERNIUS_DECORATION_SCALE: float = 3.0  # Same as trees so scatter matches world scale
+const QUATERNIUS_DECORATION_SCALE: float = 6.0  # Same as trees so scatter matches world scale (2x)
 const QUATERNIUS_RANDOM_PER_TILE_MIN: int = 1
 const QUATERNIUS_RANDOM_PER_TILE_MAX: int = 5  # +20% vs 4 (more scatter per tile)
 
