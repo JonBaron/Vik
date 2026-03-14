@@ -66,9 +66,9 @@ const USE_MULTIMESH_TREES: bool = false
 const USE_BILLBOARD_IMPOSTOR: bool = true
 ## Simple green billboards beyond full-tree range. Works with individual tree instances.
 const USE_DISTANT_BILLBOARDS: bool = true
-## Distance (m) beyond which foliage is culled. Full mesh ends, billboard begins. Lower = less draw distance.
-const VISIBILITY_RANGE_END: float = 800.0
-const BILLBOARD_FAR_DISTANCE: float = 3000.0  # Distant billboards end (beyond VISIBILITY_RANGE_END)
+## Full mesh ends, billboard begins. Lower = less draw distance.
+const BILLBOARD_START_DISTANCE: float = 800.0
+const BILLBOARD_FAR_DISTANCE: float = 3000.0  # Billboards end
 
 # Scene cache: path -> PackedScene. Avoids loading same FBX for every instance.
 var _scene_cache: Dictionary = {}
@@ -747,7 +747,7 @@ func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_dat
 			deciduous_foliage_materials.append(mat)
 		else:
 			coniferous_foliage_materials.append(mat)
-		mmi.visibility_range_begin = VISIBILITY_RANGE_END  # Only visible beyond full-tree range
+		mmi.visibility_range_begin = BILLBOARD_START_DISTANCE  # Only visible beyond full-tree range
 		mmi.visibility_range_end = BILLBOARD_FAR_DISTANCE
 		result.append(mmi)
 	return result
@@ -793,7 +793,7 @@ func _create_tree_multimeshes(deciduous_data: Array, coniferous_data: Array) -> 
 					deciduous_foliage_materials.append(mat as StandardMaterial3D)
 				else:
 					coniferous_foliage_materials.append(mat as StandardMaterial3D)
-		mmi.visibility_range_end = VISIBILITY_RANGE_END
+		mmi.visibility_range_end = BILLBOARD_START_DISTANCE
 		result.append(mmi)
 		# Billboard impostor (far)
 		if USE_BILLBOARD_IMPOSTOR and billboard_mesh:
@@ -821,7 +821,7 @@ func _create_tree_multimeshes(deciduous_data: Array, coniferous_data: Array) -> 
 				deciduous_foliage_materials.append(mat_far)
 			else:
 				coniferous_foliage_materials.append(mat_far)
-			mmi_far.visibility_range_begin = VISIBILITY_RANGE_END
+			mmi_far.visibility_range_begin = BILLBOARD_START_DISTANCE
 			mmi_far.visibility_range_end = BILLBOARD_FAR_DISTANCE
 			result.append(mmi_far)
 	return result
@@ -829,9 +829,9 @@ func _create_tree_multimeshes(deciduous_data: Array, coniferous_data: Array) -> 
 
 func _apply_visibility_range(node: Node3D) -> void:
 	if node is GeometryInstance3D:
-		(node as GeometryInstance3D).visibility_range_end = VISIBILITY_RANGE_END
+		(node as GeometryInstance3D).visibility_range_end = BILLBOARD_START_DISTANCE
 	for child in node.find_children("*", "GeometryInstance3D"):
-		(child as GeometryInstance3D).visibility_range_end = VISIBILITY_RANGE_END
+		(child as GeometryInstance3D).visibility_range_end = BILLBOARD_START_DISTANCE
 
 
 func _instantiate_quaternius_decoration(scene_name: String, pos: Vector3, size_scale: float) -> Node3D:
