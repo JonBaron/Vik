@@ -2,6 +2,8 @@ extends Node3D
 ## Test scene for Ultimate Nature Pack by Quaternius (FBX): loads all FBX models
 ## from the pack, places them on a flat ground in a grid, and shows each filename with a Label3D.
 
+const QuaterniusScale = preload("res://game_rendering/terrain/quaternius_scale.gd")
+
 @onready var camera: Camera3D = $Camera3D
 
 # Quaternius FBX folder (res:// path; spaces are valid)
@@ -10,7 +12,6 @@ const FBX_BASE_PATH: String = "res://game_rendering/world/assets/Ultimate Nature
 # Grid layout
 const GRID_COLS: int = 8
 const GRID_SPACING: float = 10.0
-const ASSET_SCALE: float = 2.0  # Scale all FBX models (matches in-game 2x)
 
 # Ground plane size
 const GROUND_SIZE_X: float = 100.0
@@ -193,7 +194,7 @@ func _create_models_grid() -> void:
 			continue
 		var instance = scene.instantiate()
 		instance.position = pos
-		instance.scale = Vector3(ASSET_SCALE, ASSET_SCALE, ASSET_SCALE)
+		instance.scale = Vector3(QuaterniusScale.ASSET_SCALE, QuaterniusScale.ASSET_SCALE, QuaterniusScale.ASSET_SCALE)
 		instance.name = filename.get_basename()
 		models_container.add_child(instance)
 		_apply_foliage_season_to_instance(instance, 0)
