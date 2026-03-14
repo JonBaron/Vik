@@ -47,9 +47,9 @@ const _QUATERNIUS_PLANT_SCENES: Array[String] = ["Plant_1.fbx", "Plant_2.fbx", "
 const _QUATERNIUS_FLOWERS_SCENE: String = "Flowers.fbx"
 
 # Foliage placement
-const FOLIAGE_MIN_HEIGHT_ABOVE_WATER: float = 0.5  # Do not place foliage where terrain surface is below this above water
+const FOLIAGE_MIN_HEIGHT_ABOVE_WATER: float = 0.8  # Do not place foliage where terrain surface is below this above water
 const FOLIAGE_MAX_SLOPE: float = 0.55  # Max slope for placing FBX/foliage (0=flat, 1=vertical)
-const FOLIAGE_COUNT_SCALE: float = 0.5  # Halve trees, scatter, crops
+const FOLIAGE_DENSITY_FACTOR: float = 0.72  # Trees 1.44*0.5, scatter/crops halved
 ## Distance (m) beyond which foliage is culled. Lower = less draw distance, better performance.
 const VISIBILITY_RANGE_END: float = 700.0
 ## Grid size above which foliage density is scaled down to keep object count manageable.
@@ -268,7 +268,7 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 					if randf() < density:
 						trees_per_tile = randi_range(0, 4)
 
-				trees_per_tile = max(0, int(round(trees_per_tile * 1.44 * density_scale * FOLIAGE_COUNT_SCALE)))
+				trees_per_tile = max(0, int(round(trees_per_tile * density_scale * FOLIAGE_DENSITY_FACTOR)))
 				trees_per_tile = maxi(1, trees_per_tile) if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id] else trees_per_tile
 
 				var tree_types: Array = ["oak_tree", "ash_tree", "birch_tree", "pine_tree", "spruce_tree"]
@@ -329,7 +329,7 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 							placed += 1
 
 				if terrain_type == Tiles.Farmland.Id:
-					var crops_count: int = maxi(1, int(round(randi_range(2, 5) * density_scale * FOLIAGE_COUNT_SCALE)))
+					var crops_count: int = maxi(1, int(round(randi_range(2, 5) * density_scale * FOLIAGE_DENSITY_FACTOR)))
 					var margin: float = tile_size * 0.05
 					for _c in range(crops_count):
 						var local_x: float = randf_range(margin, tile_size - margin)
@@ -358,7 +358,7 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 							_track_farmland_crop(crop_obj)
 							placed += 1
 
-			var num_scatter: int = maxi(1, int(round(randi_range(QUATERNIUS_RANDOM_PER_TILE_MIN, QUATERNIUS_RANDOM_PER_TILE_MAX) * density_scale * FOLIAGE_COUNT_SCALE)))
+			var num_scatter: int = maxi(1, int(round(randi_range(QUATERNIUS_RANDOM_PER_TILE_MIN, QUATERNIUS_RANDOM_PER_TILE_MAX) * density_scale * FOLIAGE_DENSITY_FACTOR)))
 			for _k in range(num_scatter):
 				var margin: float = tile_size * 0.05
 				var local_x: float = randf_range(margin, tile_size - margin)
@@ -451,7 +451,7 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 					if randf() < density:
 						trees_per_tile = randi_range(0, 4)
 
-				trees_per_tile = max(0, int(round(trees_per_tile * 1.44 * density_scale * FOLIAGE_COUNT_SCALE)))
+				trees_per_tile = max(0, int(round(trees_per_tile * density_scale * FOLIAGE_DENSITY_FACTOR)))
 				trees_per_tile = maxi(1, trees_per_tile) if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id] else trees_per_tile
 
 				var tree_types: Array = ["oak_tree", "ash_tree", "birch_tree", "pine_tree", "spruce_tree"]
@@ -513,7 +513,7 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 
 				# Farmland: place 2-5 Quaternius crop models
 				if terrain_type == Tiles.Farmland.Id:
-					var crops_count = maxi(1, int(round(randi_range(2, 5) * density_scale * FOLIAGE_COUNT_SCALE)))
+					var crops_count = maxi(1, int(round(randi_range(2, 5) * density_scale * FOLIAGE_DENSITY_FACTOR)))
 					var margin = tile_size * 0.05
 					for _c in range(crops_count):
 						var local_x = randf_range(margin, tile_size - margin)
@@ -545,7 +545,7 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 								await terrain_renderer.get_tree().process_frame
 
 			# Random Quaternius scatter on every land tile
-			var num_scatter = maxi(1, int(round(randi_range(QUATERNIUS_RANDOM_PER_TILE_MIN, QUATERNIUS_RANDOM_PER_TILE_MAX) * density_scale * FOLIAGE_COUNT_SCALE)))
+			var num_scatter = maxi(1, int(round(randi_range(QUATERNIUS_RANDOM_PER_TILE_MIN, QUATERNIUS_RANDOM_PER_TILE_MAX) * density_scale * FOLIAGE_DENSITY_FACTOR)))
 			for _k in range(num_scatter):
 				var margin = tile_size * 0.05
 				var local_x = randf_range(margin, tile_size - margin)
