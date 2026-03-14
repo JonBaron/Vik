@@ -11,11 +11,11 @@ const FBX_BASE_PATH: String = "res://game_rendering/world/assets/Ultimate Nature
 
 # Grid layout
 const GRID_COLS: int = 8
-const GRID_SPACING: float = 10.0
+const GRID_SPACING: float = 20.0  # Double spacing between assets
 
-# Ground plane size
-const GROUND_SIZE_X: float = 100.0
-const GROUND_SIZE_Z: float = 60.0
+# Ground plane size (4x)
+const GROUND_SIZE_X: float = 400.0
+const GROUND_SIZE_Z: float = 240.0
 
 # Camera
 var camera_target: Vector3 = Vector3.ZERO
