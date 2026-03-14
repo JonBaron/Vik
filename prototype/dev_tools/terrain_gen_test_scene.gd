@@ -5,7 +5,7 @@ extends Node3D
 const TILE_SIZE_STEP: float = 8.0
 const TILE_SIZE_MIN: float = 16.0
 const TILE_SIZE_MAX: float = 64.0
-const GRID_SIZE_DEFAULT: int = 32   # Half of WorldGrid.DEFAULT_GRID_SIZE for fast initial load
+const GRID_SIZE_DEFAULT: int = 92   # Half of WorldGrid.DEFAULT_GRID_SIZE for fast initial load
 const GRID_SIZE_STEP: int = 4
 const GRID_SIZE_MIN: int = 16
 const GRID_SIZE_MAX: int = 128
@@ -390,9 +390,11 @@ func _build_forest_only_terrain() -> void:
 
 
 func _regenerate() -> void:
-	# Camera far plane must exceed map diagonal so billboards at horizon are visible (96x96 = ~4345m)
-	var map_diagonal: float = world_grid.grid_size * world_grid.TILE_SIZE * sqrt(2.0)
-	camera.far = max(4000.0, map_diagonal * 1.5)
+	# Camera far plane: when high above center, distance to corners can exceed diagonal.
+	# Max dist = sqrt((map/2)^2 + height^2 + (map/2)^2); at height=10km that's ~10.2km for 96x96.
+	var map_side: float = world_grid.grid_size * world_grid.TILE_SIZE
+	var map_diagonal: float = map_side * sqrt(2.0)
+	camera.far = max(4000.0, map_diagonal * 2.5)
 	terrain_renderer.clear_terrain()
 	var mode: int = _landscape_option.selected
 	if mode == LANDSCAPE_GENERATED:

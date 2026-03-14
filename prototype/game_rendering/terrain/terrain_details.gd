@@ -522,10 +522,11 @@ func _get_cached_scene(path: String) -> PackedScene:
 	return _scene_cache[path] as PackedScene
 
 
-## Map-relative billboard far distance (m). Map diagonal * 1.5 so billboards visible to horizon.
+## Map-relative billboard far distance (m). Must cover camera high above center (e.g. 10km up).
 func _billboard_far_distance(grid_size: int, tile_size: float) -> float:
 	var map_side: float = grid_size * tile_size
-	return max(BILLBOARD_FAR_DISTANCE_FALLBACK, sqrt(2.0) * map_side * 1.5)
+	var map_diagonal: float = sqrt(2.0) * map_side
+	return max(BILLBOARD_FAR_DISTANCE_FALLBACK, map_diagonal * 2.5)
 
 
 ## Billboard multimeshes: one MultiMeshInstance3D per tree variant.
