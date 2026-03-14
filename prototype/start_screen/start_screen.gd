@@ -1,6 +1,9 @@
 extends Control
 ## Start screen / main menu. New Game, Load Game, and dev test buttons.
 ## Loading progress is integrated; same background image has the loading area.
+## On startup, checks if billboard_textures exist; if not, generates them automatically.
+
+const QuaterniusBillboard = preload("res://game_rendering/terrain/quaternius_billboard.gd")
 
 @onready var background: TextureRect = $Background
 
@@ -43,6 +46,9 @@ func _ready() -> void:
 	naust_test_btn.pressed.connect(_on_naust_test)
 	load_game_btn.disabled = not SaveSystem.save_exists()
 
+	if not QuaterniusBillboard.has_textures():
+		await _generate_billboard_textures()
+
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
@@ -80,6 +86,30 @@ func _set_loading_visible(loading: bool) -> void:
 		progress_bar.value = 0.0
 		progress_bar.visible = false
 		status_label.text = "Laster..."
+
+
+func _generate_billboard_textures() -> void:
+	_set_loading_visible(true)
+	progress_bar.visible = true
+	progress_bar.value = 0.0
+	status_label.text = "Genererer billboard-teksturer..."
+
+	var gen_scene: PackedScene = preload("res://dev_tools/billboard_texture_generator.tscn") as PackedScene
+	var gen: Control = gen_scene.instantiate() as Control
+	add_child(gen)
+	var vbox: Node = gen.get_node_or_null("VBox")
+	if vbox:
+		vbox.visible = false
+
+	var progress_cb := func(percent: float, status: String) -> void:
+		progress_bar.value = percent
+		status_label.text = status
+
+	var success: bool = await gen.generate_all(progress_cb)
+	gen.queue_free()
+	_set_loading_visible(false)
+	if not success:
+		status_label.text = "Kunne ikke generere billboard-teksturer"
 
 
 func _on_new_game() -> void:

@@ -18,6 +18,8 @@ const TREE_SCENES: Array[String] = [
 const SEASON_NAMES: Array[String] = ["winter", "spring", "summer", "autumn"]
 const VIEWPORT_SIZE: Vector2i = Vector2i(256, 512)
 
+signal generation_complete(success: bool)
+
 @onready var viewport: SubViewport = $SubViewport
 @onready var camera: Camera3D = $SubViewport/Camera3D
 @onready var status_label: Label = $VBox/StatusLabel
@@ -55,8 +57,21 @@ func _get_output_dir() -> String:
 func _on_generate() -> void:
 	generate_btn.disabled = true
 	progress_bar.visible = true
-	progress_bar.value = 0.0
-	status_label.text = "Starter..."
+	var progress_cb := func(percent: float, status: String) -> void:
+		progress_bar.value = percent
+		status_label.text = status
+	var success: bool = await generate_all(progress_cb)
+	generate_btn.disabled = false
+	if success:
+		status_label.text = "Ferdig! 80 teksturer lagret."
+	else:
+		status_label.text = "Generering feilet. Sjekk at mappen finnes."
+
+
+## Run generation programmatically. Returns true on success. progress_cb(percent, status) called during run.
+func generate_all(progress_cb: Callable = Callable()) -> bool:
+	if progress_cb.is_valid():
+		progress_cb.call(0.0, "Starter...")
 	await get_tree().process_frame
 
 	var output_dir: String = _get_output_dir()
@@ -64,28 +79,34 @@ func _on_generate() -> void:
 	var done: int = 0
 	var err_dir: Error = DirAccess.make_dir_recursive_absolute(output_dir)
 	if err_dir != OK:
-		status_label.text = "Kunne ikke opprette mappe: %s" % output_dir
-		generate_btn.disabled = false
-		return
+		if progress_cb.is_valid():
+			progress_cb.call(0.0, "Kunne ikke opprette mappe: %s" % output_dir)
+		generation_complete.emit(false)
+		return false
 
 	for scene_name in TREE_SCENES:
 		var base_name: String = scene_name.get_basename()
 		var is_deciduous: bool = QuaterniusBillboard.is_deciduous_tree(scene_name)
 
 		for season in range(4):
-			status_label.text = "%s %s..." % [base_name, SEASON_NAMES[season]]
+			var status_str: String = "%s %s..." % [base_name, SEASON_NAMES[season]]
+			if progress_cb.is_valid():
+				progress_cb.call(float(done) / float(total) * 100.0, status_str)
 			var ok: bool = await _render_and_save(scene_name, season, is_deciduous, base_name, output_dir)
 			if not ok:
-				status_label.text = "FEIL: %s %s" % [base_name, SEASON_NAMES[season]]
-				generate_btn.disabled = false
-				return
+				if progress_cb.is_valid():
+					progress_cb.call(0.0, "FEIL: %s %s" % [base_name, SEASON_NAMES[season]])
+				generation_complete.emit(false)
+				return false
 			done += 1
-			progress_bar.value = float(done) / float(total) * 100.0
+			if progress_cb.is_valid():
+				progress_cb.call(float(done) / float(total) * 100.0, status_str)
 			await get_tree().process_frame
 
-	status_label.text = "Ferdig! %d teksturer lagret i %s" % [total, output_dir]
-	progress_bar.value = 100.0
-	generate_btn.disabled = false
+	if progress_cb.is_valid():
+		progress_cb.call(100.0, "Ferdig! %d teksturer lagret." % total)
+	generation_complete.emit(true)
+	return true
 
 
 func _render_and_save(scene_name: String, season: int, is_deciduous: bool, base_name: String, output_dir: String) -> bool:
