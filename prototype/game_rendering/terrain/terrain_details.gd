@@ -317,7 +317,8 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 					if USE_MULTIMESH_TREES:
 						pass  # Data collected above
 					else:
-						var foliage_obj = _create_placeholder_foliage(foliage_type, pos, size_scale, scene_name)
+						var local_pos: Vector3 = pos - billboard_origin
+						var foliage_obj = _create_placeholder_foliage(foliage_type, local_pos, size_scale, scene_name)
 						if foliage_obj:
 							container.add_child(foliage_obj)
 							_apply_visibility_range(foliage_obj)
@@ -346,7 +347,8 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 								continue
 							pos = pos_val
 						var scene_name: String = _QUATERNIUS_CROP_SCENES[randi() % _QUATERNIUS_CROP_SCENES.size()]
-						var crop_obj = _instantiate_quaternius_decoration(scene_name, pos, randf_range(0.7, 1.3))
+						var crop_local: Vector3 = pos - billboard_origin
+						var crop_obj = _instantiate_quaternius_decoration(scene_name, crop_local, randf_range(0.7, 1.3))
 						if crop_obj:
 							container.add_child(crop_obj)
 							_apply_visibility_range(crop_obj)
@@ -375,7 +377,8 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 						continue
 					pos = pos_val
 				var scene_name: String = _QUATERNIUS_OTHER_SCENES[randi() % _QUATERNIUS_OTHER_SCENES.size()]
-				var scatter_obj = _instantiate_quaternius_decoration(scene_name, pos, randf_range(0.7, 1.3))
+				var scatter_local: Vector3 = pos - billboard_origin
+				var scatter_obj = _instantiate_quaternius_decoration(scene_name, scatter_local, randf_range(0.7, 1.3))
 				if scatter_obj:
 					container.add_child(scatter_obj)
 					_apply_visibility_range(scatter_obj)
