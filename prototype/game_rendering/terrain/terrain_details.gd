@@ -11,7 +11,7 @@ extends Node
 ##   Full mesh trees: visible 0..BILLBOARD_START_DISTANCE (1000m), only created for nearby chunks
 ##   Billboard quads: always visible (begin=0), z-buffer handles overlap with full mesh
 ##   Scatter (rocks, grass): visible 0..SCATTER_VISIBILITY_DISTANCE (600m), only nearby chunks
-##   Distant chunks (> 1.5× BILLBOARD_START_DISTANCE): billboard-only, no full mesh (saves RIDs)
+##   Full mesh for all chunks; visibility_range handles LOD per-object (camera-distance based)
 
 const QuaterniusBillboard = preload("res://game_rendering/terrain/quaternius_billboard.gd")
 const QuaterniusScale = preload("res://game_rendering/terrain/quaternius_scale.gd")
@@ -219,17 +219,12 @@ func _place_foliage_for_chunk(terrain_renderer: Node, world_grid: WorldGrid, fol
 		return 0
 	var tile_size: float = world_grid.TILE_SIZE
 	var chunk_center := Vector3((tile_start_x + tile_end_x) / 2.0 * tile_size, 0.0, (tile_start_y + tile_end_y) / 2.0 * tile_size)
-	# Only create full mesh objects for chunks near the camera; distant chunks get billboards only.
-	var create_meshes := true
-	var cam := get_viewport().get_camera_3d() if get_viewport() else null
-	if cam:
-		var dist := chunk_center.distance_to(cam.global_position)
-		if dist > BILLBOARD_START_DISTANCE * 1.5:
-			create_meshes = false
+	# Always create full mesh; visibility_range on each object handles LOD (full mesh 0-1000m, billboard 0-far).
+	# Previously we skipped full mesh for distant chunks to save RIDs, but that broke when camera moved.
 	var container := Node3D.new()
 	container.name = "Chunk_%d_%d" % [chunk_cx, chunk_cy]
 	container.position = chunk_center
-	var placed: int = _place_foliage_in_tile_range(terrain_renderer, world_grid, container, tile_start_x, tile_end_x, tile_start_y, tile_end_y, chunk_center, create_meshes)
+	var placed: int = _place_foliage_in_tile_range(terrain_renderer, world_grid, container, tile_start_x, tile_end_x, tile_start_y, tile_end_y, chunk_center, true)
 	foliage_container.add_child(container)
 	_chunks[key] = container
 	return placed
