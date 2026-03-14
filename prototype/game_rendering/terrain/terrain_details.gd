@@ -9,7 +9,7 @@ extends Node
 ##
 ## LOD strategy: Godot visibility_range on all GeometryInstance3D nodes.
 ##   Full mesh trees: visible 0..BILLBOARD_START_DISTANCE (1000m), only created for nearby chunks
-##   Billboard quads: visible (BILLBOARD_START_DISTANCE - chunk_half_diag).._billboard_far_distance()
+##   Billboard quads: always visible (begin=0), z-buffer handles overlap with full mesh
 ##   Scatter (rocks, grass): visible 0..SCATTER_VISIBILITY_DISTANCE (600m), only nearby chunks
 ##   Distant chunks (> 1.5× BILLBOARD_START_DISTANCE): billboard-only, no full mesh (saves RIDs)
 
@@ -412,15 +412,11 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 
 	if deciduous_data.size() > 0 or coniferous_data.size() > 0:
 		var far_dist: float = _billboard_far_distance(grid_size, tile_size)
-		var range_w: float = (tile_end_x - tile_start_x) * tile_size * 0.5
-		var range_h: float = (tile_end_y - tile_start_y) * tile_size * 0.5
-		var chunk_half_diag: float = sqrt(range_w * range_w + range_h * range_h)
-		var bb_begin: float = max(0.0, BILLBOARD_START_DISTANCE - chunk_half_diag)
-		var billboard_nodes: Array = _create_distant_billboard_multimeshes(deciduous_data, coniferous_data, billboard_origin, far_dist, chunk_half_diag)
+		var billboard_nodes: Array = _create_distant_billboard_multimeshes(deciduous_data, coniferous_data, billboard_origin, far_dist)
 		for bb in billboard_nodes:
 			container.add_child(bb)
 		if billboard_nodes.size() > 0:
-			print("  Billboards: %d variants, %d+%d trees, begin=%.0fm end=%.0fm" % [billboard_nodes.size(), deciduous_data.size(), coniferous_data.size(), bb_begin, far_dist])
+			print("  Billboards: %d variants, %d+%d trees, end=%.0fm" % [billboard_nodes.size(), deciduous_data.size(), coniferous_data.size(), far_dist])
 
 	return placed
 
@@ -513,9 +509,8 @@ func _billboard_far_distance(grid_size: int, tile_size: float) -> float:
 
 ## Billboard multimeshes: one MultiMeshInstance3D per tree variant.
 ## origin: container position (for local coords). far_distance: visibility end (m).
-## chunk_half_diag: half-diagonal of the tile range in meters, used to set billboard begin
-## earlier than BILLBOARD_START_DISTANCE so trees on the far side of a chunk don't disappear.
-func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_data: Array, origin: Vector3, far_distance: float, chunk_half_diag: float = 0.0) -> Array[Node3D]:
+## Billboards are always visible (begin=0) so z-buffer handles overlap with full mesh.
+func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_data: Array, origin: Vector3, far_distance: float) -> Array[Node3D]:
 	var result: Array[Node3D] = []
 	var billboard_mesh: Mesh = QuaterniusBillboard.create_mesh()
 	var season: int = _get_current_season()
@@ -554,7 +549,7 @@ func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_dat
 		mmi.material_override = mat
 		billboard_foliage_materials.append(mat)
 		billboard_foliage_variants.append(variant)
-		mmi.visibility_range_begin = max(0.0, BILLBOARD_START_DISTANCE - chunk_half_diag)
+		mmi.visibility_range_begin = 0.0
 		mmi.visibility_range_end = far_distance
 		result.append(mmi)
 	return result
