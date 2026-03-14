@@ -5,23 +5,13 @@
 [ext_resource type="Script" uid="uid://dvwentityview" path="res://game_rendering/world_entity_view.gd" id="4_entity"]
 [ext_resource type="Script" uid="uid://be7lfaf42xeow" path="res://game_rendering/world/world.gd" id="5_main"]
 [ext_resource type="Script" uid="uid://jklac44cilwy" path="res://game_rendering/world/minimap.gd" id="5_minimap"]
-[ext_resource type="Shader" uid="uid://ri2fp7swmai8" path="res://game_rendering/shaders/sky_multistep.gdshader" id="7_sky_shader"]
+[ext_resource type="Texture2D" path="res://game_rendering/world/assets/skybox.png" id="7_skybox"]
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
-shader = ExtResource("7_sky_shader")
-shader_parameter/color_top = Color(0.35, 0.5, 0.75, 1)
-shader_parameter/color_mid_sky = Color(0.45, 0.58, 0.78, 1)
-shader_parameter/color_horizon = Color(0.55, 0.68, 0.82, 1)
-shader_parameter/color_lower = Color(0.12, 0.18, 0.35, 1)
-shader_parameter/color_bottom = Color(0.02, 0.04, 0.12, 1)
-shader_parameter/thresh_top_mid = 0.45
-shader_parameter/thresh_mid_horizon = 0.1
-shader_parameter/thresh_horizon_lower = -0.08
-shader_parameter/thresh_lower_bottom = -0.35
-shader_parameter/blend_width = 0.1
+[sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_sky"]
+panorama = ExtResource("7_skybox")
 
 [sub_resource type="Sky" id="Sky_main"]
-sky_material = SubResource("ShaderMaterial_sky")
+sky_material = SubResource("PanoramaSkyMaterial_sky")
 
 [sub_resource type="Environment" id="Environment_main"]
 background_mode = 2
@@ -30,6 +20,10 @@ ambient_light_source = 2
 ambient_light_color = Color(0.6, 0.65, 0.7, 1)
 ambient_light_energy = 0.5
 tonemap_mode = 2
+adjustment_enabled = true
+adjustment_brightness = 0.85
+adjustment_contrast = 1.07
+adjustment_saturation = 1.5
 ssr_enabled = true
 ssr_depth_tolerance = 0.2
 ssao_enabled = true
