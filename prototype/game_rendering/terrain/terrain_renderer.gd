@@ -204,6 +204,7 @@ func apply_season(season_index: int, animate: bool = true) -> void:
 		for i in range(coniferous_mats.size()):
 			if i < target_coniferous_colors.size():
 				coniferous_mats[i].albedo_color = target_coniferous_colors[i]
+		terrain_details.apply_billboard_season(season_index)
 		for crop in crops:
 			if crop.material_override is StandardMaterial3D:
 				(crop.material_override as StandardMaterial3D).albedo_color = target_crop_color
@@ -239,6 +240,9 @@ func apply_season(season_index: int, animate: bool = true) -> void:
 			if i < start_crop_colors.size() and crops[i].material_override is StandardMaterial3D:
 				(crops[i].material_override as StandardMaterial3D).albedo_color = start_crop_colors[i].lerp(target_crop_color, t)
 	, 0.0, 1.0, SEASON_TRANSITION_DURATION)
+	tween.finished.connect(func() -> void:
+		terrain_details.apply_billboard_season(season_index)
+	)
 
 
 func _get_terrain_season_colors(season_index: int) -> Dictionary:

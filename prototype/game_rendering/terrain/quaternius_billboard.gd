@@ -1,5 +1,7 @@
 class_name QuaterniusBillboard
 extends RefCounted
+
+const QuaterniusSeasonColors = preload("res://game_rendering/terrain/quaternius_season_colors.gd")
 ## Shared billboard logic for Quaternius tree LOD.
 ## Used by TerrainDetails (in-game) and nature_pack_test_scene (dev tools).
 
@@ -8,6 +10,12 @@ const BILLBOARD_SIZE: Vector2 = Vector2(9.6, 18.0)  # World units, 20% narrower 
 const BILLBOARD_SCALE: float = 1.0
 const DECIDUOUS_COLOR: Color = Color(0.4, 0.6, 0.35)
 const CONIFEROUS_COLOR: Color = Color(0.2, 0.38, 0.22)
+
+const TEXTURE_BASE_PATH: String = "res://game_rendering/world/assets/billboard_textures/"
+const SEASON_NAMES: Array[String] = ["winter", "spring", "summer", "autumn"]
+
+## Cache: "variant_season" -> Texture2D. Lazy-loaded.
+static var _texture_cache: Dictionary = {}
 
 
 static func create_mesh() -> Mesh:
@@ -18,6 +26,45 @@ static func create_mesh() -> Mesh:
 
 static func get_tree_color(is_deciduous: bool) -> Color:
 	return DECIDUOUS_COLOR if is_deciduous else CONIFEROUS_COLOR
+
+
+## Path to billboard texture for variant (e.g. "CommonTree_1") and season (0-3).
+static func get_texture_path(variant: String, season: int) -> String:
+	season = clampi(season, 0, 3)
+	return TEXTURE_BASE_PATH.path_join("%s_%s.png" % [variant, SEASON_NAMES[season]])
+
+
+## Load texture for variant+season. Cached. Returns null if file missing (use color fallback).
+static func get_texture(variant: String, season: int) -> Texture2D:
+	var key: String = "%s_%d" % [variant, season]
+	if _texture_cache.has(key):
+		return _texture_cache[key] as Texture2D
+	var path: String = get_texture_path(variant, season)
+	if not ResourceLoader.exists(path):
+		return null
+	var tex: Texture2D = load(path) as Texture2D
+	if tex:
+		_texture_cache[key] = tex
+	return tex
+
+
+## Create material with texture for QuadMesh. Falls back to color if texture missing.
+static func create_material_for_billboard(variant: String, season: int, is_deciduous: bool) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.roughness = 0.9
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	var tex: Texture2D = get_texture(variant, season)
+	if tex:
+		mat.albedo_texture = tex
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	else:
+		mat.albedo_color = QuaterniusSeasonColors.get_foliage_color(season, 0, is_deciduous)
+	return mat
+
+
+## Check if texture-based billboards are available (generator has been run).
+static func has_textures() -> bool:
+	return ResourceLoader.exists(get_texture_path("CommonTree_1", 0))
 
 
 ## Y offset so billboard bottom sits on ground (QuadMesh is centered).

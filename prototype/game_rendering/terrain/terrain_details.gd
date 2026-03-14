@@ -86,12 +86,17 @@ var _chunk_update_timer: float = 0.0
 var deciduous_foliage_materials: Array[StandardMaterial3D] = []
 var coniferous_foliage_materials: Array[StandardMaterial3D] = []
 var farmland_crops: Array[MeshInstance3D] = []
+# Billboard texture materials: parallel to billboard_foliage_variants. Updated on season change.
+var billboard_foliage_materials: Array[StandardMaterial3D] = []
+var billboard_foliage_variants: Array[String] = []
 
 
 ## Clear material/crop lists and chunk state (call before regenerating foliage).
 func clear_foliage_tracking() -> void:
 	deciduous_foliage_materials.clear()
 	coniferous_foliage_materials.clear()
+	billboard_foliage_materials.clear()
+	billboard_foliage_variants.clear()
 	farmland_crops.clear()
 	_chunk_mode = false
 	set_process(false)
@@ -293,7 +298,8 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 						pos = pos_val
 					var size_scale: float = randf_range(0.7, 1.3)
 					var is_deciduous: bool = foliage_type in ["oak_tree", "ash_tree", "birch_tree"]
-					var data: Dictionary = {"pos": pos, "scale": size_scale, "rotation_y": randf() * TAU}
+					var scene_name: String = _QUATERNIUS_DECIDUOUS_SCENES[randi() % _QUATERNIUS_DECIDUOUS_SCENES.size()] if is_deciduous else _QUATERNIUS_CONIFEROUS_SCENES[randi() % _QUATERNIUS_CONIFEROUS_SCENES.size()]
+					var data: Dictionary = {"pos": pos, "scale": size_scale, "rotation_y": randf() * TAU, "scene_name": scene_name}
 					if is_deciduous:
 						deciduous_data.append(data)
 					else:
@@ -301,7 +307,7 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 					if USE_MULTIMESH_TREES:
 						pass  # Data collected above
 					else:
-						var foliage_obj = _create_placeholder_foliage(foliage_type, pos, size_scale)
+						var foliage_obj = _create_placeholder_foliage(foliage_type, pos, size_scale, scene_name)
 						if foliage_obj:
 							container.add_child(foliage_obj)
 							_apply_visibility_range(foliage_obj)
@@ -476,13 +482,14 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 						pos = pos_val
 					var size_scale = randf_range(0.7, 1.3)
 					var is_deciduous: bool = str(foliage_type) in ["oak_tree", "ash_tree", "birch_tree"]
-					var data := {"pos": pos, "scale": size_scale, "rotation_y": randf() * TAU}
+					var scene_name: String = _QUATERNIUS_DECIDUOUS_SCENES[randi() % _QUATERNIUS_DECIDUOUS_SCENES.size()] if is_deciduous else _QUATERNIUS_CONIFEROUS_SCENES[randi() % _QUATERNIUS_CONIFEROUS_SCENES.size()]
+					var data := {"pos": pos, "scale": size_scale, "rotation_y": randf() * TAU, "scene_name": scene_name}
 					if is_deciduous:
 						deciduous_data.append(data)
 					else:
 						coniferous_data.append(data)
 					if not USE_MULTIMESH_TREES:
-						var foliage_obj = _create_placeholder_foliage(foliage_type, pos, size_scale)
+						var foliage_obj = _create_placeholder_foliage(foliage_type, pos, size_scale, scene_name)
 						if foliage_obj:
 							container.add_child(foliage_obj)
 							_apply_visibility_range(foliage_obj)
@@ -692,16 +699,27 @@ func _extract_mesh_from_tree_scene(scene_path: String) -> Mesh:
 	return array_mesh
 
 
-## Simple green billboards beyond full-tree visibility. 1 quad per tree, always faces camera.
+## Billboard multimeshes: one per tree variant. Uses textures when available, else flat color.
 func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_data: Array) -> Array[Node3D]:
 	var result: Array[Node3D] = []
 	var billboard_mesh: Mesh = QuaterniusBillboard.create_mesh()
 	var season: int = _get_current_season()
-	for is_deciduous in [true, false]:
-		var data_arr: Array = coniferous_data if not is_deciduous else deciduous_data
+	var all_data: Array = deciduous_data.duplicate()
+	all_data.append_array(coniferous_data)
+	var by_variant: Dictionary = {}
+	for d in all_data:
+		var variant: String = d.get("scene_name", "").get_basename()
+		if variant.is_empty():
+			continue
+		if not by_variant.has(variant):
+			by_variant[variant] = []
+		by_variant[variant].append(d)
+	for variant in by_variant:
+		var data_arr: Array = by_variant[variant]
 		if data_arr.is_empty():
 			continue
-		var tree_color: Color = QuaterniusSeasonColors.get_foliage_color(season, 0, is_deciduous)
+		var is_deciduous: bool = QuaterniusBillboard.is_deciduous_tree(variant + ".fbx")
+		var mat: StandardMaterial3D = QuaterniusBillboard.create_material_for_billboard(variant, season, is_deciduous)
 		var mmi := MultiMeshInstance3D.new()
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -718,16 +736,10 @@ func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_dat
 			t = t.translated(pos + Vector3(0.0, ground_y, 0.0))
 			mm.set_instance_transform(i, t)
 		mmi.multimesh = mm
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = tree_color
-		mat.roughness = 0.9
-		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 		mmi.material_override = mat
-		if is_deciduous:
-			deciduous_foliage_materials.append(mat)
-		else:
-			coniferous_foliage_materials.append(mat)
-		mmi.visibility_range_begin = BILLBOARD_START_DISTANCE  # Only visible beyond full-tree range
+		billboard_foliage_materials.append(mat)
+		billboard_foliage_variants.append(variant)
+		mmi.visibility_range_begin = BILLBOARD_START_DISTANCE
 		mmi.visibility_range_end = BILLBOARD_FAR_DISTANCE
 		result.append(mmi)
 	return result
@@ -845,16 +857,16 @@ func _create_quaternius_tree(scene_name: String, pos: Vector3, size_scale: float
 	return instance
 
 
-func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale: float) -> Node3D:
+func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale: float, scene_name_override: String = "") -> Node3D:
 	var rotation_y = randf() * TAU
 
 	match foliage_type:
 		"oak_tree", "ash_tree", "birch_tree":
-			var scene_name = _QUATERNIUS_DECIDUOUS_SCENES[randi() % _QUATERNIUS_DECIDUOUS_SCENES.size()]
+			var scene_name: String = scene_name_override if scene_name_override else _QUATERNIUS_DECIDUOUS_SCENES[randi() % _QUATERNIUS_DECIDUOUS_SCENES.size()]
 			return _create_quaternius_tree(scene_name, pos, size_scale, rotation_y, true)
 
 		"pine_tree", "spruce_tree":
-			var scene_name = _QUATERNIUS_CONIFEROUS_SCENES[randi() % _QUATERNIUS_CONIFEROUS_SCENES.size()]
+			var scene_name: String = scene_name_override if scene_name_override else _QUATERNIUS_CONIFEROUS_SCENES[randi() % _QUATERNIUS_CONIFEROUS_SCENES.size()]
 			return _create_quaternius_tree(scene_name, pos, size_scale, rotation_y, false)
 
 		"rocks", "boulders":
@@ -876,6 +888,22 @@ func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale:
 
 		_:
 			return null
+
+
+## Update billboard materials for season (texture or color). Call from TerrainRenderer.apply_season.
+func apply_billboard_season(season_index: int) -> void:
+	for i in range(billboard_foliage_materials.size()):
+		var mat: StandardMaterial3D = billboard_foliage_materials[i]
+		var variant: String = billboard_foliage_variants[i] if i < billboard_foliage_variants.size() else ""
+		var is_deciduous: bool = QuaterniusBillboard.is_deciduous_tree(variant + ".fbx")
+		var tex: Texture2D = QuaterniusBillboard.get_texture(variant, season_index)
+		if tex:
+			mat.albedo_texture = tex
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		else:
+			mat.albedo_texture = null
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+			mat.albedo_color = QuaterniusSeasonColors.get_foliage_color(season_index, 0, is_deciduous)
 
 
 ## Season colors for deciduous foliage (for TerrainRenderer.apply_season).

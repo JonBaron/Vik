@@ -13,6 +13,7 @@ extends Control
 @onready var figure_test_btn: Button = $MenuButtons/FigureTestBtn
 @onready var ship_movement_test_btn: Button = $MenuButtons/ShipMovementTestBtn
 @onready var nature_pack_test_btn: Button = $MenuButtons/NaturePackTestBtn
+@onready var billboard_generator_btn: Button = $MenuButtons/BillboardGeneratorBtn
 @onready var tile_world_map_test_btn: Button = $MenuButtons/TileWorldMapTestBtn
 @onready var heightmap_image_test_btn: Button = $MenuButtons/HeightmapImageTestBtn
 @onready var naust_test_btn: Button = $MenuButtons/NaustTestBtn
@@ -36,6 +37,7 @@ func _ready() -> void:
 	figure_test_btn.pressed.connect(_on_figure_test)
 	ship_movement_test_btn.pressed.connect(_on_ship_movement_test)
 	nature_pack_test_btn.pressed.connect(_on_nature_pack_test)
+	billboard_generator_btn.pressed.connect(_on_billboard_generator)
 	tile_world_map_test_btn.pressed.connect(_on_tile_world_map_test)
 	heightmap_image_test_btn.pressed.connect(_on_heightmap_image_test)
 	naust_test_btn.pressed.connect(_on_naust_test)
@@ -118,6 +120,10 @@ func _on_ship_movement_test() -> void:
 
 func _on_nature_pack_test() -> void:
 	get_tree().change_scene_to_file("res://dev_tools/nature_pack_test.tscn")
+
+
+func _on_billboard_generator() -> void:
+	get_tree().change_scene_to_file("res://dev_tools/billboard_texture_generator.tscn")
 
 
 func _on_tile_world_map_test() -> void:
