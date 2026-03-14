@@ -49,6 +49,7 @@ func _ready() -> void:
 	_setup_lighting()
 	_create_ground()
 	_create_models_grid()
+	_create_measurement_scale()
 	_create_ui()
 	_update_camera()
 	_update_season_ui()
@@ -114,6 +115,30 @@ func _create_ground() -> void:
 	mat.roughness = 0.9
 	ground.material_override = mat
 	add_child(ground)
+
+
+func _create_measurement_scale() -> void:
+	## 1m scale in center: alternating white/red boxes, each 1×1×1 m.
+	const HEIGHT_M: int = 20
+	var container = Node3D.new()
+	container.name = "MeasurementScale"
+	container.position = Vector3(0.0, 0.0, 0.0)
+	add_child(container)
+	var box_mesh = BoxMesh.new()
+	box_mesh.size = Vector3(1.0, 1.0, 1.0)
+	var mat_white = StandardMaterial3D.new()
+	mat_white.albedo_color = Color(1.0, 1.0, 1.0)
+	mat_white.roughness = 0.9
+	var mat_red = StandardMaterial3D.new()
+	mat_red.albedo_color = Color(0.9, 0.2, 0.2)
+	mat_red.roughness = 0.9
+	for i in range(HEIGHT_M):
+		var box = MeshInstance3D.new()
+		box.mesh = box_mesh
+		box.position = Vector3(0.0, 0.5 + float(i), 0.0)
+		box.material_override = mat_white if i % 2 == 0 else mat_red
+		box.name = "Scale_%dm" % (i + 1)
+		container.add_child(box)
 
 
 func _get_fbx_files() -> PackedStringArray:
