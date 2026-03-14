@@ -56,8 +56,9 @@ const DENSITY_SCALE_GRID_THRESHOLD: int = 64
 const CHUNK_MODE_GRID_THRESHOLD: int = 48
 ## Tiles per chunk (8x8).
 const CHUNK_SIZE: int = 8
-## Chunk radius around camera (load chunks within this distance). 6 = full 96x96 world from center.
-const CHUNK_LOAD_RADIUS: int = 6
+## Chunk radius around camera (load chunks within this distance).
+## Must be >= num_chunks to always load whole map; otherwise distant islands appear naked.
+const CHUNK_LOAD_RADIUS: int = 16
 ## Seconds between chunk update checks (throttle _process).
 const CHUNK_UPDATE_INTERVAL: float = 0.5
 ## Use MultiMeshInstance3D for trees (batch rendering). Disabled: mesh extraction breaks Quaternius FBX.
