@@ -18,7 +18,7 @@ var water_renderer: WaterRenderer
 
 # Foliage container; details (trees, scatter) and season material lists live in TerrainDetails
 var foliage_container: Node3D
-var terrain_details: TerrainDetails
+var terrain_details: Node  # TerrainDetails - loaded dynamically to avoid parse-order issues
 
 # Height offset so mesh mean matches tile mean (computed once per terrain generation)
 var _height_offset: float = 0.0
@@ -65,9 +65,13 @@ func _setup_containers() -> void:
 	foliage_container = Node3D.new()
 	foliage_container.name = "Foliage"
 	add_child(foliage_container)
-	terrain_details = TerrainDetails.new()
-	terrain_details.name = "TerrainDetails"
-	add_child(terrain_details)
+	var TerrainDetailsScript: GDScript = load("res://game_rendering/terrain/terrain_details.gd") as GDScript
+	if TerrainDetailsScript:
+		terrain_details = TerrainDetailsScript.new()
+		terrain_details.name = "TerrainDetails"
+		add_child(terrain_details)
+	else:
+		push_error("TerrainRenderer: Could not load TerrainDetails script")
 
 
 ## Clear all terrain meshes and foliage

@@ -3,6 +3,10 @@ extends Node
 ## Quaternius Ultimate Nature Pack: trees, scatter (rocks, grass, crops) and foliage placement.
 ## Used by TerrainRenderer; holds foliage material lists for season updates.
 
+const QuaterniusBillboard = preload("res://game_rendering/terrain/quaternius_billboard.gd")
+const QuaterniusScale = preload("res://game_rendering/terrain/quaternius_scale.gd")
+const QuaterniusSeasonColors = preload("res://game_rendering/terrain/quaternius_season_colors.gd")
+
 # Quaternius Ultimate Nature Pack (FBX) - two tree types: deciduous (løv) and coniferous (bartre)
 const QUATERNIUS_FBX_BASE: String = "res://game_rendering/world/assets/Ultimate Nature Pack by Quaternius/FBX/"
 const _QUATERNIUS_DECIDUOUS_SCENES: Array[String] = [
@@ -712,7 +716,7 @@ func _extract_mesh_from_tree_scene(scene_path: String) -> Mesh:
 
 ## Billboard multimeshes: one per tree variant. Uses textures when available, else flat color.
 ## origin: container position for correct visibility distance (camera-to-node). Uses (pos - origin) for instance transforms.
-func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_data: Array, origin: Vector3 = Vector3.ZERO) -> Array[Node3D]:
+func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_data: Array, origin: Vector3) -> Array[Node3D]:
 	var result: Array[Node3D] = []
 	var billboard_mesh: Mesh = QuaterniusBillboard.create_mesh()
 	var season: int = _get_current_season()
