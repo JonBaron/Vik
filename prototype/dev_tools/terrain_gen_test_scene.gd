@@ -390,6 +390,9 @@ func _build_forest_only_terrain() -> void:
 
 
 func _regenerate() -> void:
+	# Camera far plane must exceed map diagonal so billboards at horizon are visible (96x96 = ~4345m)
+	var map_diagonal: float = world_grid.grid_size * world_grid.TILE_SIZE * sqrt(2.0)
+	camera.far = max(4000.0, map_diagonal * 1.5)
 	terrain_renderer.clear_terrain()
 	var mode: int = _landscape_option.selected
 	if mode == LANDSCAPE_GENERATED:
