@@ -37,6 +37,8 @@ var season_index: int = 0
 var season_timer: float = 0.0
 var foliage_materials: Array[StandardMaterial3D] = []
 var foliage_is_deciduous: Array[bool] = []  # Parallel to foliage_materials
+var billboard_materials: Array[StandardMaterial3D] = []  # Texture billboards (when available)
+var billboard_variants: Array[String] = []  # Parallel to billboard_materials
 var title_label: Label
 
 
@@ -196,12 +198,26 @@ func _create_models_grid() -> void:
 		_apply_foliage_season_to_instance(instance, season_index, is_deciduous)
 
 		if QuaterniusBillboard.is_tree_with_billboard(filename):
+			var variant: String = filename.get_basename()
 			var billboard_pos: Vector3 = pos + Vector3(BILLBOARD_OFFSET_X, 0.0, 0.0)
-			var season_color: Color = QuaterniusSeasonColors.get_foliage_color(season_index, foliage_materials.size(), is_deciduous)
-			var billboard: MeshInstance3D = QuaterniusBillboard.create_instance(billboard_pos, is_deciduous, QuaterniusBillboard.BILLBOARD_SCALE, season_color, foliage_materials)
-			billboard.name = "Billboard_" + filename.get_basename()
-			models_container.add_child(billboard)
-			foliage_is_deciduous.append(is_deciduous)
+			if QuaterniusBillboard.has_textures():
+				var mat: StandardMaterial3D = QuaterniusBillboard.create_material_for_billboard(variant, season_index, is_deciduous)
+				var billboard: MeshInstance3D = MeshInstance3D.new()
+				billboard.mesh = QuaterniusBillboard.create_mesh()
+				var ground_y: float = QuaterniusBillboard.get_ground_offset(QuaterniusBillboard.BILLBOARD_SCALE)
+				billboard.position = billboard_pos + Vector3(0.0, ground_y, 0.0)
+				billboard.scale = Vector3(QuaterniusBillboard.BILLBOARD_SCALE, QuaterniusBillboard.BILLBOARD_SCALE, QuaterniusBillboard.BILLBOARD_SCALE)
+				billboard.material_override = mat
+				billboard.name = "Billboard_" + variant
+				models_container.add_child(billboard)
+				billboard_materials.append(mat)
+				billboard_variants.append(variant)
+			else:
+				var season_color: Color = QuaterniusSeasonColors.get_foliage_color(season_index, foliage_materials.size(), is_deciduous)
+				var billboard: MeshInstance3D = QuaterniusBillboard.create_instance(billboard_pos, is_deciduous, QuaterniusBillboard.BILLBOARD_SCALE, season_color, foliage_materials)
+				billboard.name = "Billboard_" + variant
+				models_container.add_child(billboard)
+				foliage_is_deciduous.append(is_deciduous)
 
 		var label = _create_3d_label(filename)
 		label.position = pos + Vector3(0.0, 2.0, GRID_SPACING * 0.4)
@@ -250,11 +266,20 @@ func _apply_season(season: int) -> void:
 	for i in range(foliage_materials.size()):
 		var is_deciduous: bool = foliage_is_deciduous[i] if i < foliage_is_deciduous.size() else true
 		foliage_materials[i].albedo_color = QuaterniusSeasonColors.get_foliage_color(season, i, is_deciduous)
+	for i in range(billboard_materials.size()):
+		var variant: String = billboard_variants[i] if i < billboard_variants.size() else ""
+		var is_deciduous: bool = QuaterniusBillboard.is_deciduous_tree(variant + ".fbx")
+		var tex: Texture2D = QuaterniusBillboard.get_texture(variant, season)
+		if tex:
+			billboard_materials[i].albedo_texture = tex
+			billboard_materials[i].transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		else:
+			billboard_materials[i].albedo_texture = null
+			billboard_materials[i].transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+			billboard_materials[i].albedo_color = QuaterniusSeasonColors.get_foliage_color(season, 0, is_deciduous)
 
 
 func _apply_season_animated(season: int) -> void:
-	if foliage_materials.is_empty():
-		return
 	var start_colors: Array[Color] = []
 	for i in range(foliage_materials.size()):
 		start_colors.append(foliage_materials[i].albedo_color)
@@ -268,13 +293,17 @@ func _apply_season_animated(season: int) -> void:
 			if i < start_colors.size() and i < target_colors.size():
 				foliage_materials[i].albedo_color = start_colors[i].lerp(target_colors[i], t)
 	, 0.0, 1.0, SEASON_TRANSITION_DURATION)
+	tween.finished.connect(func() -> void:
+		_apply_season(season)
+	)
 
 
 func _update_season_ui() -> void:
 	if not title_label:
 		return
 	var names: Array[String] = ["Vinter", "Vår", "Sommer", "Høst"]
-	title_label.text = "Nature Pack – kun grønne deler | %s (bytter om %.0fs, overgang %.1fs)" % [names[season_index], SEASON_INTERVAL, SEASON_TRANSITION_DURATION]
+	var tex_info: String = " | Billboards: tekstur" if QuaterniusBillboard.has_textures() else ""
+	title_label.text = "Nature Pack – kun grønne deler | %s (bytter om %.0fs, overgang %.1fs)%s" % [names[season_index], SEASON_INTERVAL, SEASON_TRANSITION_DURATION, tex_info]
 
 
 func _create_3d_label(text: String) -> Label3D:
