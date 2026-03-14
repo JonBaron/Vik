@@ -51,7 +51,8 @@ const _QUATERNIUS_PLANT_SCENES: Array[String] = ["Plant_1.fbx", "Plant_2.fbx", "
 const _QUATERNIUS_FLOWERS_SCENE: String = "Flowers.fbx"
 
 # Foliage placement
-const FOLIAGE_MIN_HEIGHT_ABOVE_WATER: float = 1.0  # Do not place foliage where terrain surface is below this above water
+const FOLIAGE_MIN_HEIGHT_ABOVE_WATER: float = 2.0  # Do not place foliage where terrain surface is below this above water (was 1.0; trees on water)
+const FOLIAGE_COAST_MARGIN: float = 0.35  # Tiles adjacent to water: use 35% margin to avoid placing at edge (blend zone)
 const FOLIAGE_MAX_SLOPE: float = 0.55  # Max slope for placing FBX/foliage (0=flat, 1=vertical)
 const FOLIAGE_DENSITY_FACTOR: float = 0.3
 ## Grid size above which foliage density is scaled down to keep object count manageable.
@@ -283,9 +284,9 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 				else:
 					filtered_list = foliage_list
 
+				var margin: float = tile_size * (FOLIAGE_COAST_MARGIN if _has_adjacent_water(world_grid, x, y) else 0.05)
 				for _i in range(trees_per_tile):
 					var foliage_type: String = filtered_list[randi() % filtered_list.size()]
-					var margin: float = tile_size * 0.05
 					var local_x: float = randf_range(margin, tile_size - margin)
 					var local_z: float = randf_range(margin, tile_size - margin)
 					var world_x: float = x * tile_size + local_x
@@ -324,10 +325,10 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 
 				if terrain_type == Tiles.Farmland.Id:
 					var crops_count: int = maxi(1, int(round(randi_range(2, 5) * density_scale * FOLIAGE_DENSITY_FACTOR)))
-					var margin: float = tile_size * 0.05
+					var crop_margin: float = tile_size * (FOLIAGE_COAST_MARGIN if _has_adjacent_water(world_grid, x, y) else 0.05)
 					for _c in range(crops_count):
-						var local_x: float = randf_range(margin, tile_size - margin)
-						var local_z: float = randf_range(margin, tile_size - margin)
+						var local_x: float = randf_range(crop_margin, tile_size - crop_margin)
+						var local_z: float = randf_range(crop_margin, tile_size - crop_margin)
 						var world_x: float = x * tile_size + local_x
 						var world_z: float = y * tile_size + local_z
 						var surface: Dictionary = _get_terrain_surface_via_renderer(terrain_renderer, world_x, world_z)
@@ -353,10 +354,10 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 							placed += 1
 
 			var num_scatter: int = maxi(1, int(round(randi_range(QUATERNIUS_RANDOM_PER_TILE_MIN, QUATERNIUS_RANDOM_PER_TILE_MAX) * density_scale * FOLIAGE_DENSITY_FACTOR)))
+			var scatter_margin: float = tile_size * (FOLIAGE_COAST_MARGIN if _has_adjacent_water(world_grid, x, y) else 0.05)
 			for _k in range(num_scatter):
-				var margin: float = tile_size * 0.05
-				var local_x: float = randf_range(margin, tile_size - margin)
-				var local_z: float = randf_range(margin, tile_size - margin)
+				var local_x: float = randf_range(scatter_margin, tile_size - scatter_margin)
+				var local_z: float = randf_range(scatter_margin, tile_size - scatter_margin)
 				var world_x: float = x * tile_size + local_x
 				var world_z: float = y * tile_size + local_z
 				var surface: Dictionary = _get_terrain_surface_via_renderer(terrain_renderer, world_x, world_z)
@@ -467,11 +468,11 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 				else:
 					filtered_list = foliage_list
 
+				var tree_margin = tile_size * (FOLIAGE_COAST_MARGIN if _has_adjacent_water(world_grid, x, y) else 0.05)
 				for _i in range(trees_per_tile):
 					var foliage_type = filtered_list[randi() % filtered_list.size()]
-					var margin = tile_size * 0.05
-					var local_x = randf_range(margin, tile_size - margin)
-					var local_z = randf_range(margin, tile_size - margin)
+					var local_x = randf_range(tree_margin, tile_size - tree_margin)
+					var local_z = randf_range(tree_margin, tile_size - tree_margin)
 					var world_x = x * tile_size + local_x
 					var world_z = y * tile_size + local_z
 
@@ -509,10 +510,10 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 				# Farmland: place 2-5 Quaternius crop models
 				if terrain_type == Tiles.Farmland.Id:
 					var crops_count = maxi(1, int(round(randi_range(2, 5) * density_scale * FOLIAGE_DENSITY_FACTOR)))
-					var margin = tile_size * 0.05
+					var crop_margin = tile_size * (FOLIAGE_COAST_MARGIN if _has_adjacent_water(world_grid, x, y) else 0.05)
 					for _c in range(crops_count):
-						var local_x = randf_range(margin, tile_size - margin)
-						var local_z = randf_range(margin, tile_size - margin)
+						var local_x = randf_range(crop_margin, tile_size - crop_margin)
+						var local_z = randf_range(crop_margin, tile_size - crop_margin)
 						var world_x = x * tile_size + local_x
 						var world_z = y * tile_size + local_z
 						var surface = _get_terrain_surface_via_renderer(terrain_renderer, world_x, world_z)
@@ -541,10 +542,10 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 
 			# Random Quaternius scatter on every land tile
 			var num_scatter = maxi(1, int(round(randi_range(QUATERNIUS_RANDOM_PER_TILE_MIN, QUATERNIUS_RANDOM_PER_TILE_MAX) * density_scale * FOLIAGE_DENSITY_FACTOR)))
+			var scatter_margin = tile_size * (FOLIAGE_COAST_MARGIN if _has_adjacent_water(world_grid, x, y) else 0.05)
 			for _k in range(num_scatter):
-				var margin = tile_size * 0.05
-				var local_x = randf_range(margin, tile_size - margin)
-				var local_z = randf_range(margin, tile_size - margin)
+				var local_x = randf_range(scatter_margin, tile_size - scatter_margin)
+				var local_z = randf_range(scatter_margin, tile_size - scatter_margin)
 				var world_x = x * tile_size + local_x
 				var world_z = y * tile_size + local_z
 				var surface = _get_terrain_surface_via_renderer(terrain_renderer, world_x, world_z)
@@ -593,6 +594,18 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 		container.add_child(billboard_container)
 
 	return placed
+
+
+## True if tile (tx, ty) has any adjacent (4-neighbor) water tile (Coast or DeepSea).
+func _has_adjacent_water(world_grid: WorldGrid, tx: int, ty: int) -> bool:
+	var grid_size: int = world_grid.grid_size
+	for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+		var n := Vector2i(tx + d.x, ty + d.y)
+		if n.x >= 0 and n.x < grid_size and n.y >= 0 and n.y < grid_size:
+			var t: String = world_grid.get_terrain_at(n)
+			if t in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
+				return true
+	return false
 
 
 func _get_terrain_surface_via_renderer(terrain_renderer: Node, world_x: float, world_z: float) -> Dictionary:
