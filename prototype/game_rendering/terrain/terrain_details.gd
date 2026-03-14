@@ -173,14 +173,17 @@ func _process(delta: float) -> void:
 	if _chunk_update_timer < CHUNK_UPDATE_INTERVAL:
 		return
 	_chunk_update_timer = 0.0
-	if cam_chunk == _last_camera_chunk:
+	var num_chunks: int = (_world_grid.grid_size + CHUNK_SIZE - 1) / CHUNK_SIZE
+	# When camera is outside map (e.g. terrain test fly-around), clamp to map bounds so we keep all chunks
+	var effective_cam_chunk := Vector2i(clampi(cam_chunk.x, 0, num_chunks - 1), clampi(cam_chunk.y, 0, num_chunks - 1))
+	if effective_cam_chunk == _last_camera_chunk:
 		return
-	_last_camera_chunk = cam_chunk
-	# Unload chunks outside radius
+	_last_camera_chunk = effective_cam_chunk
+	# Unload chunks outside radius (use effective_cam_chunk so camera outside map doesn't unload everything)
 	var to_remove: Array[Vector2i] = []
 	for chunk_key in _chunks:
-		var dx: int = abs(chunk_key.x - cam_chunk.x)
-		var dy: int = abs(chunk_key.y - cam_chunk.y)
+		var dx: int = abs(chunk_key.x - effective_cam_chunk.x)
+		var dy: int = abs(chunk_key.y - effective_cam_chunk.y)
 		if dx > CHUNK_LOAD_RADIUS or dy > CHUNK_LOAD_RADIUS:
 			to_remove.append(chunk_key)
 	for key in to_remove:
@@ -189,11 +192,10 @@ func _process(delta: float) -> void:
 		if is_instance_valid(container):
 			container.queue_free()
 	# Load new chunks (clamped to map bounds; _place_foliage_for_chunk also validates)
-	var num_chunks: int = (_world_grid.grid_size + CHUNK_SIZE - 1) / CHUNK_SIZE
-	var cx_min := maxi(0, cam_chunk.x - CHUNK_LOAD_RADIUS)
-	var cx_max := mini(num_chunks - 1, cam_chunk.x + CHUNK_LOAD_RADIUS)
-	var cy_min := maxi(0, cam_chunk.y - CHUNK_LOAD_RADIUS)
-	var cy_max := mini(num_chunks - 1, cam_chunk.y + CHUNK_LOAD_RADIUS)
+	var cx_min := maxi(0, effective_cam_chunk.x - CHUNK_LOAD_RADIUS)
+	var cx_max := mini(num_chunks - 1, effective_cam_chunk.x + CHUNK_LOAD_RADIUS)
+	var cy_min := maxi(0, effective_cam_chunk.y - CHUNK_LOAD_RADIUS)
+	var cy_max := mini(num_chunks - 1, effective_cam_chunk.y + CHUNK_LOAD_RADIUS)
 	for cx in range(cx_min, cx_max + 1):
 		for cy in range(cy_min, cy_max + 1):
 			var key := Vector2i(cx, cy)
