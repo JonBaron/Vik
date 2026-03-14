@@ -3,7 +3,7 @@ extends RefCounted
 ## Shared billboard logic for Quaternius tree LOD.
 ## Used by TerrainDetails (in-game) and nature_pack_test_scene (dev tools).
 
-const BILLBOARD_SIZE: Vector2 = Vector2(12.0, 18.0)  # World units, matches tree crown
+const BILLBOARD_SIZE: Vector2 = Vector2(9.6, 18.0)  # World units, 20% narrower than original 12×18
 ## Billboard uses scale 1 (BILLBOARD_SIZE is final size). Trees use ASSET_SCALE.
 const BILLBOARD_SCALE: float = 1.0
 const DECIDUOUS_COLOR: Color = Color(0.4, 0.6, 0.35)
