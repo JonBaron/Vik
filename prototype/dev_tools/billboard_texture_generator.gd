@@ -108,7 +108,6 @@ func _render_and_save(scene_name: String, season: int, is_deciduous: bool, base_
 	container.add_child(instance)
 
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-	viewport.request_rendering()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await get_tree().process_frame
