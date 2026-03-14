@@ -2,6 +2,8 @@ class_name TerrainRenderer
 extends Node3D
 ## Generates 3D terrain mesh from WorldGrid
 
+const TerrainDetails = preload("res://game_rendering/terrain/terrain_details.gd")
+
 @export var world_grid_path: NodePath = NodePath("../WorldGrid")
 ## When true, only terrain and water meshes are generated (no trees, rocks, crops).
 @export var skip_foliage: bool = false

@@ -209,8 +209,8 @@ func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_conta
 
 
 ## Synchronous version for chunk loading (no await). Use from _process.
-## billboard_origin: for chunk mode, chunk center for correct visibility distance. For full map, pass Vector3.ZERO.
-func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: WorldGrid, container: Node3D, tile_start_x: int, tile_end_x: int, tile_start_y: int, tile_end_y: int, billboard_origin: Vector3 = Vector3.ZERO) -> int:
+## billboard_origin: for chunk mode, chunk center for correct visibility distance. For full map, pass Vector3(0,0,0).
+func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: WorldGrid, container: Node3D, tile_start_x: int, tile_end_x: int, tile_start_y: int, tile_end_y: int, billboard_origin: Vector3 = Vector3(0.0, 0.0, 0.0)) -> int:
 	var water_level: float = 0.0
 	if terrain_renderer.has_method("get_water_level"):
 		water_level = terrain_renderer.get_water_level()
