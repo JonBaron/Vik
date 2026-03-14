@@ -188,9 +188,14 @@ func _process(delta: float) -> void:
 		_chunks.erase(key)
 		if is_instance_valid(container):
 			container.queue_free()
-	# Load new chunks
-	for cx in range(cam_chunk.x - CHUNK_LOAD_RADIUS, cam_chunk.x + CHUNK_LOAD_RADIUS + 1):
-		for cy in range(cam_chunk.y - CHUNK_LOAD_RADIUS, cam_chunk.y + CHUNK_LOAD_RADIUS + 1):
+	# Load new chunks (clamped to map bounds; _place_foliage_for_chunk also validates)
+	var num_chunks: int = (_world_grid.grid_size + CHUNK_SIZE - 1) / CHUNK_SIZE
+	var cx_min := maxi(0, cam_chunk.x - CHUNK_LOAD_RADIUS)
+	var cx_max := mini(num_chunks - 1, cam_chunk.x + CHUNK_LOAD_RADIUS)
+	var cy_min := maxi(0, cam_chunk.y - CHUNK_LOAD_RADIUS)
+	var cy_max := mini(num_chunks - 1, cam_chunk.y + CHUNK_LOAD_RADIUS)
+	for cx in range(cx_min, cx_max + 1):
+		for cy in range(cy_min, cy_max + 1):
 			var key := Vector2i(cx, cy)
 			if not _chunks.has(key):
 				_place_foliage_for_chunk(_terrain_renderer, _world_grid, _foliage_container, cx, cy)
@@ -200,8 +205,12 @@ func _place_foliage_for_chunk(terrain_renderer: Node, world_grid: WorldGrid, fol
 	var key := Vector2i(chunk_cx, chunk_cy)
 	if _chunks.has(key):
 		return 0
-	var tile_start_x := maxi(0, chunk_cx * CHUNK_SIZE)
-	var tile_start_y := maxi(0, chunk_cy * CHUNK_SIZE)
+	# Only load chunks within map bounds to avoid duplicate/overlapping foliage from negative chunk coords
+	var num_chunks: int = (world_grid.grid_size + CHUNK_SIZE - 1) / CHUNK_SIZE
+	if chunk_cx < 0 or chunk_cy < 0 or chunk_cx >= num_chunks or chunk_cy >= num_chunks:
+		return 0
+	var tile_start_x := chunk_cx * CHUNK_SIZE
+	var tile_start_y := chunk_cy * CHUNK_SIZE
 	var tile_end_x := mini(tile_start_x + CHUNK_SIZE, world_grid.grid_size)
 	var tile_end_y := mini(tile_start_y + CHUNK_SIZE, world_grid.grid_size)
 	if tile_start_x >= tile_end_x or tile_start_y >= tile_end_y:
