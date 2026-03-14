@@ -19,6 +19,7 @@ const SEASON_NAMES: Array[String] = ["winter", "spring", "summer", "autumn"]
 const VIEWPORT_SIZE: Vector2i = Vector2i(256, 512)
 
 @onready var viewport: SubViewport = $SubViewport
+@onready var camera: Camera3D = $SubViewport/Camera3D
 @onready var status_label: Label = $VBox/StatusLabel
 @onready var generate_btn: Button = $VBox/GenerateBtn
 @onready var progress_bar: ProgressBar = $VBox/ProgressBar
@@ -107,6 +108,8 @@ func _render_and_save(scene_name: String, season: int, is_deciduous: bool, base_
 		c.queue_free()
 	container.add_child(instance)
 
+	_fit_camera_to_tree(instance)
+
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -144,6 +147,37 @@ func _find_mesh_instances(node: Node) -> Array[MeshInstance3D]:
 	for child in node.get_children():
 		out.append_array(_find_mesh_instances(child))
 	return out
+
+
+func _get_instance_aabb(instance: Node3D) -> AABB:
+	var aabb: AABB = AABB()
+	var first: bool = true
+	for mi in _find_mesh_instances(instance):
+		if not mi.mesh:
+			continue
+		var local_aabb: AABB = mi.mesh.get_aabb()
+		var global_aabb: AABB = mi.global_transform * local_aabb
+		if first:
+			aabb = global_aabb
+			first = false
+		else:
+			aabb = aabb.merge(global_aabb)
+	return aabb
+
+
+func _fit_camera_to_tree(instance: Node3D) -> void:
+	var aabb: AABB = _get_instance_aabb(instance)
+	if aabb.size.y <= 0:
+		return
+	var center: Vector3 = aabb.get_center()
+	var margin: float = 1.15
+	var aspect: float = float(VIEWPORT_SIZE.x) / float(VIEWPORT_SIZE.y)
+	## With keep_aspect KEEP_HEIGHT, visible width = size * aspect. Need both fit.
+	var ortho_size: float = max(aabb.size.y, aabb.size.x / aspect) * margin
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = ortho_size
+	camera.position = center + Vector3(0.0, 0.0, 20.0)
+	camera.look_at(center, Vector3.UP)
 
 
 func _apply_foliage_season_to_instance(instance: Node, season: int, is_deciduous: bool) -> void:
