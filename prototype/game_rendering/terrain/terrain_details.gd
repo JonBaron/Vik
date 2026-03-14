@@ -82,7 +82,9 @@ const USE_BILLBOARD_IMPOSTOR: bool = true
 const USE_DISTANT_BILLBOARDS: bool = true
 ## Full mesh ends, billboard begins. Lower = less draw distance.
 const BILLBOARD_START_DISTANCE: float = 1000.0
-const BILLBOARD_FAR_DISTANCE: float = 25000.0  # Billboards visible to horizon (was 10000; empty zone at far strip)
+const BILLBOARD_FAR_DISTANCE: float = 50000.0  # Billboards visible to horizon (was 25000; dead zone at far strip)
+## Distance band (m) for splitting billboards: each band gets its own node at centroid for gradual appearance.
+const BILLBOARD_BAND_SIZE: float = 80.0  # ~2.5 tiles; avoids "wall" of billboards at boundary
 
 # Scene cache: path -> PackedScene. Avoids loading same FBX for every instance.
 var _scene_cache: Dictionary = {}
@@ -743,8 +745,9 @@ func _extract_mesh_from_tree_scene(scene_path: String) -> Mesh:
 	return array_mesh
 
 
-## Billboard multimeshes: one per tree variant. Uses textures when available, else flat color.
-## origin: container position for correct visibility distance (camera-to-node). Uses (pos - origin) for instance transforms.
+## Billboard multimeshes: one per tree variant. Split by distance bands so billboards appear gradually
+## instead of a dense "wall" at the boundary. Each band's node is at its centroid.
+## origin: container position. Uses (pos - origin) for instance transforms.
 func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_data: Array, origin: Vector3) -> Array[Node3D]:
 	var result: Array[Node3D] = []
 	var billboard_mesh: Mesh = QuaterniusBillboard.create_mesh()
@@ -765,29 +768,47 @@ func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_dat
 			continue
 		var is_deciduous: bool = QuaterniusBillboard.is_deciduous_tree(variant + ".fbx")
 		var mat: StandardMaterial3D = QuaterniusBillboard.create_material_for_billboard(variant, season, is_deciduous)
-		var mmi := MultiMeshInstance3D.new()
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = billboard_mesh
-		mm.instance_count = data_arr.size()
-		for i in data_arr.size():
-			var d: Dictionary = data_arr[i]
+		var bands: Dictionary = {}  # band_key (int) -> Array of data
+		for d in data_arr:
 			var pos: Vector3 = d.pos
-			var local_pos: Vector3 = pos - origin
-			var scale_val: float = QuaterniusBillboard.BILLBOARD_SCALE
-			var ry: float = d.get("rotation_y", 0.0)
-			var ground_y: float = QuaterniusBillboard.get_ground_offset(scale_val)
-			var t := Transform3D().scaled(Vector3(scale_val, scale_val, scale_val))
-			t = t.rotated(Vector3.UP, ry)
-			t = t.translated(local_pos + Vector3(0.0, ground_y, 0.0))
-			mm.set_instance_transform(i, t)
-		mmi.multimesh = mm
-		mmi.material_override = mat
-		billboard_foliage_materials.append(mat)
-		billboard_foliage_variants.append(variant)
-		mmi.visibility_range_begin = BILLBOARD_START_DISTANCE
-		mmi.visibility_range_end = BILLBOARD_FAR_DISTANCE
-		result.append(mmi)
+			var dist_from_origin: float = Vector2(pos.x - origin.x, pos.z - origin.z).length()
+			var band_key: int = int(dist_from_origin / BILLBOARD_BAND_SIZE)
+			if not bands.has(band_key):
+				bands[band_key] = []
+			bands[band_key].append(d)
+		for band_key in bands:
+			var band_data: Array = bands[band_key]
+			if band_data.is_empty():
+				continue
+			var centroid := Vector3.ZERO
+			for d in band_data:
+				centroid += d.pos
+			centroid /= band_data.size()
+			var band_origin: Vector3 = centroid
+			var mmi := MultiMeshInstance3D.new()
+			mmi.position = band_origin - origin
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = billboard_mesh
+			mm.instance_count = band_data.size()
+			for i in band_data.size():
+				var d: Dictionary = band_data[i]
+				var pos: Vector3 = d.pos
+				var local_pos: Vector3 = pos - band_origin
+				var scale_val: float = QuaterniusBillboard.BILLBOARD_SCALE
+				var ry: float = d.get("rotation_y", 0.0)
+				var ground_y: float = QuaterniusBillboard.get_ground_offset(scale_val)
+				var t := Transform3D().scaled(Vector3(scale_val, scale_val, scale_val))
+				t = t.rotated(Vector3.UP, ry)
+				t = t.translated(local_pos + Vector3(0.0, ground_y, 0.0))
+				mm.set_instance_transform(i, t)
+			mmi.multimesh = mm
+			mmi.material_override = mat
+			billboard_foliage_materials.append(mat)
+			billboard_foliage_variants.append(variant)
+			mmi.visibility_range_begin = BILLBOARD_START_DISTANCE
+			mmi.visibility_range_end = BILLBOARD_FAR_DISTANCE
+			result.append(mmi)
 	return result
 
 
