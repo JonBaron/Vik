@@ -555,7 +555,8 @@ func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_dat
 		mmi.material_override = mat
 		billboard_foliage_materials.append(mat)
 		billboard_foliage_variants.append(variant)
-		mmi.visibility_range_begin = 0.0
+		# Billboards only from BILLBOARD_START_DISTANCE onwards (full mesh covers 0-1000m)
+		mmi.visibility_range_begin = BILLBOARD_START_DISTANCE
 		mmi.visibility_range_end = far_distance
 		result.append(mmi)
 	return result
