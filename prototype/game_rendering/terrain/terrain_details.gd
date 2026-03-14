@@ -52,8 +52,8 @@ const FOLIAGE_MAX_SLOPE: float = 0.55  # Max slope for placing FBX/foliage (0=fl
 const FOLIAGE_DENSITY_FACTOR: float = 0.3
 ## Grid size above which foliage density is scaled down to keep object count manageable.
 const DENSITY_SCALE_GRID_THRESHOLD: int = 64
-## Grid size above which chunk-based lazy loading is used (faster startup).
-const CHUNK_MODE_GRID_THRESHOLD: int = 48
+## Grid size above which chunk-based lazy loading is used. Disabled (9999) - load all foliage at once.
+const CHUNK_MODE_GRID_THRESHOLD: int = 9999
 ## Tiles per chunk (8x8).
 const CHUNK_SIZE: int = 8
 ## Chunk radius around camera (load chunks within this distance).
@@ -185,9 +185,12 @@ func _place_foliage_for_chunk(terrain_renderer: Node, world_grid: WorldGrid, fol
 	var tile_end_y := mini(tile_start_y + CHUNK_SIZE, world_grid.grid_size)
 	if tile_start_x >= tile_end_x or tile_start_y >= tile_end_y:
 		return 0
+	var tile_size: float = world_grid.TILE_SIZE
+	var chunk_center := Vector3((tile_start_x + tile_end_x) / 2.0 * tile_size, 0.0, (tile_start_y + tile_end_y) / 2.0 * tile_size)
 	var container := Node3D.new()
 	container.name = "Chunk_%d_%d" % [chunk_cx, chunk_cy]
-	var placed: int = _place_foliage_in_tile_range_sync(terrain_renderer, world_grid, container, tile_start_x, tile_end_x, tile_start_y, tile_end_y)
+	container.position = chunk_center
+	var placed: int = _place_foliage_in_tile_range_sync(terrain_renderer, world_grid, container, tile_start_x, tile_end_x, tile_start_y, tile_end_y, chunk_center)
 	foliage_container.add_child(container)
 	_chunks[key] = container
 	return placed
@@ -206,7 +209,8 @@ func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_conta
 
 
 ## Synchronous version for chunk loading (no await). Use from _process.
-func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: WorldGrid, container: Node3D, tile_start_x: int, tile_end_x: int, tile_start_y: int, tile_end_y: int) -> int:
+## billboard_origin: for chunk mode, chunk center for correct visibility distance. For full map, pass Vector3.ZERO.
+func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: WorldGrid, container: Node3D, tile_start_x: int, tile_end_x: int, tile_start_y: int, tile_end_y: int, billboard_origin: Vector3 = Vector3.ZERO) -> int:
 	var water_level: float = 0.0
 	if terrain_renderer.has_method("get_water_level"):
 		water_level = terrain_renderer.get_water_level()
@@ -379,7 +383,7 @@ func _place_foliage_in_tile_range_sync(terrain_renderer: Node, world_grid: World
 			# Tree MultiMesh nodes have custom visibility (near/far) set in _create_tree_multimeshes
 		placed += deciduous_data.size() + coniferous_data.size()
 	elif USE_DISTANT_BILLBOARDS and (deciduous_data.size() > 0 or coniferous_data.size() > 0):
-		var billboard_nodes: Array = _create_distant_billboard_multimeshes(deciduous_data, coniferous_data)
+		var billboard_nodes: Array = _create_distant_billboard_multimeshes(deciduous_data, coniferous_data, billboard_origin)
 		for bb in billboard_nodes:
 			container.add_child(bb)
 
@@ -575,9 +579,15 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 			# Tree MultiMesh nodes have custom visibility (near/far) set in _create_tree_multimeshes
 		placed += deciduous_data.size() + coniferous_data.size()
 	elif USE_DISTANT_BILLBOARDS and (deciduous_data.size() > 0 or coniferous_data.size() > 0):
-		var billboard_nodes: Array = _create_distant_billboard_multimeshes(deciduous_data, coniferous_data)
+		var tile_size: float = world_grid.TILE_SIZE
+		var map_center := Vector3((tile_start_x + tile_end_x) / 2.0 * tile_size, 0.0, (tile_start_y + tile_end_y) / 2.0 * tile_size)
+		var billboard_container := Node3D.new()
+		billboard_container.name = "BillboardContainer"
+		billboard_container.position = map_center
+		var billboard_nodes: Array = _create_distant_billboard_multimeshes(deciduous_data, coniferous_data, map_center)
 		for bb in billboard_nodes:
-			container.add_child(bb)
+			billboard_container.add_child(bb)
+		container.add_child(billboard_container)
 
 	return placed
 
@@ -701,7 +711,8 @@ func _extract_mesh_from_tree_scene(scene_path: String) -> Mesh:
 
 
 ## Billboard multimeshes: one per tree variant. Uses textures when available, else flat color.
-func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_data: Array) -> Array[Node3D]:
+## origin: container position for correct visibility distance (camera-to-node). Uses (pos - origin) for instance transforms.
+func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_data: Array, origin: Vector3 = Vector3.ZERO) -> Array[Node3D]:
 	var result: Array[Node3D] = []
 	var billboard_mesh: Mesh = QuaterniusBillboard.create_mesh()
 	var season: int = _get_current_season()
@@ -729,12 +740,13 @@ func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_dat
 		for i in data_arr.size():
 			var d: Dictionary = data_arr[i]
 			var pos: Vector3 = d.pos
+			var local_pos: Vector3 = pos - origin
 			var scale_val: float = QuaterniusBillboard.BILLBOARD_SCALE
 			var ry: float = d.get("rotation_y", 0.0)
 			var ground_y: float = QuaterniusBillboard.get_ground_offset(scale_val)
 			var t := Transform3D().scaled(Vector3(scale_val, scale_val, scale_val))
 			t = t.rotated(Vector3.UP, ry)
-			t = t.translated(pos + Vector3(0.0, ground_y, 0.0))
+			t = t.translated(local_pos + Vector3(0.0, ground_y, 0.0))
 			mm.set_instance_transform(i, t)
 		mmi.multimesh = mm
 		mmi.material_override = mat
