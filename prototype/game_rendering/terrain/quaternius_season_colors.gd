@@ -15,9 +15,6 @@ const _AUTUMN_DECIDUOUS_PALETTE: Array[Color] = [
 const _CONIFEROUS_WINTER: Color = Color(0.85, 0.9, 0.92)
 const _CONIFEROUS_SPRING: Color = Color(0.2, 0.38, 0.22)
 const _CONIFEROUS_SUMMER: Color = Color(0.12, 0.24, 0.14)
-const _AUTUMN_CONIFEROUS_PALETTE: Array[Color] = [
-	Color(0.22, 0.28, 0.20), Color(0.26, 0.30, 0.22), Color(0.20, 0.26, 0.18), Color(0.28, 0.32, 0.24)
-]
 
 
 static func get_foliage_color(season_index: int, foliage_index: int, is_deciduous: bool) -> Color:
@@ -30,11 +27,11 @@ static func get_foliage_color(season_index: int, foliage_index: int, is_deciduou
 			3: return _AUTUMN_DECIDUOUS_PALETTE[foliage_index % _AUTUMN_DECIDUOUS_PALETTE.size()]
 			_: return _DECIDUOUS_SUMMER
 	else:
+		## Coniferous: green all year except winter (snow). No autumn colors.
 		match season_index:
 			0: return _CONIFEROUS_WINTER
 			1: return _CONIFEROUS_SPRING
-			2: return _CONIFEROUS_SUMMER
-			3: return _AUTUMN_CONIFEROUS_PALETTE[foliage_index % _AUTUMN_CONIFEROUS_PALETTE.size()]
+			2, 3: return _CONIFEROUS_SUMMER
 			_: return _CONIFEROUS_SUMMER
 
 
@@ -61,22 +58,15 @@ static func get_deciduous_colors_for_materials(season_index: int, count: int) ->
 
 
 static func get_coniferous_colors_for_materials(season_index: int, count: int) -> Array[Color]:
+	## Coniferous: green all year except winter (snow). No autumn colors.
 	var out: Array[Color] = []
 	season_index = clampi(season_index, 0, 3)
+	var color: Color = _CONIFEROUS_SUMMER
 	match season_index:
-		0:
-			for _i in range(count):
-				out.append(_CONIFEROUS_WINTER)
-		1:
-			for _i in range(count):
-				out.append(_CONIFEROUS_SPRING)
-		2:
-			for _i in range(count):
-				out.append(_CONIFEROUS_SUMMER)
-		3:
-			for i in range(count):
-				out.append(_AUTUMN_CONIFEROUS_PALETTE[i % _AUTUMN_CONIFEROUS_PALETTE.size()])
-		_:
-			for _i in range(count):
-				out.append(_CONIFEROUS_SUMMER)
+		0: color = _CONIFEROUS_WINTER
+		1: color = _CONIFEROUS_SPRING
+		2, 3: color = _CONIFEROUS_SUMMER
+		_: color = _CONIFEROUS_SUMMER
+	for _i in range(count):
+		out.append(color)
 	return out

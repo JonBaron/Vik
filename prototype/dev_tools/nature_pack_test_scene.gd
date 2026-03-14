@@ -198,7 +198,7 @@ func _create_models_grid() -> void:
 		if QuaterniusBillboard.is_tree_with_billboard(filename):
 			var billboard_pos: Vector3 = pos + Vector3(BILLBOARD_OFFSET_X, 0.0, 0.0)
 			var season_color: Color = QuaterniusSeasonColors.get_foliage_color(season_index, foliage_materials.size(), is_deciduous)
-			var billboard: MeshInstance3D = QuaterniusBillboard.create_instance(billboard_pos, is_deciduous, QuaterniusScale.ASSET_SCALE, season_color, foliage_materials)
+			var billboard: MeshInstance3D = QuaterniusBillboard.create_instance(billboard_pos, is_deciduous, QuaterniusBillboard.BILLBOARD_SCALE, season_color, foliage_materials)
 			billboard.name = "Billboard_" + filename.get_basename()
 			models_container.add_child(billboard)
 			foliage_is_deciduous.append(is_deciduous)

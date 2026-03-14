@@ -705,7 +705,7 @@ func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_dat
 		for i in data_arr.size():
 			var d: Dictionary = data_arr[i]
 			var pos: Vector3 = d.pos
-			var scale_val: float = d.get("scale", 1.0) * QuaterniusScale.ASSET_SCALE
+			var scale_val: float = QuaterniusBillboard.BILLBOARD_SCALE
 			var ry: float = d.get("rotation_y", 0.0)
 			var ground_y: float = QuaterniusBillboard.get_ground_offset(scale_val)
 			var t := Transform3D().scaled(Vector3(scale_val, scale_val, scale_val))
@@ -780,7 +780,7 @@ func _create_tree_multimeshes(deciduous_data: Array, coniferous_data: Array) -> 
 			for i in data_arr.size():
 				var d: Dictionary = data_arr[i]
 				var pos: Vector3 = d.pos
-				var scale_val: float = d.get("scale", 1.0) * QuaterniusScale.ASSET_SCALE
+				var scale_val: float = QuaterniusBillboard.BILLBOARD_SCALE
 				var ry: float = d.get("rotation_y", 0.0)
 				var ground_y: float = QuaterniusBillboard.get_ground_offset(scale_val)
 				var t := Transform3D().scaled(Vector3(scale_val, scale_val, scale_val))

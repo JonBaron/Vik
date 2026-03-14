@@ -3,7 +3,9 @@ extends RefCounted
 ## Shared billboard logic for Quaternius tree LOD.
 ## Used by TerrainDetails (in-game) and nature_pack_test_scene (dev tools).
 
-const BILLBOARD_SIZE: Vector2 = Vector2(12.0, 18.0)  # Larger to match tree crown
+const BILLBOARD_SIZE: Vector2 = Vector2(12.0, 18.0)  # World units, matches tree crown
+## Billboard uses scale 1 (BILLBOARD_SIZE is final size). Trees use ASSET_SCALE.
+const BILLBOARD_SCALE: float = 1.0
 const DECIDUOUS_COLOR: Color = Color(0.4, 0.6, 0.35)
 const CONIFEROUS_COLOR: Color = Color(0.2, 0.38, 0.22)
 
@@ -19,11 +21,12 @@ static func get_tree_color(is_deciduous: bool) -> Color:
 
 
 ## Y offset so billboard bottom sits on ground (QuadMesh is centered).
-static func get_ground_offset(scale_val: float = QuaterniusScale.ASSET_SCALE) -> float:
+## Uses BILLBOARD_SCALE (1.0) since billboard size is already in world units.
+static func get_ground_offset(scale_val: float = BILLBOARD_SCALE) -> float:
 	return BILLBOARD_SIZE.y * 0.5 * scale_val
 
 
-static func create_instance(pos: Vector3, is_deciduous: bool, scale_val: float = QuaterniusScale.ASSET_SCALE, color_override: Color = Color(-1, -1, -1), materials_out: Array = []) -> MeshInstance3D:
+static func create_instance(pos: Vector3, is_deciduous: bool, scale_val: float = BILLBOARD_SCALE, color_override: Color = Color(-1, -1, -1), materials_out: Array = []) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = create_mesh()
 	var ground_y: float = get_ground_offset(scale_val)
