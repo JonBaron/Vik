@@ -8,10 +8,10 @@ extends Node
 ## Quaternius FBX: scaled by ASSET_SCALE (6.0) to match world. Billboards: BILLBOARD_SIZE (9.6×18 m) in world units.
 ##
 ## LOD strategy: Godot visibility_range on all GeometryInstance3D nodes.
-##   Full mesh trees: visible 0..BILLBOARD_START_DISTANCE (1000m)
+##   Full mesh trees: visible 0..BILLBOARD_START_DISTANCE (1000m), only created for nearby chunks
 ##   Billboard quads: visible (BILLBOARD_START_DISTANCE - chunk_half_diag).._billboard_far_distance()
-##   Scatter (rocks, grass): visible 0..SCATTER_VISIBILITY_DISTANCE (600m)
-##   Billboard begin is reduced by chunk half-diagonal to prevent gap between full mesh and billboard.
+##   Scatter (rocks, grass): visible 0..SCATTER_VISIBILITY_DISTANCE (600m), only nearby chunks
+##   Distant chunks (> 1.5× BILLBOARD_START_DISTANCE): billboard-only, no full mesh (saves RIDs)
 
 const QuaterniusBillboard = preload("res://game_rendering/terrain/quaternius_billboard.gd")
 const QuaterniusScale = preload("res://game_rendering/terrain/quaternius_scale.gd")
@@ -208,10 +208,17 @@ func _place_foliage_for_chunk(terrain_renderer: Node, world_grid: WorldGrid, fol
 		return 0
 	var tile_size: float = world_grid.TILE_SIZE
 	var chunk_center := Vector3((tile_start_x + tile_end_x) / 2.0 * tile_size, 0.0, (tile_start_y + tile_end_y) / 2.0 * tile_size)
+	# Only create full mesh objects for chunks near the camera; distant chunks get billboards only.
+	var create_meshes := true
+	var cam := get_viewport().get_camera_3d() if get_viewport() else null
+	if cam:
+		var dist := chunk_center.distance_to(cam.global_position)
+		if dist > BILLBOARD_START_DISTANCE * 1.5:
+			create_meshes = false
 	var container := Node3D.new()
 	container.name = "Chunk_%d_%d" % [chunk_cx, chunk_cy]
 	container.position = chunk_center
-	var placed: int = _place_foliage_in_tile_range(terrain_renderer, world_grid, container, tile_start_x, tile_end_x, tile_start_y, tile_end_y, chunk_center)
+	var placed: int = _place_foliage_in_tile_range(terrain_renderer, world_grid, container, tile_start_x, tile_end_x, tile_start_y, tile_end_y, chunk_center, create_meshes)
 	foliage_container.add_child(container)
 	_chunks[key] = container
 	return placed
@@ -234,8 +241,8 @@ func _place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_conta
 
 ## Place foliage (trees, crops, scatter) and billboards in a tile range.
 ## billboard_origin: coordinate offset for local positioning (chunk center in chunk mode, Vector3.ZERO for full map).
-## chunk_tiles_x/y: tile dimensions of this range (for billboard begin compensation).
-func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid, container: Node3D, tile_start_x: int, tile_end_x: int, tile_start_y: int, tile_end_y: int, billboard_origin: Vector3 = Vector3.ZERO) -> int:
+## create_meshes: if false, skip full mesh objects (trees, scatter) and only collect billboard data.
+func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid, container: Node3D, tile_start_x: int, tile_end_x: int, tile_start_y: int, tile_end_y: int, billboard_origin: Vector3 = Vector3.ZERO, create_meshes: bool = true) -> int:
 	var water_level: float = 0.0
 	if terrain_renderer.has_method("get_water_level"):
 		water_level = terrain_renderer.get_water_level()
@@ -333,14 +340,15 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 						deciduous_data.append(data)
 					else:
 						coniferous_data.append(data)
-					var local_pos: Vector3 = pos - billboard_origin
-					var foliage_obj = _create_placeholder_foliage(foliage_type, local_pos, size_scale, scene_name)
-					if foliage_obj:
-						container.add_child(foliage_obj)
-						_apply_visibility_range(foliage_obj, BILLBOARD_START_DISTANCE)
-						placed += 1
+					if create_meshes:
+						var local_pos: Vector3 = pos - billboard_origin
+						var foliage_obj = _create_placeholder_foliage(foliage_type, local_pos, size_scale, scene_name)
+						if foliage_obj:
+							container.add_child(foliage_obj)
+							_apply_visibility_range(foliage_obj, BILLBOARD_START_DISTANCE)
+							placed += 1
 
-				if terrain_type == Tiles.Farmland.Id:
+				if create_meshes and terrain_type == Tiles.Farmland.Id:
 					var crops_count: int = maxi(1, int(round(randi_range(2, 5) * density_scale * FOLIAGE_DENSITY_FACTOR)))
 					var crop_margin: float = tile_size * (FOLIAGE_COAST_MARGIN if _has_adjacent_water(world_grid, x, y) else 0.05)
 					for _c in range(crops_count):
@@ -371,35 +379,36 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 							_track_farmland_crop(crop_obj)
 							placed += 1
 
-			var num_scatter: int = maxi(1, int(round(randi_range(QUATERNIUS_RANDOM_PER_TILE_MIN, QUATERNIUS_RANDOM_PER_TILE_MAX) * density_scale * FOLIAGE_DENSITY_FACTOR)))
-			var scatter_margin: float = tile_size * (FOLIAGE_COAST_MARGIN if _has_adjacent_water(world_grid, x, y) else 0.05)
-			for _k in range(num_scatter):
-				var local_x: float = randf_range(scatter_margin, tile_size - scatter_margin)
-				var local_z: float = randf_range(scatter_margin, tile_size - scatter_margin)
-				var world_x: float = x * tile_size + local_x
-				var world_z: float = y * tile_size + local_z
-				var surface: Dictionary = _get_terrain_surface_via_renderer(terrain_renderer, world_x, world_z)
-				var pos: Vector3
-				if surface.is_empty():
-					var height: float = _get_height_via_renderer(terrain_renderer, world_x, world_z, grid_size, tile_size)
-					if height < water_level + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
-						continue
-					pos = Vector3(world_x, height, world_z)
-				else:
-					var pos_val: Vector3 = surface.position
-					if pos_val.y < water_level + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
-						continue
-					if _slope_from_normal(surface.normal) > FOLIAGE_MAX_SLOPE:
-						continue
-					pos = pos_val
-				var scatter_scenes: Array = _QUATERNIUS_FOREST_SCATTER_SCENES if terrain_type in [Tiles.SoftWoodForest.Id, Tiles.HardWoodForest.Id] else _QUATERNIUS_OTHER_SCENES
-				var scene_name: String = scatter_scenes[randi() % scatter_scenes.size()]
-				var scatter_local: Vector3 = pos - billboard_origin
-				var scatter_obj = _instantiate_quaternius_decoration(scene_name, scatter_local, randf_range(0.7, 1.3))
-				if scatter_obj:
-					container.add_child(scatter_obj)
-					_apply_visibility_range(scatter_obj, SCATTER_VISIBILITY_DISTANCE)
-					placed += 1
+			if create_meshes:
+				var num_scatter: int = maxi(1, int(round(randi_range(QUATERNIUS_RANDOM_PER_TILE_MIN, QUATERNIUS_RANDOM_PER_TILE_MAX) * density_scale * FOLIAGE_DENSITY_FACTOR)))
+				var scatter_margin: float = tile_size * (FOLIAGE_COAST_MARGIN if _has_adjacent_water(world_grid, x, y) else 0.05)
+				for _k in range(num_scatter):
+					var local_x: float = randf_range(scatter_margin, tile_size - scatter_margin)
+					var local_z: float = randf_range(scatter_margin, tile_size - scatter_margin)
+					var world_x: float = x * tile_size + local_x
+					var world_z: float = y * tile_size + local_z
+					var surface: Dictionary = _get_terrain_surface_via_renderer(terrain_renderer, world_x, world_z)
+					var pos: Vector3
+					if surface.is_empty():
+						var height: float = _get_height_via_renderer(terrain_renderer, world_x, world_z, grid_size, tile_size)
+						if height < water_level + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
+							continue
+						pos = Vector3(world_x, height, world_z)
+					else:
+						var pos_val: Vector3 = surface.position
+						if pos_val.y < water_level + FOLIAGE_MIN_HEIGHT_ABOVE_WATER:
+							continue
+						if _slope_from_normal(surface.normal) > FOLIAGE_MAX_SLOPE:
+							continue
+						pos = pos_val
+					var scatter_scenes: Array = _QUATERNIUS_FOREST_SCATTER_SCENES if terrain_type in [Tiles.SoftWoodForest.Id, Tiles.HardWoodForest.Id] else _QUATERNIUS_OTHER_SCENES
+					var scene_name: String = scatter_scenes[randi() % scatter_scenes.size()]
+					var scatter_local: Vector3 = pos - billboard_origin
+					var scatter_obj = _instantiate_quaternius_decoration(scene_name, scatter_local, randf_range(0.7, 1.3))
+					if scatter_obj:
+						container.add_child(scatter_obj)
+						_apply_visibility_range(scatter_obj, SCATTER_VISIBILITY_DISTANCE)
+						placed += 1
 
 	if deciduous_data.size() > 0 or coniferous_data.size() > 0:
 		var far_dist: float = _billboard_far_distance(grid_size, tile_size)
