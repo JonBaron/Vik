@@ -15,6 +15,7 @@ const WATER_ALPHA_MAX: float = 1.0
 
 const LANDSCAPE_FIXED: int = 0
 const LANDSCAPE_GENERATED: int = 1
+const LANDSCAPE_FOREST_ONLY: int = 2
 
 var world_grid: WorldGrid
 var terrain_renderer: TerrainRenderer
@@ -125,6 +126,7 @@ func _create_ui() -> void:
 	_landscape_option = OptionButton.new()
 	_landscape_option.add_item("Faste mønstre", LANDSCAPE_FIXED)
 	_landscape_option.add_item("Generert kart", LANDSCAPE_GENERATED)
+	_landscape_option.add_item("Kun skog", LANDSCAPE_FOREST_ONLY)
 	_landscape_option.selected = LANDSCAPE_FIXED
 	_landscape_option.item_selected.connect(_on_landscape_mode_changed)
 	landscape_row.add_child(_landscape_option)
@@ -379,10 +381,18 @@ func _build_fixed_test_terrain() -> void:
 			_set_tile(Vector2i(x, y), stripe_types[idx], stripe_heights[idx])
 
 
+func _build_forest_only_terrain() -> void:
+	world_grid.set_grid_size(world_grid.grid_size)
+	var g := world_grid.grid_size
+	for x in range(g):
+		for y in range(g):
+			_set_tile(Vector2i(x, y), Tiles.SoftWoodForest.Id, _HEIGHT_FOREST)
+
+
 func _regenerate() -> void:
 	terrain_renderer.clear_terrain()
-	var use_generated: bool = _landscape_option.selected == LANDSCAPE_GENERATED
-	if use_generated:
+	var mode: int = _landscape_option.selected
+	if mode == LANDSCAPE_GENERATED:
 		_last_generated_seed = randi()
 		world_grid.generate_world(_last_generated_seed, {})
 		if _seed_label:
@@ -391,7 +401,10 @@ func _regenerate() -> void:
 		if _ny_seed_btn:
 			_ny_seed_btn.visible = true
 	else:
-		_build_fixed_test_terrain()
+		if mode == LANDSCAPE_FOREST_ONLY:
+			_build_forest_only_terrain()
+		else:
+			_build_fixed_test_terrain()
 		if _seed_label:
 			_seed_label.visible = false
 		if _ny_seed_btn:
