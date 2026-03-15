@@ -229,6 +229,8 @@ func apply_season(season_index: int, animate: bool = true) -> void:
 			start_crop_colors.append((crop.material_override as StandardMaterial3D).albedo_color)
 		else:
 			start_crop_colors.append(target_crop_color)
+	# Billboards: spread texture updates over SEASON_TRANSITION_DURATION to avoid performance spike
+	terrain_details.apply_billboard_season_gradual(season_index, SEASON_TRANSITION_DURATION)
 	var tween = create_tween()
 	tween.set_parallel(true)
 	tween.tween_method(func(t: float) -> void:
@@ -244,9 +246,6 @@ func apply_season(season_index: int, animate: bool = true) -> void:
 			if i < start_crop_colors.size() and crops[i].material_override is StandardMaterial3D:
 				(crops[i].material_override as StandardMaterial3D).albedo_color = start_crop_colors[i].lerp(target_crop_color, t)
 	, 0.0, 1.0, SEASON_TRANSITION_DURATION)
-	tween.finished.connect(func() -> void:
-		terrain_details.apply_billboard_season(season_index)
-	)
 
 
 func _get_terrain_season_colors(season_index: int) -> Dictionary:

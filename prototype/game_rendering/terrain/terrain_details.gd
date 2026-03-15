@@ -676,18 +676,39 @@ func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale:
 
 
 ## Update billboard materials for season (texture or color). Call from TerrainRenderer.apply_season.
+## Use apply_billboard_season for instant; apply_billboard_season_gradual for spread-over-time.
 func apply_billboard_season(season_index: int) -> void:
 	for i in range(billboard_foliage_materials.size()):
-		var mat: ShaderMaterial = billboard_foliage_materials[i]
-		var variant: String = billboard_foliage_variants[i] if i < billboard_foliage_variants.size() else ""
-		var is_deciduous: bool = QuaterniusBillboard.is_deciduous_tree(variant + ".fbx")
-		var tex: Texture2D = QuaterniusBillboard.get_texture(variant, season_index)
-		if tex:
-			mat.set_shader_parameter("tree_texture", tex)
-			mat.set_shader_parameter("use_texture", true)
-		else:
-			mat.set_shader_parameter("use_texture", false)
-			mat.set_shader_parameter("fallback_color", QuaterniusSeasonColors.get_foliage_color(season_index, 0, is_deciduous))
+		_apply_billboard_single(i, season_index)
+
+
+## Update one billboard material at index. Used by both instant and gradual apply.
+func _apply_billboard_single(index: int, season_index: int) -> void:
+	if index < 0 or index >= billboard_foliage_materials.size():
+		return
+	var mat: ShaderMaterial = billboard_foliage_materials[index]
+	var variant: String = billboard_foliage_variants[index] if index < billboard_foliage_variants.size() else ""
+	var is_deciduous: bool = QuaterniusBillboard.is_deciduous_tree(variant + ".fbx")
+	var tex: Texture2D = QuaterniusBillboard.get_texture(variant, season_index)
+	if tex:
+		mat.set_shader_parameter("tree_texture", tex)
+		mat.set_shader_parameter("use_texture", true)
+	else:
+		mat.set_shader_parameter("use_texture", false)
+		mat.set_shader_parameter("fallback_color", QuaterniusSeasonColors.get_foliage_color(season_index, 0, is_deciduous))
+
+
+## Spread billboard texture/color updates over duration seconds to avoid performance spike.
+## Runs in parallel with terrain tween; each material updates with a small delay between.
+func apply_billboard_season_gradual(season_index: int, duration: float = 2.5) -> void:
+	var total := billboard_foliage_materials.size()
+	if total == 0:
+		return
+	var interval := duration / float(total)
+	for i in range(total):
+		_apply_billboard_single(i, season_index)
+		if i < total - 1 and interval > 0.0:
+			await get_tree().create_timer(interval).timeout
 
 
 ## Debug info for test scene overlay.
