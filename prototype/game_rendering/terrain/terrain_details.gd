@@ -94,6 +94,8 @@ const BILLBOARD_LOD_BEGIN: float = 1000.0
 const SCATTER_VISIBILITY_DISTANCE: float = 600.0
 ## Fallback when map size unknown. Normally computed from grid_size * tile_size (map diagonal * 1.5).
 const BILLBOARD_FAR_DISTANCE_FALLBACK: float = 5000.0
+## Number of batches to spread billboard season updates over (avoids performance spike).
+const BILLBOARD_UPDATE_BATCHES: int = 8
 
 # Scene cache: path -> PackedScene. Avoids loading same FBX for every instance.
 var _scene_cache: Dictionary = {}
