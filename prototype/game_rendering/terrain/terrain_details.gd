@@ -108,8 +108,8 @@ var _chunk_update_timer: float = 0.0
 var deciduous_foliage_materials: Array[StandardMaterial3D] = []
 var coniferous_foliage_materials: Array[StandardMaterial3D] = []
 var farmland_crops: Array[MeshInstance3D] = []
-# Billboard texture materials: parallel to billboard_foliage_variants. Updated on season change.
-var billboard_foliage_materials: Array[StandardMaterial3D] = []
+# Billboard ShaderMaterials: parallel to billboard_foliage_variants. Updated on season change.
+var billboard_foliage_materials: Array[ShaderMaterial] = []
 var billboard_foliage_variants: Array[String] = []
 
 
@@ -561,7 +561,7 @@ func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_dat
 		if data_arr.is_empty():
 			continue
 		var is_deciduous: bool = QuaterniusBillboard.is_deciduous_tree(variant + ".fbx")
-		var mat: StandardMaterial3D = QuaterniusBillboard.create_material_for_billboard(variant, season, is_deciduous)
+		var mat: ShaderMaterial = QuaterniusBillboard.create_material_for_billboard(variant, season, is_deciduous)
 		var mmi := MultiMeshInstance3D.new()
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -671,17 +671,16 @@ func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale:
 ## Update billboard materials for season (texture or color). Call from TerrainRenderer.apply_season.
 func apply_billboard_season(season_index: int) -> void:
 	for i in range(billboard_foliage_materials.size()):
-		var mat: StandardMaterial3D = billboard_foliage_materials[i]
+		var mat: ShaderMaterial = billboard_foliage_materials[i]
 		var variant: String = billboard_foliage_variants[i] if i < billboard_foliage_variants.size() else ""
 		var is_deciduous: bool = QuaterniusBillboard.is_deciduous_tree(variant + ".fbx")
 		var tex: Texture2D = QuaterniusBillboard.get_texture(variant, season_index)
 		if tex:
-			mat.albedo_texture = tex
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.set_shader_parameter("tree_texture", tex)
+			mat.set_shader_parameter("use_texture", true)
 		else:
-			mat.albedo_texture = null
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-			mat.albedo_color = QuaterniusSeasonColors.get_foliage_color(season_index, 0, is_deciduous)
+			mat.set_shader_parameter("use_texture", false)
+			mat.set_shader_parameter("fallback_color", QuaterniusSeasonColors.get_foliage_color(season_index, 0, is_deciduous))
 
 
 ## Debug info for test scene overlay.

@@ -13,9 +13,11 @@ const CONIFEROUS_COLOR: Color = Color(0.2, 0.38, 0.22)
 
 const TEXTURE_BASE_PATH: String = "res://game_rendering/world/assets/billboard_textures/"
 const SEASON_NAMES: Array[String] = ["winter", "spring", "summer", "autumn"]
+const BILLBOARD_SHADER_PATH: String = "res://game_rendering/shaders/billboard_tree.gdshader"
 
 ## Cache: "variant_season" -> Texture2D. Lazy-loaded.
 static var _texture_cache: Dictionary = {}
+static var _billboard_shader: Shader = null
 
 
 static func create_mesh() -> Mesh:
@@ -48,17 +50,20 @@ static func get_texture(variant: String, season: int) -> Texture2D:
 	return tex
 
 
-## Create material with texture for QuadMesh. Falls back to color if texture missing.
-static func create_material_for_billboard(variant: String, season: int, is_deciduous: bool) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.roughness = 0.9
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+## Create ShaderMaterial for billboard quad. Uses billboard_fixed_y shader for reliable
+## MultiMesh rendering. Falls back to color if texture missing.
+static func create_material_for_billboard(variant: String, season: int, is_deciduous: bool) -> ShaderMaterial:
+	if not _billboard_shader:
+		_billboard_shader = load(BILLBOARD_SHADER_PATH) as Shader
+	var mat := ShaderMaterial.new()
+	mat.shader = _billboard_shader
 	var tex: Texture2D = get_texture(variant, season)
 	if tex:
-		mat.albedo_texture = tex
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.set_shader_parameter("tree_texture", tex)
+		mat.set_shader_parameter("use_texture", true)
 	else:
-		mat.albedo_color = QuaterniusSeasonColors.get_foliage_color(season, 0, is_deciduous)
+		mat.set_shader_parameter("use_texture", false)
+		mat.set_shader_parameter("fallback_color", QuaterniusSeasonColors.get_foliage_color(season, 0, is_deciduous))
 	return mat
 
 
@@ -79,10 +84,13 @@ static func create_instance(pos: Vector3, is_deciduous: bool, scale_val: float =
 	var ground_y: float = get_ground_offset(scale_val)
 	mi.position = pos + Vector3(0.0, ground_y, 0.0)
 	mi.scale = Vector3(scale_val, scale_val, scale_val)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color_override if color_override.r >= 0.0 else get_tree_color(is_deciduous)
-	mat.roughness = 0.9
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	if not _billboard_shader:
+		_billboard_shader = load(BILLBOARD_SHADER_PATH) as Shader
+	var mat := ShaderMaterial.new()
+	mat.shader = _billboard_shader
+	var col: Color = color_override if color_override.r >= 0.0 else get_tree_color(is_deciduous)
+	mat.set_shader_parameter("use_texture", false)
+	mat.set_shader_parameter("fallback_color", col)
 	mi.material_override = mat
 	if materials_out:
 		materials_out.append(mat)
