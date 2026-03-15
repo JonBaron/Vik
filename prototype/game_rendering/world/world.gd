@@ -40,6 +40,7 @@ var _ship_movement_tweens: Dictionary = {}
 
 ## When true, spawn one ship on water after terrain is ready (new game only; set false when loading).
 var _spawn_initial_ship: bool = true
+var _terrain_generating: bool = false
 
 ## Auto-advance turns every N seconds. SPACE to pause.
 var _auto_tick_timer: Timer = null
@@ -199,6 +200,10 @@ func _hide_loading_screen() -> void:
 
 
 func _on_terrain_generated() -> void:
+	if _terrain_generating:
+		push_warning("World: terrain_generated signal received while already generating - ignoring duplicate")
+		return
+	_terrain_generating = true
 	_update_loading(40, "Bygger landskap...")
 	print("World: Terrain generated, creating 3D mesh...")
 	# Update camera bounds to match actual world size
@@ -236,6 +241,7 @@ func _on_terrain_generated() -> void:
 			var mat := mi.get_surface_override_material(0)
 			if mat is ShaderMaterial:
 				_water_material = mat as ShaderMaterial
+	_terrain_generating = false
 	print("World: Ready!")
 
 
@@ -1214,7 +1220,7 @@ func _load_saved_game() -> void:
 	_update_loading(50, "Gjenoppretter spilltilstand...")
 	await get_tree().process_frame
 	SaveSystem.apply_game_state(save_data)
-	world_grid.terrain_generated.emit()
+	# terrain_generated is already emitted inside apply_world_data → setup_for_custom_world
 
 
 ## Only call when starting a new game. AI ships that have spawned persist for the rest of the session.

@@ -97,7 +97,6 @@ const BILLBOARD_FAR_DISTANCE_FALLBACK: float = 5000.0
 
 # Scene cache: path -> PackedScene. Avoids loading same FBX for every instance.
 var _scene_cache: Dictionary = {}
-var _debug_logged_variants: Dictionary = {}
 
 # Chunk-based lazy loading state
 var _chunk_mode: bool = false
@@ -130,7 +129,6 @@ func clear_foliage_tracking() -> void:
 	_terrain_renderer = null
 	_world_grid = null
 	_foliage_container = null
-	_debug_logged_variants.clear()
 
 
 ## Place trees and scatter on land tiles. Requires terrain mesh to exist for raycasts.
@@ -482,21 +480,16 @@ func _track_farmland_crop(node: Node3D) -> void:
 		farmland_crops.append(mesh_inst)
 
 
-## Detect foliage material: anything that's not clearly bark/trunk (brown/dark/gray).
-## Foliage = green dominant or light colored. Bark = red/brown dominant and dark.
+## Detect foliage material: green-dominant colors or textured with white tint.
+## Bark/trunk is brown/dark/gray/near-neutral and excluded.
 func _is_foliage_material(mat: Material) -> bool:
 	if not mat is StandardMaterial3D:
 		return false
 	var sm := mat as StandardMaterial3D
 	var c: Color = sm.albedo_color
-	# If material has albedo texture with white/default tint, it's likely foliage or textured
 	if sm.albedo_texture and c.r > 0.9 and c.g > 0.9 and c.b > 0.9:
 		return true
-	# Green dominant = foliage
 	if c.g > max(c.r, c.b) and c.g > 0.15:
-		return true
-	# Light/white material (not brown) = likely foliage
-	if c.r > 0.7 and c.g > 0.7 and c.b > 0.7:
 		return true
 	return false
 
@@ -640,7 +633,6 @@ func _create_quaternius_tree(scene_name: String, pos: Vector3, size_scale: float
 		push_warning("TerrainDetails: Could not load tree: %s" % path)
 		return null
 	var instance = scene.instantiate()
-	_debug_log_tree_structure(instance, scene_name)
 	instance.position = pos
 	instance.rotation.y = rotation_y
 	var total_scale: float = size_scale * QuaterniusScale.ASSET_SCALE
@@ -648,42 +640,6 @@ func _create_quaternius_tree(scene_name: String, pos: Vector3, size_scale: float
 	var materials_out: Array = coniferous_foliage_materials if not is_deciduous else deciduous_foliage_materials
 	_apply_foliage_season_to_instance(instance, is_deciduous, materials_out)
 	return instance
-
-
-func _debug_log_tree_structure(instance: Node, scene_name: String) -> void:
-	if _debug_logged_variants.has(scene_name):
-		return
-	_debug_logged_variants[scene_name] = true
-	print("=== FBX TREE STRUCTURE: %s ===" % scene_name)
-	_debug_print_node(instance, 0)
-	print("=== END %s ===" % scene_name)
-
-
-func _debug_print_node(node: Node, depth: int) -> void:
-	var indent = "  ".repeat(depth)
-	var info = "%s%s [%s]" % [indent, node.name, node.get_class()]
-	if node is MeshInstance3D:
-		var mi = node as MeshInstance3D
-		var mesh = mi.mesh
-		if mesh:
-			info += " surfaces=%d" % mesh.get_surface_count()
-			for s in range(mesh.get_surface_count()):
-				var mat = mesh.surface_get_material(s)
-				if mat is StandardMaterial3D:
-					var sm = mat as StandardMaterial3D
-					info += " s%d=(%s, foliage=%s)" % [s, sm.albedo_color, _is_foliage_material(sm)]
-				elif mat:
-					info += " s%d=%s" % [s, mat.get_class()]
-		else:
-			info += " (no mesh)"
-		if mi.material_override:
-			info += " OVERRIDE=%s" % mi.material_override.get_class()
-			if mi.material_override is StandardMaterial3D:
-				var ov = mi.material_override as StandardMaterial3D
-				info += "(%s, foliage=%s)" % [ov.albedo_color, _is_foliage_material(ov)]
-	print(info)
-	for child in node.get_children():
-		_debug_print_node(child, depth + 1)
 
 
 func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale: float, scene_name_override: String = "") -> Node3D:
