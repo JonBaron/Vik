@@ -222,7 +222,10 @@ func _on_terrain_generated() -> void:
 	_prev_phase = GameState.get_phase()
 	_update_loading(98, "Ferdig!")
 	await get_tree().create_timer(0.3).timeout
-	# Ships are now built via resource spending in advance_turn; no initial spawn needed.
+	# AI-only: give some AI players starting ships (medium+ size) so observer has something to watch
+	if not GameSession.has_human_player():
+		_spawn_initial_ai_ships()
+	# Ships are otherwise built via resource spending in advance_turn
 	_hide_loading_screen()
 	_update_turn_info()
 	# AI-only: hide langhus button (no human to manage it)
@@ -1246,6 +1249,22 @@ func _clear_ships() -> void:
 					t.kill()
 				_ship_movement_tweens.erase(child)
 			child.queue_free()
+
+
+## AI-only mode: spawn medium+ ships for some AI players at game start (no resource cost).
+func _spawn_initial_ai_ships() -> void:
+	var count: int = GameSession.players.size()
+	if count == 0:
+		return
+	var num_with_ships: int = maxi(1, count / 2)
+	var indices: Array[int] = []
+	for i in count:
+		indices.append(i)
+	indices.shuffle()
+	for i in range(mini(num_with_ships, indices.size())):
+		var home_idx: int = indices[i]
+		var rom: int = randi_range(4, 6)
+		GameState.request_ship_spawn.emit(home_idx, rom, {})
 
 
 func _on_request_ship_spawn(home_idx: int, rom: int, color_overrides: Dictionary) -> void:
