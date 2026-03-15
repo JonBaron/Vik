@@ -437,7 +437,17 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 		for bb in billboard_nodes:
 			target.add_child(bb)
 		if billboard_nodes.size() > 0:
-			print("  Billboards: %d variants, %d+%d trees, end=%.0fm" % [billboard_nodes.size(), deciduous_data.size(), coniferous_data.size(), far_dist])
+			var total_bb_instances: int = 0
+			for bb in billboard_nodes:
+				if bb is MultiMeshInstance3D:
+					total_bb_instances += (bb as MultiMeshInstance3D).multimesh.instance_count
+			print("  Billboards: %d MMI nodes, %d instances (%d+%d trees), vis_end=%.0fm, origin=(%.0f,%.0f,%.0f)" % [
+				billboard_nodes.size(), total_bb_instances,
+				deciduous_data.size(), coniferous_data.size(), far_dist,
+				bb_origin.x, bb_origin.y, bb_origin.z])
+			if billboard_nodes.size() > 0 and billboard_nodes[0] is MultiMeshInstance3D:
+				var first_mmi: MultiMeshInstance3D = billboard_nodes[0] as MultiMeshInstance3D
+				print("    First MMI custom_aabb: %s" % str(first_mmi.custom_aabb))
 
 	return placed
 
@@ -557,22 +567,32 @@ func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_dat
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = billboard_mesh
 		mm.instance_count = data_arr.size()
+		var aabb_min := Vector3(INF, INF, INF)
+		var aabb_max := Vector3(-INF, -INF, -INF)
 		for i in data_arr.size():
 			var d: Dictionary = data_arr[i]
 			var local_pos: Vector3 = d.pos - origin
 			var scale_val: float = QuaterniusBillboard.BILLBOARD_SCALE
 			var ry: float = d.get("rotation_y", 0.0)
 			var ground_y: float = QuaterniusBillboard.get_ground_offset(scale_val)
+			var instance_pos := local_pos + Vector3(0.0, ground_y, 0.0)
 			var t := Transform3D().scaled(Vector3(scale_val, scale_val, scale_val))
 			t = t.rotated(Vector3.UP, ry)
-			t = t.translated(local_pos + Vector3(0.0, ground_y, 0.0))
+			t.origin = instance_pos
 			mm.set_instance_transform(i, t)
+			aabb_min.x = minf(aabb_min.x, instance_pos.x)
+			aabb_min.y = minf(aabb_min.y, instance_pos.y)
+			aabb_min.z = minf(aabb_min.z, instance_pos.z)
+			aabb_max.x = maxf(aabb_max.x, instance_pos.x)
+			aabb_max.y = maxf(aabb_max.y, instance_pos.y)
+			aabb_max.z = maxf(aabb_max.z, instance_pos.z)
 		mmi.multimesh = mm
 		mmi.material_override = mat
+		# Explicit AABB covering all instances + billboard size padding to prevent frustum culling
+		var bb_pad := Vector3(QuaterniusBillboard.BILLBOARD_SIZE.x, QuaterniusBillboard.BILLBOARD_SIZE.y, QuaterniusBillboard.BILLBOARD_SIZE.x)
+		mmi.custom_aabb = AABB(aabb_min - bb_pad, (aabb_max - aabb_min) + bb_pad * 2.0)
 		billboard_foliage_materials.append(mat)
 		billboard_foliage_variants.append(variant)
-		# Billboards visible 0-far; full mesh (per-tree visibility 0-1000m) is in front when close.
-		# Cannot use visibility_range_begin=1000: billboard node is at map_center, so camera at center would hide all.
 		mmi.visibility_range_begin = 0.0
 		mmi.visibility_range_end = far_distance
 		result.append(mmi)
@@ -662,6 +682,27 @@ func apply_billboard_season(season_index: int) -> void:
 			mat.albedo_texture = null
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 			mat.albedo_color = QuaterniusSeasonColors.get_foliage_color(season_index, 0, is_deciduous)
+
+
+## Debug info for test scene overlay.
+func get_debug_info() -> Dictionary:
+	var info: Dictionary = {
+		"chunk_mode": _chunk_mode,
+		"chunks_loaded": _chunks.size(),
+		"billboard_mmi_count": 0,
+		"billboard_instance_count": 0,
+		"billboard_container_visible": false,
+		"billboard_container_pos": Vector3.ZERO,
+		"billboard_materials": billboard_foliage_materials.size(),
+	}
+	if _billboard_container and is_instance_valid(_billboard_container):
+		info.billboard_container_visible = _billboard_container.visible
+		info.billboard_container_pos = _billboard_container.global_position
+		for child in _billboard_container.get_children():
+			if child is MultiMeshInstance3D:
+				info.billboard_mmi_count += 1
+				info.billboard_instance_count += (child as MultiMeshInstance3D).multimesh.instance_count
+	return info
 
 
 ## Season colors for deciduous foliage (for TerrainRenderer.apply_season).
