@@ -201,7 +201,7 @@ func _create_models_grid() -> void:
 			var variant: String = filename.get_basename()
 			var billboard_pos: Vector3 = pos + Vector3(BILLBOARD_OFFSET_X, 0.0, 0.0)
 			if QuaterniusBillboard.has_textures():
-				var mat: StandardMaterial3D = QuaterniusBillboard.create_material_for_billboard(variant, season_index, is_deciduous)
+				var mat: ShaderMaterial = QuaterniusBillboard.create_material_for_billboard(variant, season_index, is_deciduous)
 				var billboard: MeshInstance3D = MeshInstance3D.new()
 				billboard.mesh = QuaterniusBillboard.create_mesh()
 				var ground_y: float = QuaterniusBillboard.get_ground_offset(QuaterniusBillboard.BILLBOARD_SCALE)

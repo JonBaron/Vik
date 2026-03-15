@@ -714,7 +714,8 @@ func apply_billboard_season_gradual(phase: int, duration: float = 2.5) -> void:
 	var interval := duration / float(BILLBOARD_UPDATE_BATCHES)
 	var index := 0
 	var tree := get_tree()
-	func update_batch() -> void:
+	var update_batch: Callable
+	update_batch = func() -> void:
 		if not is_inside_tree():
 			return
 		for _j in range(batch_size):
@@ -727,7 +728,7 @@ func apply_billboard_season_gradual(phase: int, duration: float = 2.5) -> void:
 		else:
 			for i in range(index, billboard_foliage_materials.size()):
 				_apply_billboard_single(i, phase)
-	update_batch()
+	update_batch.call()
 
 
 ## Debug info for test scene overlay.
