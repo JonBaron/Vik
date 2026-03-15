@@ -180,12 +180,12 @@ func get_water_level() -> float:
 # --- Season ---
 
 
-func apply_season(season_index: int, animate: bool = true) -> void:
-	season_index = clampi(season_index, 0, 3)
+func apply_season(phase: int, animate: bool = true) -> void:
+	phase = clampi(phase, 0, 7)
 	var water_mat := _get_active_water_material()
 	if not water_mat or not water_mat.shader:
 		return
-	var target := get_season_colors(season_index)
+	var target := get_colors_for_phase(phase)
 	if not animate:
 		_set_colors(water_mat, target)
 		return
@@ -237,6 +237,15 @@ func get_season_colors(season_index: int) -> Dictionary:
 			}
 		_:
 			return get_season_colors(2)
+
+
+## Phase 0-7: lerp between seasons. 0,2,4,6 = full season; 1,3,5,7 = 50% blend to next.
+func get_colors_for_phase(phase: int) -> Dictionary:
+	phase = clampi(phase, 0, 7)
+	var season_a: int = phase / 2
+	var season_b: int = (season_a + 1) % 4
+	var blend: float = 0.5 if phase % 2 == 1 else 0.0
+	return _lerp_colors(get_season_colors(season_a), get_season_colors(season_b), blend)
 
 
 func _get_current_colors(mat: ShaderMaterial) -> Dictionary:

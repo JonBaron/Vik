@@ -507,6 +507,10 @@ func _get_current_season() -> int:
 	return GameState.season
 
 
+func _get_current_phase() -> int:
+	return GameState.get_phase()
+
+
 func _apply_foliage_season_to_instance(instance: Node, is_deciduous: bool, materials_out: Array) -> void:
 	var season: int = _get_current_season()
 	for mesh_instance in _find_mesh_instances(instance):
@@ -552,7 +556,7 @@ func _billboard_far_distance(grid_size: int, tile_size: float) -> float:
 func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_data: Array, origin: Vector3, far_distance: float) -> Array[Node3D]:
 	var result: Array[Node3D] = []
 	var billboard_mesh: Mesh = QuaterniusBillboard.create_mesh()
-	var season: int = _get_current_season()
+	var phase: int = _get_current_phase()
 	var all_data: Array = deciduous_data.duplicate()
 	all_data.append_array(coniferous_data)
 	var by_variant: Dictionary = {}
@@ -568,7 +572,7 @@ func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_dat
 		if data_arr.is_empty():
 			continue
 		var is_deciduous: bool = QuaterniusBillboard.is_deciduous_tree(variant + ".fbx")
-		var mat: ShaderMaterial = QuaterniusBillboard.create_material_for_billboard(variant, season, is_deciduous)
+		var mat: ShaderMaterial = QuaterniusBillboard.create_material_for_billboard(variant, phase, is_deciduous)
 		var mmi := MultiMeshInstance3D.new()
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -675,37 +679,34 @@ func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale:
 			return null
 
 
-## Update billboard materials for season (texture or color). Call from TerrainRenderer.apply_season.
-## Use apply_billboard_season for instant; apply_billboard_season_gradual for spread-over-time.
-func apply_billboard_season(season_index: int) -> void:
+## Update billboard materials for phase 0-7. Call from TerrainRenderer.apply_season.
+func apply_billboard_season(phase: int) -> void:
 	for i in range(billboard_foliage_materials.size()):
-		_apply_billboard_single(i, season_index)
+		_apply_billboard_single(i, phase)
 
 
-## Update one billboard material at index. Used by both instant and gradual apply.
-func _apply_billboard_single(index: int, season_index: int) -> void:
+## Update one billboard material at index. phase 0-7: texture uses phase/2 (base season), fallback lerps.
+func _apply_billboard_single(index: int, phase: int) -> void:
 	if index < 0 or index >= billboard_foliage_materials.size():
 		return
 	var mat: ShaderMaterial = billboard_foliage_materials[index]
 	if not is_instance_valid(mat):
 		return
+	phase = clampi(phase, 0, 7)
 	var variant: String = billboard_foliage_variants[index] if index < billboard_foliage_variants.size() else ""
 	var is_deciduous: bool = QuaterniusBillboard.is_deciduous_tree(variant + ".fbx")
-	var tex: Texture2D = QuaterniusBillboard.get_texture(variant, season_index)
+	var texture_season: int = phase / 2
+	var tex: Texture2D = QuaterniusBillboard.get_texture(variant, texture_season)
 	if tex:
 		mat.set_shader_parameter("tree_texture", tex)
 		mat.set_shader_parameter("use_texture", true)
 	else:
 		mat.set_shader_parameter("use_texture", false)
-		mat.set_shader_parameter("fallback_color", QuaterniusSeasonColors.get_foliage_color(season_index, 0, is_deciduous))
+		mat.set_shader_parameter("fallback_color", QuaterniusSeasonColors.get_foliage_color_for_phase(phase, 0, is_deciduous))
 
 
 ## Spread billboard texture/color updates over duration seconds to avoid performance spike.
-## Uses timer callbacks (not await) so updates complete reliably even with chunk load/unload.
-## Chunks can load during update – final pass catches any materials added mid-update.
-const BILLBOARD_UPDATE_BATCHES: int = 30
-
-func apply_billboard_season_gradual(season_index: int, duration: float = 2.5) -> void:
+func apply_billboard_season_gradual(phase: int, duration: float = 2.5) -> void:
 	var total := billboard_foliage_materials.size()
 	if total == 0:
 		return
@@ -719,14 +720,13 @@ func apply_billboard_season_gradual(season_index: int, duration: float = 2.5) ->
 		for _j in range(batch_size):
 			if index >= billboard_foliage_materials.size():
 				break
-			_apply_billboard_single(index, season_index)
+			_apply_billboard_single(index, phase)
 			index += 1
 		if index < billboard_foliage_materials.size():
 			tree.create_timer(interval).timeout.connect(update_batch, CONNECT_ONE_SHOT)
 		else:
-			# Catch materials added during update (chunks loaded while we ran)
 			for i in range(index, billboard_foliage_materials.size()):
-				_apply_billboard_single(i, season_index)
+				_apply_billboard_single(i, phase)
 	update_batch()
 
 
@@ -757,9 +757,19 @@ func get_deciduous_season_colors(season_index: int) -> Array[Color]:
 	return QuaterniusSeasonColors.get_deciduous_colors_for_materials(season_index, deciduous_foliage_materials.size())
 
 
+## Deciduous colors for phase 0-7 (tidlig/sen per årstid).
+func get_deciduous_colors_for_phase(phase: int) -> Array[Color]:
+	return QuaterniusSeasonColors.get_deciduous_colors_for_phase(phase, deciduous_foliage_materials.size())
+
+
 ## Season colors for coniferous foliage (for TerrainRenderer.apply_season).
 func get_coniferous_season_colors(season_index: int) -> Array[Color]:
 	return QuaterniusSeasonColors.get_coniferous_colors_for_materials(season_index, coniferous_foliage_materials.size())
+
+
+## Coniferous colors for phase 0-7.
+func get_coniferous_colors_for_phase(phase: int) -> Array[Color]:
+	return QuaterniusSeasonColors.get_coniferous_colors_for_phase(phase, coniferous_foliage_materials.size())
 
 
 ## Season color for farmland crops (for TerrainRenderer.apply_season).
@@ -770,3 +780,12 @@ func get_farmland_crop_season_color(season_index: int) -> Color:
 		2: return Color(0.26, 0.40, 0.20)   # summer: spirende korn (grønn)
 		3: return Color(0.62, 0.54, 0.24)   # autumn: gulnet korn
 		_: return Color(0.35, 0.50, 0.22)
+
+
+## Farmland crop color for phase 0-7 (lerp between seasons).
+func get_farmland_crop_season_color_for_phase(phase: int) -> Color:
+	phase = clampi(phase, 0, 7)
+	var season_a: int = phase / 2
+	var season_b: int = (season_a + 1) % 4
+	var blend: float = 0.5 if phase % 2 == 1 else 0.0
+	return get_farmland_crop_season_color(season_a).lerp(get_farmland_crop_season_color(season_b), blend)

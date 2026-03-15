@@ -50,20 +50,24 @@ static func get_texture(variant: String, season: int) -> Texture2D:
 	return tex
 
 
-## Create ShaderMaterial for billboard quad. Uses billboard_fixed_y shader for reliable
-## MultiMesh rendering. Falls back to color if texture missing.
-static func create_material_for_billboard(variant: String, season: int, is_deciduous: bool) -> ShaderMaterial:
+## Create ShaderMaterial for billboard quad. season 0-3 or phase 0-7.
+## When phase 0-7: texture uses phase/2, fallback lerps. When season 0-3: backward compat.
+static func create_material_for_billboard(variant: String, season_or_phase: int, is_deciduous: bool) -> ShaderMaterial:
 	if not _billboard_shader:
 		_billboard_shader = load(BILLBOARD_SHADER_PATH) as Shader
 	var mat := ShaderMaterial.new()
 	mat.shader = _billboard_shader
-	var tex: Texture2D = get_texture(variant, season)
+	var texture_season: int = clampi(season_or_phase / 2, 0, 3) if season_or_phase > 3 else clampi(season_or_phase, 0, 3)
+	var tex: Texture2D = get_texture(variant, texture_season)
 	if tex:
 		mat.set_shader_parameter("tree_texture", tex)
 		mat.set_shader_parameter("use_texture", true)
 	else:
 		mat.set_shader_parameter("use_texture", false)
-		mat.set_shader_parameter("fallback_color", QuaterniusSeasonColors.get_foliage_color(season, 0, is_deciduous))
+		if season_or_phase <= 3:
+			mat.set_shader_parameter("fallback_color", QuaterniusSeasonColors.get_foliage_color(season_or_phase, 0, is_deciduous))
+		else:
+			mat.set_shader_parameter("fallback_color", QuaterniusSeasonColors.get_foliage_color_for_phase(clampi(season_or_phase, 0, 7), 0, is_deciduous))
 	return mat
 
 

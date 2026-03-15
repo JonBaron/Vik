@@ -180,9 +180,10 @@ func generate_terrain(progress_callback: Callable = Callable()) -> void:
 
 
 ## Apply season visuals; animate over SEASON_TRANSITION_DURATION if animate is true (e.g. on advance_turn).
+## phase: 0-7 (tidlig vinter, sen vinter, tidlig vår, sen vår, tidlig sommer, sen sommer, tidlig høst, sen høst).
 ## When called right after terrain generation, use animate = false for instant apply.
-func apply_season(season_index: int, animate: bool = true) -> void:
-	season_index = clampi(season_index, 0, 3)
+func apply_season(phase: int, animate: bool = true) -> void:
+	phase = clampi(phase, 0, 7)
 	if not terrain_mesh_instance or not terrain_details:
 		return
 	var terrain_mat = terrain_mesh_instance.material_override as ShaderMaterial
@@ -191,12 +192,12 @@ func apply_season(season_index: int, animate: bool = true) -> void:
 
 	# Delegate water season to WaterRenderer
 	if water_renderer:
-		water_renderer.apply_season(season_index, animate)
+		water_renderer.apply_season(phase, animate)
 
-	var target_terrain = _get_terrain_season_colors(season_index)
-	var target_deciduous_colors = terrain_details.get_deciduous_season_colors(season_index)
-	var target_coniferous_colors = terrain_details.get_coniferous_season_colors(season_index)
-	var target_crop_color = terrain_details.get_farmland_crop_season_color(season_index)
+	var target_terrain = _get_terrain_colors_for_phase(phase)
+	var target_deciduous_colors = terrain_details.get_deciduous_colors_for_phase(phase)
+	var target_coniferous_colors = terrain_details.get_coniferous_colors_for_phase(phase)
+	var target_crop_color = terrain_details.get_farmland_crop_season_color_for_phase(phase)
 	var deciduous_mats = terrain_details.deciduous_foliage_materials
 	var coniferous_mats = terrain_details.coniferous_foliage_materials
 	var crops = terrain_details.farmland_crops
@@ -208,7 +209,7 @@ func apply_season(season_index: int, animate: bool = true) -> void:
 		for i in range(coniferous_mats.size()):
 			if i < target_coniferous_colors.size():
 				coniferous_mats[i].albedo_color = target_coniferous_colors[i]
-		terrain_details.apply_billboard_season(season_index)
+		terrain_details.apply_billboard_season(phase)
 		for crop in crops:
 			if crop.material_override is StandardMaterial3D:
 				(crop.material_override as StandardMaterial3D).albedo_color = target_crop_color
@@ -230,7 +231,7 @@ func apply_season(season_index: int, animate: bool = true) -> void:
 		else:
 			start_crop_colors.append(target_crop_color)
 	# Billboards: spread texture updates over SEASON_TRANSITION_DURATION to avoid performance spike
-	terrain_details.apply_billboard_season_gradual(season_index, SEASON_TRANSITION_DURATION)
+	terrain_details.apply_billboard_season_gradual(phase, SEASON_TRANSITION_DURATION)
 	var tween = create_tween()
 	tween.set_parallel(true)
 	tween.tween_method(func(t: float) -> void:
@@ -325,6 +326,15 @@ func _get_terrain_season_colors(season_index: int) -> Dictionary:
 			}
 		_:
 			return _get_terrain_season_colors(2)
+
+
+## Phase 0-7: lerp between seasons. 0,2,4,6 = full season; 1,3,5,7 = 50% blend to next.
+func _get_terrain_colors_for_phase(phase: int) -> Dictionary:
+	phase = clampi(phase, 0, 7)
+	var season_a: int = phase / 2
+	var season_b: int = (season_a + 1) % 4
+	var blend: float = 0.5 if phase % 2 == 1 else 0.0
+	return _lerp_terrain_colors(_get_terrain_season_colors(season_a), _get_terrain_season_colors(season_b), blend)
 
 
 func _get_current_terrain_colors(mat: ShaderMaterial) -> Dictionary:

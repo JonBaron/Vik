@@ -218,8 +218,8 @@ func _on_terrain_generated() -> void:
 	# Focus camera on human player's langhus base (new game or load)
 	if cam_ctrl and langhus_marker and is_instance_valid(langhus_marker):
 		cam_ctrl.focus_on(langhus_marker.global_position)
-	terrain_renderer.apply_season(GameState.season, false)
-	_prev_season = GameState.season
+	terrain_renderer.apply_season(GameState.get_phase(), false)
+	_prev_phase = GameState.get_phase()
 	_update_loading(98, "Ferdig!")
 	await get_tree().create_timer(0.3).timeout
 	# Ships are now built via resource spending in advance_turn; no initial spawn needed.
@@ -266,13 +266,14 @@ func _update_ship_wake_uniforms() -> void:
 	_water_material.set_shader_parameter("ship_data", data)
 
 
-var _prev_season: int = -1
+var _prev_phase: int = -1
 
 func _on_turn_advanced(_tick_count: int, _season: int) -> void:
 	_update_turn_info()
-	if terrain_renderer and terrain_renderer.terrain_mesh_instance and GameState.season != _prev_season:
-		_prev_season = GameState.season
-		terrain_renderer.apply_season(GameState.season, true)
+	var phase: int = GameState.get_phase()
+	if terrain_renderer and terrain_renderer.terrain_mesh_instance and phase != _prev_phase:
+		_prev_phase = phase
+		terrain_renderer.apply_season(phase, true)
 	_update_ships_arrival_visibility()
 	# Auto-open event modals for ships arriving at human player's base
 	if GameSession.has_human_player():

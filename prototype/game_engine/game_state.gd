@@ -47,6 +47,11 @@ func get_season_display_name() -> String:
 	return "%s %s" % [half, name.to_lower()]
 
 
+## Year divided into 8 phases for visual fading: 0=tidlig vinter, 1=sen vinter, 2=tidlig vår, 3=sen vår, etc.
+func get_phase() -> int:
+	return tick_count % TICKS_PER_YEAR
+
+
 # Players: Dictionary keyed by player_id. Values are Player objects.
 var _players: Dictionary = {}
 
