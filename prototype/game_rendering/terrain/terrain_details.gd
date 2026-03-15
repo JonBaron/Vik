@@ -86,10 +86,10 @@ const CHUNK_LOAD_RADIUS: int = 16
 const CHUNK_UPDATE_INTERVAL: float = 0.5
 ## Full mesh ends at this distance per-tree (~31 tiles at 32m).
 const BILLBOARD_START_DISTANCE: float = 1000.0
-## Billboard begins at this distance per-chunk. Lower than BILLBOARD_START_DISTANCE so there's
-## overlap (trees at chunk edge may be 1000m away while chunk center is only ~870m). Depth buffer
-## handles the overlap zone - full mesh wins when both are visible.
-const BILLBOARD_LOD_BEGIN: float = 800.0
+## Billboard begins at this distance per-chunk (from camera to chunk center).
+## Equal to BILLBOARD_START_DISTANCE: trees at chunk edges may briefly vanish (gap ~180m at 1km),
+## but this is preferable to doubled trees in the overlap zone.
+const BILLBOARD_LOD_BEGIN: float = 1000.0
 ## Scatter (rocks, grass, bushes) visibility: shorter than trees but far enough to avoid empty terrain.
 const SCATTER_VISIBILITY_DISTANCE: float = 600.0
 ## Fallback when map size unknown. Normally computed from grid_size * tile_size (map diagonal * 1.5).
@@ -480,12 +480,23 @@ func _track_farmland_crop(node: Node3D) -> void:
 		farmland_crops.append(mesh_inst)
 
 
-func _is_green_material(mat: Material) -> bool:
+## Detect foliage material: anything that's not clearly bark/trunk (brown/dark/gray).
+## Foliage = green dominant or light colored. Bark = red/brown dominant and dark.
+func _is_foliage_material(mat: Material) -> bool:
 	if not mat is StandardMaterial3D:
 		return false
-	var c: Color = (mat as StandardMaterial3D).albedo_color
-	var green_dominance: float = c.g - max(c.r, c.b)
-	return green_dominance > 0.05 and c.g > 0.22
+	var sm := mat as StandardMaterial3D
+	var c: Color = sm.albedo_color
+	# If material has albedo texture with white/default tint, it's likely foliage or textured
+	if sm.albedo_texture and c.r > 0.9 and c.g > 0.9 and c.b > 0.9:
+		return true
+	# Green dominant = foliage
+	if c.g > max(c.r, c.b) and c.g > 0.15:
+		return true
+	# Light/white material (not brown) = likely foliage
+	if c.r > 0.7 and c.g > 0.7 and c.b > 0.7:
+		return true
+	return false
 
 
 func _find_mesh_instances(node: Node) -> Array[MeshInstance3D]:
@@ -507,11 +518,21 @@ func _apply_foliage_season_to_instance(instance: Node, is_deciduous: bool, mater
 		var mesh = mesh_instance.mesh
 		if not mesh:
 			continue
+		# Check material_override first (some FBX imports place materials here)
+		if mesh_instance.material_override and _is_foliage_material(mesh_instance.material_override):
+			var mat = mesh_instance.material_override.duplicate() as StandardMaterial3D
+			mat.albedo_color = QuaterniusSeasonColors.get_foliage_color(season, materials_out.size(), is_deciduous)
+			mesh_instance.material_override = mat
+			materials_out.append(mat)
+			continue
 		for surface_idx in range(mesh.get_surface_count()):
-			var orig_mat = mesh.surface_get_material(surface_idx)
-			if not orig_mat or not _is_green_material(orig_mat):
+			# Check per-surface override, then mesh material
+			var active_mat: Material = mesh_instance.get_surface_override_material(surface_idx)
+			if not active_mat:
+				active_mat = mesh.surface_get_material(surface_idx)
+			if not active_mat or not _is_foliage_material(active_mat):
 				continue
-			var mat = orig_mat.duplicate() as StandardMaterial3D
+			var mat = active_mat.duplicate() as StandardMaterial3D
 			mat.albedo_color = QuaterniusSeasonColors.get_foliage_color(season, materials_out.size(), is_deciduous)
 			mesh_instance.set_surface_override_material(surface_idx, mat)
 			materials_out.append(mat)
