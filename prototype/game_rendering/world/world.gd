@@ -662,15 +662,8 @@ func _update_tile_hover() -> void:
 				tooltip_text = _get_langhus_hover_text(hovered)
 			if not tooltip_text.is_empty():
 				_ship_hover_label.text = tooltip_text
-				var vp_size = get_viewport().get_visible_rect().size
-				var tip_pos = mouse_pos + Vector2(16, 20)
-				# Clamp so tooltip stays within viewport
 				_ship_hover_panel.reset_size()
-				await get_tree().process_frame
-				var tip_size = _ship_hover_panel.size
-				tip_pos.x = minf(tip_pos.x, vp_size.x - tip_size.x - 8)
-				tip_pos.y = minf(tip_pos.y, vp_size.y - tip_size.y - 8)
-				_ship_hover_panel.position = tip_pos
+				_position_tooltip_deferred.call_deferred(mouse_pos)
 				_ship_hover_panel.visible = true
 			else:
 				_ship_hover_panel.visible = false
@@ -707,6 +700,17 @@ func _set_cursor_hand(hand: bool) -> void:
 		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND)
 	else:
 		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+
+
+func _position_tooltip_deferred(mouse_pos: Vector2) -> void:
+	if not _ship_hover_panel or not is_instance_valid(_ship_hover_panel):
+		return
+	var vp_size = get_viewport().get_visible_rect().size
+	var tip_pos = mouse_pos + Vector2(16, 20)
+	var tip_size = _ship_hover_panel.size
+	tip_pos.x = minf(tip_pos.x, vp_size.x - tip_size.x - 8)
+	tip_pos.y = minf(tip_pos.y, vp_size.y - tip_size.y - 8)
+	_ship_hover_panel.position = tip_pos
 
 
 func _apply_hover_effect(node: Node, enter: bool) -> void:
@@ -841,13 +845,15 @@ func _input(event: InputEvent) -> void:
 	if (langhus_instance and langhus_instance.visible) or (naust_instance and naust_instance.visible) or (event_modal_instance and event_modal_instance.visible):
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if current_hover_clickable:
+		if current_hover_clickable and is_instance_valid(current_hover_clickable):
 			if naust_marker and current_hover_clickable == naust_marker:
 				open_naust()
-			elif current_hover_clickable == langhus_marker or (current_hover_clickable.name == "LanghusMarker"):
+			elif current_hover_clickable == langhus_marker or (current_hover_clickable is Node and current_hover_clickable.name == "LanghusMarker"):
 				open_langhus()
 			elif current_hover_clickable.is_in_group("world_ships"):
+				print("World: Clicking ship '%s' → entering first-person" % current_hover_clickable.name)
 				_enter_ship_first_person(current_hover_clickable as Node3D)
+			get_viewport().set_input_as_handled()
 			return
 		if current_hover_tile != Vector2i(-1, -1):
 			_handle_tile_click(current_hover_tile)
@@ -891,16 +897,21 @@ func _handle_tile_click(tile_pos: Vector2i) -> void:
 
 
 func _enter_ship_first_person(ship: Node3D) -> void:
-	if not _ship_first_person_camera or not ship or not is_instance_valid(ship):
+	if not _ship_first_person_camera:
+		push_warning("World: _ship_first_person_camera is null")
 		return
+	if not ship or not is_instance_valid(ship):
+		push_warning("World: ship is invalid")
+		return
+	print("World: Entering first-person on ship '%s' at %s" % [ship.name, ship.global_position])
 	_ship_first_person_camera.enter(ship, _exit_ship_first_person)
 
 
 func _exit_ship_first_person() -> void:
-	## Callback from ShipFirstPersonCamera.exit_camera() – restore orbit camera.
 	var cam_ctrl := get_node_or_null("CameraController") as CameraController
 	if cam_ctrl and cam_ctrl.camera:
 		cam_ctrl.camera.make_current()
+	print("World: Exited first-person camera")
 
 
 func _on_help_pressed() -> void:
