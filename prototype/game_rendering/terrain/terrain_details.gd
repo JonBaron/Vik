@@ -725,8 +725,8 @@ func get_coniferous_season_colors(season_index: int) -> Array[Color]:
 ## Season color for farmland crops (for TerrainRenderer.apply_season).
 func get_farmland_crop_season_color(season_index: int) -> Color:
 	match season_index:
-		0: return Color(0.95, 0.97, 1.0)    # winter: snø
-		1: return Color(0.42, 0.32, 0.24)   # spring: jord/mørkebrun
-		2: return Color(0.28, 0.48, 0.18)   # summer: spirende korn (grønn)
-		3: return Color(0.78, 0.65, 0.20)   # autumn: gulnet korn
+		0: return Color(0.85, 0.87, 0.90)   # winter: snø
+		1: return Color(0.38, 0.32, 0.24)   # spring: jord/mørkebrun
+		2: return Color(0.26, 0.40, 0.20)   # summer: spirende korn (grønn)
+		3: return Color(0.62, 0.54, 0.24)   # autumn: gulnet korn
 		_: return Color(0.35, 0.50, 0.22)

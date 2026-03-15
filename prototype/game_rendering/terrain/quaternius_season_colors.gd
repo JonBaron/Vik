@@ -3,18 +3,18 @@ extends RefCounted
 ## Shared season colors for Quaternius foliage. Used by TerrainDetails and nature_pack_test_scene.
 ## Season: 0=winter, 1=spring, 2=summer, 3=autumn
 
-const _DECIDUOUS_WINTER: Color = Color(0.88, 0.9, 0.92)
-const _DECIDUOUS_SPRING: Color = Color(0.4, 0.6, 0.35)
-const _DECIDUOUS_SUMMER: Color = Color(0.18, 0.32, 0.18)
+const _DECIDUOUS_WINTER: Color = Color(0.80, 0.82, 0.84)
+const _DECIDUOUS_SPRING: Color = Color(0.32, 0.48, 0.28)
+const _DECIDUOUS_SUMMER: Color = Color(0.18, 0.30, 0.18)
 const _AUTUMN_DECIDUOUS_PALETTE: Array[Color] = [
-	Color(0.75, 0.45, 0.12), Color(0.85, 0.55, 0.08), Color(0.65, 0.28, 0.15),
-	Color(0.72, 0.35, 0.18), Color(0.55, 0.32, 0.18), Color(0.82, 0.48, 0.22),
-	Color(0.58, 0.25, 0.12), Color(0.78, 0.52, 0.15)
+	Color(0.62, 0.50, 0.22), Color(0.68, 0.52, 0.18), Color(0.52, 0.35, 0.20),
+	Color(0.58, 0.42, 0.22), Color(0.48, 0.38, 0.22), Color(0.65, 0.48, 0.20),
+	Color(0.50, 0.34, 0.18), Color(0.60, 0.46, 0.22)
 ]
 
-const _CONIFEROUS_WINTER: Color = Color(0.85, 0.9, 0.92)
-const _CONIFEROUS_SPRING: Color = Color(0.2, 0.38, 0.22)
-const _CONIFEROUS_SUMMER: Color = Color(0.12, 0.24, 0.14)
+const _CONIFEROUS_WINTER: Color = Color(0.78, 0.82, 0.84)
+const _CONIFEROUS_SPRING: Color = Color(0.18, 0.32, 0.20)
+const _CONIFEROUS_SUMMER: Color = Color(0.12, 0.22, 0.14)
 
 
 static func get_foliage_color(season_index: int, foliage_index: int, is_deciduous: bool) -> Color:

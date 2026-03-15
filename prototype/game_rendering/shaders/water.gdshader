@@ -1,11 +1,11 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_always, cull_back, diffuse_burley, specular_schlick_ggx;
 
-// Water colors - Nordic fjord palette
-uniform vec4 deep_color : source_color = vec4(0.02, 0.08, 0.15, 0.85);
-uniform vec4 mid_color : source_color = vec4(0.05, 0.18, 0.28, 0.8);
-uniform vec4 shallow_color : source_color = vec4(0.08, 0.28, 0.38, 0.75);
-uniform vec4 foam_color : source_color = vec4(0.85, 0.92, 0.98, 0.95);
+// Water colors - Nordic fjord palette (muted teal-gray)
+uniform vec4 deep_color : source_color = vec4(0.05, 0.12, 0.22, 0.88);
+uniform vec4 mid_color : source_color = vec4(0.10, 0.22, 0.34, 0.82);
+uniform vec4 shallow_color : source_color = vec4(0.16, 0.32, 0.42, 0.76);
+uniform vec4 foam_color : source_color = vec4(0.80, 0.85, 0.90, 0.94);
 
 // Material properties
 uniform float metallic : hint_range(0.0, 1.0) = 0.3;
@@ -270,7 +270,7 @@ void fragment() {
     vec2 reflect_uv = SCREEN_UV + NORMAL.xz * reflection_distortion;
     reflect_uv = clamp(reflect_uv, vec2(0.001), vec2(0.999));
     vec3 reflected_scene = texture(screen_texture, reflect_uv).rgb;
-    vec3 sky_tint = vec3(0.5, 0.65, 0.8);
+    vec3 sky_tint = vec3(0.45, 0.52, 0.62);
     vec3 reflection = mix(sky_tint, reflected_scene, 0.7);
     final_color = mix(final_color, reflection, fresnel * reflection_strength);
     

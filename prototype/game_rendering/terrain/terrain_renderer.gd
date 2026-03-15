@@ -252,77 +252,77 @@ func apply_season(season_index: int, animate: bool = true) -> void:
 func _get_terrain_season_colors(season_index: int) -> Dictionary:
 	# winter=0, spring=1, summer=2, autumn=3. Multi-tone grass/rock lerped per season.
 	match season_index:
-		0:  # winter - pale / snow tint
+		0:  # winter - muted snow/frost, gray-blue undertones (Vestland overcast winter)
 			return {
-				"beach_color": Color(0.6, 0.58, 0.52),
-				"bog_color": Color(0.35, 0.35, 0.4),
-				"grass_color": Color(0.9, 0.92, 0.95),
-				"grass_moss": Color(0.88, 0.90, 0.92),
-				"grass_yellow_green": Color(0.9, 0.92, 0.94),
-				"grass_straw": Color(0.88, 0.88, 0.9),
-				"grass_heather": Color(0.88, 0.90, 0.92),
-				"grass_bilberry": Color(0.86, 0.88, 0.92),
-				"rock_color": Color(0.5, 0.5, 0.52),
-				"rock_light": Color(0.7, 0.7, 0.72),
-				"rock_rust": Color(0.55, 0.52, 0.52),
-				"rock_moss": Color(0.52, 0.54, 0.55),
-				"forest_color": Color(0.85, 0.88, 0.9),
-				"snow_color": Color(0.95, 0.97, 1.0),
-				"farmland_color": Color(0.95, 0.97, 1.0)
+				"beach_color": Color(0.55, 0.53, 0.50),
+				"bog_color": Color(0.38, 0.37, 0.38),
+				"grass_color": Color(0.82, 0.84, 0.86),
+				"grass_moss": Color(0.78, 0.80, 0.82),
+				"grass_yellow_green": Color(0.80, 0.82, 0.84),
+				"grass_straw": Color(0.78, 0.78, 0.80),
+				"grass_heather": Color(0.76, 0.78, 0.82),
+				"grass_bilberry": Color(0.74, 0.76, 0.80),
+				"rock_color": Color(0.42, 0.42, 0.44),
+				"rock_light": Color(0.58, 0.58, 0.60),
+				"rock_rust": Color(0.48, 0.45, 0.44),
+				"rock_moss": Color(0.45, 0.47, 0.48),
+				"forest_color": Color(0.75, 0.78, 0.80),
+				"snow_color": Color(0.88, 0.90, 0.92),
+				"farmland_color": Color(0.85, 0.87, 0.90)
 			}
-		1:  # spring - lighter greens
+		1:  # spring - soft, cool greens emerging (Norwegian late spring)
 			return {
-				"beach_color": Color(0.72, 0.68, 0.52),
-				"bog_color": Color(0.45, 0.4, 0.3),
-				"grass_color": Color(0.4, 0.55, 0.28),
-				"grass_moss": Color(0.35, 0.48, 0.28),
-				"grass_yellow_green": Color(0.48, 0.55, 0.26),
-				"grass_straw": Color(0.52, 0.52, 0.32),
-				"grass_heather": Color(0.38, 0.45, 0.28),
-				"grass_bilberry": Color(0.32, 0.42, 0.30),
-				"rock_color": Color(0.38, 0.36, 0.33),
-				"rock_light": Color(0.52, 0.50, 0.48),
-				"rock_rust": Color(0.42, 0.35, 0.32),
-				"rock_moss": Color(0.38, 0.42, 0.38),
-				"forest_color": Color(0.25, 0.4, 0.22),
-				"snow_color": Color(0.92, 0.95, 0.98),
-				"farmland_color": Color(0.45, 0.35, 0.25)
+				"beach_color": Color(0.62, 0.58, 0.48),
+				"bog_color": Color(0.40, 0.38, 0.32),
+				"grass_color": Color(0.34, 0.44, 0.28),
+				"grass_moss": Color(0.30, 0.40, 0.26),
+				"grass_yellow_green": Color(0.38, 0.44, 0.26),
+				"grass_straw": Color(0.45, 0.44, 0.32),
+				"grass_heather": Color(0.32, 0.38, 0.28),
+				"grass_bilberry": Color(0.28, 0.36, 0.28),
+				"rock_color": Color(0.36, 0.35, 0.33),
+				"rock_light": Color(0.50, 0.49, 0.47),
+				"rock_rust": Color(0.40, 0.34, 0.30),
+				"rock_moss": Color(0.34, 0.38, 0.34),
+				"forest_color": Color(0.24, 0.35, 0.22),
+				"snow_color": Color(0.85, 0.87, 0.90),
+				"farmland_color": Color(0.42, 0.36, 0.26)
 			}
-		2:  # summer - full greens and rock variety
+		2:  # summer - rich but muted greens (Norwegian coastal summer, not tropical)
 			return {
-				"beach_color": Color(0.76, 0.70, 0.50),
-				"bog_color": Color(0.50, 0.42, 0.28),
-				"grass_color": Color(0.28, 0.42, 0.20),
-				"grass_moss": Color(0.22, 0.38, 0.20),
-				"grass_yellow_green": Color(0.38, 0.48, 0.18),
-				"grass_straw": Color(0.52, 0.50, 0.28),
-				"grass_heather": Color(0.28, 0.35, 0.22),
-				"grass_bilberry": Color(0.20, 0.32, 0.24),
-				"rock_color": Color(0.38, 0.36, 0.33),
-				"rock_light": Color(0.45, 0.44, 0.42),
-				"rock_rust": Color(0.38, 0.28, 0.22),
-				"rock_moss": Color(0.28, 0.34, 0.26),
-				"forest_color": Color(0.15, 0.30, 0.12),
-				"snow_color": Color(0.95, 0.97, 1.0),
-				"farmland_color": Color(0.35, 0.50, 0.22)
+				"beach_color": Color(0.64, 0.60, 0.48),
+				"bog_color": Color(0.42, 0.38, 0.30),
+				"grass_color": Color(0.28, 0.38, 0.22),
+				"grass_moss": Color(0.24, 0.34, 0.22),
+				"grass_yellow_green": Color(0.34, 0.40, 0.22),
+				"grass_straw": Color(0.44, 0.42, 0.28),
+				"grass_heather": Color(0.28, 0.32, 0.24),
+				"grass_bilberry": Color(0.22, 0.30, 0.24),
+				"rock_color": Color(0.36, 0.35, 0.33),
+				"rock_light": Color(0.46, 0.45, 0.43),
+				"rock_rust": Color(0.36, 0.28, 0.24),
+				"rock_moss": Color(0.28, 0.33, 0.26),
+				"forest_color": Color(0.18, 0.28, 0.16),
+				"snow_color": Color(0.90, 0.92, 0.94),
+				"farmland_color": Color(0.34, 0.42, 0.24)
 			}
-		3:  # autumn - yellow/brown grass, warmer rock
+		3:  # autumn - golden/amber tones, not vivid orange (Norwegian birch autumn)
 			return {
-				"beach_color": Color(0.6, 0.55, 0.45),
-				"bog_color": Color(0.42, 0.38, 0.28),
-				"grass_color": Color(0.55, 0.48, 0.22),
-				"grass_moss": Color(0.48, 0.42, 0.24),
-				"grass_yellow_green": Color(0.58, 0.50, 0.22),
-				"grass_straw": Color(0.62, 0.52, 0.28),
-				"grass_heather": Color(0.52, 0.42, 0.24),
-				"grass_bilberry": Color(0.42, 0.38, 0.28),
-				"rock_color": Color(0.4, 0.38, 0.35),
-				"rock_light": Color(0.48, 0.46, 0.44),
-				"rock_rust": Color(0.42, 0.32, 0.26),
-				"rock_moss": Color(0.36, 0.38, 0.34),
-				"forest_color": Color(0.55, 0.35, 0.15),
-				"snow_color": Color(0.92, 0.93, 0.95),
-				"farmland_color": Color(0.72, 0.62, 0.22)
+				"beach_color": Color(0.55, 0.52, 0.45),
+				"bog_color": Color(0.40, 0.37, 0.30),
+				"grass_color": Color(0.46, 0.42, 0.28),
+				"grass_moss": Color(0.40, 0.38, 0.26),
+				"grass_yellow_green": Color(0.48, 0.44, 0.26),
+				"grass_straw": Color(0.50, 0.46, 0.30),
+				"grass_heather": Color(0.42, 0.38, 0.28),
+				"grass_bilberry": Color(0.38, 0.35, 0.28),
+				"rock_color": Color(0.38, 0.37, 0.35),
+				"rock_light": Color(0.48, 0.47, 0.45),
+				"rock_rust": Color(0.40, 0.32, 0.27),
+				"rock_moss": Color(0.34, 0.36, 0.32),
+				"forest_color": Color(0.44, 0.34, 0.18),
+				"snow_color": Color(0.86, 0.88, 0.90),
+				"farmland_color": Color(0.55, 0.48, 0.26)
 			}
 		_:
 			return _get_terrain_season_colors(2)
@@ -503,26 +503,26 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		shader_mat.shader = shader
 		
 		# Set shader parameters for Norwegian terrain
-		shader_mat.set_shader_parameter("beach_color", Color(0.76, 0.70, 0.50))
-		shader_mat.set_shader_parameter("bog_color", Color(0.50, 0.42, 0.28))  # Brown bog/myr
-		shader_mat.set_shader_parameter("grass_color", Color(0.28, 0.42, 0.20))
-		shader_mat.set_shader_parameter("grass_moss", Color(0.22, 0.38, 0.20))
-		shader_mat.set_shader_parameter("grass_yellow_green", Color(0.38, 0.48, 0.18))
-		shader_mat.set_shader_parameter("grass_straw", Color(0.52, 0.50, 0.28))
-		shader_mat.set_shader_parameter("grass_heather", Color(0.28, 0.35, 0.22))
-		shader_mat.set_shader_parameter("grass_bilberry", Color(0.20, 0.32, 0.24))
-		shader_mat.set_shader_parameter("rock_color", Color(0.26, 0.24, 0.22))
-		shader_mat.set_shader_parameter("rock_light", Color(0.45, 0.44, 0.42))
-		shader_mat.set_shader_parameter("rock_rust", Color(0.38, 0.28, 0.22))
-		shader_mat.set_shader_parameter("rock_moss", Color(0.28, 0.34, 0.26))
-		shader_mat.set_shader_parameter("forest_color", Color(0.15, 0.30, 0.12))
-		shader_mat.set_shader_parameter("farmland_color", Color(0.45, 0.35, 0.25))  # Vår/plowed default
+		shader_mat.set_shader_parameter("beach_color", Color(0.64, 0.60, 0.48))
+		shader_mat.set_shader_parameter("bog_color", Color(0.42, 0.38, 0.30))
+		shader_mat.set_shader_parameter("grass_color", Color(0.28, 0.38, 0.22))
+		shader_mat.set_shader_parameter("grass_moss", Color(0.24, 0.34, 0.22))
+		shader_mat.set_shader_parameter("grass_yellow_green", Color(0.34, 0.40, 0.22))
+		shader_mat.set_shader_parameter("grass_straw", Color(0.44, 0.42, 0.28))
+		shader_mat.set_shader_parameter("grass_heather", Color(0.28, 0.32, 0.24))
+		shader_mat.set_shader_parameter("grass_bilberry", Color(0.22, 0.30, 0.24))
+		shader_mat.set_shader_parameter("rock_color", Color(0.30, 0.29, 0.27))
+		shader_mat.set_shader_parameter("rock_light", Color(0.46, 0.45, 0.43))
+		shader_mat.set_shader_parameter("rock_rust", Color(0.36, 0.28, 0.24))
+		shader_mat.set_shader_parameter("rock_moss", Color(0.28, 0.33, 0.26))
+		shader_mat.set_shader_parameter("forest_color", Color(0.18, 0.28, 0.16))
+		shader_mat.set_shader_parameter("farmland_color", Color(0.42, 0.36, 0.26))
 		shader_mat.set_shader_parameter("grass_variation_scale", 0.02)
 		shader_mat.set_shader_parameter("rock_variation_scale", 0.03)
 		
 		shader_mat.set_shader_parameter("water_level", WaterRenderer.WATER_LEVEL)
 		shader_mat.set_shader_parameter("beach_band_height", 4.0)
-		shader_mat.set_shader_parameter("deep_water_color", Color(0.02, 0.04, 0.12))
+		shader_mat.set_shader_parameter("deep_water_color", Color(0.04, 0.06, 0.12))
 		shader_mat.set_shader_parameter("deep_water_depth_range", 25.0)
 		shader_mat.set_shader_parameter("beach_height", 6.0)
 		shader_mat.set_shader_parameter("bog_height", 18.0)
@@ -538,7 +538,7 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		# Map edge fade: blend seabed into horizon (match WorldEnvironment ground_horizon_color)
 		shader_mat.set_shader_parameter("world_size", grid_size * tile_size)
 		shader_mat.set_shader_parameter("edge_fade_world", 64.0)
-		shader_mat.set_shader_parameter("horizon_blend_color", Color(0.22, 0.38, 0.52))
+		shader_mat.set_shader_parameter("horizon_blend_color", Color(0.28, 0.36, 0.44))
 		# Tile grid: line drawn exactly at tile boundaries (toggle with T; default off)
 		shader_mat.set_shader_parameter("show_grid", false)
 		shader_mat.set_shader_parameter("tile_size", tile_size)
@@ -802,26 +802,25 @@ func _add_triangle(st: SurfaceTool, p1: Vector3, p2: Vector3, p3: Vector3, color
 
 
 func _get_terrain_color(terrain_type: String) -> Color:
-	# Colors based on Vestland aerial photo reference
 	match terrain_type:
 		Tiles.DeepSea.Id:
-			return Color(0.12, 0.22, 0.28)  # Mørk blågrønn fjord
+			return Color(0.08, 0.14, 0.20)
 		Tiles.Coast.Id:
-			return Color(0.15, 0.26, 0.30)  # Litt lysere fjord
+			return Color(0.12, 0.20, 0.26)
 		Tiles.HardWoodForest.Id:
-			return Color(0.22, 0.34, 0.22)  # Løvskog - litt lysere grønn
+			return Color(0.20, 0.30, 0.20)
 		Tiles.SoftWoodForest.Id:
-			return Color(0.18, 0.28, 0.20)  # Barskog - mørk blågrønn
+			return Color(0.16, 0.24, 0.18)
 		Tiles.Bog.Id:
-			return Color(0.38, 0.40, 0.32)  # Myr - gulgrønn/brun
+			return Color(0.34, 0.35, 0.28)
 		Tiles.Meadow.Id:
-			return Color(0.42, 0.52, 0.32)  # Eng - frisk grønn
+			return Color(0.34, 0.42, 0.28)
 		Tiles.Farmland.Id:
-			return Color(0.48, 0.54, 0.36)  # Jorde - lysegrønn/gulgrønn
+			return Color(0.40, 0.44, 0.30)
 		Tiles.Rocks.Id:
-			return Color(0.48, 0.48, 0.46)  # Rocks - grå
+			return Color(0.42, 0.42, 0.40)
 		_:
-			return Color(0.40, 0.42, 0.38)  # Nøytral grønngrå
+			return Color(0.36, 0.38, 0.34)
 
 
 # --- Proxy methods for backward compatibility (delegates to WaterRenderer) ---

@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_disabled;
 
 uniform sampler2D tree_texture : source_color, filter_linear_mipmap;
-uniform vec4 fallback_color : source_color = vec4(0.3, 0.5, 0.25, 1.0);
+uniform vec4 fallback_color : source_color = vec4(0.24, 0.38, 0.22, 1.0);
 uniform float alpha_scissor : hint_range(0.0, 1.0) = 0.4;
 uniform bool use_texture = true;
 

@@ -3,11 +3,11 @@ shader_type sky;
 // Multi-step background: top -> mid sky -> horizon -> lower (water) -> bottom (deep blue)
 // EYEDIR.y: 1 = zenith, 0 = horizon, -1 = nadir
 
-uniform vec3 color_top : source_color = vec3(0.35, 0.5, 0.75);
-uniform vec3 color_mid_sky : source_color = vec3(0.45, 0.58, 0.78);
-uniform vec3 color_horizon : source_color = vec3(0.55, 0.68, 0.82);
-uniform vec3 color_lower : source_color = vec3(0.12, 0.18, 0.35);
-uniform vec3 color_bottom : source_color = vec3(0.02, 0.04, 0.12);
+uniform vec3 color_top : source_color = vec3(0.32, 0.44, 0.62);
+uniform vec3 color_mid_sky : source_color = vec3(0.42, 0.52, 0.65);
+uniform vec3 color_horizon : source_color = vec3(0.55, 0.60, 0.68);
+uniform vec3 color_lower : source_color = vec3(0.14, 0.18, 0.28);
+uniform vec3 color_bottom : source_color = vec3(0.04, 0.06, 0.12);
 
 // Elevation thresholds (EYEDIR.y). Tweak to change band heights.
 uniform float thresh_top_mid : hint_range(-1.0, 1.0) = 0.45;

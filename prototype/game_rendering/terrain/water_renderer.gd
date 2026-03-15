@@ -207,33 +207,33 @@ func _get_active_water_material() -> ShaderMaterial:
 
 func get_season_colors(season_index: int) -> Dictionary:
 	match season_index:
-		0:  # winter - dark, dangerous
+		0:  # winter - dark, cold North Sea gray
 			return {
-				"deep_color": Color(0.02, 0.04, 0.1, 0.9),
-				"mid_color": Color(0.03, 0.06, 0.12, 0.88),
-				"shallow_color": Color(0.05, 0.1, 0.18, 0.82),
-				"foam_color": Color(0.6, 0.7, 0.8, 0.9)
+				"deep_color": Color(0.03, 0.05, 0.10, 0.92),
+				"mid_color": Color(0.05, 0.08, 0.14, 0.90),
+				"shallow_color": Color(0.08, 0.12, 0.20, 0.85),
+				"foam_color": Color(0.58, 0.62, 0.68, 0.88)
 			}
-		1:  # spring
+		1:  # spring - cool gray-blue, ice melt
 			return {
-				"deep_color": Color(0.05, 0.14, 0.28, 0.86),
-				"mid_color": Color(0.12, 0.3, 0.42, 0.81),
-				"shallow_color": Color(0.2, 0.4, 0.52, 0.76),
-				"foam_color": Color(0.8, 0.88, 0.95, 0.93)
+				"deep_color": Color(0.04, 0.10, 0.20, 0.88),
+				"mid_color": Color(0.08, 0.18, 0.30, 0.84),
+				"shallow_color": Color(0.14, 0.26, 0.36, 0.78),
+				"foam_color": Color(0.72, 0.78, 0.84, 0.92)
 			}
-		2:  # summer - azure, friendly
+		2:  # summer - Norwegian fjord: deep teal-gray, not tropical blue
 			return {
-				"deep_color": Color(0.1, 0.25, 0.45, 0.85),
-				"mid_color": Color(0.2, 0.45, 0.6, 0.8),
-				"shallow_color": Color(0.35, 0.6, 0.75, 0.75),
-				"foam_color": Color(0.9, 0.95, 1.0, 0.95)
+				"deep_color": Color(0.05, 0.12, 0.22, 0.88),
+				"mid_color": Color(0.10, 0.22, 0.34, 0.82),
+				"shallow_color": Color(0.16, 0.32, 0.42, 0.76),
+				"foam_color": Color(0.80, 0.85, 0.90, 0.94)
 			}
-		3:  # autumn
+		3:  # autumn - darker, moodier waters
 			return {
-				"deep_color": Color(0.06, 0.18, 0.35, 0.87),
-				"mid_color": Color(0.14, 0.32, 0.48, 0.81),
-				"shallow_color": Color(0.22, 0.45, 0.58, 0.76),
-				"foam_color": Color(0.78, 0.9, 0.96, 0.94)
+				"deep_color": Color(0.04, 0.10, 0.20, 0.90),
+				"mid_color": Color(0.08, 0.18, 0.28, 0.84),
+				"shallow_color": Color(0.14, 0.26, 0.36, 0.78),
+				"foam_color": Color(0.70, 0.76, 0.82, 0.92)
 			}
 		_:
 			return get_season_colors(2)
@@ -457,10 +457,10 @@ func _create_ocean_expanse_mesh() -> MeshInstance3D:
 		var shader_mat = ShaderMaterial.new()
 		shader_mat.shader = shader
 		shader_mat.set_shader_parameter("water_alpha", 0.78)
-		shader_mat.set_shader_parameter("deep_color", Color(0.01, 0.03, 0.08, 0.95))
-		shader_mat.set_shader_parameter("mid_color", Color(0.02, 0.06, 0.12, 0.92))
-		shader_mat.set_shader_parameter("shallow_color", Color(0.03, 0.10, 0.16, 0.88))
-		shader_mat.set_shader_parameter("foam_color", Color(0.5, 0.6, 0.7, 0.8))
+		shader_mat.set_shader_parameter("deep_color", Color(0.02, 0.05, 0.10, 0.95))
+		shader_mat.set_shader_parameter("mid_color", Color(0.04, 0.08, 0.16, 0.92))
+		shader_mat.set_shader_parameter("shallow_color", Color(0.06, 0.14, 0.22, 0.88))
+		shader_mat.set_shader_parameter("foam_color", Color(0.52, 0.56, 0.62, 0.82))
 		shader_mat.set_shader_parameter("wave_speed", 0.3)
 		shader_mat.set_shader_parameter("wave_height", 1.5)
 		shader_mat.set_shader_parameter("wave_frequency", 0.026)
@@ -517,10 +517,10 @@ func _create_water_mesh() -> MeshInstance3D:
 	if shader:
 		var shader_mat = ShaderMaterial.new()
 		shader_mat.shader = shader
-		shader_mat.set_shader_parameter("deep_color", Color(0.02, 0.08, 0.15, 0.88))
-		shader_mat.set_shader_parameter("mid_color", Color(0.05, 0.18, 0.28, 0.82))
-		shader_mat.set_shader_parameter("shallow_color", Color(0.08, 0.28, 0.38, 0.75))
-		shader_mat.set_shader_parameter("foam_color", Color(0.85, 0.92, 0.98, 0.95))
+		shader_mat.set_shader_parameter("deep_color", Color(0.05, 0.12, 0.22, 0.88))
+		shader_mat.set_shader_parameter("mid_color", Color(0.10, 0.22, 0.34, 0.82))
+		shader_mat.set_shader_parameter("shallow_color", Color(0.16, 0.32, 0.42, 0.76))
+		shader_mat.set_shader_parameter("foam_color", Color(0.80, 0.85, 0.90, 0.94))
 		shader_mat.set_shader_parameter("wave_speed", 0.3)
 		shader_mat.set_shader_parameter("wave_height", 0.2)
 		shader_mat.set_shader_parameter("wave_frequency", 0.012)
