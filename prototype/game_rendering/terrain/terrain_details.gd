@@ -8,10 +8,10 @@ extends Node
 ## Quaternius FBX: scaled by ASSET_SCALE (6.0) to match world. Billboards: BILLBOARD_SIZE (9.6×18 m) in world units.
 ##
 ## LOD strategy: Godot visibility_range on all GeometryInstance3D nodes.
-##   Full mesh trees: visible 0..BILLBOARD_START_DISTANCE (1000m), only created for nearby chunks
-##   Billboard quads: always visible (begin=0), z-buffer handles overlap with full mesh
-##   Scatter (rocks, grass): visible 0..SCATTER_VISIBILITY_DISTANCE (600m), only nearby chunks
-##   Full mesh for all chunks; visibility_range handles LOD per-object (camera-distance based)
+##   Full mesh trees: visible 0..BILLBOARD_START_DISTANCE (1000m) per-tree
+##   Billboard quads: visible BILLBOARD_LOD_BEGIN..far per-chunk (chunk center distance)
+##   Scatter (rocks, grass): visible 0..SCATTER_VISIBILITY_DISTANCE (600m) per-tree
+##   BILLBOARD_LOD_BEGIN < BILLBOARD_START_DISTANCE for overlap zone (no gap at transition)
 
 const QuaterniusBillboard = preload("res://game_rendering/terrain/quaternius_billboard.gd")
 const QuaterniusScale = preload("res://game_rendering/terrain/quaternius_scale.gd")
@@ -84,8 +84,12 @@ const CHUNK_SIZE: int = 8
 const CHUNK_LOAD_RADIUS: int = 16
 ## Seconds between chunk update checks (throttle _process).
 const CHUNK_UPDATE_INTERVAL: float = 0.5
-## Full mesh ends / billboard begins (~31 tiles at 32m). Godot visibility_range handles the LOD transition.
+## Full mesh ends at this distance per-tree (~31 tiles at 32m).
 const BILLBOARD_START_DISTANCE: float = 1000.0
+## Billboard begins at this distance per-chunk. Lower than BILLBOARD_START_DISTANCE so there's
+## overlap (trees at chunk edge may be 1000m away while chunk center is only ~870m). Depth buffer
+## handles the overlap zone - full mesh wins when both are visible.
+const BILLBOARD_LOD_BEGIN: float = 800.0
 ## Scatter (rocks, grass, bushes) visibility: shorter than trees but far enough to avoid empty terrain.
 const SCATTER_VISIBILITY_DISTANCE: float = 600.0
 ## Fallback when map size unknown. Normally computed from grid_size * tile_size (map diagonal * 1.5).
@@ -97,7 +101,6 @@ var _scene_cache: Dictionary = {}
 # Chunk-based lazy loading state
 var _chunk_mode: bool = false
 var _chunks: Dictionary = {}  # Vector2i (chunk coord) -> Node3D (container)
-var _billboard_container: Node3D = null  # At map center; all billboards here so visibility works from any camera pos
 var _terrain_renderer: Node = null
 var _world_grid: WorldGrid = null
 var _foliage_container: Node3D = null
@@ -123,9 +126,6 @@ func clear_foliage_tracking() -> void:
 	_chunk_mode = false
 	set_process(false)
 	_chunks.clear()
-	if _billboard_container and is_instance_valid(_billboard_container):
-		_billboard_container.queue_free()
-	_billboard_container = null
 	_terrain_renderer = null
 	_world_grid = null
 	_foliage_container = null
@@ -144,13 +144,6 @@ func place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_contai
 		_chunks.clear()
 		_last_camera_chunk = Vector2i(-99999, -99999)
 		_chunk_update_timer = 0.0
-		# Billboard container at map center so visibility (distance to center) works from any camera position
-		var map_center := Vector3(world_grid.grid_size * world_grid.TILE_SIZE * 0.5, 0.0, world_grid.grid_size * world_grid.TILE_SIZE * 0.5)
-		_billboard_container = Node3D.new()
-		_billboard_container.name = "Billboards"
-		_billboard_container.position = map_center
-		foliage_container.add_child(_billboard_container)
-		# Place initial chunks around human settlement or map center
 		var center_tile := world_grid.get_human_settlement_tile()
 		if center_tile.x < 0 or center_tile.y < 0:
 			center_tile = Vector2i(world_grid.grid_size / 2, world_grid.grid_size / 2)
@@ -158,7 +151,7 @@ func place_foliage(terrain_renderer: Node, world_grid: WorldGrid, foliage_contai
 		var placed := 0
 		for cx in range(center_chunk.x - CHUNK_LOAD_RADIUS, center_chunk.x + CHUNK_LOAD_RADIUS + 1):
 			for cy in range(center_chunk.y - CHUNK_LOAD_RADIUS, center_chunk.y + CHUNK_LOAD_RADIUS + 1):
-				placed += _place_foliage_for_chunk(terrain_renderer, world_grid, foliage_container, cx, cy, map_center)
+				placed += _place_foliage_for_chunk(terrain_renderer, world_grid, foliage_container, cx, cy)
 		_last_camera_chunk = center_chunk
 		set_process(true)
 		if progress_callback.is_valid():
@@ -206,19 +199,17 @@ func _process(delta: float) -> void:
 	var cx_max := mini(num_chunks - 1, effective_cam_chunk.x + CHUNK_LOAD_RADIUS)
 	var cy_min := maxi(0, effective_cam_chunk.y - CHUNK_LOAD_RADIUS)
 	var cy_max := mini(num_chunks - 1, effective_cam_chunk.y + CHUNK_LOAD_RADIUS)
-	var map_center := Vector3(_world_grid.grid_size * _world_grid.TILE_SIZE * 0.5, 0.0, _world_grid.grid_size * _world_grid.TILE_SIZE * 0.5)
 	for cx in range(cx_min, cx_max + 1):
 		for cy in range(cy_min, cy_max + 1):
 			var key := Vector2i(cx, cy)
 			if not _chunks.has(key):
-				_place_foliage_for_chunk(_terrain_renderer, _world_grid, _foliage_container, cx, cy, map_center)
+				_place_foliage_for_chunk(_terrain_renderer, _world_grid, _foliage_container, cx, cy)
 
 
-func _place_foliage_for_chunk(terrain_renderer: Node, world_grid: WorldGrid, foliage_container: Node3D, chunk_cx: int, chunk_cy: int, map_center: Vector3 = Vector3.ZERO) -> int:
+func _place_foliage_for_chunk(terrain_renderer: Node, world_grid: WorldGrid, foliage_container: Node3D, chunk_cx: int, chunk_cy: int) -> int:
 	var key := Vector2i(chunk_cx, chunk_cy)
 	if _chunks.has(key):
 		return 0
-	# Only load chunks within map bounds to avoid duplicate/overlapping foliage from negative chunk coords
 	var num_chunks: int = (world_grid.grid_size + CHUNK_SIZE - 1) / CHUNK_SIZE
 	if chunk_cx < 0 or chunk_cy < 0 or chunk_cx >= num_chunks or chunk_cy >= num_chunks:
 		return 0
@@ -230,12 +221,12 @@ func _place_foliage_for_chunk(terrain_renderer: Node, world_grid: WorldGrid, fol
 		return 0
 	var tile_size: float = world_grid.TILE_SIZE
 	var chunk_center := Vector3((tile_start_x + tile_end_x) / 2.0 * tile_size, 0.0, (tile_start_y + tile_end_y) / 2.0 * tile_size)
-	# Always create full mesh; visibility_range on each object handles LOD (full mesh 0-1000m, billboard 0-far).
-	# Previously we skipped full mesh for distant chunks to save RIDs, but that broke when camera moved.
 	var container := Node3D.new()
 	container.name = "Chunk_%d_%d" % [chunk_cx, chunk_cy]
 	container.position = chunk_center
-	var placed: int = _place_foliage_in_tile_range(terrain_renderer, world_grid, container, tile_start_x, tile_end_x, tile_start_y, tile_end_y, chunk_center, true, _billboard_container, map_center)
+	# Billboards go into chunk container (not separate billboard_container) so visibility_range
+	# is per-chunk (distance from camera to chunk center). No billboard_target = use container.
+	var placed: int = _place_foliage_in_tile_range(terrain_renderer, world_grid, container, tile_start_x, tile_end_x, tile_start_y, tile_end_y, chunk_center)
 	foliage_container.add_child(container)
 	_chunks[key] = container
 	return placed
@@ -593,7 +584,7 @@ func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_dat
 		mmi.custom_aabb = AABB(aabb_min - bb_pad, (aabb_max - aabb_min) + bb_pad * 2.0)
 		billboard_foliage_materials.append(mat)
 		billboard_foliage_variants.append(variant)
-		mmi.visibility_range_begin = 0.0
+		mmi.visibility_range_begin = BILLBOARD_LOD_BEGIN
 		mmi.visibility_range_end = far_distance
 		result.append(mmi)
 	return result
@@ -690,14 +681,15 @@ func get_debug_info() -> Dictionary:
 		"chunks_loaded": _chunks.size(),
 		"billboard_mmi_count": 0,
 		"billboard_instance_count": 0,
-		"billboard_container_visible": false,
-		"billboard_container_pos": Vector3.ZERO,
 		"billboard_materials": billboard_foliage_materials.size(),
+		"billboard_lod_begin": BILLBOARD_LOD_BEGIN,
+		"mesh_lod_end": BILLBOARD_START_DISTANCE,
 	}
-	if _billboard_container and is_instance_valid(_billboard_container):
-		info.billboard_container_visible = _billboard_container.visible
-		info.billboard_container_pos = _billboard_container.global_position
-		for child in _billboard_container.get_children():
+	for chunk_key in _chunks:
+		var chunk_node: Node3D = _chunks[chunk_key] as Node3D
+		if not is_instance_valid(chunk_node):
+			continue
+		for child in chunk_node.get_children():
 			if child is MultiMeshInstance3D:
 				info.billboard_mmi_count += 1
 				info.billboard_instance_count += (child as MultiMeshInstance3D).multimesh.instance_count

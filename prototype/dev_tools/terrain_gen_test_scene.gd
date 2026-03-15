@@ -257,13 +257,13 @@ func _create_ui() -> void:
 	vbox.add_child(hint)
 
 	_camera_pos_label = Label.new()
-	_camera_pos_label.add_theme_font_size_override("font_size", 12)
+	_camera_pos_label.add_theme_font_size_override("font_size", 14)
 	_camera_pos_label.modulate = Color(0.7, 0.7, 0.7)
 	vbox.add_child(_camera_pos_label)
 
 	_debug_label = Label.new()
-	_debug_label.add_theme_font_size_override("font_size", 11)
-	_debug_label.modulate = Color(0.6, 0.8, 0.6)
+	_debug_label.add_theme_font_size_override("font_size", 14)
+	_debug_label.modulate = Color(0.9, 0.8, 0.6)
 	vbox.add_child(_debug_label)
 
 	var close_btn = Button.new()
@@ -506,12 +506,9 @@ func _update_debug_label() -> void:
 	var info: Dictionary = td.get_debug_info()
 	var lines: PackedStringArray = []
 	lines.append("--- Foliage Debug ---")
-	lines.append("Chunk-modus: %s  Chunks lastet: %d" % [str(info.chunk_mode), info.chunks_loaded])
-	lines.append("Billboard MMI-noder: %d  Instanser: %d" % [info.billboard_mmi_count, info.billboard_instance_count])
-	lines.append("Billboard materialer: %d" % info.billboard_materials)
-	lines.append("Billboard container: synlig=%s pos=(%.0f, %.0f, %.0f)" % [
-		str(info.billboard_container_visible),
-		info.billboard_container_pos.x, info.billboard_container_pos.y, info.billboard_container_pos.z])
+	lines.append("Chunk-modus: %s  Chunks: %d" % [str(info.chunk_mode), info.chunks_loaded])
+	lines.append("Billboard MMI: %d  Instanser: %d  Mat: %d" % [info.billboard_mmi_count, info.billboard_instance_count, info.billboard_materials])
+	lines.append("LOD: mesh 0-%dm | billboard %d-%dm+" % [int(info.mesh_lod_end), int(info.billboard_lod_begin), int(info.mesh_lod_end)])
 	var foliage_children: int = terrain_renderer.foliage_container.get_child_count() if terrain_renderer.foliage_container else 0
-	lines.append("Foliage container barn: %d" % foliage_children)
+	lines.append("Foliage barn: %d" % foliage_children)
 	_debug_label.text = "\n".join(lines)
