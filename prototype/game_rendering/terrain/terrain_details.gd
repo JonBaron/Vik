@@ -685,7 +685,7 @@ func apply_billboard_season(phase: int) -> void:
 		_apply_billboard_single(i, phase)
 
 
-## Update one billboard material at index. phase 0-7: texture uses phase/2 (base season), fallback lerps.
+## Update one billboard material at index. phase 0-7: texture uses offset phase (leads mesh color), fallback lerps.
 func _apply_billboard_single(index: int, phase: int) -> void:
 	if index < 0 or index >= billboard_foliage_materials.size():
 		return
@@ -695,7 +695,7 @@ func _apply_billboard_single(index: int, phase: int) -> void:
 	phase = clampi(phase, 0, 7)
 	var variant: String = billboard_foliage_variants[index] if index < billboard_foliage_variants.size() else ""
 	var is_deciduous: bool = QuaterniusBillboard.is_deciduous_tree(variant + ".fbx")
-	var texture_season: int = phase / 2
+	var texture_season: int = ((phase + QuaterniusBillboard.BILLBOARD_TEXTURE_PHASE_OFFSET) % 8) / 2
 	var tex: Texture2D = QuaterniusBillboard.get_texture(variant, texture_season)
 	if tex:
 		mat.set_shader_parameter("tree_texture", tex)

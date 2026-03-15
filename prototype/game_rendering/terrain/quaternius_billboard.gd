@@ -6,6 +6,8 @@ const QuaterniusSeasonColors = preload("res://game_rendering/terrain/quaternius_
 ## Used by TerrainDetails (in-game) and nature_pack_test_scene (dev tools).
 
 const BILLBOARD_SIZE: Vector2 = Vector2(9.6, 18.0)  # World units, 20% narrower than original 12×18
+## Billboard texture switches 1 phase ahead of mesh color blend, so they appear in sync.
+const BILLBOARD_TEXTURE_PHASE_OFFSET: int = 1
 ## Billboard uses scale 1 (BILLBOARD_SIZE is final size). Trees use ASSET_SCALE.
 const BILLBOARD_SCALE: float = 1.0
 const DECIDUOUS_COLOR: Color = Color(0.32, 0.48, 0.28)
@@ -51,13 +53,17 @@ static func get_texture(variant: String, season: int) -> Texture2D:
 
 
 ## Create ShaderMaterial for billboard quad. season 0-3 or phase 0-7.
-## When phase 0-7: texture uses phase/2, fallback lerps. When season 0-3: backward compat.
+## When phase 0-7: texture uses offset phase (leads mesh color), fallback lerps. When season 0-3: backward compat.
 static func create_material_for_billboard(variant: String, season_or_phase: int, is_deciduous: bool) -> ShaderMaterial:
 	if not _billboard_shader:
 		_billboard_shader = load(BILLBOARD_SHADER_PATH) as Shader
 	var mat := ShaderMaterial.new()
 	mat.shader = _billboard_shader
-	var texture_season: int = clampi(season_or_phase / 2, 0, 3) if season_or_phase > 3 else clampi(season_or_phase, 0, 3)
+	var texture_season: int
+	if season_or_phase > 3:
+		texture_season = clampi(((season_or_phase + BILLBOARD_TEXTURE_PHASE_OFFSET) % 8) / 2, 0, 3)
+	else:
+		texture_season = clampi(season_or_phase, 0, 3)
 	var tex: Texture2D = get_texture(variant, texture_season)
 	if tex:
 		mat.set_shader_parameter("tree_texture", tex)
