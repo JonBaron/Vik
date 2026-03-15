@@ -687,6 +687,8 @@ func _apply_billboard_single(index: int, season_index: int) -> void:
 	if index < 0 or index >= billboard_foliage_materials.size():
 		return
 	var mat: ShaderMaterial = billboard_foliage_materials[index]
+	if not is_instance_valid(mat):
+		return
 	var variant: String = billboard_foliage_variants[index] if index < billboard_foliage_variants.size() else ""
 	var is_deciduous: bool = QuaterniusBillboard.is_deciduous_tree(variant + ".fbx")
 	var tex: Texture2D = QuaterniusBillboard.get_texture(variant, season_index)
@@ -699,16 +701,33 @@ func _apply_billboard_single(index: int, season_index: int) -> void:
 
 
 ## Spread billboard texture/color updates over duration seconds to avoid performance spike.
-## Runs in parallel with terrain tween; each material updates with a small delay between.
+## Uses timer callbacks (not await) so updates complete reliably even with chunk load/unload.
+## Chunks can load during update – final pass catches any materials added mid-update.
+const BILLBOARD_UPDATE_BATCHES: int = 30
+
 func apply_billboard_season_gradual(season_index: int, duration: float = 2.5) -> void:
 	var total := billboard_foliage_materials.size()
 	if total == 0:
 		return
-	var interval := duration / float(total)
-	for i in range(total):
-		_apply_billboard_single(i, season_index)
-		if i < total - 1 and interval > 0.0:
-			await get_tree().create_timer(interval).timeout
+	var batch_size := maxi(1, (total + BILLBOARD_UPDATE_BATCHES - 1) / BILLBOARD_UPDATE_BATCHES)
+	var interval := duration / float(BILLBOARD_UPDATE_BATCHES)
+	var index := 0
+	var tree := get_tree()
+	func update_batch() -> void:
+		if not is_inside_tree():
+			return
+		for _j in range(batch_size):
+			if index >= billboard_foliage_materials.size():
+				break
+			_apply_billboard_single(index, season_index)
+			index += 1
+		if index < billboard_foliage_materials.size():
+			tree.create_timer(interval).timeout.connect(update_batch, CONNECT_ONE_SHOT)
+		else:
+			# Catch materials added during update (chunks loaded while we ran)
+			for i in range(index, billboard_foliage_materials.size()):
+				_apply_billboard_single(i, season_index)
+	update_batch()
 
 
 ## Debug info for test scene overlay.
