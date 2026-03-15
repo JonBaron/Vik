@@ -69,10 +69,10 @@ const _QUATERNIUS_PLANT_SCENES: Array[String] = ["Plant_1.fbx", "Plant_2.fbx", "
 const _QUATERNIUS_FLOWERS_SCENE: String = "Flowers.fbx"
 
 # Foliage placement
-const FOLIAGE_MIN_HEIGHT_ABOVE_WATER: float = 2.0  # Do not place foliage where terrain surface is below this above water (was 1.0; trees on water)
-const FOLIAGE_COAST_MARGIN: float = 0.35  # Tiles adjacent to water: use 35% margin to avoid placing at edge (blend zone)
-const FOLIAGE_MAX_SLOPE: float = 0.55  # Max slope for placing FBX/foliage (0=flat, 1=vertical)
-const FOLIAGE_DENSITY_FACTOR: float = 0.3
+const FOLIAGE_MIN_HEIGHT_ABOVE_WATER: float = 1.5  # Do not place foliage where terrain surface is below this above water (was 1.0; trees on water)
+const FOLIAGE_COAST_MARGIN: float = 0.55  # Tiles adjacent to water: use 35% margin to avoid placing at edge (blend zone)
+const FOLIAGE_MAX_SLOPE: float = 0.65  # Max slope for placing FBX/foliage (0=flat, 1=vertical)
+const FOLIAGE_DENSITY_FACTOR: float = 0.6
 ## Grid size above which foliage density is scaled down to keep object count manageable.
 const DENSITY_SCALE_GRID_THRESHOLD: int = 64
 ## Grid size above which chunk-based lazy loading is used. Chunk mode = per-chunk billboard visibility.
