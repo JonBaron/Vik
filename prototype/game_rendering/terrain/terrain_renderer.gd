@@ -33,6 +33,14 @@ var _ocean_half: float = 2500.0
 # Micro-noise for organic surface detail
 var _surface_noise: FastNoiseLite = null
 
+# Season transition tween (stored so we can kill it when a new phase starts)
+var _season_tween: Tween = null
+# Target colors from current/previous tween (used as starting point for next)
+var _season_target_terrain: Dictionary = {}
+var _season_target_deciduous: Array[Color] = []
+var _season_target_coniferous: Array[Color] = []
+var _season_target_crop: Color = Color.WHITE
+
 # Constants
 const TERRAIN_TRANSITION_MARGIN: float = 0.1  # Terrace model: 10% of tile at each edge is transition zone; 80% center is flat
 ## Below this max neighbor height diff (m): use bilinear (smooth slope, no flat center). Above TERRAIN_TERRACE_HEIGHT_THRESHOLD: terrace.
@@ -232,7 +240,30 @@ func apply_season(phase: int, animate: bool = true) -> void:
 			if crop.material_override is StandardMaterial3D:
 				(crop.material_override as StandardMaterial3D).albedo_color = target_crop_color
 		return
-	# Animated transition: read current, then tween
+	# Kill any existing season tween and snap to its target before starting new one
+	if _season_tween and _season_tween.is_valid():
+		_season_tween.kill()
+		_season_tween = null
+		# Snap to previous target (avoids starting from mid-transition color)
+		if _season_target_terrain.size() > 0:
+			set_terrain_colors(terrain_mat, _season_target_terrain)
+		for i in range(deciduous_mats.size()):
+			if i < _season_target_deciduous.size():
+				deciduous_mats[i].albedo_color = _season_target_deciduous[i]
+		for i in range(coniferous_mats.size()):
+			if i < _season_target_coniferous.size():
+				coniferous_mats[i].albedo_color = _season_target_coniferous[i]
+		for crop in crops:
+			if crop.material_override is StandardMaterial3D:
+				(crop.material_override as StandardMaterial3D).albedo_color = _season_target_crop
+	# Save targets so we can snap to them if interrupted
+	_season_target_terrain = target_terrain
+	_season_target_deciduous.clear()
+	_season_target_deciduous.append_array(target_deciduous_colors)
+	_season_target_coniferous.clear()
+	_season_target_coniferous.append_array(target_coniferous_colors)
+	_season_target_crop = target_crop_color
+	# Animated transition: read current colors (now correctly snapped), then tween
 	var start_terrain: Dictionary = {}
 	if terrain_mat:
 		start_terrain = get_current_terrain_colors(terrain_mat)
@@ -250,9 +281,9 @@ func apply_season(phase: int, animate: bool = true) -> void:
 			start_crop_colors.append(target_crop_color)
 	# Billboards: spread texture updates over SEASON_TRANSITION_DURATION to avoid performance spike
 	terrain_details.apply_billboard_season_gradual(phase, SEASON_TRANSITION_DURATION)
-	var tween = create_tween()
-	tween.set_parallel(true)
-	tween.tween_method(func(t: float) -> void:
+	_season_tween = create_tween()
+	_season_tween.set_parallel(true)
+	_season_tween.tween_method(func(t: float) -> void:
 		var st = lerp_terrain_colors(start_terrain, target_terrain, t)
 		set_terrain_colors(terrain_mat, st)
 		for i in range(deciduous_mats.size()):
