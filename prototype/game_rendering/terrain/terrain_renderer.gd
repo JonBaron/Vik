@@ -694,8 +694,8 @@ func _create_seabed_expanse_mesh() -> MeshInstance3D:
 		uv2s.append(uv2_default)
 	idx.append_array([base, base+1, base+2, base, base+2, base+3])
 	base += 4
-	# Bottom strip: outer (z=-ocean_half) at deep_y, inner (z=-inner) at seabed_y
-	var bottom_verts := [Vector3(-inner, deep_y, -ocean_half), Vector3(inner, deep_y, -ocean_half), Vector3(inner, seabed_y, -inner), Vector3(-inner, seabed_y, -inner)]
+	# Bottom strip: outer at deep_y (middle), seabed_y at corners to match left/right strips
+	var bottom_verts := [Vector3(-inner, seabed_y, -ocean_half), Vector3(inner, seabed_y, -ocean_half), Vector3(inner, seabed_y, -inner), Vector3(-inner, seabed_y, -inner)]
 	verts.append_array(bottom_verts)
 	_normals_for_seabed_quad(norms, bottom_verts[0], bottom_verts[1], bottom_verts[2], bottom_verts[3])
 	for i in 4:
@@ -703,10 +703,8 @@ func _create_seabed_expanse_mesh() -> MeshInstance3D:
 		uv2s.append(uv2_default)
 	idx.append_array([base, base+1, base+2, base, base+2, base+3])
 	base += 4
-	# Top strip: outer (z=ocean_half) at deep_y
+	# Top strip: outer at seabed_y at corners to match left/right strips (flat for connection)
 	var top_verts := [Vector3(-inner, seabed_y, inner), Vector3(inner, seabed_y, inner), Vector3(inner, seabed_y, ocean_half), Vector3(-inner, seabed_y, ocean_half)]
-	top_verts[2] = Vector3(inner, deep_y, ocean_half)
-	top_verts[3] = Vector3(-inner, deep_y, ocean_half)
 	verts.append_array(top_verts)
 	_normals_for_seabed_quad(norms, top_verts[0], top_verts[1], top_verts[2], top_verts[3])
 	for i in 4:
@@ -735,6 +733,7 @@ func _create_seabed_expanse_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("grass_color", Color(0.28, 0.38, 0.22))
 		shader_mat.set_shader_parameter("rock_color", Color(0.30, 0.29, 0.27))
 		shader_mat.set_shader_parameter("water_level", WaterRenderer.WATER_LEVEL)
+		shader_mat.set_shader_parameter("shore_low", -150.0)  # Seabed always underwater; ensure underwater + deep_water blend
 		shader_mat.set_shader_parameter("underwater_mud", Color(0.38, 0.32, 0.26))
 		shader_mat.set_shader_parameter("underwater_sand", Color(0.52, 0.48, 0.40))
 		shader_mat.set_shader_parameter("underwater_rock", Color(0.28, 0.30, 0.32))
