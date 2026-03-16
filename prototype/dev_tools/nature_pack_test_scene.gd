@@ -5,6 +5,7 @@ extends Node3D
 const QuaterniusScale = preload("res://game_rendering/terrain/quaternius_scale.gd")
 const QuaterniusBillboard = preload("res://game_rendering/terrain/quaternius_billboard.gd")
 const QuaterniusSeasonColors = preload("res://game_rendering/terrain/quaternius_season_colors.gd")
+const TerrainRenderer = preload("res://game_rendering/terrain/terrain_renderer.gd")
 
 @onready var camera: Camera3D = $Camera3D
 
@@ -30,16 +31,17 @@ var camera_speed: float = 25.0
 const LABEL_FONT_SIZE_UI: int = 18
 const LABEL_3D_SCALE: float = 0.5  # Large so filename labels stay readable at grid distance
 
-# Season cycle: only green (foliage) materials get these colors; trunk/brown stay unchanged
-const SEASON_INTERVAL: float = 5.0
-const SEASON_TRANSITION_DURATION: float = 2.0  # Smooth fade like in-game (terrain_renderer)
-var season_index: int = 0
+# Season cycle: runs through 8 phases like the actual game
+const SEASON_INTERVAL: float = 2.0  # Faster in dev test to see 8 phases
+const SEASON_TRANSITION_DURATION: float = 1.0
+var phase_index: int = 0
 var season_timer: float = 0.0
 var foliage_materials: Array[StandardMaterial3D] = []
 var foliage_is_deciduous: Array[bool] = []  # Parallel to foliage_materials
-var billboard_materials: Array[StandardMaterial3D] = []  # Texture billboards (when available)
+var billboard_materials: Array[ShaderMaterial] = []  # Texture billboards (when available)
 var billboard_variants: Array[String] = []  # Parallel to billboard_materials
 var title_label: Label
+var ground_material: ShaderMaterial
 
 
 func _ready() -> void:
@@ -52,7 +54,7 @@ func _ready() -> void:
 	_create_ui()
 	_update_camera()
 	_update_season_ui()
-	print("Controls: WASD move, scroll zoom, right-click orbit, ESC back to main. Season cycle every 5s (green parts only).")
+	print("Controls: WASD move, scroll zoom, right-click orbit, ESC back to main. Season cycle every 2s (green parts only).")
 
 
 func _setup_environment() -> void:
@@ -109,15 +111,23 @@ func _create_ground() -> void:
 	plane.size = Vector2(GROUND_SIZE_X, GROUND_SIZE_Z)
 	ground.mesh = plane
 	ground.position = Vector3(0.0, 0.0, 0.0)
-	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.28, 0.38, 0.22)
-	mat.roughness = 0.9
-	ground.material_override = mat
+	var shader = load("res://game_rendering/shaders/terrain.gdshader")
+	ground_material = ShaderMaterial.new()
+	ground_material.shader = shader
+	var initial_colors = TerrainRenderer.get_terrain_colors_for_phase(0)
+	TerrainRenderer.set_terrain_colors(ground_material, initial_colors)
+	
+	# Pass some basic uniforms so the shader works stand-alone
+	ground_material.set_shader_parameter("water_level", -10.0) # Hide water transition
+	ground_material.set_shader_parameter("shore_low", -10.0)
+	ground_material.set_shader_parameter("shore_high", -8.0)
+	
+	ground.material_override = ground_material
 	add_child(ground)
 
 
 func _create_measurement_scale() -> void:
-	## 1m scale in center: alternating white/red boxes, each 1×1×1 m.
+	## 1m scale in center: alternating white/red boxes, each 1x1x1 m.
 	const HEIGHT_M: int = 20
 	var container = Node3D.new()
 	container.name = "MeasurementScale"
@@ -195,13 +205,13 @@ func _create_models_grid() -> void:
 		instance.name = filename.get_basename()
 		models_container.add_child(instance)
 		var is_deciduous: bool = QuaterniusBillboard.is_deciduous_tree(filename)
-		_apply_foliage_season_to_instance(instance, season_index, is_deciduous)
+		_apply_foliage_season_to_instance(instance, phase_index, is_deciduous)
 
 		if QuaterniusBillboard.is_tree_with_billboard(filename):
 			var variant: String = filename.get_basename()
 			var billboard_pos: Vector3 = pos + Vector3(BILLBOARD_OFFSET_X, 0.0, 0.0)
 			if QuaterniusBillboard.has_textures():
-				var mat: ShaderMaterial = QuaterniusBillboard.create_material_for_billboard(variant, season_index, is_deciduous)
+				var mat: ShaderMaterial = QuaterniusBillboard.create_material_for_billboard(variant, phase_index, is_deciduous)
 				var billboard: MeshInstance3D = MeshInstance3D.new()
 				billboard.mesh = QuaterniusBillboard.create_mesh()
 				var ground_y: float = QuaterniusBillboard.get_ground_offset(QuaterniusBillboard.BILLBOARD_SCALE)
@@ -213,7 +223,7 @@ func _create_models_grid() -> void:
 				billboard_materials.append(mat)
 				billboard_variants.append(variant)
 			else:
-				var season_color: Color = QuaterniusSeasonColors.get_foliage_color(season_index, foliage_materials.size(), is_deciduous)
+				var season_color: Color = QuaterniusSeasonColors.get_foliage_color(phase_index, foliage_materials.size(), is_deciduous)
 				var billboard: MeshInstance3D = QuaterniusBillboard.create_instance(billboard_pos, is_deciduous, QuaterniusBillboard.BILLBOARD_SCALE, season_color, foliage_materials)
 				billboard.name = "Billboard_" + variant
 				models_container.add_child(billboard)
@@ -229,7 +239,7 @@ func _create_models_grid() -> void:
 
 func _is_green_material(mat: Material) -> bool:
 	## Treat as foliage if green is dominant; exclude white/light gray (birch trunk) and brown.
-	## Threshold 0.05: white (0.92,0.92,0.88) → 0, birch trunk stays out; foliage (0.35,0.45,0.35) → 0.10, in.
+	## Threshold 0.05: white (0.92,0.92,0.88) -> 0, birch trunk stays out; foliage (0.35,0.45,0.35) -> 0.10, in.
 	if not mat is StandardMaterial3D:
 		return false
 	var c: Color = (mat as StandardMaterial3D).albedo_color
@@ -246,7 +256,7 @@ func _find_mesh_instances(node: Node) -> Array[MeshInstance3D]:
 	return out
 
 
-func _apply_foliage_season_to_instance(instance: Node, season: int, is_deciduous: bool) -> void:
+func _apply_foliage_season_to_instance(instance: Node, phase: int, is_deciduous: bool) -> void:
 	for mesh_instance in _find_mesh_instances(instance):
 		var mesh = mesh_instance.mesh
 		if not mesh:
@@ -256,54 +266,84 @@ func _apply_foliage_season_to_instance(instance: Node, season: int, is_deciduous
 			if not orig_mat or not _is_green_material(orig_mat):
 				continue
 			var mat = orig_mat.duplicate() as StandardMaterial3D
-			mat.albedo_color = QuaterniusSeasonColors.get_foliage_color(season, foliage_materials.size(), is_deciduous)
+			# Use get_foliage_color_for_phase for proper phase-to-season mapping
+			mat.albedo_color = QuaterniusSeasonColors.get_foliage_color_for_phase(phase, foliage_materials.size(), is_deciduous)
 			mesh_instance.set_surface_override_material(surface_idx, mat)
 			foliage_materials.append(mat)
 			foliage_is_deciduous.append(is_deciduous)
 
 
-func _apply_season(season: int) -> void:
+func _apply_season(phase: int) -> void:
 	for i in range(foliage_materials.size()):
 		var is_deciduous: bool = foliage_is_deciduous[i] if i < foliage_is_deciduous.size() else true
-		foliage_materials[i].albedo_color = QuaterniusSeasonColors.get_foliage_color(season, i, is_deciduous)
+		# Use get_foliage_color_for_phase for proper phase-to-season mapping (same as terrain_details.gd)
+		foliage_materials[i].albedo_color = QuaterniusSeasonColors.get_foliage_color_for_phase(phase, i, is_deciduous)
 	for i in range(billboard_materials.size()):
 		var variant: String = billboard_variants[i] if i < billboard_variants.size() else ""
 		var is_deciduous: bool = QuaterniusBillboard.is_deciduous_tree(variant + ".fbx")
-		var tex: Texture2D = QuaterniusBillboard.get_texture(variant, season)
+		# Use same formula as terrain_details.gd for billboard textures
+		var texture_season: int = ((phase + QuaterniusBillboard.BILLBOARD_TEXTURE_PHASE_OFFSET) % 8) / 2
+		var tex: Texture2D = QuaterniusBillboard.get_texture(variant, texture_season)
 		if tex:
-			billboard_materials[i].albedo_texture = tex
-			billboard_materials[i].transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			billboard_materials[i].set_shader_parameter("tree_texture", tex)
+			billboard_materials[i].set_shader_parameter("use_texture", true)
+			billboard_materials[i].set_shader_parameter("fallback_color", Color.WHITE)
 		else:
-			billboard_materials[i].albedo_texture = null
-			billboard_materials[i].transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-			billboard_materials[i].albedo_color = QuaterniusSeasonColors.get_foliage_color(season, 0, is_deciduous)
+			billboard_materials[i].set_shader_parameter("use_texture", false)
+			billboard_materials[i].set_shader_parameter("fallback_color", QuaterniusSeasonColors.get_foliage_color_for_phase(phase, 0, is_deciduous))
+	var terrain_colors = TerrainRenderer.get_terrain_colors_for_phase(phase)
+	TerrainRenderer.set_terrain_colors(ground_material, terrain_colors)
 
 
-func _apply_season_animated(season: int) -> void:
+func _apply_season_animated(phase: int) -> void:
 	var start_colors: Array[Color] = []
 	for i in range(foliage_materials.size()):
 		start_colors.append(foliage_materials[i].albedo_color)
 	var target_colors: Array[Color] = []
 	for i in range(foliage_materials.size()):
 		var is_deciduous: bool = foliage_is_deciduous[i] if i < foliage_is_deciduous.size() else true
-		target_colors.append(QuaterniusSeasonColors.get_foliage_color(season, i, is_deciduous))
+		target_colors.append(QuaterniusSeasonColors.get_foliage_color_for_phase(phase, i, is_deciduous))
+	
+	var start_fallbacks: Array[Color] = []
+	for mat in billboard_materials:
+		start_fallbacks.append(TerrainRenderer._param_to_color(mat.get_shader_parameter("fallback_color")))
+	var target_fallbacks: Array[Color] = []
+	for i in range(billboard_materials.size()):
+		var variant: String = billboard_variants[i] if i < billboard_variants.size() else ""
+		var is_deciduous: bool = QuaterniusBillboard.is_deciduous_tree(variant + ".fbx")
+		target_fallbacks.append(QuaterniusSeasonColors.get_foliage_color_for_phase(phase, 0, is_deciduous))
+		
+	var start_terrain = TerrainRenderer.get_current_terrain_colors(ground_material)
+	var target_terrain = TerrainRenderer.get_terrain_colors_for_phase(phase)
+
 	var tween = create_tween()
+	tween.set_parallel(true)
 	tween.tween_method(func(t: float) -> void:
 		for i in range(foliage_materials.size()):
 			if i < start_colors.size() and i < target_colors.size():
 				foliage_materials[i].albedo_color = start_colors[i].lerp(target_colors[i], t)
+		for i in range(billboard_materials.size()):
+			if i < start_fallbacks.size() and i < target_fallbacks.size():
+				billboard_materials[i].set_shader_parameter("fallback_color", start_fallbacks[i].lerp(target_fallbacks[i], t))
+		
+		var st = TerrainRenderer.lerp_terrain_colors(start_terrain, target_terrain, t)
+		TerrainRenderer.set_terrain_colors(ground_material, st)
 	, 0.0, 1.0, SEASON_TRANSITION_DURATION)
-	tween.finished.connect(func() -> void:
-		_apply_season(season)
+	tween.chain().tween_callback(func() -> void:
+		_apply_season(phase)
 	)
 
 
 func _update_season_ui() -> void:
 	if not title_label:
 		return
-	var names: Array[String] = ["Vinter", "Vår", "Sommer", "Høst"]
-	var tex_info: String = " | Billboards: tekstur" if QuaterniusBillboard.has_textures() else ""
-	title_label.text = "Nature Pack – kun grønne deler | %s (bytter om %.0fs, overgang %.1fs)%s" % [names[season_index], SEASON_INTERVAL, SEASON_TRANSITION_DURATION, tex_info]
+	# Phase 0-7 maps to seasons via (phase+2)%8 / 2: phase 0→winter, 2→spring, 4→summer, 6→autumn
+	var local_phase: int = (phase_index + 2) % 8
+	var season_index: int = local_phase / 2
+	var season_names: Array[String] = ["Vinter", "Var", "Sommer", "Host"]
+	var phase_suffix: String = " (tidlig)" if phase_index % 2 == 0 else " (sen)"
+	var tex_info: String = " | Billboards: tekstur" if QuaterniusBillboard.has_textures() else " | Billboards: fallback-farge"
+	title_label.text = "Nature Pack | Fase %d/8: %s%s (bytter om %.0fs)%s" % [phase_index, season_names[season_index], phase_suffix, SEASON_INTERVAL, tex_info]
 
 
 func _create_3d_label(text: String) -> Label3D:
@@ -330,14 +370,14 @@ func _create_ui() -> void:
 
 	title_label = Label.new()
 	title_label.name = "TitleLabel"
-	title_label.text = "Nature Pack – Quaternius (FBX)"
+	title_label.text = "Nature Pack - Quaternius (FBX)"
 	title_label.position = Vector2(20, 20)
 	title_label.add_theme_font_size_override("font_size", LABEL_FONT_SIZE_UI)
 	container.add_child(title_label)
 
 	var help_label = Label.new()
 	help_label.name = "HelpLabel"
-	help_label.text = "WASD – Flytt | Scroll – Zoom | Høyreklikk+dra – Roter | ESC – Tilbake"
+	help_label.text = "WASD - Flytt | Scroll - Zoom | Hoyreklikk+dra - Roter | ESC - Tilbake"
 	help_label.position = Vector2(20, 0)
 	help_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	help_label.position.y = -40
@@ -400,8 +440,8 @@ func _process(delta: float) -> void:
 	season_timer += delta
 	if season_timer >= SEASON_INTERVAL:
 		season_timer = 0.0
-		season_index = (season_index + 1) % 4
-		_apply_season_animated(season_index)
+		phase_index = (phase_index + 1) % 8
+		_apply_season_animated(phase_index)
 		_update_season_ui()
 
 	var move_dir = Vector3.ZERO
