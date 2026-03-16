@@ -57,6 +57,10 @@ uniform float world_size : hint_range(1.0, 2048.0) = 1024.0;
 uniform float edge_fade_outer : hint_range(0.0, 4096.0) = 2500.0;  // half-extent of seabed from center
 uniform float edge_fade_world : hint_range(0.0, 512.0) = 128.0;
 uniform vec3 horizon_blend_color : source_color = vec3(0.28, 0.36, 0.44);
+// Deep water: blend toward very dark blue when approaching outer edge (low Y / far from center)
+uniform vec3 deep_water_color : source_color = vec3(0.01, 0.02, 0.06);  // Very dark inky blue
+uniform float deep_water_blend_start : hint_range(0.0, 4096.0) = 1800.0;  // Distance from center where blend begins
+uniform float deep_water_blend_extent : hint_range(0.0, 2000.0) = 800.0;  // Blend zone width
 
 // Tile grid
 uniform bool show_grid = false;
@@ -218,6 +222,11 @@ void fragment() {
 	float edge_dx = min(world_pos.x - edge_left, edge_right - world_pos.x);
 	float edge_dz = min(world_pos.z - edge_left, edge_right - world_pos.z);
 	float edge_alpha = smoothstep(0.0, edge_fade_world, min(edge_dx, edge_dz));
+
+	// Deep water: blend toward very dark blue when approaching outer edge (far from center)
+	float dist_from_center = length(world_pos.xz - vec2(center, center));
+	float deep_water_t = smoothstep(deep_water_blend_start, deep_water_blend_start + deep_water_blend_extent, dist_from_center);
+	terrain_color = mix(terrain_color, deep_water_color, deep_water_t);
 
 	ALBEDO = terrain_color;
 
