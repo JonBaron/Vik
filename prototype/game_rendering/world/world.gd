@@ -345,7 +345,7 @@ func _create_paused_label() -> void:
 	_paused_label.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_paused_label.visible = false
 	$UI.add_child(_paused_label)
-	# Debug timer label (bottom left)
+	# Debug timer label (bottom left, above controls hint)
 	_debug_timer_label = Label.new()
 	_debug_timer_label.name = "DebugTimerLabel"
 	_debug_timer_label.add_theme_font_size_override("font_size", 14)
@@ -353,8 +353,13 @@ func _create_paused_label() -> void:
 	_debug_timer_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
 	_debug_timer_label.add_theme_constant_override("shadow_offset_x", 1)
 	_debug_timer_label.add_theme_constant_override("shadow_offset_y", 1)
-	_debug_timer_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_debug_timer_label.position = Vector2(10, -80)
+	_debug_timer_label.anchor_left = 0.0
+	_debug_timer_label.anchor_top = 1.0
+	_debug_timer_label.anchor_right = 0.0
+	_debug_timer_label.anchor_bottom = 1.0
+	_debug_timer_label.offset_left = 10
+	_debug_timer_label.offset_top = -110
+	_debug_timer_label.offset_bottom = -40
 	$UI.add_child(_debug_timer_label)
 
 

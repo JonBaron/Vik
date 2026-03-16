@@ -74,32 +74,45 @@ static func get_coniferous_colors_for_materials(season_index: int, count: int) -
 
 
 ## Phase 0-7: lerp between seasons using SeasonPhase mapping.
+## Winter (phase 0,1) stays pure winter - no blend towards spring.
 static func get_foliage_color_for_phase(phase: int, foliage_index: int, is_deciduous: bool) -> Color:
 	var info := SeasonPhase.get_season_info(phase)
+	var blend: float = info.blend
+	# Force pure winter color during all of winter (phase 0 and 1)
+	if info.season_a == 0:
+		blend = 0.0
 	var c_a: Color = get_foliage_color(info.season_a, foliage_index, is_deciduous)
 	var c_b: Color = get_foliage_color(info.season_b, foliage_index, is_deciduous)
-	return c_a.lerp(c_b, info.blend)
+	return c_a.lerp(c_b, blend)
 
 
 static func get_deciduous_colors_for_phase(phase: int, count: int) -> Array[Color]:
 	var info := SeasonPhase.get_season_info(phase)
+	var blend: float = info.blend
+	# Force pure winter color during all of winter (phase 0 and 1)
+	if info.season_a == 0:
+		blend = 0.0
 	var out: Array[Color] = []
 	var colors_a := get_deciduous_colors_for_materials(info.season_a, count)
 	var colors_b := get_deciduous_colors_for_materials(info.season_b, count)
 	for i in range(count):
 		var c_a: Color = colors_a[i] if i < colors_a.size() else _DECIDUOUS_SUMMER
 		var c_b: Color = colors_b[i] if i < colors_b.size() else _DECIDUOUS_SUMMER
-		out.append(c_a.lerp(c_b, info.blend))
+		out.append(c_a.lerp(c_b, blend))
 	return out
 
 
 static func get_coniferous_colors_for_phase(phase: int, count: int) -> Array[Color]:
 	var info := SeasonPhase.get_season_info(phase)
+	var blend: float = info.blend
+	# Force pure winter color during all of winter (phase 0 and 1)
+	if info.season_a == 0:
+		blend = 0.0
 	var out: Array[Color] = []
 	var colors_a := get_coniferous_colors_for_materials(info.season_a, count)
 	var colors_b := get_coniferous_colors_for_materials(info.season_b, count)
 	for i in range(count):
 		var c_a: Color = colors_a[i] if i < colors_a.size() else _CONIFEROUS_SUMMER
 		var c_b: Color = colors_b[i] if i < colors_b.size() else _CONIFEROUS_SUMMER
-		out.append(c_a.lerp(c_b, info.blend))
+		out.append(c_a.lerp(c_b, blend))
 	return out

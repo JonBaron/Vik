@@ -48,10 +48,13 @@ static func phase_to_season(phase: int) -> int:
 	return phase / 2
 
 
-## Get season index for billboard texture selection (offset by BILLBOARD_TEXTURE_PHASE_OFFSET).
-## Billboards switch texture 1 phase ahead so visual transition appears smoother.
+## Get season index for billboard texture selection.
+## Winter (phase 0,1) always uses winter texture. Other seasons use offset for smoother transition.
 static func phase_to_billboard_season(phase: int) -> int:
 	phase = clampi(phase, 0, 7)
+	# Winter stays winter (no early spring texture in late winter)
+	if phase <= 1:
+		return 0  # winter
 	return ((phase + BILLBOARD_TEXTURE_PHASE_OFFSET) / 2) % 4
 
 
