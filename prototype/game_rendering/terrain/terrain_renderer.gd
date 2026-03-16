@@ -612,9 +612,10 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("underwater_seaweed", Color(0.22, 0.32, 0.24))
 		shader_mat.set_shader_parameter("underwater_variation_scale", 0.008)
 		shader_mat.set_shader_parameter("beach_band_height", 4.0)
+		var half_world: float = float(grid_size * tile_size) * 0.5
 		shader_mat.set_shader_parameter("deep_water_color", Color(0.02, 0.04, 0.10))
-		shader_mat.set_shader_parameter("deep_water_blend_start", 900.0)
-		shader_mat.set_shader_parameter("deep_water_blend_extent", 1600.0)
+		shader_mat.set_shader_parameter("deep_water_blend_start", half_world * 0.85)
+		shader_mat.set_shader_parameter("deep_water_blend_extent", ocean_half - half_world * 0.85)
 		shader_mat.set_shader_parameter("beach_height", 6.0)
 		shader_mat.set_shader_parameter("bog_height", 18.0)
 		
@@ -668,49 +669,46 @@ func _create_seabed_expanse_mesh() -> MeshInstance3D:
 	var world_size: float = float(grid_size) * tile_size
 	var ocean_half: float = _ocean_half
 	var inner: float = world_size * 0.5
-	var seabed_y: float = _seabed_y
-	var deep_y: float = SEABED_DEEP_Y
+	var sy: float = _seabed_y   # Inner edge Y (shallow)
+	var dy: float = SEABED_DEEP_Y  # Outer edge Y (deep)
+	var oh: float = ocean_half
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var cols := PackedColorArray()
 	var uv2s := PackedVector2Array()
 	var idx := PackedInt32Array()
-	var col_default := Color(0, 0, 0, 1)  # is_rocks_tile=0
-	var uv2_default := Vector2(0, 0)  # no farmland
+	var col_default := Color(0, 0, 0, 1)
+	var uv2_default := Vector2(0, 0)
 	var base: int = 0
-	# Left strip: outer (x=-ocean_half) at deep_y, inner (x=-inner) at seabed_y
-	verts.append_array([Vector3(-ocean_half, deep_y, -ocean_half), Vector3(-inner, seabed_y, -ocean_half), Vector3(-inner, seabed_y, ocean_half), Vector3(-ocean_half, deep_y, ocean_half)])
-	_normals_for_seabed_quad(norms, Vector3(-ocean_half, deep_y, -ocean_half), Vector3(-inner, seabed_y, -ocean_half), Vector3(-inner, seabed_y, ocean_half), Vector3(-ocean_half, deep_y, ocean_half))
-	for i in 4:
-		cols.append(col_default)
-		uv2s.append(uv2_default)
-	idx.append_array([base, base+1, base+2, base, base+2, base+3])
-	base += 4
-	# Right strip: outer (x=ocean_half) at deep_y
-	verts.append_array([Vector3(inner, seabed_y, -ocean_half), Vector3(ocean_half, deep_y, -ocean_half), Vector3(ocean_half, deep_y, ocean_half), Vector3(inner, seabed_y, ocean_half)])
-	_normals_for_seabed_quad(norms, Vector3(inner, seabed_y, -ocean_half), Vector3(ocean_half, deep_y, -ocean_half), Vector3(ocean_half, deep_y, ocean_half), Vector3(inner, seabed_y, ocean_half))
-	for i in 4:
-		cols.append(col_default)
-		uv2s.append(uv2_default)
-	idx.append_array([base, base+1, base+2, base, base+2, base+3])
-	base += 4
-	# Bottom strip: outer at deep_y (middle), seabed_y at corners to match left/right strips
-	var bottom_verts := [Vector3(-inner, seabed_y, -ocean_half), Vector3(inner, seabed_y, -ocean_half), Vector3(inner, seabed_y, -inner), Vector3(-inner, seabed_y, -inner)]
-	verts.append_array(bottom_verts)
-	_normals_for_seabed_quad(norms, bottom_verts[0], bottom_verts[1], bottom_verts[2], bottom_verts[3])
-	for i in 4:
-		cols.append(col_default)
-		uv2s.append(uv2_default)
-	idx.append_array([base, base+1, base+2, base, base+2, base+3])
-	base += 4
-	# Top strip: outer at seabed_y at corners to match left/right strips (flat for connection)
-	var top_verts := [Vector3(-inner, seabed_y, inner), Vector3(inner, seabed_y, inner), Vector3(inner, seabed_y, ocean_half), Vector3(-inner, seabed_y, ocean_half)]
-	verts.append_array(top_verts)
-	_normals_for_seabed_quad(norms, top_verts[0], top_verts[1], top_verts[2], top_verts[3])
-	for i in 4:
-		cols.append(col_default)
-		uv2s.append(uv2_default)
-	idx.append_array([base, base+1, base+2, base, base+2, base+3])
+	# 8 quads: 4 side strips + 4 corners. All outer edges at deep_y, inner edges at seabed_y.
+	# Local coordinates: inner square = ±inner, outer square = ±oh.
+	# 8 outer corner points (at deep_y) and 4 inner corner points (at seabed_y).
+	var quads: Array = [
+		# Left strip (x: -oh..-inner, z: -inner..inner)
+		[Vector3(-oh, dy, -inner), Vector3(-inner, sy, -inner), Vector3(-inner, sy, inner), Vector3(-oh, dy, inner)],
+		# Right strip (x: inner..oh, z: -inner..inner)
+		[Vector3(inner, sy, -inner), Vector3(oh, dy, -inner), Vector3(oh, dy, inner), Vector3(inner, sy, inner)],
+		# Bottom strip (z: -oh..-inner, x: -inner..inner)
+		[Vector3(-inner, sy, -inner), Vector3(-inner, dy, -oh), Vector3(inner, dy, -oh), Vector3(inner, sy, -inner)],
+		# Top strip (z: inner..oh, x: -inner..inner)
+		[Vector3(-inner, sy, inner), Vector3(inner, sy, inner), Vector3(inner, dy, oh), Vector3(-inner, dy, oh)],
+		# Bottom-left corner
+		[Vector3(-oh, dy, -oh), Vector3(-oh, dy, -inner), Vector3(-inner, sy, -inner), Vector3(-inner, dy, -oh)],
+		# Bottom-right corner
+		[Vector3(inner, sy, -inner), Vector3(oh, dy, -inner), Vector3(oh, dy, -oh), Vector3(inner, dy, -oh)],
+		# Top-left corner
+		[Vector3(-oh, dy, inner), Vector3(-inner, sy, inner), Vector3(-inner, dy, oh), Vector3(-oh, dy, oh)],
+		# Top-right corner
+		[Vector3(inner, sy, inner), Vector3(oh, dy, inner), Vector3(oh, dy, oh), Vector3(inner, dy, oh)],
+	]
+	for q in quads:
+		verts.append_array(q)
+		_normals_for_seabed_quad(norms, q[0], q[1], q[2], q[3])
+		for i in 4:
+			cols.append(col_default)
+			uv2s.append(uv2_default)
+		idx.append_array([base, base+1, base+2, base, base+2, base+3])
+		base += 4
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
@@ -741,16 +739,16 @@ func _create_seabed_expanse_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("underwater_variation_scale", 0.008)
 		shader_mat.set_shader_parameter("world_size", world_size)
 		shader_mat.set_shader_parameter("edge_fade_outer", ocean_half)
-		shader_mat.set_shader_parameter("edge_fade_world", 64.0)
+		shader_mat.set_shader_parameter("edge_fade_world", 200.0)
 		shader_mat.set_shader_parameter("deep_water_color", Color(0.02, 0.04, 0.10))
-		shader_mat.set_shader_parameter("deep_water_blend_start", 900.0)
-		shader_mat.set_shader_parameter("deep_water_blend_extent", 1600.0)
+		shader_mat.set_shader_parameter("deep_water_blend_start", inner * 0.6)
+		shader_mat.set_shader_parameter("deep_water_blend_extent", ocean_half - inner * 0.6)
 		shader_mat.set_shader_parameter("show_grid", false)
 		shader_mat.set_shader_parameter("tile_size", tile_size)
 		mesh_instance.material_override = shader_mat
 	else:
 		var mat = StandardMaterial3D.new()
-		mat.albedo_color = Color(0.22, 0.26, 0.30)
+		mat.albedo_color = Color(0.02, 0.04, 0.10)
 		mat.roughness = 0.95
 		mat.metallic = 0.05
 		mesh_instance.material_override = mat
