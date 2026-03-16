@@ -683,23 +683,24 @@ func _create_seabed_expanse_mesh() -> MeshInstance3D:
 	# 8 quads: 4 side strips + 4 corners. All outer edges at deep_y, inner edges at seabed_y.
 	# Local coordinates: inner square = ±inner, outer square = ±oh.
 	# 8 outer corner points (at deep_y) and 4 inner corner points (at seabed_y).
+	# CCW winding when viewed from above (+Y) so cull_back shows the top face.
 	var quads: Array = [
 		# Left strip (x: -oh..-inner, z: -inner..inner)
-		[Vector3(-oh, dy, -inner), Vector3(-inner, sy, -inner), Vector3(-inner, sy, inner), Vector3(-oh, dy, inner)],
+		[Vector3(-oh, dy, inner), Vector3(-inner, sy, inner), Vector3(-inner, sy, -inner), Vector3(-oh, dy, -inner)],
 		# Right strip (x: inner..oh, z: -inner..inner)
-		[Vector3(inner, sy, -inner), Vector3(oh, dy, -inner), Vector3(oh, dy, inner), Vector3(inner, sy, inner)],
+		[Vector3(inner, sy, inner), Vector3(oh, dy, inner), Vector3(oh, dy, -inner), Vector3(inner, sy, -inner)],
 		# Bottom strip (z: -oh..-inner, x: -inner..inner)
-		[Vector3(-inner, sy, -inner), Vector3(-inner, dy, -oh), Vector3(inner, dy, -oh), Vector3(inner, sy, -inner)],
+		[Vector3(inner, sy, -inner), Vector3(inner, dy, -oh), Vector3(-inner, dy, -oh), Vector3(-inner, sy, -inner)],
 		# Top strip (z: inner..oh, x: -inner..inner)
-		[Vector3(-inner, sy, inner), Vector3(inner, sy, inner), Vector3(inner, dy, oh), Vector3(-inner, dy, oh)],
+		[Vector3(-inner, dy, oh), Vector3(inner, dy, oh), Vector3(inner, sy, inner), Vector3(-inner, sy, inner)],
 		# Bottom-left corner
-		[Vector3(-oh, dy, -oh), Vector3(-oh, dy, -inner), Vector3(-inner, sy, -inner), Vector3(-inner, dy, -oh)],
+		[Vector3(-inner, dy, -oh), Vector3(-oh, dy, -oh), Vector3(-oh, dy, -inner), Vector3(-inner, sy, -inner)],
 		# Bottom-right corner
-		[Vector3(inner, sy, -inner), Vector3(oh, dy, -inner), Vector3(oh, dy, -oh), Vector3(inner, dy, -oh)],
+		[Vector3(inner, dy, -oh), Vector3(inner, sy, -inner), Vector3(oh, dy, -inner), Vector3(oh, dy, -oh)],
 		# Top-left corner
-		[Vector3(-oh, dy, inner), Vector3(-inner, sy, inner), Vector3(-inner, dy, oh), Vector3(-oh, dy, oh)],
+		[Vector3(-oh, dy, oh), Vector3(-inner, dy, oh), Vector3(-inner, sy, inner), Vector3(-oh, dy, inner)],
 		# Top-right corner
-		[Vector3(inner, sy, inner), Vector3(oh, dy, inner), Vector3(oh, dy, oh), Vector3(inner, dy, oh)],
+		[Vector3(inner, dy, oh), Vector3(oh, dy, oh), Vector3(oh, dy, inner), Vector3(inner, sy, inner)],
 	]
 	for q in quads:
 		verts.append_array(q)
