@@ -662,31 +662,49 @@ func _create_seabed_expanse_mesh() -> MeshInstance3D:
 	var seabed_y: float = _seabed_y
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
+	var cols := PackedColorArray()
+	var uv2s := PackedVector2Array()
 	var idx := PackedInt32Array()
+	var col_default := Color(0, 0, 0, 1)  # is_rocks_tile=0
+	var uv2_default := Vector2(0, 0)  # no farmland
 	var base: int = 0
 	# Left strip: x [-ocean_half, -inner], z [-ocean_half, ocean_half]
 	verts.append_array([Vector3(-ocean_half, seabed_y, -ocean_half), Vector3(-inner, seabed_y, -ocean_half), Vector3(-inner, seabed_y, ocean_half), Vector3(-ocean_half, seabed_y, ocean_half)])
-	norms.append_array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+	for i in 4:
+		norms.append(Vector3.UP)
+		cols.append(col_default)
+		uv2s.append(uv2_default)
 	idx.append_array([base, base+1, base+2, base, base+2, base+3])
 	base += 4
 	# Right strip
 	verts.append_array([Vector3(inner, seabed_y, -ocean_half), Vector3(ocean_half, seabed_y, -ocean_half), Vector3(ocean_half, seabed_y, ocean_half), Vector3(inner, seabed_y, ocean_half)])
-	norms.append_array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+	for i in 4:
+		norms.append(Vector3.UP)
+		cols.append(col_default)
+		uv2s.append(uv2_default)
 	idx.append_array([base, base+1, base+2, base, base+2, base+3])
 	base += 4
 	# Bottom strip
 	verts.append_array([Vector3(-inner, seabed_y, -ocean_half), Vector3(inner, seabed_y, -ocean_half), Vector3(inner, seabed_y, -inner), Vector3(-inner, seabed_y, -inner)])
-	norms.append_array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+	for i in 4:
+		norms.append(Vector3.UP)
+		cols.append(col_default)
+		uv2s.append(uv2_default)
 	idx.append_array([base, base+1, base+2, base, base+2, base+3])
 	base += 4
 	# Top strip
 	verts.append_array([Vector3(-inner, seabed_y, inner), Vector3(inner, seabed_y, inner), Vector3(inner, seabed_y, ocean_half), Vector3(-inner, seabed_y, ocean_half)])
-	norms.append_array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+	for i in 4:
+		norms.append(Vector3.UP)
+		cols.append(col_default)
+		uv2s.append(uv2_default)
 	idx.append_array([base, base+1, base+2, base, base+2, base+3])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2s
 	arrays[Mesh.ARRAY_INDEX] = idx
 	var arr_mesh = ArrayMesh.new()
 	arr_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
@@ -694,13 +712,20 @@ func _create_seabed_expanse_mesh() -> MeshInstance3D:
 	mesh_instance.name = "SeabedExpanse"
 	mesh_instance.mesh = arr_mesh
 	mesh_instance.position = Vector3(world_size / 2, 0.0, world_size / 2)
-	var seabed_shader = load("res://game_rendering/shaders/seabed.gdshader")
-	if seabed_shader:
+	# Use same terrain shader as main terrain (beach/sand, edge fade at seabed extent)
+	var terrain_shader = load("res://game_rendering/shaders/terrain.gdshader")
+	if terrain_shader:
 		var shader_mat = ShaderMaterial.new()
-		shader_mat.shader = seabed_shader
-		shader_mat.set_shader_parameter("seabed_color", Color(0.22, 0.26, 0.30))
-		shader_mat.set_shader_parameter("ocean_half", ocean_half)
+		shader_mat.shader = terrain_shader
+		shader_mat.set_shader_parameter("beach_color", Color(0.64, 0.60, 0.48))
+		shader_mat.set_shader_parameter("grass_color", Color(0.28, 0.38, 0.22))
+		shader_mat.set_shader_parameter("rock_color", Color(0.30, 0.29, 0.27))
+		shader_mat.set_shader_parameter("water_level", WaterRenderer.WATER_LEVEL)
+		shader_mat.set_shader_parameter("world_size", world_size)
+		shader_mat.set_shader_parameter("edge_fade_outer", ocean_half)
 		shader_mat.set_shader_parameter("edge_fade_world", 64.0)
+		shader_mat.set_shader_parameter("show_grid", false)
+		shader_mat.set_shader_parameter("tile_size", tile_size)
 		mesh_instance.material_override = shader_mat
 	else:
 		var mat = StandardMaterial3D.new()
