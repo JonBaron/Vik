@@ -50,6 +50,7 @@ const AI_ONLY_MAX_TURNS: int = 200
 ## Pause state (SPACE to toggle)
 var _game_paused: bool = false
 var _paused_label: Label = null
+var _debug_timer_label: Label = null
 
 ## Water material reference for ship wake/foam uniforms (set when terrain is ready).
 var _water_material: ShaderMaterial = null
@@ -344,6 +345,17 @@ func _create_paused_label() -> void:
 	_paused_label.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_paused_label.visible = false
 	$UI.add_child(_paused_label)
+	# Debug timer label (bottom left)
+	_debug_timer_label = Label.new()
+	_debug_timer_label.name = "DebugTimerLabel"
+	_debug_timer_label.add_theme_font_size_override("font_size", 14)
+	_debug_timer_label.add_theme_color_override("font_color", Color(1.0, 1.0, 0.5, 0.9))
+	_debug_timer_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	_debug_timer_label.add_theme_constant_override("shadow_offset_x", 1)
+	_debug_timer_label.add_theme_constant_override("shadow_offset_y", 1)
+	_debug_timer_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_debug_timer_label.position = Vector2(10, -80)
+	$UI.add_child(_debug_timer_label)
 
 
 func _create_observer_log_ui() -> void:
@@ -438,6 +450,28 @@ func _update_turn_info() -> void:
 	if label:
 		label.text = "Runde %d\n%s, år %d" % [GameState.tick_count, GameState.get_season_display_name(), GameState.get_year()]
 	_update_resources_info()
+
+
+func _update_debug_timer_label() -> void:
+	if not _debug_timer_label or not _auto_tick_timer:
+		return
+	var time_left: float = _auto_tick_timer.time_left if _auto_tick_timer.is_stopped() == false else 0.0
+	var phase: int = GameState.get_phase()
+	var tween_active: bool = false
+	var tween_progress: float = 0.0
+	if terrain_renderer and terrain_renderer._season_tween and terrain_renderer._season_tween.is_valid():
+		tween_active = true
+		tween_progress = terrain_renderer._season_tween.get_total_elapsed_time() / terrain_renderer.SEASON_TRANSITION_DURATION
+	var info := SeasonPhase.get_season_info(phase)
+	_debug_timer_label.text = "Phase: %d (%s)\nSeason: %s (blend=%.1f)\nNext turn: %.1fs\nTween: %s (%.0f%%)" % [
+		phase,
+		SeasonPhase.get_phase_description(phase),
+		info.season_name,
+		info.blend,
+		time_left,
+		"active" if tween_active else "done",
+		tween_progress * 100.0
+	]
 
 
 func _on_resources_changed(_resource_id: String, _amount: int) -> void:
@@ -598,6 +632,7 @@ func _process(_delta: float) -> void:
 	_update_clickable_hint_visibility()
 	_update_tile_hover()
 	_update_ship_wake_uniforms()
+	_update_debug_timer_label()
 
 
 func _update_tile_hover() -> void:

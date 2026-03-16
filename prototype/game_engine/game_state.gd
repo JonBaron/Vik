@@ -42,9 +42,7 @@ func get_year() -> int:
 
 
 func get_season_display_name() -> String:
-	var name: String = SEASON_NAMES[clampi(season, 0, 3)]
-	var half: String = "Tidlig" if tick_count % TICKS_PER_SEASON == 0 else "Sen"
-	return "%s %s" % [half, name.to_lower()]
+	return SeasonPhase.get_phase_description(get_phase())
 
 
 ## Year divided into 8 phases for visual fading: 0=tidlig vinter, 1=sen vinter, 2=tidlig vår, 3=sen vår, etc.
