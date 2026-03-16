@@ -12,6 +12,8 @@ var world_grid: WorldGrid
 
 # Terrain mesh
 var terrain_mesh_instance: MeshInstance3D
+# Seabed expanse: low-detail land mesh under water, outside tile world (ring around play area)
+var seabed_expanse_mesh_instance: MeshInstance3D
 
 # Water rendering (ocean, waves, buoyancy)
 var water_renderer: WaterRenderer
@@ -81,6 +83,9 @@ func clear_terrain() -> void:
 	if terrain_mesh_instance:
 		terrain_mesh_instance.queue_free()
 		terrain_mesh_instance = null
+	if seabed_expanse_mesh_instance:
+		seabed_expanse_mesh_instance.queue_free()
+		seabed_expanse_mesh_instance = null
 	
 	if water_renderer:
 		water_renderer.clear_water()
@@ -111,6 +116,9 @@ func generate_terrain(progress_callback: Callable = Callable()) -> void:
 	if terrain_mesh_instance:
 		terrain_mesh_instance.queue_free()
 		terrain_mesh_instance = null
+	if seabed_expanse_mesh_instance:
+		seabed_expanse_mesh_instance.queue_free()
+		seabed_expanse_mesh_instance = null
 	if water_renderer:
 		water_renderer.clear_water()
 	
@@ -136,6 +144,9 @@ func generate_terrain(progress_callback: Callable = Callable()) -> void:
 	var t1 = Time.get_ticks_msec()
 	terrain_mesh_instance = _create_terrain_mesh()
 	add_child(terrain_mesh_instance)
+	seabed_expanse_mesh_instance = _create_seabed_expanse_mesh()
+	add_child(seabed_expanse_mesh_instance)
+	move_child(seabed_expanse_mesh_instance, 0)
 	await get_tree().process_frame  # Let physics register terrain collision before foliage raycasts
 	print("  Terrain mesh: %.2fs" % ((Time.get_ticks_msec() - t1) / 1000.0))
 	if progress_callback.is_valid():
@@ -572,6 +583,87 @@ func _create_terrain_mesh() -> MeshInstance3D:
 			child.collision_mask = 0
 			break
 	return mesh_instance
+
+
+## Low-detail seabed mesh outside tile world (ring), under water. Variable LOD like ocean expanse.
+func _create_seabed_expanse_mesh() -> MeshInstance3D:
+	var grid_size = world_grid.grid_size
+	var tile_size = world_grid.TILE_SIZE
+	var world_size = grid_size * tile_size
+	const OCEAN_EXPANSE_SIZE: float = 5000.0
+	const SEABED_DEPTH: float = -8.0
+	var ocean_half := OCEAN_EXPANSE_SIZE * 0.5
+	var inner_radius := world_size * 0.5
+	var mid_radius := inner_radius + (ocean_half - inner_radius) * 0.35
+	var inner_step := world_size / 24.0
+	var x_positions := _seabed_ring_axis_positions(inner_radius, mid_radius, ocean_half, inner_step)
+	var z_positions := _seabed_ring_axis_positions(inner_radius, mid_radius, ocean_half, inner_step)
+	var x_list: PackedFloat32Array = []
+	for i in range(x_positions.size() - 1, -1, -1):
+		if x_positions[i] > 0.0:
+			x_list.append(-x_positions[i])
+	for v in x_positions:
+		x_list.append(v)
+	var z_list: PackedFloat32Array = []
+	for i in range(z_positions.size() - 1, -1, -1):
+		if z_positions[i] > 0.0:
+			z_list.append(-z_positions[i])
+	for v in z_positions:
+		z_list.append(v)
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	for z in z_list:
+		for x in x_list:
+			vertices.append(Vector3(x, SEABED_DEPTH, z))
+			normals.append(Vector3.UP)
+	var indices := PackedInt32Array()
+	var nx := x_list.size()
+	var nz := z_list.size()
+	for j in range(nz - 1):
+		for i in range(nx - 1):
+			var a := j * nx + i
+			var b := j * nx + (i + 1)
+			var c := (j + 1) * nx + (i + 1)
+			var d := (j + 1) * nx + i
+			indices.append_array([a, b, c, a, c, d])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var arr_mesh = ArrayMesh.new()
+	arr_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var mesh_instance = MeshInstance3D.new()
+	mesh_instance.name = "SeabedExpanse"
+	mesh_instance.mesh = arr_mesh
+	mesh_instance.position = Vector3(world_size / 2, 0.0, world_size / 2)
+	var mat = StandardMaterial3D.new()
+	mat.albedo_color = Color(0.22, 0.26, 0.30)
+	mat.roughness = 0.95
+	mat.metallic = 0.05
+	mesh_instance.material_override = mat
+	return mesh_instance
+
+
+## Axis positions for ring: from inner_radius to extent (excludes center). Variable step: finer near inner edge.
+func _seabed_ring_axis_positions(inner_radius: float, mid_radius: float, extent: float, inner_step: float) -> PackedFloat32Array:
+	var positions: PackedFloat32Array = []
+	var mid_step := inner_step * 2.0
+	var outer_step := inner_step * 4.0
+	var x: float = inner_radius
+	positions.append(inner_radius)
+	while x < mid_radius:
+		x += mid_step
+		if x <= mid_radius:
+			positions.append(x)
+	x = mid_radius
+	while x < extent:
+		x += outer_step
+		if x <= extent:
+			positions.append(x)
+	if positions[positions.size() - 1] < extent - 0.01:
+		positions.append(extent)
+	return positions
 
 
 func _smoothstep(edge0: float, edge1: float, x: float) -> float:
