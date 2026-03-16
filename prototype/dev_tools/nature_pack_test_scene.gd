@@ -164,6 +164,21 @@ func _get_fbx_files() -> PackedStringArray:
 	return files
 
 
+## Calculate model height from its visual bounds (scaled). Returns height in world units.
+func _get_model_height(instance: Node3D) -> float:
+	var aabb := AABB()
+	for child in instance.find_children("*", "GeometryInstance3D"):
+		if child is GeometryInstance3D:
+			var geo: GeometryInstance3D = child
+			var mesh_aabb: AABB = geo.get_aabb()
+			var global_aabb := geo.global_transform * mesh_aabb
+			if aabb.size == Vector3.ZERO:
+				aabb = global_aabb
+			else:
+				aabb = aabb.merge(global_aabb)
+	return aabb.size.y if aabb.size.y > 0.0 else 1.0
+
+
 func _create_models_grid() -> void:
 	var fbx_files = _get_fbx_files()
 	if fbx_files.is_empty():
@@ -210,13 +225,17 @@ func _create_models_grid() -> void:
 		if QuaterniusBillboard.is_tree_with_billboard(filename):
 			var variant: String = filename.get_basename()
 			var billboard_pos: Vector3 = pos + Vector3(BILLBOARD_OFFSET_X, 0.0, 0.0)
+			# Scale billboard to match actual mesh height
+			var model_height: float = _get_model_height(instance)
+			var billboard_base_height: float = QuaterniusBillboard.BILLBOARD_SIZE.y
+			var bb_scale: float = model_height / billboard_base_height if billboard_base_height > 0.0 else 1.0
 			if QuaterniusBillboard.has_textures():
 				var mat: ShaderMaterial = QuaterniusBillboard.create_material_for_billboard(variant, phase_index, is_deciduous)
 				var billboard: MeshInstance3D = MeshInstance3D.new()
 				billboard.mesh = QuaterniusBillboard.create_mesh()
-				var ground_y: float = QuaterniusBillboard.get_ground_offset(QuaterniusBillboard.BILLBOARD_SCALE)
+				var ground_y: float = QuaterniusBillboard.get_ground_offset(bb_scale)
 				billboard.position = billboard_pos + Vector3(0.0, ground_y, 0.0)
-				billboard.scale = Vector3(QuaterniusBillboard.BILLBOARD_SCALE, QuaterniusBillboard.BILLBOARD_SCALE, QuaterniusBillboard.BILLBOARD_SCALE)
+				billboard.scale = Vector3(bb_scale, bb_scale, bb_scale)
 				billboard.material_override = mat
 				billboard.name = "Billboard_" + variant
 				models_container.add_child(billboard)
@@ -224,7 +243,7 @@ func _create_models_grid() -> void:
 				billboard_variants.append(variant)
 			else:
 				var season_color: Color = QuaterniusSeasonColors.get_foliage_color(phase_index, foliage_materials.size(), is_deciduous)
-				var billboard: MeshInstance3D = QuaterniusBillboard.create_instance(billboard_pos, is_deciduous, QuaterniusBillboard.BILLBOARD_SCALE, season_color, foliage_materials)
+				var billboard: MeshInstance3D = QuaterniusBillboard.create_instance(billboard_pos, is_deciduous, bb_scale, season_color, foliage_materials)
 				billboard.name = "Billboard_" + variant
 				models_container.add_child(billboard)
 				foliage_is_deciduous.append(is_deciduous)

@@ -591,7 +591,9 @@ func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_dat
 		for i in data_arr.size():
 			var d: Dictionary = data_arr[i]
 			var local_pos: Vector3 = d.pos - origin
-			var scale_val: float = QuaterniusBillboard.BILLBOARD_SCALE
+			# Use per-tree size_scale so billboard matches mesh size
+			var size_scale: float = d.get("scale", 1.0)
+			var scale_val: float = QuaterniusBillboard.BILLBOARD_SCALE * size_scale
 			var ry: float = d.get("rotation_y", 0.0)
 			var ground_y: float = QuaterniusBillboard.get_ground_offset(scale_val)
 			var instance_pos := local_pos + Vector3(0.0, ground_y, 0.0)
