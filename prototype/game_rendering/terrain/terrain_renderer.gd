@@ -220,7 +220,7 @@ func apply_season(phase: int, animate: bool = true) -> void:
 	var coniferous_mats = terrain_details.coniferous_foliage_materials
 	var crops = terrain_details.farmland_crops
 	if not animate:
-		_set_terrain_colors(terrain_mat, target_terrain)
+		set_terrain_colors(terrain_mat, target_terrain)
 		for i in range(deciduous_mats.size()):
 			if i < target_deciduous_colors.size():
 				deciduous_mats[i].albedo_color = target_deciduous_colors[i]
@@ -235,7 +235,7 @@ func apply_season(phase: int, animate: bool = true) -> void:
 	# Animated transition: read current, then tween
 	var start_terrain: Dictionary = {}
 	if terrain_mat:
-		start_terrain = _get_current_terrain_colors(terrain_mat)
+		start_terrain = get_current_terrain_colors(terrain_mat)
 	var start_deciduous: Array[Color] = []
 	for i in range(deciduous_mats.size()):
 		start_deciduous.append(deciduous_mats[i].albedo_color)
@@ -253,8 +253,8 @@ func apply_season(phase: int, animate: bool = true) -> void:
 	var tween = create_tween()
 	tween.set_parallel(true)
 	tween.tween_method(func(t: float) -> void:
-		var st = _lerp_terrain_colors(start_terrain, target_terrain, t)
-		_set_terrain_colors(terrain_mat, st)
+		var st = lerp_terrain_colors(start_terrain, target_terrain, t)
+		set_terrain_colors(terrain_mat, st)
 		for i in range(deciduous_mats.size()):
 			if i < start_deciduous.size() and i < target_deciduous_colors.size():
 				deciduous_mats[i].albedo_color = start_deciduous[i].lerp(target_deciduous_colors[i], t)
@@ -267,7 +267,7 @@ func apply_season(phase: int, animate: bool = true) -> void:
 	, 0.0, 1.0, SEASON_TRANSITION_DURATION)
 
 
-func _get_terrain_season_colors(season_index: int) -> Dictionary:
+static func get_terrain_season_colors(season_index: int) -> Dictionary:
 	# winter=0, spring=1, summer=2, autumn=3. Multi-tone grass/rock lerped per season.
 	match season_index:
 		0:  # winter - muted snow/frost, gray-blue undertones (Vestland overcast winter)
@@ -347,11 +347,11 @@ func _get_terrain_season_colors(season_index: int) -> Dictionary:
 				"farmland_color": Color(0.55, 0.48, 0.26)
 			}
 		_:
-			return _get_terrain_season_colors(2)
+			return get_terrain_season_colors(2)
 
 
 ## Phase 0-7: lerp between seasons. 0,2,4,6 = full season; 1,3,5,7 = 50% blend to next.
-func _get_terrain_colors_for_phase(phase: int) -> Dictionary:
+static func get_terrain_colors_for_phase(phase: int) -> Dictionary:
 	phase = clampi(phase, 0, 7)
 	var local_phase: int = (phase + 2) % 8
 	var season_a: int = local_phase / 2
@@ -361,10 +361,13 @@ func _get_terrain_colors_for_phase(phase: int) -> Dictionary:
 	if season_a == 0:
 		blend = 0.0 # Force pure winter color, do not blend towards Spring in Late Winter
 		
-	return _lerp_terrain_colors(_get_terrain_season_colors(season_a), _get_terrain_season_colors(season_b), blend)
+	return lerp_terrain_colors(get_terrain_season_colors(season_a), get_terrain_season_colors(season_b), blend)
+
+func _get_terrain_colors_for_phase(phase: int) -> Dictionary:
+	return get_terrain_colors_for_phase(phase)
 
 
-func _get_current_terrain_colors(mat: ShaderMaterial) -> Dictionary:
+static func get_current_terrain_colors(mat: ShaderMaterial) -> Dictionary:
 	return {
 		"beach_color": mat.get_shader_parameter("beach_color"),
 		"bog_color": mat.get_shader_parameter("bog_color"),
@@ -386,7 +389,7 @@ func _get_current_terrain_colors(mat: ShaderMaterial) -> Dictionary:
 
 
 ## Shader parameters may come back as Color or Vector4; ensure we have Color for lerp.
-func _param_to_color(v) -> Color:
+static func _param_to_color(v) -> Color:
 	if v is Color:
 		return v
 	if v is Vector4:
@@ -394,7 +397,7 @@ func _param_to_color(v) -> Color:
 	return Color.WHITE
 
 
-func _lerp_terrain_colors(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
+static func lerp_terrain_colors(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
 	var lerp_key := func(key: String) -> Color:
 		return _param_to_color(a.get(key, Color.WHITE)).lerp(_param_to_color(b.get(key, Color.WHITE)), t)
 	return {
@@ -417,7 +420,7 @@ func _lerp_terrain_colors(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
 	}
 
 
-func _set_terrain_colors(mat: ShaderMaterial, colors: Dictionary) -> void:
+static func set_terrain_colors(mat: ShaderMaterial, colors: Dictionary) -> void:
 	for key in colors:
 		mat.set_shader_parameter(key, colors[key])
 
