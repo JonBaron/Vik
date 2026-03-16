@@ -48,6 +48,8 @@ const SEASON_TRANSITION_DURATION: float = 2.0
 # Raycast onto terrain mesh (e.g. for foliage placement and surface queries)
 const FOLIAGE_RAY_ORIGIN_HEIGHT: float = 200.0
 const FOLIAGE_RAY_END_HEIGHT: float = -50.0
+## Fixed Y for terrain outer edge (sea ring) – creates consistent shoreline around map
+const SEA_RING_Y: float = -8.0
 
 
 func _ready() -> void:
@@ -464,7 +466,14 @@ func _create_terrain_mesh() -> MeshInstance3D:
 			heights[vx][vz] = _get_interpolated_height(wx, wz, grid_size, tile_size)
 	_smooth_terrain_height_grid(heights, n, TERRAIN_MESH_SMOOTH_ITERATIONS, TERRAIN_MESH_SMOOTH_STRENGTH)
 	_apply_surface_noise(heights, n, sub_size)
-	
+	# Force outer edge to fixed Y (sea ring) so terrain meets water consistently
+	for vx in range(n):
+		heights[vx][0] = SEA_RING_Y
+		heights[vx][n - 1] = SEA_RING_Y
+	for vz in range(n):
+		heights[0][vz] = SEA_RING_Y
+		heights[n - 1][vz] = SEA_RING_Y
+
 	# Generate vertices for each tile with subdivisions (use smoothed height grid)
 	for x in range(grid_size):
 		for y in range(grid_size):
@@ -518,15 +527,8 @@ func _create_terrain_mesh() -> MeshInstance3D:
 	const OCEAN_EXPANSE_SIZE: float = 5000.0
 	var ocean_half: float = OCEAN_EXPANSE_SIZE * 0.5
 	var world_size_f: float = float(grid_size) * tile_size
-	var min_edge_h: float = INF
-	for vz in range(n):
-		min_edge_h = minf(min_edge_h, heights[0][vz])
-		min_edge_h = minf(min_edge_h, heights[n - 1][vz])
-	for vx in range(n):
-		min_edge_h = minf(min_edge_h, heights[vx][0])
-		min_edge_h = minf(min_edge_h, heights[vx][n - 1])
-	var seabed_y: float = minf(min_edge_h - 0.5, -8.0)
-	_seabed_y = seabed_y
+	# Seabed Y: use SEA_RING_Y so flat seabed meets terrain edge (forced to same Y)
+	_seabed_y = SEA_RING_Y
 	_ocean_half = ocean_half
 	var seabed_deep_y: float = -100.0  # Outer edge: deep water
 	var beach_col: Color = _get_terrain_color(Tiles.Coast.Id)
@@ -661,16 +663,13 @@ func _create_terrain_mesh() -> MeshInstance3D:
 ## Seabed mesh extending from terrain edge to ocean edge. Slopes down to Y=-100 at outer edge (deep water).
 ## Inner edge Y = min terrain edge height; outer edge Y = -100.
 ## Alpha blend at outer edge (fade to horizon).
-const SEABED_DEEP_Y: float = -100.0
-
 func _create_seabed_expanse_mesh() -> MeshInstance3D:
 	var grid_size: int = world_grid.grid_size
 	var tile_size: float = world_grid.TILE_SIZE
 	var world_size: float = float(grid_size) * tile_size
 	var ocean_half: float = _ocean_half
 	var inner: float = world_size * 0.5
-	var sy: float = _seabed_y   # Inner edge Y (shallow)
-	var dy: float = SEABED_DEEP_Y  # Outer edge Y (deep)
+	var flat_y: float = _seabed_y  # Flat seabed for water blending only
 	var oh: float = ocean_half
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
@@ -680,37 +679,33 @@ func _create_seabed_expanse_mesh() -> MeshInstance3D:
 	var col_default := Color(0, 0, 0, 1)
 	var uv2_default := Vector2(0, 0)
 	var base: int = 0
-	# 8 quads: 4 side strips + 4 corners. All outer edges at deep_y, inner edges at seabed_y.
-	# Local coordinates: inner square = ±inner, outer square = ±oh.
-	# 8 outer corner points (at deep_y) and 4 inner corner points (at seabed_y).
-	# CCW winding when viewed from above (+Y) so cull_back shows the top face.
+	var up := Vector3.UP
+	# 8 flat quads: 4 side strips + 4 corners. All at flat_y. Minimal geometry for water blend.
 	var quads: Array = [
-		# Left strip (x: -oh..-inner, z: -inner..inner)
-		[Vector3(-oh, dy, inner), Vector3(-inner, sy, inner), Vector3(-inner, sy, -inner), Vector3(-oh, dy, -inner)],
-		# Right strip (x: inner..oh, z: -inner..inner)
-		[Vector3(inner, sy, inner), Vector3(oh, dy, inner), Vector3(oh, dy, -inner), Vector3(inner, sy, -inner)],
-		# Bottom strip (z: -oh..-inner, x: -inner..inner)
-		[Vector3(inner, sy, -inner), Vector3(inner, dy, -oh), Vector3(-inner, dy, -oh), Vector3(-inner, sy, -inner)],
-		# Top strip (z: inner..oh, x: -inner..inner)
-		[Vector3(-inner, dy, oh), Vector3(inner, dy, oh), Vector3(inner, sy, inner), Vector3(-inner, sy, inner)],
+		# Left strip
+		[Vector3(-oh, flat_y, inner), Vector3(-inner, flat_y, inner), Vector3(-inner, flat_y, -inner), Vector3(-oh, flat_y, -inner)],
+		# Right strip
+		[Vector3(inner, flat_y, inner), Vector3(oh, flat_y, inner), Vector3(oh, flat_y, -inner), Vector3(inner, flat_y, -inner)],
+		# Bottom strip
+		[Vector3(inner, flat_y, -inner), Vector3(inner, flat_y, -oh), Vector3(-inner, flat_y, -oh), Vector3(-inner, flat_y, -inner)],
+		# Top strip
+		[Vector3(-inner, flat_y, oh), Vector3(inner, flat_y, oh), Vector3(inner, flat_y, inner), Vector3(-inner, flat_y, inner)],
 		# Bottom-left corner
-		[Vector3(-inner, dy, -oh), Vector3(-oh, dy, -oh), Vector3(-oh, dy, -inner), Vector3(-inner, sy, -inner)],
+		[Vector3(-inner, flat_y, -oh), Vector3(-oh, flat_y, -oh), Vector3(-oh, flat_y, -inner), Vector3(-inner, flat_y, -inner)],
 		# Bottom-right corner
-		[Vector3(inner, dy, -oh), Vector3(inner, sy, -inner), Vector3(oh, dy, -inner), Vector3(oh, dy, -oh)],
+		[Vector3(inner, flat_y, -oh), Vector3(inner, flat_y, -inner), Vector3(oh, flat_y, -inner), Vector3(oh, flat_y, -oh)],
 		# Top-left corner
-		[Vector3(-oh, dy, oh), Vector3(-inner, dy, oh), Vector3(-inner, sy, inner), Vector3(-oh, dy, inner)],
+		[Vector3(-oh, flat_y, oh), Vector3(-inner, flat_y, oh), Vector3(-inner, flat_y, inner), Vector3(-oh, flat_y, inner)],
 		# Top-right corner
-		[Vector3(inner, dy, oh), Vector3(oh, dy, oh), Vector3(oh, dy, inner), Vector3(inner, sy, inner)],
+		[Vector3(inner, flat_y, oh), Vector3(oh, flat_y, oh), Vector3(oh, flat_y, inner), Vector3(inner, flat_y, inner)],
 	]
 	for q in quads:
 		verts.append_array(q)
-		_normals_for_seabed_quad(norms, q[0], q[1], q[2], q[3])
 		for i in 4:
+			norms.append(up)
 			cols.append(col_default)
 			uv2s.append(uv2_default)
-		# Render both face directions to bypass cull_back (equivalent to cull_disabled)
 		idx.append_array([base, base+1, base+2, base, base+2, base+3])
-		idx.append_array([base+2, base+1, base, base+3, base+2, base])
 		base += 4
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -756,14 +751,6 @@ func _create_seabed_expanse_mesh() -> MeshInstance3D:
 		mat.metallic = 0.05
 		mesh_instance.material_override = mat
 	return mesh_instance
-
-
-func _normals_for_seabed_quad(norms: PackedVector3Array, v0: Vector3, v1: Vector3, v2: Vector3, v3: Vector3) -> void:
-	var e1 := v1 - v0
-	var e2 := v2 - v0
-	var n := e1.cross(e2).normalized()
-	for i in 4:
-		norms.append(n)
 
 
 func _smoothstep(edge0: float, edge1: float, x: float) -> float:
