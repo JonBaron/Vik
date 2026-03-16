@@ -587,15 +587,15 @@ func _create_terrain_mesh() -> MeshInstance3D:
 
 ## Low-detail seabed mesh outside tile world (ring), under water. Variable LOD like ocean expanse.
 func _create_seabed_expanse_mesh() -> MeshInstance3D:
-	var grid_size = world_grid.grid_size
-	var tile_size = world_grid.TILE_SIZE
-	var world_size = grid_size * tile_size
+	var grid_size: int = world_grid.grid_size
+	var tile_size: float = world_grid.TILE_SIZE
+	var world_size: float = float(grid_size) * tile_size
 	const OCEAN_EXPANSE_SIZE: float = 5000.0
 	const SEABED_DEPTH: float = -8.0
-	var ocean_half := OCEAN_EXPANSE_SIZE * 0.5
-	var inner_radius := world_size * 0.5
-	var mid_radius := inner_radius + (ocean_half - inner_radius) * 0.35
-	var inner_step := world_size / 24.0
+	var ocean_half: float = OCEAN_EXPANSE_SIZE * 0.5
+	var inner_radius: float = world_size * 0.5
+	var mid_radius: float = inner_radius + (ocean_half - inner_radius) * 0.35
+	var inner_step: float = world_size / 24.0
 	var x_positions := _seabed_ring_axis_positions(inner_radius, mid_radius, ocean_half, inner_step)
 	var z_positions := _seabed_ring_axis_positions(inner_radius, mid_radius, ocean_half, inner_step)
 	var x_list: PackedFloat32Array = []
