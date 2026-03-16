@@ -117,6 +117,12 @@ var farmland_crops: Array[MeshInstance3D] = []
 var billboard_foliage_materials: Array[ShaderMaterial] = []
 var billboard_foliage_variants: Array[String] = []
 
+# Gradual billboard update state (apply_billboard_season_gradual)
+var _billboard_gradual_phase: int = 0
+var _billboard_gradual_index: int = 0
+var _billboard_gradual_batch_size: int = 1
+var _billboard_gradual_interval: float = 0.3
+
 
 ## Clear material/crop lists and chunk state (call before regenerating foliage).
 func clear_foliage_tracking() -> void:
@@ -712,25 +718,26 @@ func apply_billboard_season_gradual(phase: int, duration: float = 2.5) -> void:
 	var total := billboard_foliage_materials.size()
 	if total == 0:
 		return
-	var batch_size := maxi(1, (total + BILLBOARD_UPDATE_BATCHES - 1) / BILLBOARD_UPDATE_BATCHES)
-	var interval := duration / float(BILLBOARD_UPDATE_BATCHES)
-	var index := 0
-	var tree := get_tree()
-	var update_batch: Callable
-	update_batch = func() -> void:
-		if not is_inside_tree():
-			return
-		for _j in range(batch_size):
-			if index >= billboard_foliage_materials.size():
-				break
-			_apply_billboard_single(index, phase)
-			index += 1
-		if index < billboard_foliage_materials.size():
-			tree.create_timer(interval).timeout.connect(update_batch, CONNECT_ONE_SHOT)
-		else:
-			for i in range(index, billboard_foliage_materials.size()):
-				_apply_billboard_single(i, phase)
-	update_batch.call()
+	_billboard_gradual_phase = phase
+	_billboard_gradual_index = 0
+	_billboard_gradual_batch_size = maxi(1, (total + BILLBOARD_UPDATE_BATCHES - 1) / BILLBOARD_UPDATE_BATCHES)
+	_billboard_gradual_interval = duration / float(BILLBOARD_UPDATE_BATCHES)
+	_on_billboard_gradual_timer()
+
+
+func _on_billboard_gradual_timer() -> void:
+	if not is_inside_tree():
+		return
+	for _j in range(_billboard_gradual_batch_size):
+		if _billboard_gradual_index >= billboard_foliage_materials.size():
+			break
+		_apply_billboard_single(_billboard_gradual_index, _billboard_gradual_phase)
+		_billboard_gradual_index += 1
+	if _billboard_gradual_index < billboard_foliage_materials.size():
+		get_tree().create_timer(_billboard_gradual_interval).timeout.connect(_on_billboard_gradual_timer, CONNECT_ONE_SHOT)
+	else:
+		for i in range(_billboard_gradual_index, billboard_foliage_materials.size()):
+			_apply_billboard_single(i, _billboard_gradual_phase)
 
 
 ## Debug info for test scene overlay.
