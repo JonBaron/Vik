@@ -24,6 +24,9 @@ var terrain_details: Node  # TerrainDetails - loaded dynamically to avoid parse-
 
 # Height offset so mesh mean matches tile mean (computed once per terrain generation)
 var _height_offset: float = 0.0
+# Seabed Y and ocean extent (set by terrain, used by seabed expanse for consistent meeting)
+var _seabed_y: float = -8.0
+var _ocean_half: float = 2500.0
 
 # Micro-noise for organic surface detail
 var _surface_noise: FastNoiseLite = null
@@ -511,11 +514,20 @@ func _create_terrain_mesh() -> MeshInstance3D:
 					_add_triangle(surface_tool, p00, p10, p11, quad_color, uv2_00, uv2_10, uv2_11)
 					_add_triangle(surface_tool, p00, p11, p01, quad_color, uv2_00, uv2_11, uv2_01)
 	
-	# Extend terrain outer edge to fixed Y (seabed depth) so it blends into seabed expanse
-	const SEABED_DEPTH: float = -8.0
+	# Extend terrain outer edge to fixed Y; use min terrain edge height so terrain and seabed meet at same Y
 	const OCEAN_EXPANSE_SIZE: float = 5000.0
 	var ocean_half: float = OCEAN_EXPANSE_SIZE * 0.5
 	var world_size_f: float = float(grid_size) * tile_size
+	var min_edge_h: float = INF
+	for vz in range(n):
+		min_edge_h = minf(min_edge_h, heights[0][vz])
+		min_edge_h = minf(min_edge_h, heights[n - 1][vz])
+	for vx in range(n):
+		min_edge_h = minf(min_edge_h, heights[vx][0])
+		min_edge_h = minf(min_edge_h, heights[vx][n - 1])
+	var seabed_y: float = minf(min_edge_h - 0.5, -8.0)
+	_seabed_y = seabed_y
+	_ocean_half = ocean_half
 	var beach_col: Color = _get_terrain_color(Tiles.Coast.Id)
 	var uv2_zero: Vector2 = _farmland_uv2(false, 0, 0, 1)
 	for vz in range(n - 1):
@@ -525,8 +537,8 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		var h1: float = heights[0][vz + 1]
 		var p_inner_0 := Vector3(0.0, h0, wz0)
 		var p_inner_1 := Vector3(0.0, h1, wz1)
-		var p_outer_0 := Vector3(world_size_f / 2 - ocean_half, SEABED_DEPTH, wz0)
-		var p_outer_1 := Vector3(world_size_f / 2 - ocean_half, SEABED_DEPTH, wz1)
+		var p_outer_0 := Vector3(world_size_f / 2 - ocean_half, seabed_y, wz0)
+		var p_outer_1 := Vector3(world_size_f / 2 - ocean_half, seabed_y, wz1)
 		_add_triangle(surface_tool, p_inner_0, p_inner_1, p_outer_1, beach_col, uv2_zero, uv2_zero, uv2_zero)
 		_add_triangle(surface_tool, p_inner_0, p_outer_1, p_outer_0, beach_col, uv2_zero, uv2_zero, uv2_zero)
 	for vz in range(n - 1):
@@ -536,8 +548,8 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		var h1: float = heights[n - 1][vz + 1]
 		var p_inner_0 := Vector3(world_size_f, h0, wz0)
 		var p_inner_1 := Vector3(world_size_f, h1, wz1)
-		var p_outer_0 := Vector3(world_size_f / 2 + ocean_half, SEABED_DEPTH, wz0)
-		var p_outer_1 := Vector3(world_size_f / 2 + ocean_half, SEABED_DEPTH, wz1)
+		var p_outer_0 := Vector3(world_size_f / 2 + ocean_half, seabed_y, wz0)
+		var p_outer_1 := Vector3(world_size_f / 2 + ocean_half, seabed_y, wz1)
 		_add_triangle(surface_tool, p_inner_0, p_outer_1, p_inner_1, beach_col, uv2_zero, uv2_zero, uv2_zero)
 		_add_triangle(surface_tool, p_inner_0, p_outer_0, p_outer_1, beach_col, uv2_zero, uv2_zero, uv2_zero)
 	for vx in range(n - 1):
@@ -547,8 +559,8 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		var h1: float = heights[vx + 1][0]
 		var p_inner_0 := Vector3(wx0, h0, 0.0)
 		var p_inner_1 := Vector3(wx1, h1, 0.0)
-		var p_outer_0 := Vector3(wx0, SEABED_DEPTH, world_size_f / 2 - ocean_half)
-		var p_outer_1 := Vector3(wx1, SEABED_DEPTH, world_size_f / 2 - ocean_half)
+		var p_outer_0 := Vector3(wx0, seabed_y, world_size_f / 2 - ocean_half)
+		var p_outer_1 := Vector3(wx1, seabed_y, world_size_f / 2 - ocean_half)
 		_add_triangle(surface_tool, p_inner_0, p_outer_1, p_inner_1, beach_col, uv2_zero, uv2_zero, uv2_zero)
 		_add_triangle(surface_tool, p_inner_0, p_outer_0, p_outer_1, beach_col, uv2_zero, uv2_zero, uv2_zero)
 	for vx in range(n - 1):
@@ -558,8 +570,8 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		var h1: float = heights[vx + 1][n - 1]
 		var p_inner_0 := Vector3(wx0, h0, world_size_f)
 		var p_inner_1 := Vector3(wx1, h1, world_size_f)
-		var p_outer_0 := Vector3(wx0, SEABED_DEPTH, world_size_f / 2 + ocean_half)
-		var p_outer_1 := Vector3(wx1, SEABED_DEPTH, world_size_f / 2 + ocean_half)
+		var p_outer_0 := Vector3(wx0, seabed_y, world_size_f / 2 + ocean_half)
+		var p_outer_1 := Vector3(wx1, seabed_y, world_size_f / 2 + ocean_half)
 		_add_triangle(surface_tool, p_inner_0, p_inner_1, p_outer_1, beach_col, uv2_zero, uv2_zero, uv2_zero)
 		_add_triangle(surface_tool, p_inner_0, p_outer_1, p_outer_0, beach_col, uv2_zero, uv2_zero, uv2_zero)
 	
@@ -607,8 +619,9 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("beach_transition_noise", 0.6)
 		shader_mat.set_shader_parameter("transition_noise_strength", 0.4)
 		shader_mat.set_shader_parameter("bog_flatness_threshold", 0.12)
-		# Map edge fade: blend seabed into horizon (match WorldEnvironment ground_horizon_color)
+		# Map edge fade at outer extent of seabed expanse (not at tile world edge)
 		shader_mat.set_shader_parameter("world_size", grid_size * tile_size)
+		shader_mat.set_shader_parameter("edge_fade_outer", ocean_half)
 		shader_mat.set_shader_parameter("edge_fade_world", 64.0)
 		shader_mat.set_shader_parameter("horizon_blend_color", Color(0.28, 0.36, 0.44))
 		# Tile grid: line drawn exactly at tile boundaries (toggle with T; default off)
@@ -638,36 +651,36 @@ func _create_terrain_mesh() -> MeshInstance3D:
 
 
 ## Flat seabed mesh extending from terrain edge to ocean edge. Does not modify terrain; only extends.
-## Very simple: 4 rectangular strips (ring), all vertices at fixed Y. Matches ocean expanse size.
+## Y = min terrain edge height (or lower) so terrain extension and seabed meet at same Y.
+## Alpha blend at outer edge (fade to horizon).
 func _create_seabed_expanse_mesh() -> MeshInstance3D:
 	var grid_size: int = world_grid.grid_size
 	var tile_size: float = world_grid.TILE_SIZE
 	var world_size: float = float(grid_size) * tile_size
-	const OCEAN_EXPANSE_SIZE: float = 5000.0
-	const SEABED_DEPTH: float = -8.0
-	var ocean_half: float = OCEAN_EXPANSE_SIZE * 0.5
+	var ocean_half: float = _ocean_half
 	var inner: float = world_size * 0.5
+	var seabed_y: float = _seabed_y
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
 	var idx := PackedInt32Array()
 	var base: int = 0
 	# Left strip: x [-ocean_half, -inner], z [-ocean_half, ocean_half]
-	verts.append_array([Vector3(-ocean_half, SEABED_DEPTH, -ocean_half), Vector3(-inner, SEABED_DEPTH, -ocean_half), Vector3(-inner, SEABED_DEPTH, ocean_half), Vector3(-ocean_half, SEABED_DEPTH, ocean_half)])
+	verts.append_array([Vector3(-ocean_half, seabed_y, -ocean_half), Vector3(-inner, seabed_y, -ocean_half), Vector3(-inner, seabed_y, ocean_half), Vector3(-ocean_half, seabed_y, ocean_half)])
 	norms.append_array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
 	idx.append_array([base, base+1, base+2, base, base+2, base+3])
 	base += 4
 	# Right strip
-	verts.append_array([Vector3(inner, SEABED_DEPTH, -ocean_half), Vector3(ocean_half, SEABED_DEPTH, -ocean_half), Vector3(ocean_half, SEABED_DEPTH, ocean_half), Vector3(inner, SEABED_DEPTH, ocean_half)])
+	verts.append_array([Vector3(inner, seabed_y, -ocean_half), Vector3(ocean_half, seabed_y, -ocean_half), Vector3(ocean_half, seabed_y, ocean_half), Vector3(inner, seabed_y, ocean_half)])
 	norms.append_array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
 	idx.append_array([base, base+1, base+2, base, base+2, base+3])
 	base += 4
 	# Bottom strip
-	verts.append_array([Vector3(-inner, SEABED_DEPTH, -ocean_half), Vector3(inner, SEABED_DEPTH, -ocean_half), Vector3(inner, SEABED_DEPTH, -inner), Vector3(-inner, SEABED_DEPTH, -inner)])
+	verts.append_array([Vector3(-inner, seabed_y, -ocean_half), Vector3(inner, seabed_y, -ocean_half), Vector3(inner, seabed_y, -inner), Vector3(-inner, seabed_y, -inner)])
 	norms.append_array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
 	idx.append_array([base, base+1, base+2, base, base+2, base+3])
 	base += 4
 	# Top strip
-	verts.append_array([Vector3(-inner, SEABED_DEPTH, inner), Vector3(inner, SEABED_DEPTH, inner), Vector3(inner, SEABED_DEPTH, ocean_half), Vector3(-inner, SEABED_DEPTH, ocean_half)])
+	verts.append_array([Vector3(-inner, seabed_y, inner), Vector3(inner, seabed_y, inner), Vector3(inner, seabed_y, ocean_half), Vector3(-inner, seabed_y, ocean_half)])
 	norms.append_array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
 	idx.append_array([base, base+1, base+2, base, base+2, base+3])
 	var arrays := []
@@ -681,11 +694,20 @@ func _create_seabed_expanse_mesh() -> MeshInstance3D:
 	mesh_instance.name = "SeabedExpanse"
 	mesh_instance.mesh = arr_mesh
 	mesh_instance.position = Vector3(world_size / 2, 0.0, world_size / 2)
-	var mat = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.22, 0.26, 0.30)
-	mat.roughness = 0.95
-	mat.metallic = 0.05
-	mesh_instance.material_override = mat
+	var seabed_shader = load("res://game_rendering/shaders/seabed.gdshader")
+	if seabed_shader:
+		var shader_mat = ShaderMaterial.new()
+		shader_mat.shader = seabed_shader
+		shader_mat.set_shader_parameter("seabed_color", Color(0.22, 0.26, 0.30))
+		shader_mat.set_shader_parameter("ocean_half", ocean_half)
+		shader_mat.set_shader_parameter("edge_fade_world", 64.0)
+		mesh_instance.material_override = shader_mat
+	else:
+		var mat = StandardMaterial3D.new()
+		mat.albedo_color = Color(0.22, 0.26, 0.30)
+		mat.roughness = 0.95
+		mat.metallic = 0.05
+		mesh_instance.material_override = mat
 	return mesh_instance
 
 

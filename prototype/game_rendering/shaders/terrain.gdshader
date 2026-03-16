@@ -45,8 +45,9 @@ uniform float rock_variation_scale : hint_range(0.01, 0.08) = 0.03;
 // Roughness
 uniform float base_roughness : hint_range(0.0, 1.0) = 0.85;
 
-// Map edge fade
+// Map edge fade: at outer extent of seabed expanse (not at tile world edge)
 uniform float world_size : hint_range(1.0, 2048.0) = 1024.0;
+uniform float edge_fade_outer : hint_range(0.0, 4096.0) = 2500.0;  // half-extent of seabed from center
 uniform float edge_fade_world : hint_range(0.0, 512.0) = 128.0;
 uniform vec3 horizon_blend_color : source_color = vec3(0.28, 0.36, 0.44);
 
@@ -187,9 +188,12 @@ void fragment() {
 		terrain_color = mix(terrain_color, terrain_color * 1.1, fbm(world_pos.xz * 0.02) * 0.2);
 	}
 
-	// Edge fade
-	float edge_dx = min(world_pos.x, world_size - world_pos.x);
-	float edge_dz = min(world_pos.z, world_size - world_pos.z);
+	// Edge fade at outer extent of seabed expanse (center ± edge_fade_outer)
+	float center = world_size * 0.5;
+	float edge_left = center - edge_fade_outer;
+	float edge_right = center + edge_fade_outer;
+	float edge_dx = min(world_pos.x - edge_left, edge_right - world_pos.x);
+	float edge_dz = min(world_pos.z - edge_left, edge_right - world_pos.z);
 	float edge_alpha = smoothstep(0.0, edge_fade_world, min(edge_dx, edge_dz));
 
 	ALBEDO = terrain_color;
