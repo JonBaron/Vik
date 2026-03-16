@@ -639,11 +639,10 @@ func _update_tile_hover() -> void:
 		var body = result_clickable.collider as StaticBody3D
 		var hovered = body.get_parent()
 		var treat_as_clickable := false
-		if GameSession.has_human_player():
-			if hovered.is_in_group("world_ships"):
-				treat_as_clickable = true  # Click to enter first-person view on ship
-			else:
-				treat_as_clickable = true
+		if hovered.is_in_group("world_ships"):
+			treat_as_clickable = true  # Click to enter first-person view on any ship (even AI)
+		elif GameSession.has_human_player():
+			treat_as_clickable = true  # Langhus/Naust only if human player exists
 		if treat_as_clickable:
 			current_hover_clickable = hovered
 			current_hover_tile = Vector2i(-1, -1)

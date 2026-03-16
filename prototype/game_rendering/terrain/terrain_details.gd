@@ -50,7 +50,7 @@ const _QUATERNIUS_OTHER_SCENES: Array[String] = [
 	"Willow_Dead_1.fbx", "Willow_Dead_2.fbx", "Willow_Dead_3.fbx", "Willow_Dead_4.fbx", "Willow_Dead_5.fbx"
 ]
 const QUATERNIUS_RANDOM_PER_TILE_MIN: int = 1
-const QUATERNIUS_RANDOM_PER_TILE_MAX: int = 5  # +20% vs 4 (more scatter per tile)
+const QUATERNIUS_RANDOM_PER_TILE_MAX: int = 5 # +20% vs 4 (more scatter per tile)
 
 # Subsets for _create_placeholder_foliage (rocks/boulders, dead trees/stumps)
 const _QUATERNIUS_ROCK_SCENES: Array[String] = [
@@ -69,10 +69,10 @@ const _QUATERNIUS_PLANT_SCENES: Array[String] = ["Plant_1.fbx", "Plant_2.fbx", "
 const _QUATERNIUS_FLOWERS_SCENE: String = "Flowers.fbx"
 
 # Foliage placement
-const FOLIAGE_MIN_HEIGHT_ABOVE_WATER: float = 1.5  # Do not place foliage where terrain surface is below this above water (was 1.0; trees on water)
-const FOLIAGE_COAST_MARGIN: float = 0.55  # Tiles adjacent to water: use 35% margin to avoid placing at edge (blend zone)
-const FOLIAGE_MAX_SLOPE: float = 0.65  # Max slope for placing FBX/foliage (0=flat, 1=vertical)
-const FOLIAGE_DENSITY_FACTOR: float = 0.6
+const FOLIAGE_MIN_HEIGHT_ABOVE_WATER: float = 1.5 # Do not place foliage where terrain surface is below this above water (was 1.0; trees on water)
+const FOLIAGE_COAST_MARGIN: float = 0.55 # Tiles adjacent to water: use 35% margin to avoid placing at edge (blend zone)
+const FOLIAGE_MAX_SLOPE: float = 0.65 # Max slope for placing FBX/foliage (0=flat, 1=vertical)
+const FOLIAGE_DENSITY_FACTOR: float = 0.5
 ## Grid size above which foliage density is scaled down to keep object count manageable.
 const DENSITY_SCALE_GRID_THRESHOLD: int = 64
 ## Grid size above which chunk-based lazy loading is used. Chunk mode = per-chunk billboard visibility.
@@ -85,13 +85,13 @@ const CHUNK_LOAD_RADIUS: int = 16
 ## Seconds between chunk update checks (throttle _process).
 const CHUNK_UPDATE_INTERVAL: float = 0.5
 ## Full mesh ends at this distance per-tree (~31 tiles at 32m).
-const BILLBOARD_START_DISTANCE: float = 1000.0
+const BILLBOARD_START_DISTANCE: float = 800.0
 ## Billboard begins at this distance per-chunk (from camera to chunk center).
 ## Equal to BILLBOARD_START_DISTANCE: trees at chunk edges may briefly vanish (gap ~180m at 1km),
 ## but this is preferable to doubled trees in the overlap zone.
-const BILLBOARD_LOD_BEGIN: float = 1000.0
+const BILLBOARD_LOD_BEGIN: float = 800.0
 ## Scatter (rocks, grass, bushes) visibility: shorter than trees but far enough to avoid empty terrain.
-const SCATTER_VISIBILITY_DISTANCE: float = 600.0
+const SCATTER_VISIBILITY_DISTANCE: float = 500.0
 ## Fallback when map size unknown. Normally computed from grid_size * tile_size (map diagonal * 1.5).
 const BILLBOARD_FAR_DISTANCE_FALLBACK: float = 5000.0
 ## Number of batches to spread billboard season updates over (avoids performance spike).
@@ -102,7 +102,7 @@ var _scene_cache: Dictionary = {}
 
 # Chunk-based lazy loading state
 var _chunk_mode: bool = false
-var _chunks: Dictionary = {}  # Vector2i (chunk coord) -> Node3D (container)
+var _chunks: Dictionary = {} # Vector2i (chunk coord) -> Node3D (container)
 var _terrain_renderer: Node = null
 var _world_grid: WorldGrid = null
 var _foliage_container: Node3D = null
@@ -291,7 +291,7 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 			if not foliage_list.is_empty() and density > 0:
 				var trees_per_tile: int = 0
 				if terrain_type == Tiles.SoftWoodForest.Id:
-					trees_per_tile = randi_range(8, 14)  # Fewer; birch adds variety
+					trees_per_tile = randi_range(8, 14) # Fewer; birch adds variety
 				elif terrain_type == Tiles.HardWoodForest.Id:
 					trees_per_tile = randi_range(10, 20)
 				elif terrain_type == Tiles.Meadow.Id:
@@ -320,7 +320,7 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 					if filtered_list.is_empty():
 						match terrain_type:
 							Tiles.SoftWoodForest.Id:
-								filtered_list = ["pine_tree", "birch_tree", "birch_tree"]  # Barskog med bjørkeinnslag
+								filtered_list = ["pine_tree", "birch_tree", "birch_tree"] # Barskog med bjørkeinnslag
 							Tiles.HardWoodForest.Id:
 								filtered_list = ["oak_tree", "ash_tree"]
 							_:
@@ -785,10 +785,10 @@ func get_coniferous_colors_for_phase(phase: int) -> Array[Color]:
 ## Season color for farmland crops (for TerrainRenderer.apply_season).
 func get_farmland_crop_season_color(season_index: int) -> Color:
 	match season_index:
-		0: return Color(0.85, 0.87, 0.90)   # winter: snø
-		1: return Color(0.38, 0.32, 0.24)   # spring: jord/mørkebrun
-		2: return Color(0.26, 0.40, 0.20)   # summer: spirende korn (grønn)
-		3: return Color(0.62, 0.54, 0.24)   # autumn: gulnet korn
+		0: return Color(0.85, 0.87, 0.90) # winter: snø
+		1: return Color(0.38, 0.32, 0.24) # spring: jord/mørkebrun
+		2: return Color(0.26, 0.40, 0.20) # summer: spirende korn (grønn)
+		3: return Color(0.62, 0.54, 0.24) # autumn: gulnet korn
 		_: return Color(0.35, 0.50, 0.22)
 
 

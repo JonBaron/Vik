@@ -93,6 +93,32 @@ static func create_ship(length: float, beam: float, rib_count: int,
 		# Stern wake (kjølvann): shown only while ship is moving; hidden when stationary
 		var stern_wake = ShipMeshGenerator.create_stern_wake(design, cd)
 		ship.add_child(stern_wake)
+		
+		# Add ambient ship audio (ocean and wind)
+		var ocean_stream = load("res://game_rendering/ship/assets/audio/ocean_loop.wav") as AudioStream
+		if ocean_stream:
+			# Set loop mode if the imported resource supports it
+			if ocean_stream is AudioStreamWAV:
+				(ocean_stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+			var ocean_player = AudioStreamPlayer3D.new()
+			ocean_player.name = "OceanAudio"
+			ocean_player.stream = ocean_stream
+			ocean_player.autoplay = true
+			ocean_player.max_distance = 100.0
+			ocean_player.unit_size = 2.0
+			ship.add_child(ocean_player)
+
+		var wind_stream = load("res://game_rendering/ship/assets/audio/wind_loop.wav") as AudioStream
+		if wind_stream:
+			if wind_stream is AudioStreamWAV:
+				(wind_stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+			var wind_player = AudioStreamPlayer3D.new()
+			wind_player.name = "WindAudio"
+			wind_player.stream = wind_stream
+			wind_player.autoplay = true
+			wind_player.max_distance = 100.0
+			wind_player.unit_size = 2.0
+			ship.add_child(wind_player)
 	
 	return ship
 

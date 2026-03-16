@@ -430,7 +430,7 @@ func _on_load_image() -> void:
 		heightmap_data.append(row)
 
 	var size := mini(w, h)
-	size = clampi(size, 8, 96)
+	size = clampi(size, 8, 1000)
 	# Crop to top-left size×size if image is larger
 	if w > size or h > size:
 		var cropped: Array = []

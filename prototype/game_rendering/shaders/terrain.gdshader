@@ -21,6 +21,8 @@ uniform vec4 rock_light : source_color = vec4(0.46, 0.45, 0.43, 1.0);
 uniform vec4 rock_rust : source_color = vec4(0.36, 0.28, 0.24, 1.0);
 uniform vec4 rock_moss : source_color = vec4(0.28, 0.33, 0.26, 1.0);
 uniform vec4 farmland_color : source_color = vec4(0.42, 0.36, 0.26, 1.0);
+uniform vec4 snow_color : source_color = vec4(0.88, 0.90, 0.92, 1.0);
+uniform float snow_amount : hint_range(0.0, 1.0) = 0.0;
 
 // Shore / water
 uniform float water_level : hint_range(-20.0, 20.0) = 0.0;
@@ -192,6 +194,10 @@ void fragment() {
 	vec3 rocky_color = mix(rock_region,     grass_region, beach_t);
 	vec3 base_color  = mix(rocky_color, flat_color, flatness);
 	vec3 terrain_color = mix(base_color, rock_region, rock_t);
+
+	// --- Snow Cover ---
+	// Apply snow before underwater, so underwater isn't affected.
+	terrain_color = mix(terrain_color, snow_color.rgb, snow_amount);
 
 	// --- Underwater: mud, sand, rock, seaweed in large organic patches ---
 	vec3 underwater_region = blend_underwater_four(fbm(warped_xz * underwater_variation_scale + height * 0.012));

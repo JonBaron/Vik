@@ -5,7 +5,8 @@ extends Node3D
 
 @export var mouse_sensitivity: float = 0.002
 @export var stern_offset_ratio: float = 0.25  # How far back from center (0.5 = at stern)
-@export var eye_height_ratio: float = 1.25   # Height above deck (beam * ratio)
+@export var eye_height_ratio: float = 0.5   # Height above deck (beam * ratio)
+@export var camera_smooth_speed: float = 8.0 # How fast the camera follows the ship's bouncing
 
 var camera: Camera3D
 var _target_ship: Node3D = null
@@ -20,6 +21,10 @@ func _ready() -> void:
 	camera.near = 0.1
 	camera.fov = 60.0
 	add_child(camera)
+	# AudioListener3D for 3D audio when in first-person mode
+	var listener = AudioListener3D.new()
+	listener.name = "AudioListener"
+	camera.add_child(listener)
 	# Start disabled; make_current() when entering a ship
 	camera.current = false
 	set_process(false)
@@ -34,6 +39,13 @@ func enter(ship: Node3D, on_exit: Callable) -> void:
 	# Reset look direction to match ship's forward (looking toward bow)
 	_yaw = ship.rotation.y
 	_pitch = 0.0
+	
+	# Snap to initial position so it doesn't fly from origin
+	var length: float = _target_ship.get_meta("length", 10.0)
+	var beam: float = _target_ship.get_meta("beam", 2.5)
+	var stern_local = Vector3(-length * stern_offset_ratio, beam * eye_height_ratio, 0)
+	global_position = _target_ship.global_transform * stern_local
+	
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	camera.current = true
 	set_process(true)
@@ -52,11 +64,11 @@ func exit_camera() -> void:
 		_exited.call()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if not _target_ship or not is_instance_valid(_target_ship):
 		exit_camera()
 		return
-	_update_position()
+	_update_position(delta)
 
 
 func _input(event: InputEvent) -> void:
@@ -70,7 +82,7 @@ func _input(event: InputEvent) -> void:
 		_pitch = clampf(_pitch, -TAU / 4 * 0.9, TAU / 4 * 0.9)  # ~±80°
 
 
-func _update_position() -> void:
+func _update_position(delta: float) -> void:
 	if not _target_ship or not is_instance_valid(_target_ship):
 		return
 	var length: float = _target_ship.get_meta("length", 10.0)
@@ -78,6 +90,9 @@ func _update_position() -> void:
 	# Ship mesh: Bow = +X. Stern at -length/2 in local X.
 	var stern_local = Vector3(-length * stern_offset_ratio, beam * eye_height_ratio, 0)
 	var stern_world = _target_ship.global_transform * stern_local
-	global_position = stern_world
+	
+	# Smoothly interpolate position to act as a shock absorber
+	global_position = global_position.lerp(stern_world, 1.0 - exp(-camera_smooth_speed * delta))
+	
 	# Apply mouse look: yaw around Y, pitch around local X
 	rotation = Vector3(_pitch, _yaw, 0)

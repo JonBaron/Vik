@@ -26,6 +26,12 @@ func _ready() -> void:
 	add_child(camera)
 	camera.make_current()
 	
+	# AudioListener3D so AudioStreamPlayer3D nodes produce audible 3D sound
+	var listener = AudioListener3D.new()
+	listener.name = "AudioListener"
+	camera.add_child(listener)
+	listener.make_current()
+	
 	focus_point = Vector3(_map_size * 0.5, 0, _map_size * 0.5)
 	
 	_update_camera_position()

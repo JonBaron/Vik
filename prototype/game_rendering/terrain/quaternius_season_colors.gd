@@ -76,7 +76,8 @@ static func get_coniferous_colors_for_materials(season_index: int, count: int) -
 ## Phase 0-7: lerp between seasons. 0,2,4,6 = full season; 1,3,5,7 = 50% blend to next.
 static func get_foliage_color_for_phase(phase: int, foliage_index: int, is_deciduous: bool) -> Color:
 	phase = clampi(phase, 0, 7)
-	var season_a: int = phase / 2
+	var local_phase: int = (phase + 2) % 8
+	var season_a: int = local_phase / 2
 	var season_b: int = (season_a + 1) % 4
 	var blend: float = 0.5 if phase % 2 == 1 else 0.0
 	var c_a: Color = get_foliage_color(season_a, foliage_index, is_deciduous)
@@ -86,7 +87,8 @@ static func get_foliage_color_for_phase(phase: int, foliage_index: int, is_decid
 
 static func get_deciduous_colors_for_phase(phase: int, count: int) -> Array[Color]:
 	phase = clampi(phase, 0, 7)
-	var season_a: int = phase / 2
+	var local_phase: int = (phase + 2) % 8
+	var season_a: int = local_phase / 2
 	var season_b: int = (season_a + 1) % 4
 	var blend: float = 0.5 if phase % 2 == 1 else 0.0
 	var out: Array[Color] = []
@@ -101,7 +103,8 @@ static func get_deciduous_colors_for_phase(phase: int, count: int) -> Array[Colo
 
 static func get_coniferous_colors_for_phase(phase: int, count: int) -> Array[Color]:
 	phase = clampi(phase, 0, 7)
-	var season_a: int = phase / 2
+	var local_phase: int = (phase + 2) % 8
+	var season_a: int = local_phase / 2
 	var season_b: int = (season_a + 1) % 4
 	var blend: float = 0.5 if phase % 2 == 1 else 0.0
 	var out: Array[Color] = []

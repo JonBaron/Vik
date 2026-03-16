@@ -7,8 +7,8 @@ extends Node3D
 @export var skip_foliage: bool = false
 ## When false, water mesh is not shown (e.g. for terrain-only dev view). Mesh is still created so it can be toggled on.
 @export var show_water: bool = true
-## Seabed expanse Y (depth). Lower = deeper. -8 matches terrain edge; -50 or lower for deeper water illusion.
-@export var seabed_y: float = -8.0
+## Seabed expanse Y (depth). Lower = deeper. Must match terrain skirt deep edge (-100) to avoid a shelf.
+@export var seabed_y: float = -100.0
 
 var world_grid: WorldGrid
 
@@ -27,7 +27,7 @@ var terrain_details: Node  # TerrainDetails - loaded dynamically to avoid parse-
 # Height offset so mesh mean matches tile mean (computed once per terrain generation)
 var _height_offset: float = 0.0
 # Seabed Y and ocean extent (set by terrain, used by seabed expanse for consistent meeting)
-var _seabed_y: float = -50.0
+var _seabed_y: float = -100.0
 var _ocean_half: float = 2500.0
 
 # Micro-noise for organic surface detail
@@ -286,6 +286,7 @@ func _get_terrain_season_colors(season_index: int) -> Dictionary:
 				"rock_moss": Color(0.45, 0.47, 0.48),
 				"forest_color": Color(0.75, 0.78, 0.80),
 				"snow_color": Color(0.88, 0.90, 0.92),
+				"snow_amount": 1.0,
 				"farmland_color": Color(0.85, 0.87, 0.90)
 			}
 		1:  # spring - soft, cool greens emerging (Norwegian late spring)
@@ -304,6 +305,7 @@ func _get_terrain_season_colors(season_index: int) -> Dictionary:
 				"rock_moss": Color(0.34, 0.38, 0.34),
 				"forest_color": Color(0.24, 0.35, 0.22),
 				"snow_color": Color(0.85, 0.87, 0.90),
+				"snow_amount": 0.0,
 				"farmland_color": Color(0.42, 0.36, 0.26)
 			}
 		2:  # summer - rich but muted greens (Norwegian coastal summer, not tropical)
@@ -322,6 +324,7 @@ func _get_terrain_season_colors(season_index: int) -> Dictionary:
 				"rock_moss": Color(0.28, 0.33, 0.26),
 				"forest_color": Color(0.18, 0.28, 0.16),
 				"snow_color": Color(0.90, 0.92, 0.94),
+				"snow_amount": 0.0,
 				"farmland_color": Color(0.34, 0.42, 0.24)
 			}
 		3:  # autumn - golden/amber tones, not vivid orange (Norwegian birch autumn)
@@ -340,6 +343,7 @@ func _get_terrain_season_colors(season_index: int) -> Dictionary:
 				"rock_moss": Color(0.34, 0.36, 0.32),
 				"forest_color": Color(0.44, 0.34, 0.18),
 				"snow_color": Color(0.86, 0.88, 0.90),
+				"snow_amount": 0.0,
 				"farmland_color": Color(0.55, 0.48, 0.26)
 			}
 		_:
@@ -349,9 +353,14 @@ func _get_terrain_season_colors(season_index: int) -> Dictionary:
 ## Phase 0-7: lerp between seasons. 0,2,4,6 = full season; 1,3,5,7 = 50% blend to next.
 func _get_terrain_colors_for_phase(phase: int) -> Dictionary:
 	phase = clampi(phase, 0, 7)
-	var season_a: int = phase / 2
+	var local_phase: int = (phase + 2) % 8
+	var season_a: int = local_phase / 2
 	var season_b: int = (season_a + 1) % 4
 	var blend: float = 0.5 if phase % 2 == 1 else 0.0
+	
+	if season_a == 0:
+		blend = 0.0 # Force pure winter color, do not blend towards Spring in Late Winter
+		
 	return _lerp_terrain_colors(_get_terrain_season_colors(season_a), _get_terrain_season_colors(season_b), blend)
 
 
@@ -371,6 +380,7 @@ func _get_current_terrain_colors(mat: ShaderMaterial) -> Dictionary:
 		"rock_moss": mat.get_shader_parameter("rock_moss"),
 		"forest_color": mat.get_shader_parameter("forest_color"),
 		"snow_color": mat.get_shader_parameter("snow_color"),
+		"snow_amount": mat.get_shader_parameter("snow_amount"),
 		"farmland_color": mat.get_shader_parameter("farmland_color")
 	}
 
@@ -402,6 +412,7 @@ func _lerp_terrain_colors(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
 		"rock_moss": lerp_key.call("rock_moss"),
 		"forest_color": lerp_key.call("forest_color"),
 		"snow_color": lerp_key.call("snow_color"),
+		"snow_amount": lerpf(a.get("snow_amount", 0.0), b.get("snow_amount", 0.0), t),
 		"farmland_color": lerp_key.call("farmland_color")
 	}
 
@@ -468,15 +479,9 @@ func _create_terrain_mesh() -> MeshInstance3D:
 			heights[vx][vz] = _get_interpolated_height(wx, wz, grid_size, tile_size)
 	_smooth_terrain_height_grid(heights, n, TERRAIN_MESH_SMOOTH_ITERATIONS, TERRAIN_MESH_SMOOTH_STRENGTH)
 	_apply_surface_noise(heights, n, sub_size)
-	# Seabed Y from export (seabed_y); lower = deeper water
-	_seabed_y = seabed_y
-	# Force outer edge to fixed Y (sea ring) so terrain meets water consistently
-	for vx in range(n):
-		heights[vx][0] = SEA_RING_Y
-		heights[vx][n - 1] = SEA_RING_Y
-	for vz in range(n):
-		heights[0][vz] = SEA_RING_Y
-		heights[n - 1][vz] = SEA_RING_Y
+	# _seabed_y is set below after seabed_deep_y is computed (proportional to world size)
+	# Outer edge keeps natural tile heights so terrain flows seamlessly into
+	# terrain skirts (no forced SEA_RING_Y that would create a shelf/drawer).
 
 	# Generate vertices for each tile with subdivisions (use smoothed height grid)
 	for x in range(grid_size):
@@ -527,12 +532,15 @@ func _create_terrain_mesh() -> MeshInstance3D:
 					_add_triangle(surface_tool, p00, p10, p11, quad_color, uv2_00, uv2_10, uv2_11)
 					_add_triangle(surface_tool, p00, p11, p01, quad_color, uv2_00, uv2_11, uv2_01)
 	
-	# Extend terrain outer edge to fixed Y (sea ring)
-	const OCEAN_EXPANSE_SIZE: float = 5000.0
-	var ocean_half: float = OCEAN_EXPANSE_SIZE * 0.5
+	# Ocean expanse: extends proportionally beyond the world edge on each side
+	# ocean_half measured from world center; expanse_margin is the extra distance beyond the world edge
 	var world_size_f: float = float(grid_size) * tile_size
+	var half_world: float = world_size_f * 0.5
+	var expanse_margin: float = half_world * 0.75  # 75% of half-world beyond each edge
+	var ocean_half: float = half_world + expanse_margin
 	_ocean_half = ocean_half
-	var seabed_deep_y: float = -100.0  # Outer edge: deep water
+	var seabed_deep_y: float = -clampf(world_size_f * 0.035, 20.0, 200.0)  # Proportional depth, clamped
+	_seabed_y = seabed_deep_y  # Used by seabed corner quads
 	var beach_col: Color = _get_terrain_color(Tiles.Coast.Id)
 	var uv2_zero: Vector2 = _farmland_uv2(false, 0, 0, 1)
 	for vz in range(n - 1):
@@ -580,6 +588,29 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		_add_triangle(surface_tool, p_inner_0, p_inner_1, p_outer_1, beach_col, uv2_zero, uv2_zero, uv2_zero)
 		_add_triangle(surface_tool, p_inner_0, p_outer_1, p_outer_0, beach_col, uv2_zero, uv2_zero, uv2_zero)
 	
+	# 4 corner triangles: fill the diagonal gaps between terrain skirts
+	var wc: float = world_size_f / 2.0
+	# Bottom-left (x=0, z=0)
+	var bl_inner := Vector3(0.0, heights[0][0], 0.0)
+	var bl_left  := Vector3(wc - ocean_half, seabed_deep_y, 0.0)
+	var bl_bot   := Vector3(0.0, seabed_deep_y, wc - ocean_half)
+	_add_triangle(surface_tool, bl_inner, bl_left, bl_bot, beach_col, uv2_zero, uv2_zero, uv2_zero)
+	# Bottom-right (x=ws, z=0)
+	var br_inner := Vector3(world_size_f, heights[n - 1][0], 0.0)
+	var br_right := Vector3(wc + ocean_half, seabed_deep_y, 0.0)
+	var br_bot   := Vector3(world_size_f, seabed_deep_y, wc - ocean_half)
+	_add_triangle(surface_tool, br_inner, br_bot, br_right, beach_col, uv2_zero, uv2_zero, uv2_zero)
+	# Top-left (x=0, z=ws)
+	var tl_inner := Vector3(0.0, heights[0][n - 1], world_size_f)
+	var tl_left  := Vector3(wc - ocean_half, seabed_deep_y, world_size_f)
+	var tl_top   := Vector3(0.0, seabed_deep_y, wc + ocean_half)
+	_add_triangle(surface_tool, tl_inner, tl_top, tl_left, beach_col, uv2_zero, uv2_zero, uv2_zero)
+	# Top-right (x=ws, z=ws)
+	var tr_inner := Vector3(world_size_f, heights[n - 1][n - 1], world_size_f)
+	var tr_right := Vector3(wc + ocean_half, seabed_deep_y, world_size_f)
+	var tr_top   := Vector3(world_size_f, seabed_deep_y, wc + ocean_half)
+	_add_triangle(surface_tool, tr_inner, tr_right, tr_top, beach_col, uv2_zero, uv2_zero, uv2_zero)
+	
 	surface_tool.generate_normals()
 	
 	var mesh = surface_tool.commit()
@@ -616,7 +647,6 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("underwater_seaweed", Color(0.22, 0.32, 0.24))
 		shader_mat.set_shader_parameter("underwater_variation_scale", 0.008)
 		shader_mat.set_shader_parameter("beach_band_height", 4.0)
-		var half_world: float = float(grid_size * tile_size) * 0.5
 		shader_mat.set_shader_parameter("deep_water_color", Color(0.02, 0.04, 0.10))
 		shader_mat.set_shader_parameter("deep_water_blend_start", half_world * 0.85)
 		shader_mat.set_shader_parameter("deep_water_blend_extent", ocean_half - half_world * 0.85)
@@ -631,10 +661,11 @@ func _create_terrain_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("beach_transition_noise", 0.6)
 		shader_mat.set_shader_parameter("transition_noise_strength", 0.4)
 		shader_mat.set_shader_parameter("bog_flatness_threshold", 0.12)
-		# Map edge fade at outer extent of seabed expanse (not at tile world edge)
 		shader_mat.set_shader_parameter("world_size", grid_size * tile_size)
 		shader_mat.set_shader_parameter("edge_fade_outer", ocean_half)
-		shader_mat.set_shader_parameter("edge_fade_world", 64.0)
+		# Fade over outer 50% of the expanse (terrain edge to outer perimeter); never inside game world
+		var expanse_dist: float = ocean_half - half_world
+		shader_mat.set_shader_parameter("edge_fade_world", expanse_dist * 0.5)
 		shader_mat.set_shader_parameter("horizon_blend_color", Color(0.28, 0.36, 0.44))
 		# Tile grid: line drawn exactly at tile boundaries (toggle with T; default off)
 		shader_mat.set_shader_parameter("show_grid", false)
@@ -662,16 +693,15 @@ func _create_terrain_mesh() -> MeshInstance3D:
 	return mesh_instance
 
 
-## Seabed mesh extending from terrain edge to ocean edge. Slopes down to Y=-100 at outer edge (deep water).
-## Inner edge Y = min terrain edge height; outer edge Y = -100.
-## Alpha blend at outer edge (fade to horizon).
+## Seabed corner quads filling the 4 diagonal gaps between terrain skirts.
+## Terrain skirts handle the 4 edge slopes; these corners complete the ring at the deep level.
 func _create_seabed_expanse_mesh() -> MeshInstance3D:
 	var grid_size: int = world_grid.grid_size
 	var tile_size: float = world_grid.TILE_SIZE
 	var world_size: float = float(grid_size) * tile_size
 	var ocean_half: float = _ocean_half
 	var inner: float = world_size * 0.5
-	var flat_y: float = _seabed_y  # Flat seabed for water blending only
+	var deep_y: float = _seabed_y  # Deep seabed matching terrain skirt outer edge
 	var oh: float = ocean_half
 	var verts := PackedVector3Array()
 	var norms := PackedVector3Array()
@@ -682,24 +712,17 @@ func _create_seabed_expanse_mesh() -> MeshInstance3D:
 	var uv2_default := Vector2(0, 0)
 	var base: int = 0
 	var up := Vector3.UP
-	# 8 flat quads: 4 side strips + 4 corners. All at flat_y. Minimal geometry for water blend.
+	# 4 corner quads only (side strips removed — terrain skirts already cover those areas).
+	# All at deep_y to match the outer edge of the terrain skirts.
 	var quads: Array = [
-		# Left strip
-		[Vector3(-oh, flat_y, inner), Vector3(-inner, flat_y, inner), Vector3(-inner, flat_y, -inner), Vector3(-oh, flat_y, -inner)],
-		# Right strip
-		[Vector3(inner, flat_y, inner), Vector3(oh, flat_y, inner), Vector3(oh, flat_y, -inner), Vector3(inner, flat_y, -inner)],
-		# Bottom strip
-		[Vector3(inner, flat_y, -inner), Vector3(inner, flat_y, -oh), Vector3(-inner, flat_y, -oh), Vector3(-inner, flat_y, -inner)],
-		# Top strip
-		[Vector3(-inner, flat_y, oh), Vector3(inner, flat_y, oh), Vector3(inner, flat_y, inner), Vector3(-inner, flat_y, inner)],
 		# Bottom-left corner
-		[Vector3(-inner, flat_y, -oh), Vector3(-oh, flat_y, -oh), Vector3(-oh, flat_y, -inner), Vector3(-inner, flat_y, -inner)],
+		[Vector3(-inner, deep_y, -oh), Vector3(-oh, deep_y, -oh), Vector3(-oh, deep_y, -inner), Vector3(-inner, deep_y, -inner)],
 		# Bottom-right corner
-		[Vector3(inner, flat_y, -oh), Vector3(inner, flat_y, -inner), Vector3(oh, flat_y, -inner), Vector3(oh, flat_y, -oh)],
+		[Vector3(inner, deep_y, -oh), Vector3(inner, deep_y, -inner), Vector3(oh, deep_y, -inner), Vector3(oh, deep_y, -oh)],
 		# Top-left corner
-		[Vector3(-oh, flat_y, oh), Vector3(-inner, flat_y, oh), Vector3(-inner, flat_y, inner), Vector3(-oh, flat_y, inner)],
+		[Vector3(-oh, deep_y, oh), Vector3(-inner, deep_y, oh), Vector3(-inner, deep_y, inner), Vector3(-oh, deep_y, inner)],
 		# Top-right corner
-		[Vector3(inner, flat_y, oh), Vector3(oh, flat_y, oh), Vector3(oh, flat_y, inner), Vector3(inner, flat_y, inner)],
+		[Vector3(inner, deep_y, oh), Vector3(oh, deep_y, oh), Vector3(oh, deep_y, inner), Vector3(inner, deep_y, inner)],
 	]
 	for q in quads:
 		verts.append_array(q)
@@ -707,9 +730,8 @@ func _create_seabed_expanse_mesh() -> MeshInstance3D:
 			norms.append(up)
 			cols.append(col_default)
 			uv2s.append(uv2_default)
-		# Single-sided + reversed indices so both faces visible (corners seen from any angle)
+		# Single-sided, facing up (seen from above through water)
 		idx.append_array([base, base+1, base+2, base, base+2, base+3])
-		idx.append_array([base+2, base+1, base, base+3, base+2, base])
 		base += 4
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -741,7 +763,7 @@ func _create_seabed_expanse_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("underwater_variation_scale", 0.008)
 		shader_mat.set_shader_parameter("world_size", world_size)
 		shader_mat.set_shader_parameter("edge_fade_outer", ocean_half)
-		shader_mat.set_shader_parameter("edge_fade_world", 200.0)
+		shader_mat.set_shader_parameter("edge_fade_world", (ocean_half - inner) * 0.5)
 		# Deep water illusion: blend from inner edge (terrain) to outer edge (deep blue)
 		shader_mat.set_shader_parameter("deep_water_color", Color(0.03, 0.06, 0.14))
 		shader_mat.set_shader_parameter("deep_water_blend_start", inner)

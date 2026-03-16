@@ -61,7 +61,8 @@ static func create_material_for_billboard(variant: String, season_or_phase: int,
 	mat.shader = _billboard_shader
 	var texture_season: int
 	if season_or_phase > 3:
-		texture_season = clampi(((season_or_phase + BILLBOARD_TEXTURE_PHASE_OFFSET) % 8) / 2, 0, 3)
+		var local_phase: int = (season_or_phase + 2) % 8
+		texture_season = clampi(((local_phase + BILLBOARD_TEXTURE_PHASE_OFFSET) % 8) / 2, 0, 3)
 	else:
 		texture_season = clampi(season_or_phase, 0, 3)
 	var tex: Texture2D = get_texture(variant, texture_season)
@@ -73,7 +74,8 @@ static func create_material_for_billboard(variant: String, season_or_phase: int,
 		if season_or_phase <= 3:
 			mat.set_shader_parameter("fallback_color", QuaterniusSeasonColors.get_foliage_color(season_or_phase, 0, is_deciduous))
 		else:
-			mat.set_shader_parameter("fallback_color", QuaterniusSeasonColors.get_foliage_color_for_phase(clampi(season_or_phase, 0, 7), 0, is_deciduous))
+			var local_phase: int = (season_or_phase + 2) % 8
+			mat.set_shader_parameter("fallback_color", QuaterniusSeasonColors.get_foliage_color_for_phase(clampi(local_phase, 0, 7), 0, is_deciduous))
 	return mat
 
 
