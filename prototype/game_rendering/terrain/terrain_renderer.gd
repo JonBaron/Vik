@@ -7,6 +7,8 @@ extends Node3D
 @export var skip_foliage: bool = false
 ## When false, water mesh is not shown (e.g. for terrain-only dev view). Mesh is still created so it can be toggled on.
 @export var show_water: bool = true
+## Seabed expanse Y (depth). Lower = deeper. -8 matches terrain edge; -50 or lower for deeper water illusion.
+@export var seabed_y: float = -8.0
 
 var world_grid: WorldGrid
 
@@ -25,7 +27,7 @@ var terrain_details: Node  # TerrainDetails - loaded dynamically to avoid parse-
 # Height offset so mesh mean matches tile mean (computed once per terrain generation)
 var _height_offset: float = 0.0
 # Seabed Y and ocean extent (set by terrain, used by seabed expanse for consistent meeting)
-var _seabed_y: float = -8.0
+var _seabed_y: float = -50.0
 var _ocean_half: float = 2500.0
 
 # Micro-noise for organic surface detail
@@ -466,8 +468,8 @@ func _create_terrain_mesh() -> MeshInstance3D:
 			heights[vx][vz] = _get_interpolated_height(wx, wz, grid_size, tile_size)
 	_smooth_terrain_height_grid(heights, n, TERRAIN_MESH_SMOOTH_ITERATIONS, TERRAIN_MESH_SMOOTH_STRENGTH)
 	_apply_surface_noise(heights, n, sub_size)
-	# Seabed Y = terrain edge (SEA_RING_Y) for clean meeting at shoreline
-	_seabed_y = SEA_RING_Y
+	# Seabed Y from export (seabed_y); lower = deeper water
+	_seabed_y = seabed_y
 	# Force outer edge to fixed Y (sea ring) so terrain meets water consistently
 	for vx in range(n):
 		heights[vx][0] = SEA_RING_Y
