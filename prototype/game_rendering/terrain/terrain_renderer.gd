@@ -466,8 +466,12 @@ func _create_terrain_mesh() -> MeshInstance3D:
 			heights[vx][vz] = _get_interpolated_height(wx, wz, grid_size, tile_size)
 	_smooth_terrain_height_grid(heights, n, TERRAIN_MESH_SMOOTH_ITERATIONS, TERRAIN_MESH_SMOOTH_STRENGTH)
 	_apply_surface_noise(heights, n, sub_size)
-	# Seabed Y = terrain edge Y (SEA_RING_Y) so seabed meets tile-world
-	_seabed_y = SEA_RING_Y
+	# Seabed Y = min terrain height so seabed is as deep as the landscape
+	var min_h: float = INF
+	for vx in range(n):
+		for vz in range(n):
+			min_h = minf(min_h, heights[vx][vz])
+	_seabed_y = minf(min_h - 0.5, SEA_RING_Y)
 	# Force outer edge to fixed Y (sea ring) so terrain meets water consistently
 	for vx in range(n):
 		heights[vx][0] = SEA_RING_Y
