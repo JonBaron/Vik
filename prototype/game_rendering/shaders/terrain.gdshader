@@ -57,10 +57,10 @@ uniform float world_size : hint_range(1.0, 2048.0) = 1024.0;
 uniform float edge_fade_outer : hint_range(0.0, 4096.0) = 2500.0;  // half-extent of seabed from center
 uniform float edge_fade_world : hint_range(0.0, 512.0) = 128.0;
 uniform vec3 horizon_blend_color : source_color = vec3(0.28, 0.36, 0.44);
-// Deep water: blend toward very dark blue when approaching outer edge (low Y / far from center)
-uniform vec3 deep_water_color : source_color = vec3(0.01, 0.02, 0.06);  // Very dark inky blue
-uniform float deep_water_blend_start : hint_range(0.0, 4096.0) = 1800.0;  // Distance from center where blend begins
-uniform float deep_water_blend_extent : hint_range(0.0, 2000.0) = 800.0;  // Blend zone width
+// Deep water: blend toward very dark blue when approaching outer edge (far from center)
+uniform vec3 deep_water_color : source_color = vec3(0.02, 0.04, 0.10);  // Very dark inky blue (discernible blue tint)
+uniform float deep_water_blend_start : hint_range(0.0, 4096.0) = 900.0;   // Distance from center where blend begins
+uniform float deep_water_blend_extent : hint_range(0.0, 3000.0) = 1600.0; // Blend zone width; wider = smoother transition
 
 // Tile grid
 uniform bool show_grid = false;
