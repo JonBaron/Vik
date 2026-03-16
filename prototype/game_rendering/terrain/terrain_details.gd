@@ -488,18 +488,15 @@ func _track_farmland_crop(node: Node3D) -> void:
 		farmland_crops.append(mesh_inst)
 
 
-## Detect foliage material: green-dominant colors or textured with white tint.
-## Bark/trunk is brown/dark/gray/near-neutral and excluded.
+## Detect foliage material: green-dominant colors only.
+## Bark/trunk (brown/dark/gray/white like birch) is excluded.
+## Threshold: green must dominate by >0.05 and be > 0.22 to catch foliage, exclude white/light materials.
 func _is_foliage_material(mat: Material) -> bool:
 	if not mat is StandardMaterial3D:
 		return false
-	var sm := mat as StandardMaterial3D
-	var c: Color = sm.albedo_color
-	if sm.albedo_texture and c.r > 0.9 and c.g > 0.9 and c.b > 0.9:
-		return true
-	if c.g > max(c.r, c.b) and c.g > 0.15:
-		return true
-	return false
+	var c: Color = (mat as StandardMaterial3D).albedo_color
+	var green_dominance: float = c.g - max(c.r, c.b)
+	return green_dominance > 0.05 and c.g > 0.22
 
 
 func _find_mesh_instances(node: Node) -> Array[MeshInstance3D]:
