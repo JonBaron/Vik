@@ -24,11 +24,11 @@ const BILLBOARD_TEXTURE_PHASE_OFFSET: int = 1
 
 
 ## Convert phase (0-7) to primary season index (0-3) and blend factor (0.0 or 0.5).
+## Phase 0,1 = winter, 2,3 = spring, 4,5 = summer, 6,7 = autumn.
 ## Returns Dictionary with keys: season_a, season_b, blend, season_name
 static func get_season_info(phase: int) -> Dictionary:
 	phase = clampi(phase, 0, 7)
-	var local_phase: int = (phase + 2) % 8
-	var season_a: int = local_phase / 2
+	var season_a: int = phase / 2  # 0,1→0, 2,3→1, 4,5→2, 6,7→3
 	var season_b: int = (season_a + 1) % 4
 	var blend: float = 0.5 if phase % 2 == 1 else 0.0
 	return {
@@ -42,16 +42,17 @@ static func get_season_info(phase: int) -> Dictionary:
 
 
 ## Get primary season index (0-3) for a phase (0-7).
+## Phase 0,1 = winter (0), 2,3 = spring (1), 4,5 = summer (2), 6,7 = autumn (3).
 static func phase_to_season(phase: int) -> int:
 	phase = clampi(phase, 0, 7)
-	var local_phase: int = (phase + 2) % 8
-	return local_phase / 2
+	return phase / 2
 
 
 ## Get season index for billboard texture selection (offset by BILLBOARD_TEXTURE_PHASE_OFFSET).
+## Billboards switch texture 1 phase ahead so visual transition appears smoother.
 static func phase_to_billboard_season(phase: int) -> int:
 	phase = clampi(phase, 0, 7)
-	return ((phase + BILLBOARD_TEXTURE_PHASE_OFFSET) % 8) / 2
+	return ((phase + BILLBOARD_TEXTURE_PHASE_OFFSET) / 2) % 4
 
 
 ## Get blend factor for phase: 0.0 for even phases (full season), 0.5 for odd phases (transition).
