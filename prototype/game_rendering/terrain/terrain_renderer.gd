@@ -466,6 +466,8 @@ func _create_terrain_mesh() -> MeshInstance3D:
 			heights[vx][vz] = _get_interpolated_height(wx, wz, grid_size, tile_size)
 	_smooth_terrain_height_grid(heights, n, TERRAIN_MESH_SMOOTH_ITERATIONS, TERRAIN_MESH_SMOOTH_STRENGTH)
 	_apply_surface_noise(heights, n, sub_size)
+	# Seabed Y = terrain edge Y (SEA_RING_Y) so seabed meets tile-world
+	_seabed_y = SEA_RING_Y
 	# Force outer edge to fixed Y (sea ring) so terrain meets water consistently
 	for vx in range(n):
 		heights[vx][0] = SEA_RING_Y
@@ -523,12 +525,10 @@ func _create_terrain_mesh() -> MeshInstance3D:
 					_add_triangle(surface_tool, p00, p10, p11, quad_color, uv2_00, uv2_10, uv2_11)
 					_add_triangle(surface_tool, p00, p11, p01, quad_color, uv2_00, uv2_11, uv2_01)
 	
-	# Extend terrain outer edge to fixed Y; use min terrain edge height so terrain and seabed meet at same Y
+	# Extend terrain outer edge to fixed Y (sea ring)
 	const OCEAN_EXPANSE_SIZE: float = 5000.0
 	var ocean_half: float = OCEAN_EXPANSE_SIZE * 0.5
 	var world_size_f: float = float(grid_size) * tile_size
-	# Seabed Y: use SEA_RING_Y so flat seabed meets terrain edge (forced to same Y)
-	_seabed_y = SEA_RING_Y
 	_ocean_half = ocean_half
 	var seabed_deep_y: float = -100.0  # Outer edge: deep water
 	var beach_col: Color = _get_terrain_color(Tiles.Coast.Id)
@@ -705,7 +705,9 @@ func _create_seabed_expanse_mesh() -> MeshInstance3D:
 			norms.append(up)
 			cols.append(col_default)
 			uv2s.append(uv2_default)
+		# Single-sided + reversed indices so both faces visible (corners seen from any angle)
 		idx.append_array([base, base+1, base+2, base, base+2, base+3])
+		idx.append_array([base+2, base+1, base, base+3, base+2, base])
 		base += 4
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -738,10 +740,10 @@ func _create_seabed_expanse_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("world_size", world_size)
 		shader_mat.set_shader_parameter("edge_fade_outer", ocean_half)
 		shader_mat.set_shader_parameter("edge_fade_world", 200.0)
-		# Deep water illusion: gradual fade to dark blue toward outer edge (very deep water)
+		# Deep water illusion: blend from inner edge (terrain) to outer edge (deep blue)
 		shader_mat.set_shader_parameter("deep_water_color", Color(0.03, 0.06, 0.14))
-		shader_mat.set_shader_parameter("deep_water_blend_start", inner * 0.35)
-		shader_mat.set_shader_parameter("deep_water_blend_extent", ocean_half - inner * 0.35)
+		shader_mat.set_shader_parameter("deep_water_blend_start", inner)
+		shader_mat.set_shader_parameter("deep_water_blend_extent", ocean_half - inner)
 		shader_mat.set_shader_parameter("show_grid", false)
 		shader_mat.set_shader_parameter("tile_size", tile_size)
 		mesh_instance.material_override = shader_mat
