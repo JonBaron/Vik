@@ -6,15 +6,12 @@ const QuaterniusSeasonColors = preload("res://game_rendering/terrain/quaternius_
 ## Used by TerrainDetails (in-game) and nature_pack_test_scene (dev tools).
 
 const BILLBOARD_SIZE: Vector2 = Vector2(9.6, 18.0)  # World units, 20% narrower than original 12×18
-## Billboard texture switches 1 phase ahead of mesh color blend, so they appear in sync.
-const BILLBOARD_TEXTURE_PHASE_OFFSET: int = 1
 ## Billboard uses scale 1 (BILLBOARD_SIZE is final size). Trees use ASSET_SCALE.
 const BILLBOARD_SCALE: float = 1.0
 const DECIDUOUS_COLOR: Color = Color(0.32, 0.48, 0.28)
 const CONIFEROUS_COLOR: Color = Color(0.18, 0.32, 0.20)
 
 const TEXTURE_BASE_PATH: String = "res://game_rendering/world/assets/billboard_textures/"
-const SEASON_NAMES: Array[String] = ["winter", "spring", "summer", "autumn"]
 const BILLBOARD_SHADER_PATH: String = "res://game_rendering/shaders/billboard_tree.gdshader"
 
 ## Cache: "variant_season" -> Texture2D. Lazy-loaded.
@@ -35,7 +32,7 @@ static func get_tree_color(is_deciduous: bool) -> Color:
 ## Path to billboard texture for variant (e.g. "CommonTree_1") and season (0-3).
 static func get_texture_path(variant: String, season: int) -> String:
 	season = clampi(season, 0, 3)
-	return TEXTURE_BASE_PATH.path_join("%s_%s.png" % [variant, SEASON_NAMES[season]])
+	return TEXTURE_BASE_PATH.path_join("%s_%s.png" % [variant, SeasonPhase.SEASON_NAMES_EN[season]])
 
 
 ## Load texture for variant+season. Cached. Returns null if file missing (use color fallback).
@@ -53,7 +50,7 @@ static func get_texture(variant: String, season: int) -> Texture2D:
 
 
 ## Create ShaderMaterial for billboard quad. season 0-3 or phase 0-7.
-## When phase 0-7: texture uses offset phase (leads mesh color), fallback lerps. When season 0-3: backward compat.
+## When phase 0-7: texture uses SeasonPhase mapping. When season 0-3: backward compat.
 static func create_material_for_billboard(variant: String, season_or_phase: int, is_deciduous: bool) -> ShaderMaterial:
 	if not _billboard_shader:
 		_billboard_shader = load(BILLBOARD_SHADER_PATH) as Shader
@@ -61,8 +58,7 @@ static func create_material_for_billboard(variant: String, season_or_phase: int,
 	mat.shader = _billboard_shader
 	var texture_season: int
 	if season_or_phase > 3:
-		var local_phase: int = (season_or_phase + 2) % 8
-		texture_season = clampi(((local_phase + BILLBOARD_TEXTURE_PHASE_OFFSET) % 8) / 2, 0, 3)
+		texture_season = SeasonPhase.phase_to_billboard_season(season_or_phase)
 	else:
 		texture_season = clampi(season_or_phase, 0, 3)
 	var tex: Texture2D = get_texture(variant, texture_season)
@@ -74,8 +70,7 @@ static func create_material_for_billboard(variant: String, season_or_phase: int,
 		if season_or_phase <= 3:
 			mat.set_shader_parameter("fallback_color", QuaterniusSeasonColors.get_foliage_color(season_or_phase, 0, is_deciduous))
 		else:
-			var local_phase: int = (season_or_phase + 2) % 8
-			mat.set_shader_parameter("fallback_color", QuaterniusSeasonColors.get_foliage_color_for_phase(clampi(local_phase, 0, 7), 0, is_deciduous))
+			mat.set_shader_parameter("fallback_color", QuaterniusSeasonColors.get_foliage_color_for_phase(season_or_phase, 0, is_deciduous))
 	return mat
 
 

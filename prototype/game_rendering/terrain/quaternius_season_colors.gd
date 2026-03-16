@@ -2,7 +2,7 @@ class_name QuaterniusSeasonColors
 extends RefCounted
 ## Shared season colors for Quaternius foliage. Used by TerrainDetails and nature_pack_test_scene.
 ## Season: 0=winter, 1=spring, 2=summer, 3=autumn
-## Phase: 0-7 (tidlig vinter, sen vinter, tidlig vår, sen vår, tidlig sommer, sen sommer, tidlig høst, sen høst)
+## Phase: 0-7 — see SeasonPhase for mapping details.
 
 const _DECIDUOUS_WINTER: Color = Color(0.80, 0.82, 0.84)
 const _DECIDUOUS_SPRING: Color = Color(0.32, 0.48, 0.28)
@@ -73,45 +73,33 @@ static func get_coniferous_colors_for_materials(season_index: int, count: int) -
 	return out
 
 
-## Phase 0-7: lerp between seasons. 0,2,4,6 = full season; 1,3,5,7 = 50% blend to next.
+## Phase 0-7: lerp between seasons using SeasonPhase mapping.
 static func get_foliage_color_for_phase(phase: int, foliage_index: int, is_deciduous: bool) -> Color:
-	phase = clampi(phase, 0, 7)
-	var local_phase: int = (phase + 2) % 8
-	var season_a: int = local_phase / 2
-	var season_b: int = (season_a + 1) % 4
-	var blend: float = 0.5 if phase % 2 == 1 else 0.0
-	var c_a: Color = get_foliage_color(season_a, foliage_index, is_deciduous)
-	var c_b: Color = get_foliage_color(season_b, foliage_index, is_deciduous)
-	return c_a.lerp(c_b, blend)
+	var info := SeasonPhase.get_season_info(phase)
+	var c_a: Color = get_foliage_color(info.season_a, foliage_index, is_deciduous)
+	var c_b: Color = get_foliage_color(info.season_b, foliage_index, is_deciduous)
+	return c_a.lerp(c_b, info.blend)
 
 
 static func get_deciduous_colors_for_phase(phase: int, count: int) -> Array[Color]:
-	phase = clampi(phase, 0, 7)
-	var local_phase: int = (phase + 2) % 8
-	var season_a: int = local_phase / 2
-	var season_b: int = (season_a + 1) % 4
-	var blend: float = 0.5 if phase % 2 == 1 else 0.0
+	var info := SeasonPhase.get_season_info(phase)
 	var out: Array[Color] = []
-	var colors_a := get_deciduous_colors_for_materials(season_a, count)
-	var colors_b := get_deciduous_colors_for_materials(season_b, count)
+	var colors_a := get_deciduous_colors_for_materials(info.season_a, count)
+	var colors_b := get_deciduous_colors_for_materials(info.season_b, count)
 	for i in range(count):
 		var c_a: Color = colors_a[i] if i < colors_a.size() else _DECIDUOUS_SUMMER
 		var c_b: Color = colors_b[i] if i < colors_b.size() else _DECIDUOUS_SUMMER
-		out.append(c_a.lerp(c_b, blend))
+		out.append(c_a.lerp(c_b, info.blend))
 	return out
 
 
 static func get_coniferous_colors_for_phase(phase: int, count: int) -> Array[Color]:
-	phase = clampi(phase, 0, 7)
-	var local_phase: int = (phase + 2) % 8
-	var season_a: int = local_phase / 2
-	var season_b: int = (season_a + 1) % 4
-	var blend: float = 0.5 if phase % 2 == 1 else 0.0
+	var info := SeasonPhase.get_season_info(phase)
 	var out: Array[Color] = []
-	var colors_a := get_coniferous_colors_for_materials(season_a, count)
-	var colors_b := get_coniferous_colors_for_materials(season_b, count)
+	var colors_a := get_coniferous_colors_for_materials(info.season_a, count)
+	var colors_b := get_coniferous_colors_for_materials(info.season_b, count)
 	for i in range(count):
 		var c_a: Color = colors_a[i] if i < colors_a.size() else _CONIFEROUS_SUMMER
 		var c_b: Color = colors_b[i] if i < colors_b.size() else _CONIFEROUS_SUMMER
-		out.append(c_a.lerp(c_b, blend))
+		out.append(c_a.lerp(c_b, info.blend))
 	return out

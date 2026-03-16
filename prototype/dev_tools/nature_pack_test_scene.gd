@@ -281,8 +281,8 @@ func _apply_season(phase: int) -> void:
 	for i in range(billboard_materials.size()):
 		var variant: String = billboard_variants[i] if i < billboard_variants.size() else ""
 		var is_deciduous: bool = QuaterniusBillboard.is_deciduous_tree(variant + ".fbx")
-		# Use same formula as terrain_details.gd for billboard textures
-		var texture_season: int = ((phase + QuaterniusBillboard.BILLBOARD_TEXTURE_PHASE_OFFSET) % 8) / 2
+		# Use SeasonPhase for billboard texture selection
+		var texture_season: int = SeasonPhase.phase_to_billboard_season(phase)
 		var tex: Texture2D = QuaterniusBillboard.get_texture(variant, texture_season)
 		if tex:
 			billboard_materials[i].set_shader_parameter("tree_texture", tex)
@@ -337,13 +337,9 @@ func _apply_season_animated(phase: int) -> void:
 func _update_season_ui() -> void:
 	if not title_label:
 		return
-	# Phase 0-7 maps to seasons via (phase+2)%8 / 2: phase 0→winter, 2→spring, 4→summer, 6→autumn
-	var local_phase: int = (phase_index + 2) % 8
-	var season_index: int = local_phase / 2
-	var season_names: Array[String] = ["Vinter", "Var", "Sommer", "Host"]
-	var phase_suffix: String = " (tidlig)" if phase_index % 2 == 0 else " (sen)"
+	var phase_desc: String = SeasonPhase.get_phase_description(phase_index)
 	var tex_info: String = " | Billboards: tekstur" if QuaterniusBillboard.has_textures() else " | Billboards: fallback-farge"
-	title_label.text = "Nature Pack | Fase %d/8: %s%s (bytter om %.0fs)%s" % [phase_index, season_names[season_index], phase_suffix, SEASON_INTERVAL, tex_info]
+	title_label.text = "Nature Pack | Fase %d/8: %s (bytter om %.0fs)%s" % [phase_index, phase_desc, SEASON_INTERVAL, tex_info]
 
 
 func _create_3d_label(text: String) -> Label3D:

@@ -350,18 +350,14 @@ static func get_terrain_season_colors(season_index: int) -> Dictionary:
 			return get_terrain_season_colors(2)
 
 
-## Phase 0-7: lerp between seasons. 0,2,4,6 = full season; 1,3,5,7 = 50% blend to next.
+## Phase 0-7: lerp between seasons using SeasonPhase mapping.
 static func get_terrain_colors_for_phase(phase: int) -> Dictionary:
-	phase = clampi(phase, 0, 7)
-	var local_phase: int = (phase + 2) % 8
-	var season_a: int = local_phase / 2
-	var season_b: int = (season_a + 1) % 4
-	var blend: float = 0.5 if phase % 2 == 1 else 0.0
-	
-	if season_a == 0:
-		blend = 0.0 # Force pure winter color, do not blend towards Spring in Late Winter
-		
-	return lerp_terrain_colors(get_terrain_season_colors(season_a), get_terrain_season_colors(season_b), blend)
+	var info := SeasonPhase.get_season_info(phase)
+	var blend: float = info.blend
+	# Force pure winter color, do not blend towards Spring in Late Winter
+	if info.season_a == 0:
+		blend = 0.0
+	return lerp_terrain_colors(get_terrain_season_colors(info.season_a), get_terrain_season_colors(info.season_b), blend)
 
 func _get_terrain_colors_for_phase(phase: int) -> Dictionary:
 	return get_terrain_colors_for_phase(phase)
