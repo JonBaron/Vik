@@ -282,19 +282,24 @@ func apply_season(phase: int, animate: bool = true) -> void:
 	# Billboards: spread texture updates over SEASON_TRANSITION_DURATION to avoid performance spike
 	terrain_details.apply_billboard_season_gradual(phase, SEASON_TRANSITION_DURATION)
 	_season_tween = create_tween()
-	_season_tween.set_parallel(true)
 	_season_tween.tween_method(func(t: float) -> void:
 		var st = lerp_terrain_colors(start_terrain, target_terrain, t)
 		set_terrain_colors(terrain_mat, st)
 		for i in range(deciduous_mats.size()):
 			if i < start_deciduous.size() and i < target_deciduous_colors.size():
-				deciduous_mats[i].albedo_color = start_deciduous[i].lerp(target_deciduous_colors[i], t)
+				var mat = deciduous_mats[i]
+				if is_instance_valid(mat):
+					mat.albedo_color = start_deciduous[i].lerp(target_deciduous_colors[i], t)
 		for i in range(coniferous_mats.size()):
 			if i < start_coniferous.size() and i < target_coniferous_colors.size():
-				coniferous_mats[i].albedo_color = start_coniferous[i].lerp(target_coniferous_colors[i], t)
+				var mat = coniferous_mats[i]
+				if is_instance_valid(mat):
+					mat.albedo_color = start_coniferous[i].lerp(target_coniferous_colors[i], t)
 		for i in range(crops.size()):
-			if i < start_crop_colors.size() and crops[i].material_override is StandardMaterial3D:
-				(crops[i].material_override as StandardMaterial3D).albedo_color = start_crop_colors[i].lerp(target_crop_color, t)
+			if i < start_crop_colors.size():
+				var crop = crops[i]
+				if is_instance_valid(crop) and crop.material_override is StandardMaterial3D:
+					(crop.material_override as StandardMaterial3D).albedo_color = start_crop_colors[i].lerp(target_crop_color, t)
 	, 0.0, 1.0, SEASON_TRANSITION_DURATION)
 
 

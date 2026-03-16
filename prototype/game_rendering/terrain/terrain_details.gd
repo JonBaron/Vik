@@ -517,7 +517,7 @@ func _get_current_phase() -> int:
 
 
 func _apply_foliage_season_to_instance(instance: Node, is_deciduous: bool, materials_out: Array) -> void:
-	var season: int = _get_current_season()
+	var phase: int = _get_current_phase()
 	for mesh_instance in _find_mesh_instances(instance):
 		var mesh = mesh_instance.mesh
 		if not mesh:
@@ -525,7 +525,7 @@ func _apply_foliage_season_to_instance(instance: Node, is_deciduous: bool, mater
 		# Check material_override first (some FBX imports place materials here)
 		if mesh_instance.material_override and _is_foliage_material(mesh_instance.material_override):
 			var mat = mesh_instance.material_override.duplicate() as StandardMaterial3D
-			mat.albedo_color = QuaterniusSeasonColors.get_foliage_color(season, materials_out.size(), is_deciduous)
+			mat.albedo_color = QuaterniusSeasonColors.get_foliage_color_for_phase(phase, materials_out.size(), is_deciduous)
 			mesh_instance.material_override = mat
 			materials_out.append(mat)
 			continue
@@ -537,7 +537,7 @@ func _apply_foliage_season_to_instance(instance: Node, is_deciduous: bool, mater
 			if not active_mat or not _is_foliage_material(active_mat):
 				continue
 			var mat = active_mat.duplicate() as StandardMaterial3D
-			mat.albedo_color = QuaterniusSeasonColors.get_foliage_color(season, materials_out.size(), is_deciduous)
+			mat.albedo_color = QuaterniusSeasonColors.get_foliage_color_for_phase(phase, materials_out.size(), is_deciduous)
 			mesh_instance.set_surface_override_material(surface_idx, mat)
 			materials_out.append(mat)
 
