@@ -738,9 +738,10 @@ func _create_seabed_expanse_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("world_size", world_size)
 		shader_mat.set_shader_parameter("edge_fade_outer", ocean_half)
 		shader_mat.set_shader_parameter("edge_fade_world", 200.0)
-		shader_mat.set_shader_parameter("deep_water_color", Color(0.02, 0.04, 0.10))
-		shader_mat.set_shader_parameter("deep_water_blend_start", inner * 0.6)
-		shader_mat.set_shader_parameter("deep_water_blend_extent", ocean_half - inner * 0.6)
+		# Deep water illusion: gradual fade to dark blue toward outer edge (very deep water)
+		shader_mat.set_shader_parameter("deep_water_color", Color(0.03, 0.06, 0.14))
+		shader_mat.set_shader_parameter("deep_water_blend_start", inner * 0.35)
+		shader_mat.set_shader_parameter("deep_water_blend_extent", ocean_half - inner * 0.35)
 		shader_mat.set_shader_parameter("show_grid", false)
 		shader_mat.set_shader_parameter("tile_size", tile_size)
 		mesh_instance.material_override = shader_mat
