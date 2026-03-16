@@ -511,6 +511,58 @@ func _create_terrain_mesh() -> MeshInstance3D:
 					_add_triangle(surface_tool, p00, p10, p11, quad_color, uv2_00, uv2_10, uv2_11)
 					_add_triangle(surface_tool, p00, p11, p01, quad_color, uv2_00, uv2_11, uv2_01)
 	
+	# Extend terrain outer edge to fixed Y (seabed depth) so it blends into seabed expanse
+	const SEABED_DEPTH: float = -8.0
+	const OCEAN_EXPANSE_SIZE: float = 5000.0
+	var ocean_half: float = OCEAN_EXPANSE_SIZE * 0.5
+	var world_size_f: float = float(grid_size) * tile_size
+	var beach_col: Color = _get_terrain_color(Tiles.Coast.Id)
+	var uv2_zero: Vector2 = _farmland_uv2(false, 0, 0, 1)
+	for vz in range(n - 1):
+		var wz0: float = vz * sub_size
+		var wz1: float = (vz + 1) * sub_size
+		var h0: float = heights[0][vz]
+		var h1: float = heights[0][vz + 1]
+		var p_inner_0 := Vector3(0.0, h0, wz0)
+		var p_inner_1 := Vector3(0.0, h1, wz1)
+		var p_outer_0 := Vector3(world_size_f / 2 - ocean_half, SEABED_DEPTH, wz0)
+		var p_outer_1 := Vector3(world_size_f / 2 - ocean_half, SEABED_DEPTH, wz1)
+		_add_triangle(surface_tool, p_inner_0, p_inner_1, p_outer_1, beach_col, uv2_zero, uv2_zero, uv2_zero)
+		_add_triangle(surface_tool, p_inner_0, p_outer_1, p_outer_0, beach_col, uv2_zero, uv2_zero, uv2_zero)
+	for vz in range(n - 1):
+		var wz0: float = vz * sub_size
+		var wz1: float = (vz + 1) * sub_size
+		var h0: float = heights[n - 1][vz]
+		var h1: float = heights[n - 1][vz + 1]
+		var p_inner_0 := Vector3(world_size_f, h0, wz0)
+		var p_inner_1 := Vector3(world_size_f, h1, wz1)
+		var p_outer_0 := Vector3(world_size_f / 2 + ocean_half, SEABED_DEPTH, wz0)
+		var p_outer_1 := Vector3(world_size_f / 2 + ocean_half, SEABED_DEPTH, wz1)
+		_add_triangle(surface_tool, p_inner_0, p_outer_1, p_inner_1, beach_col, uv2_zero, uv2_zero, uv2_zero)
+		_add_triangle(surface_tool, p_inner_0, p_outer_0, p_outer_1, beach_col, uv2_zero, uv2_zero, uv2_zero)
+	for vx in range(n - 1):
+		var wx0: float = vx * sub_size
+		var wx1: float = (vx + 1) * sub_size
+		var h0: float = heights[vx][0]
+		var h1: float = heights[vx + 1][0]
+		var p_inner_0 := Vector3(wx0, h0, 0.0)
+		var p_inner_1 := Vector3(wx1, h1, 0.0)
+		var p_outer_0 := Vector3(wx0, SEABED_DEPTH, world_size_f / 2 - ocean_half)
+		var p_outer_1 := Vector3(wx1, SEABED_DEPTH, world_size_f / 2 - ocean_half)
+		_add_triangle(surface_tool, p_inner_0, p_outer_1, p_inner_1, beach_col, uv2_zero, uv2_zero, uv2_zero)
+		_add_triangle(surface_tool, p_inner_0, p_outer_0, p_outer_1, beach_col, uv2_zero, uv2_zero, uv2_zero)
+	for vx in range(n - 1):
+		var wx0: float = vx * sub_size
+		var wx1: float = (vx + 1) * sub_size
+		var h0: float = heights[vx][n - 1]
+		var h1: float = heights[vx + 1][n - 1]
+		var p_inner_0 := Vector3(wx0, h0, world_size_f)
+		var p_inner_1 := Vector3(wx1, h1, world_size_f)
+		var p_outer_0 := Vector3(wx0, SEABED_DEPTH, world_size_f / 2 + ocean_half)
+		var p_outer_1 := Vector3(wx1, SEABED_DEPTH, world_size_f / 2 + ocean_half)
+		_add_triangle(surface_tool, p_inner_0, p_inner_1, p_outer_1, beach_col, uv2_zero, uv2_zero, uv2_zero)
+		_add_triangle(surface_tool, p_inner_0, p_outer_1, p_outer_0, beach_col, uv2_zero, uv2_zero, uv2_zero)
+	
 	surface_tool.generate_normals()
 	
 	var mesh = surface_tool.commit()
@@ -585,7 +637,8 @@ func _create_terrain_mesh() -> MeshInstance3D:
 	return mesh_instance
 
 
-## Low-detail seabed mesh outside tile world (ring), under water. Variable LOD like ocean expanse.
+## Flat seabed mesh extending from terrain edge to ocean edge. Does not modify terrain; only extends.
+## Very simple: 4 rectangular strips (ring), all vertices at fixed Y. Matches ocean expanse size.
 func _create_seabed_expanse_mesh() -> MeshInstance3D:
 	var grid_size: int = world_grid.grid_size
 	var tile_size: float = world_grid.TILE_SIZE
@@ -593,44 +646,35 @@ func _create_seabed_expanse_mesh() -> MeshInstance3D:
 	const OCEAN_EXPANSE_SIZE: float = 5000.0
 	const SEABED_DEPTH: float = -8.0
 	var ocean_half: float = OCEAN_EXPANSE_SIZE * 0.5
-	var inner_radius: float = world_size * 0.5
-	var mid_radius: float = inner_radius + (ocean_half - inner_radius) * 0.35
-	var inner_step: float = world_size / 24.0
-	var x_positions := _seabed_ring_axis_positions(inner_radius, mid_radius, ocean_half, inner_step)
-	var z_positions := _seabed_ring_axis_positions(inner_radius, mid_radius, ocean_half, inner_step)
-	var x_list: PackedFloat32Array = []
-	for i in range(x_positions.size() - 1, -1, -1):
-		if x_positions[i] > 0.0:
-			x_list.append(-x_positions[i])
-	for v in x_positions:
-		x_list.append(v)
-	var z_list: PackedFloat32Array = []
-	for i in range(z_positions.size() - 1, -1, -1):
-		if z_positions[i] > 0.0:
-			z_list.append(-z_positions[i])
-	for v in z_positions:
-		z_list.append(v)
-	var vertices := PackedVector3Array()
-	var normals := PackedVector3Array()
-	for z in z_list:
-		for x in x_list:
-			vertices.append(Vector3(x, SEABED_DEPTH, z))
-			normals.append(Vector3.UP)
-	var indices := PackedInt32Array()
-	var nx := x_list.size()
-	var nz := z_list.size()
-	for j in range(nz - 1):
-		for i in range(nx - 1):
-			var a := j * nx + i
-			var b := j * nx + (i + 1)
-			var c := (j + 1) * nx + (i + 1)
-			var d := (j + 1) * nx + i
-			indices.append_array([a, b, c, a, c, d])
+	var inner: float = world_size * 0.5
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var idx := PackedInt32Array()
+	var base: int = 0
+	# Left strip: x [-ocean_half, -inner], z [-ocean_half, ocean_half]
+	verts.append_array([Vector3(-ocean_half, SEABED_DEPTH, -ocean_half), Vector3(-inner, SEABED_DEPTH, -ocean_half), Vector3(-inner, SEABED_DEPTH, ocean_half), Vector3(-ocean_half, SEABED_DEPTH, ocean_half)])
+	norms.append_array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+	idx.append_array([base, base+1, base+2, base, base+2, base+3])
+	base += 4
+	# Right strip
+	verts.append_array([Vector3(inner, SEABED_DEPTH, -ocean_half), Vector3(ocean_half, SEABED_DEPTH, -ocean_half), Vector3(ocean_half, SEABED_DEPTH, ocean_half), Vector3(inner, SEABED_DEPTH, ocean_half)])
+	norms.append_array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+	idx.append_array([base, base+1, base+2, base, base+2, base+3])
+	base += 4
+	# Bottom strip
+	verts.append_array([Vector3(-inner, SEABED_DEPTH, -ocean_half), Vector3(inner, SEABED_DEPTH, -ocean_half), Vector3(inner, SEABED_DEPTH, -inner), Vector3(-inner, SEABED_DEPTH, -inner)])
+	norms.append_array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+	idx.append_array([base, base+1, base+2, base, base+2, base+3])
+	base += 4
+	# Top strip
+	verts.append_array([Vector3(-inner, SEABED_DEPTH, inner), Vector3(inner, SEABED_DEPTH, inner), Vector3(inner, SEABED_DEPTH, ocean_half), Vector3(-inner, SEABED_DEPTH, ocean_half)])
+	norms.append_array([Vector3.UP, Vector3.UP, Vector3.UP, Vector3.UP])
+	idx.append_array([base, base+1, base+2, base, base+2, base+3])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_INDEX] = indices
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_INDEX] = idx
 	var arr_mesh = ArrayMesh.new()
 	arr_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	var mesh_instance = MeshInstance3D.new()
@@ -643,27 +687,6 @@ func _create_seabed_expanse_mesh() -> MeshInstance3D:
 	mat.metallic = 0.05
 	mesh_instance.material_override = mat
 	return mesh_instance
-
-
-## Axis positions for ring: from inner_radius to extent (excludes center). Variable step: finer near inner edge.
-func _seabed_ring_axis_positions(inner_radius: float, mid_radius: float, extent: float, inner_step: float) -> PackedFloat32Array:
-	var positions: PackedFloat32Array = []
-	var mid_step := inner_step * 2.0
-	var outer_step := inner_step * 4.0
-	var x: float = inner_radius
-	positions.append(inner_radius)
-	while x < mid_radius:
-		x += mid_step
-		if x <= mid_radius:
-			positions.append(x)
-	x = mid_radius
-	while x < extent:
-		x += outer_step
-		if x <= extent:
-			positions.append(x)
-	if positions[positions.size() - 1] < extent - 0.01:
-		positions.append(extent)
-	return positions
 
 
 func _smoothstep(edge0: float, edge1: float, x: float) -> float:
