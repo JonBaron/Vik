@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_opaque, cull_disabled;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert;
 
 uniform sampler2D tree_texture : source_color, filter_linear_mipmap;
 uniform vec4 fallback_color : source_color = vec4(0.24, 0.38, 0.22, 1.0);
@@ -28,13 +28,20 @@ void vertex() {
 }
 
 void fragment() {
+	vec3 color;
+	float alpha = 1.0;
 	if (use_texture) {
 		vec4 tex = texture(tree_texture, UV);
-		ALBEDO = tex.rgb;
-		ALPHA = tex.a;
-		ALPHA_SCISSOR_THRESHOLD = alpha_scissor;
+		color = tex.rgb;
+		alpha = tex.a;
 	} else {
-		ALBEDO = fallback_color.rgb;
+		color = fallback_color.rgb;
 	}
-	ROUGHNESS = 0.9;
+	// Boost brightness slightly to counteract shading on flat billboards
+	ALBEDO = color * 1.15;
+	ALPHA = alpha;
+	ALPHA_SCISSOR_THRESHOLD = alpha_scissor;
+	ROUGHNESS = 0.85;
+	// Billboard normal always faces camera for consistent lighting
+	NORMAL = vec3(0.0, 0.0, 1.0);
 }
