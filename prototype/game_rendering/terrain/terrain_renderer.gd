@@ -708,7 +708,9 @@ func _create_seabed_expanse_mesh() -> MeshInstance3D:
 		for i in 4:
 			cols.append(col_default)
 			uv2s.append(uv2_default)
+		# Render both face directions to bypass cull_back (equivalent to cull_disabled)
 		idx.append_array([base, base+1, base+2, base, base+2, base+3])
+		idx.append_array([base+2, base+1, base, base+3, base+2, base])
 		base += 4
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
