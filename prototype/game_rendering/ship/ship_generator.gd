@@ -18,7 +18,7 @@ extends RefCounted
 ##   include_mast: If true, sail is visible (sail propulsion). Mast and rigging are always added.
 ##   include_oars: If true, add oars (and oar wakes); when true, sail is hidden but mast/rigging stay visible.
 ##   flag_color: Color for the flag at mast top (player color in game).
-##   preview_only: If true, skip crew, hull wake, stern wake; force include_oars=false (for UI preview).
+##   preview_only: If true, skip crew, stern wake; force include_oars=false (for UI preview).
 static func create_ship(length: float, beam: float, rib_count: int,
 						show_debug_curves: bool = false, curves_only: bool = false,
 						_include_mast: bool = true, include_oars: bool = true, wood_id: int = 0,
@@ -89,10 +89,7 @@ static func create_ship(length: float, beam: float, rib_count: int,
 		ship.add_child(oar_wakes)
 
 	if not preview_only:
-		# Hull waterline wake (foam band around hull at waterline; visible when idle and when moving)
-		var hull_wake = ShipMeshGenerator.create_hull_waterline_wake(design, cd)
-		ship.add_child(hull_wake)
-
+		# Hull foam: from water shader shoreline foam (depth-based at waterline), not a mesh.
 		# Stern wake (kjølvann): shown only while ship is moving; hidden when stationary
 		var stern_wake = ShipMeshGenerator.create_stern_wake(design, cd)
 		ship.add_child(stern_wake)

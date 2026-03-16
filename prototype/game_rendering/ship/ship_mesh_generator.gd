@@ -1043,7 +1043,7 @@ static func create_hull_waterline_wake(design: ShipDesignParams, cd: ShipCurveDa
 
 ## Stern wake (kjølvann): tapered trail behind the stern, in ship local space.
 ## Bow = +X, stern = -X. This mesh extends from stern backward (-X).
-## Shown only when ship is moving; when stationary only HullWaterlineWake is visible.
+## Shown only when ship is moving; when stationary hull foam comes from water shader (shoreline foam).
 static func create_stern_wake(design: ShipDesignParams, cd: ShipCurveData) -> MeshInstance3D:
 	var water_y = -0.05
 	var trail_length = design.length * 0.6

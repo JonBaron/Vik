@@ -300,15 +300,8 @@ void fragment() {
     
     // --- Shoreline foam: depth texture tells us how shallow the water is ---
     // terrain was rendered opaque before water, so depth_texture holds terrain/object depth here.
+    // Hull at waterline gets foam; rigging (mast, sail) above water is excluded by Guard 2.
     float depth_raw = texture(depth_texture, SCREEN_UV).r;
-
-    // Guard 0: suppress shore foam near ships — ship hull at waterline fools depth-based logic
-    // (depth shows hull ≈ water level, so we'd get white foam artifacts). Ship foam handles ships.
-    float near_ship = 0.0;
-    for (int i = 0; i < ship_count; i++) {
-        float d = length(world_pos.xz - ship_data[i].xy);
-        near_ship = max(near_ship, 1.0 - smoothstep(18.0, 28.0, d));
-    }
 
     // Reconstruct view-space position of whatever is behind the water surface
     vec4 ndc_shore = vec4(SCREEN_UV * 2.0 - 1.0, depth_raw, 1.0);
@@ -329,7 +322,7 @@ void fragment() {
     float seabed_above_surface = seabed_world_y - world_pos.y;
     float above_water_mask = 1.0 - smoothstep(0.3, 1.5, seabed_above_surface);
 
-    float foam_valid = not_far_plane * above_water_mask * (1.0 - near_ship);
+    float foam_valid = not_far_plane * above_water_mask;
 
     float seabed_z = view_seabed.z;
     float surface_z = (VIEW_MATRIX * vec4(world_pos, 1.0)).z;
