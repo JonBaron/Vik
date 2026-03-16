@@ -3,6 +3,13 @@ render_mode blend_mix, depth_prepass_alpha, cull_back, diffuse_burley, specular_
 
 // Terrain base colors – Norwegian coastal summer palette (muted, natural)
 uniform vec4 beach_color : source_color = vec4(0.64, 0.60, 0.48, 1.0);
+
+// Underwater seabed: mud, sand, rock, seaweed – blended in large organic patches
+uniform vec4 underwater_mud : source_color = vec4(0.38, 0.32, 0.26, 1.0);      // Brun gjørme
+uniform vec4 underwater_sand : source_color = vec4(0.52, 0.48, 0.40, 1.0);     // Sand
+uniform vec4 underwater_rock : source_color = vec4(0.28, 0.30, 0.32, 1.0);     // Stein
+uniform vec4 underwater_seaweed : source_color = vec4(0.22, 0.32, 0.24, 1.0); // Tang/tare
+uniform float underwater_variation_scale : hint_range(0.002, 0.03) = 0.008;    // Larger patches than grass
 uniform vec4 grass_color : source_color = vec4(0.28, 0.38, 0.22, 1.0);
 uniform vec4 grass_moss : source_color = vec4(0.24, 0.34, 0.22, 1.0);
 uniform vec4 grass_yellow_green : source_color = vec4(0.34, 0.40, 0.22, 1.0);
@@ -124,6 +131,17 @@ vec3 blend_rock_four(float t) {
 	return (w0 * rock_color.rgb + w1 * rock_light.rgb + w2 * rock_rust.rgb + w3 * rock_moss.rgb) / sum;
 }
 
+// Underwater seabed: mud, sand, rock, seaweed – larger patches (hw 0.42)
+vec3 blend_underwater_four(float t) {
+	const float hw = 0.42;
+	float w0 = bump(t, 0.12, hw);
+	float w1 = bump(t, 0.38, hw);
+	float w2 = bump(t, 0.62, hw);
+	float w3 = bump(t, 0.88, hw);
+	float sum = max(w0 + w1 + w2 + w3, 0.0001);
+	return (w0 * underwater_mud.rgb + w1 * underwater_sand.rgb + w2 * underwater_rock.rgb + w3 * underwater_seaweed.rgb) / sum;
+}
+
 void fragment() {
 	float height = world_pos.y;
 	float slope = 1.0 - abs(dot(normalize(world_normal), vec3(0.0, 1.0, 0.0)));
@@ -171,10 +189,15 @@ void fragment() {
 	vec3 base_color  = mix(rocky_color, flat_color, flatness);
 	vec3 terrain_color = mix(base_color, rock_region, rock_t);
 
+	// --- Underwater: mud, sand, rock, seaweed in large organic patches ---
+	vec3 underwater_region = blend_underwater_four(fbm(warped_xz * underwater_variation_scale + height * 0.012));
+	underwater_region = mix(underwater_sand.rgb, underwater_region, 0.92);
+	vec3 underwater_base = mix(underwater_rock.rgb, underwater_region, flatness);
+	float underwater_t = smoothstep(water_level, water_level - 2.5, height);
+	terrain_color = mix(terrain_color, underwater_base, underwater_t);
 
-
-	// --- Farmland ---
-	if (is_farmland > 0.5) {
+	// --- Farmland (skip when underwater) ---
+	if (is_farmland > 0.5 && underwater_t < 0.5) {
 		float farm_noise = fbm(world_pos.xz * 0.08);
 		vec3 farm_color = farmland_color.rgb * (0.92 + farm_noise * 0.16);
 		float fb = clamp(farmland_blend + (fbm(warped_xz * 0.045 + 300.0) - 0.5) * 0.8, 0.0, 1.0);
