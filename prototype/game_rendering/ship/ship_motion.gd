@@ -11,9 +11,14 @@ var rib_count: int = 5
 # Smoothing for rotation (lower = snappier, higher = more stable)
 var rotation_smoothing: float = 6.0
 
+# Vertical (Y) buoyancy smoothing – heavy ships don't follow every ripple
+var y_smoothing: float = 4.0
+
 var _terrain_renderer: Node = null
+var _smoothed_y: float = 0.0
 var _smoothed_pitch: float = 0.0
 var _smoothed_roll: float = 0.0
+var _y_initialized: bool = false
 
 
 func _ready() -> void:
@@ -33,12 +38,17 @@ func _process(delta: float) -> void:
 	var wx := global_position.x
 	var wz := global_position.z
 	var water_y: float = _terrain_renderer.get_water_height_at(wx, wz)
-	position.y = water_y
+	if not _y_initialized:
+		_smoothed_y = water_y
+		_y_initialized = true
+	var size_factor := clampf(float(rib_count - 2) / 28.0, 0.0, 1.0)
+	# Heavy ships don't track every ripple – smooth the Y response based on size
+	var effective_y_smooth := lerpf(y_smoothing, y_smoothing * 0.5, size_factor)
+	_smoothed_y = lerpf(_smoothed_y, water_y, 1.0 - exp(-effective_y_smooth * delta))
+	position.y = _smoothed_y
 	# Pitch and roll from wave gradient (ship tilts with the slope so it doesn't look static)
 	if _terrain_renderer.has_method("get_water_gradient_at"):
 		var grad: Vector2 = _terrain_renderer.get_water_gradient_at(wx, wz)
-		var size_factor := clampf(float(rib_count - 2) / 28.0, 0.0, 1.0)
-		# Stronger tilt: small ships roll/pitch more, large ships less but still visible
 		var tilt_scale := lerpf(0.35, 0.15, size_factor)
 		var target_roll := -grad.x * tilt_scale
 		var target_pitch := grad.y * tilt_scale

@@ -1,18 +1,24 @@
 class_name ShipFirstPersonCamera
 extends Node3D
 ## First-person camera on board a ship at the stern.
-## Follows the ship, mouse look to look around. Escape to exit.
+## Follows the ship's XZ position directly (you're on board), but smooths
+## vertical motion and tilt to feel like a heavy vessel on water.
 
 @export var mouse_sensitivity: float = 0.002
 @export var stern_offset_ratio: float = 0.25  # How far back from center (0.5 = at stern)
-@export var eye_height_ratio: float = 0.5   # Height above deck (beam * ratio)
-@export var camera_smooth_speed: float = 8.0 # How fast the camera follows the ship's bouncing
+@export var eye_height_ratio: float = 0.55   # Height above deck (beam * ratio)
+@export var y_smooth_speed: float = 8.0       # Vertical follow speed (shock absorber)
+@export var tilt_smooth_speed: float = 4.0    # How fast camera adopts ship's pitch/roll
+@export var tilt_fraction: float = 0.3        # How much of ship's tilt the camera inherits
 
 var camera: Camera3D
 var _target_ship: Node3D = null
-var _yaw: float = 0.0   # Horizontal look (radians)
+var _yaw: float = 0.0    # Horizontal look (radians)
 var _pitch: float = 0.0  # Vertical look (radians), clamped
-var _exited: Callable    # Callback when user presses Escape
+var _exited: Callable     # Callback when user presses Escape
+var _smoothed_y: float = 0.0
+var _smoothed_ship_pitch: float = 0.0
+var _smoothed_ship_roll: float = 0.0
 
 func _ready() -> void:
 	camera = Camera3D.new()
@@ -44,7 +50,11 @@ func enter(ship: Node3D, on_exit: Callable) -> void:
 	var length: float = _target_ship.get_meta("length", 10.0)
 	var beam: float = _target_ship.get_meta("beam", 2.5)
 	var stern_local = Vector3(-length * stern_offset_ratio, beam * eye_height_ratio, 0)
-	global_position = _target_ship.global_transform * stern_local
+	var snap_pos = _target_ship.global_transform * stern_local
+	global_position = snap_pos
+	_smoothed_y = snap_pos.y
+	_smoothed_ship_pitch = _target_ship.rotation.x
+	_smoothed_ship_roll = _target_ship.rotation.z
 	
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	camera.current = true
@@ -87,12 +97,25 @@ func _update_position(delta: float) -> void:
 		return
 	var length: float = _target_ship.get_meta("length", 10.0)
 	var beam: float = _target_ship.get_meta("beam", 2.5)
-	# Ship mesh: Bow = +X. Stern at -length/2 in local X.
 	var stern_local = Vector3(-length * stern_offset_ratio, beam * eye_height_ratio, 0)
 	var stern_world = _target_ship.global_transform * stern_local
-	
-	# Smoothly interpolate position to act as a shock absorber
-	global_position = global_position.lerp(stern_world, 1.0 - exp(-camera_smooth_speed * delta))
-	
-	# Apply mouse look: yaw around Y, pitch around local X
-	rotation = Vector3(_pitch, _yaw, 0)
+
+	# XZ: follow the ship directly – you're standing on deck
+	global_position.x = stern_world.x
+	global_position.z = stern_world.z
+
+	# Y: smooth vertical follow – acts as the ship's mass + your knees absorbing
+	_smoothed_y = lerpf(_smoothed_y, stern_world.y, 1.0 - exp(-y_smooth_speed * delta))
+	global_position.y = _smoothed_y
+
+	# Inherit a fraction of the ship's pitch/roll, smoothed further
+	var t := 1.0 - exp(-tilt_smooth_speed * delta)
+	_smoothed_ship_pitch = lerpf(_smoothed_ship_pitch, _target_ship.rotation.x * tilt_fraction, t)
+	_smoothed_ship_roll = lerpf(_smoothed_ship_roll, _target_ship.rotation.z * tilt_fraction, t)
+
+	# Combine mouse look with ship tilt
+	rotation = Vector3(
+		_pitch + _smoothed_ship_pitch,
+		_yaw,
+		_smoothed_ship_roll
+	)
