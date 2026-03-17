@@ -40,7 +40,8 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, woo
 	var rib_width = beam * 0.04
 	var half_rt = rib_thickness * 0.5
 	var half_rw = rib_width * 0.5
-	var rib_segments = 16  # Verticals per rib (was 8); doubled for more bordgang detail
+	var rib_segments = 16  # Curve sampling for strake placement (high res)
+	var rib_mesh_segments = 6  # Visible rib geometry (low res – mostly hidden behind strakes)
 	
 	# Collect rib outer points for strake placement
 	var rib_points_starboard: Array = []
@@ -63,7 +64,6 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, woo
 		
 		# Skip if rib would be too short or inverted
 		if rib_height < 0.1:
-			# Add empty arrays to keep indices aligned
 			rib_points_starboard.append([])
 			rib_points_port.append([])
 			continue
@@ -75,64 +75,60 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, woo
 		var rib_p1_p = rib_bottom + Vector3(0, rib_height * 0.4, -top_z * bulge)
 		var rib_p2_p = rib_top_p + Vector3(0, -rib_height * 0.2, -top_z * 0.1)
 		
-		# Generate rib vertices and collect outer points
-		var rib_start_idx = vertices.size()
+		# Pass 1: Sample curve at high resolution for strake placement
 		var this_rib_starboard: Array = []
 		var this_rib_port: Array = []
-		
 		for seg_i in range(rib_segments + 1):
 			var seg_t = float(seg_i) / float(rib_segments)
-			
 			var pt_s = BezierUtils.point(rib_bottom, rib_p1_s, rib_p2_s, rib_top_s, seg_t)
 			var pt_p = BezierUtils.point(rib_bottom, rib_p1_p, rib_p2_p, rib_top_p, seg_t)
-			
-			# Force bottom point to be exactly at spine
+			if seg_i == 0:
+				pt_s = rib_bottom
+				pt_p = rib_bottom
+			this_rib_starboard.append(pt_s)
+			this_rib_port.append(pt_p)
+		rib_points_starboard.append(this_rib_starboard)
+		rib_points_port.append(this_rib_port)
+		
+		# Pass 2: Generate visible rib mesh at lower resolution
+		var rib_start_idx = vertices.size()
+		for seg_i in range(rib_mesh_segments + 1):
+			var seg_t = float(seg_i) / float(rib_mesh_segments)
+			var pt_s = BezierUtils.point(rib_bottom, rib_p1_s, rib_p2_s, rib_top_s, seg_t)
+			var pt_p = BezierUtils.point(rib_bottom, rib_p1_p, rib_p2_p, rib_top_p, seg_t)
 			if seg_i == 0:
 				pt_s = rib_bottom
 				pt_p = rib_bottom
 			
-			# Store the OUTER surface points for strake placement
-			# Outer is the side facing away from ship center (Z direction)
-			this_rib_starboard.append(pt_s)
-			this_rib_port.append(pt_p)
-			
-			# Direction vectors for rib cross-section
-			var forward = Vector3(1, 0, 0)  # Along ship length
+			var forward = Vector3(1, 0, 0)
 			
 			# Starboard vertices (4 per segment)
 			vertices.append(pt_s + forward * half_rw - Vector3(0, half_rt, 0))
 			vertices.append(pt_s + forward * half_rw + Vector3(0, half_rt, 0))
 			vertices.append(pt_s - forward * half_rw + Vector3(0, half_rt, 0))
 			vertices.append(pt_s - forward * half_rw - Vector3(0, half_rt, 0))
-			
-			var outward_s = Vector3(0, 0, 1)   # styrbord = +Z, outward in +Z
+			var outward_s = Vector3(0, 0, 1)
 			for _j in range(4):
 				normals.append(outward_s)
 				uvs.append(Vector2(seg_t, float(rib_i) / float(rib_count)))
 			
-			# Port vertices (4 per segment) (babord = -Z)
+			# Port vertices (4 per segment)
 			vertices.append(pt_p + forward * half_rw - Vector3(0, half_rt, 0))
 			vertices.append(pt_p + forward * half_rw + Vector3(0, half_rt, 0))
 			vertices.append(pt_p - forward * half_rw + Vector3(0, half_rt, 0))
 			vertices.append(pt_p - forward * half_rw - Vector3(0, half_rt, 0))
-			
-			var outward_p = Vector3(0, 0, -1)  # babord = -Z, outward in -Z
+			var outward_p = Vector3(0, 0, -1)
 			for _j in range(4):
 				normals.append(outward_p)
 				uvs.append(Vector2(seg_t, float(rib_i) / float(rib_count)))
 		
-		# Store rib points for strake generation
-		rib_points_starboard.append(this_rib_starboard)
-		rib_points_port.append(this_rib_port)
-		
-		# Rib triangles - connect segments
-		for seg_i in range(rib_segments):
+		# Rib triangles
+		for seg_i in range(rib_mesh_segments):
 			var curr_s = rib_start_idx + seg_i * 8
 			var next_s = rib_start_idx + (seg_i + 1) * 8
 			var curr_p = rib_start_idx + seg_i * 8 + 4
 			var next_p = rib_start_idx + (seg_i + 1) * 8 + 4
 			
-			# Starboard rib faces (winding reversed so front face is outward)
 			for face in range(4):
 				var f0 = face
 				var f1 = (face + 1) % 4
@@ -143,7 +139,6 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, woo
 				indices.append(curr_s + f1)
 				indices.append(next_s + f1)
 			
-			# Port rib faces (winding reversed so front face is outward)
 			for face in range(4):
 				var f0 = face
 				var f1 = (face + 1) % 4
