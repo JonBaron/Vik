@@ -5,7 +5,7 @@
 [ext_resource type="Script" uid="uid://dvwentityview" path="res://game_rendering/world_entity_view.gd" id="4_entity"]
 [ext_resource type="Script" uid="uid://be7lfaf42xeow" path="res://game_rendering/world/world.gd" id="5_main"]
 [ext_resource type="Script" uid="uid://jklac44cilwy" path="res://game_rendering/world/minimap.gd" id="5_minimap"]
-[ext_resource type="Texture2D" path="res://game_rendering/world/assets/skybox.png" id="7_skybox"]
+[ext_resource type="Texture2D" uid="uid://dicdux5dwpp0p" path="res://game_rendering/world/assets/skybox.png" id="7_skybox"]
 
 [sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_sky"]
 panorama = ExtResource("7_skybox")
@@ -20,15 +20,15 @@ ambient_light_source = 2
 ambient_light_color = Color(0.6, 0.65, 0.7, 1)
 ambient_light_energy = 0.5
 tonemap_mode = 2
-adjustment_enabled = true
-adjustment_brightness = 0.85
-adjustment_contrast = 1.07
-adjustment_saturation = 1.5
 ssr_enabled = true
 ssr_depth_tolerance = 0.2
 ssao_enabled = true
 ssil_enabled = true
 glow_enabled = true
+adjustment_enabled = true
+adjustment_brightness = 0.85
+adjustment_contrast = 1.07
+adjustment_saturation = 1.5
 
 [node name="World" type="Node3D" unique_id=2082550762]
 script = ExtResource("5_main")

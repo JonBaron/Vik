@@ -6,7 +6,7 @@ extends Node3D
 
 @export var mouse_sensitivity: float = 0.002
 @export var stern_offset_ratio: float = 0.25  # How far back from center (0.5 = at stern)
-@export var eye_height_ratio: float = 0.55   # Height above deck (beam * ratio)
+@export var eye_height_ratio: float = 0.58   # Height above deck (beam * ratio)
 @export var y_smooth_speed: float = 8.0       # Vertical follow speed (shock absorber)
 @export var tilt_smooth_speed: float = 4.0    # How fast camera adopts ship's pitch/roll
 @export var tilt_fraction: float = 0.3        # How much of ship's tilt the camera inherits
