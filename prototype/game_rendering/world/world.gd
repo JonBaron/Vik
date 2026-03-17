@@ -1531,11 +1531,8 @@ func _set_ship_position_xz(lerped_pos: Vector3, ship_node: Node3D) -> void:
 		ship_node.position.z = lerped_pos.z
 
 
-func _show_ship_stern_wake(ship: Node3D) -> void:
-	if is_instance_valid(ship):
-		var stern_wake = ship.get_node_or_null("SternWake")
-		if stern_wake:
-			stern_wake.visible = true
+func _show_ship_stern_wake(_ship: Node3D) -> void:
+	pass
 
 
 func _snap_ship_heading(ship: Node3D, heading_y: float) -> void:
@@ -1546,10 +1543,6 @@ func _snap_ship_heading(ship: Node3D, heading_y: float) -> void:
 func _on_ship_movement_finished(ship: Node3D) -> void:
 	if ship in _ship_movement_tweens:
 		_ship_movement_tweens.erase(ship)
-	if is_instance_valid(ship):
-		var stern_wake = ship.get_node_or_null("SternWake")
-		if stern_wake:
-			stern_wake.visible = false
 
 
 ## True if the ship node is an AI unit that has arrived (tile_pos in goal water tiles).
@@ -1589,9 +1582,6 @@ func _set_ship_oars_sail_visible(ship: Node3D, at_goal: bool) -> void:
 	var sail = ship.find_child("Sail", true, false)
 	if sail:
 		sail.visible = false if at_goal else use_sail
-	var oar_wakes = ship.get_node_or_null("OarWakes")
-	if oar_wakes:
-		oar_wakes.visible = false if at_goal else not use_sail
 
 
 ## After each turn, hide oars and sail on ships that are at goal (water near langhus); show on others.

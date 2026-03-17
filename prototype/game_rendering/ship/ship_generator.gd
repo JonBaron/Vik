@@ -83,17 +83,12 @@ static func create_ship(length: float, beam: float, rib_count: int,
 	# Place crew (game-wide people system; figures added after ship is built)
 	ShipCrewPlacer.place_crew_on_ship(ship, design, cd)	
 	
-	# Oar wake splashes only when ship has oars
-	if effective_include_oars:
-		var oar_wakes = ShipMeshGenerator.create_oar_wakes_for_ship_with_curves(design, cd)
-		ship.add_child(oar_wakes)
+	# Wake/foam meshes removed – water shader handles all foam via:
+	# - Shoreline/hull foam (depth-based in fragment shader)
+	# - Ship hull foam + Kelvin V-wake (ship_data[] uniform from world.gd)
+	# - Wave crest foam
 
 	if not preview_only:
-		# Hull foam: from water shader shoreline foam (depth-based at waterline), not a mesh.
-		# Stern wake (kjølvann): shown only while ship is moving; hidden when stationary
-		var stern_wake = ShipMeshGenerator.create_stern_wake(design, cd)
-		ship.add_child(stern_wake)
-		
 		# Add ambient ship audio (ocean and wind)
 		var ocean_stream = load("res://game_rendering/ship/assets/audio/ocean_loop.wav") as AudioStream
 		if ocean_stream:

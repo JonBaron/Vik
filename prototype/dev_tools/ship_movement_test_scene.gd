@@ -358,11 +358,8 @@ func _animate_ship_movement(ship: Node3D, from_pos: Vector3, to_pos: Vector3) ->
 	tween.finished.connect(_on_ship_movement_finished.bind(ship, target_rotation_y))
 
 
-func _show_ship_stern_wake(ship: Node3D) -> void:
-	if is_instance_valid(ship):
-		var stern_wake = ship.get_node_or_null("SternWake")
-		if stern_wake:
-			stern_wake.visible = true
+func _show_ship_stern_wake(_ship: Node3D) -> void:
+	pass
 
 
 func _snap_ship_heading(ship: Node3D, heading_y: float) -> void:
@@ -373,10 +370,6 @@ func _snap_ship_heading(ship: Node3D, heading_y: float) -> void:
 func _on_ship_movement_finished(ship: Node3D, _heading_y: float) -> void:
 	if ship in _ship_movement_tweens:
 		_ship_movement_tweens.erase(ship)
-	if is_instance_valid(ship):
-		var stern_wake = ship.get_node_or_null("SternWake")
-		if stern_wake:
-			stern_wake.visible = false
 
 
 func _create_movement_path_visual(from_pos: Vector3, to_pos: Vector3) -> Node3D:
