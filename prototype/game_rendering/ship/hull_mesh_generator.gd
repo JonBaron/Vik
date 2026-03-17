@@ -340,7 +340,8 @@ static func _add_strake_mesh_from_ribs(
 		return
 	
 	var n_levels = strake_count + 1  # 0 = ripe, strake_count = keel
-	var n_stations = 2 + rib_count   # stern + ribs + bow
+	# Double resolution: add one interpolated station between each pair of ribs
+	var n_stations = 2 + rib_count + max(0, rib_count - 1)  # stern + ribs + midpoints + bow
 	
 	for side_idx in range(2):  # 0 = starboard (+Z), 1 = port (-Z)
 		var rib_points = rib_points_starboard if side_idx == 0 else rib_points_port
@@ -376,25 +377,42 @@ static func _add_strake_mesh_from_ribs(
 					normal = Vector3(1, 0, side_sign * 0.3).normalized()
 					u = float(n_stations - 1)
 				else:
-					# Rib
-					var rib_i = station - 1
-					var rib_segs = rib_points[rib_i] as Array
-					if rib_segs.size() <= seg_idx:
-						pt = (rib_points[rib_i - 1] as Array)[clamp(seg_idx, 0, rib_segs.size() - 1)] as Vector3 if rib_i > 0 else Vector3.ZERO
+					# Map station to rib index or midpoint
+					# Layout: stern(0), rib0(1), mid0-1(2), rib1(3), mid1-2(4), ...
+					var inner_idx = station - 1  # 0-based within ribs+midpoints
+					var rib_i = inner_idx / 2
+					var is_midpoint = (inner_idx % 2 == 1)
+					
+					if is_midpoint and rib_i < rib_count - 1:
+						# Interpolate between rib_i and rib_i+1
+						var rib_a = rib_points[rib_i] as Array
+						var rib_b = rib_points[rib_i + 1] as Array
+						var pt_a: Vector3
+						var pt_b: Vector3
+						if rib_a.size() <= seg_idx:
+							pt_a = rib_a[clamp(seg_idx, 0, rib_a.size() - 1)] as Vector3 if rib_a.size() > 0 else Vector3.ZERO
+						else:
+							pt_a = rib_a[seg_idx] as Vector3
+						if rib_b.size() <= seg_idx:
+							pt_b = rib_b[clamp(seg_idx, 0, rib_b.size() - 1)] as Vector3 if rib_b.size() > 0 else Vector3.ZERO
+						else:
+							pt_b = rib_b[seg_idx] as Vector3
+						pt = pt_a.lerp(pt_b, 0.5)
+						# Normal: average of neighbours
+						var norm_a = _strake_rib_normal(rib_points, rib_i, seg_idx, rib_count, side_sign)
+						var norm_b = _strake_rib_normal(rib_points, rib_i + 1, seg_idx, rib_count, side_sign)
+						normal = (norm_a + norm_b).normalized()
+						if normal.z * side_sign < 0:
+							normal = -normal
 					else:
-						pt = rib_segs[seg_idx] as Vector3
-					# Normal from rib tangent
-					var pt_below = rib_segs[clamp(seg_idx + 1, 0, rib_segs.size() - 1)] as Vector3 if rib_segs.size() > seg_idx + 1 else pt
-					var tangent_rib = (pt - pt_below).normalized()
-					var tangent_length = Vector3(1, 0, 0)
-					if rib_i > 0 and rib_i < rib_count - 1:
-						var prev_rib = rib_points[rib_i - 1] as Array
-						var next_rib = rib_points[rib_i + 1] as Array
-						if prev_rib.size() > seg_idx and next_rib.size() > seg_idx:
-							tangent_length = ((next_rib[seg_idx] as Vector3) - (prev_rib[seg_idx] as Vector3)).normalized()
-					normal = tangent_rib.cross(tangent_length).normalized()
-					if normal.z * side_sign < 0:
-						normal = -normal
+						# Actual rib
+						rib_i = clamp(rib_i, 0, rib_count - 1)
+						var rib_segs = rib_points[rib_i] as Array
+						if rib_segs.size() <= seg_idx:
+							pt = (rib_points[rib_i - 1] as Array)[clamp(seg_idx, 0, rib_segs.size() - 1)] as Vector3 if rib_i > 0 else Vector3.ZERO
+						else:
+							pt = rib_segs[seg_idx] as Vector3
+						normal = _strake_rib_normal(rib_points, rib_i, seg_idx, rib_count, side_sign)
 					u = float(station)
 				
 				# v = level, u = station. Swap to Vector2(v, u) so plank grain runs along bordgangen (ship length), not across
@@ -806,6 +824,32 @@ static func _rib_point_at_y(rib_segs: Array, target_y: float) -> Variant:
 			var z = lerp(p0.z, p1.z, t)
 			return Vector3(x, target_y, z)
 	return null
+
+
+## Compute outward-facing normal for a rib at a given segment index.
+static func _strake_rib_normal(rib_points: Array, rib_i: int, seg_idx: int, rib_count: int, side_sign: float) -> Vector3:
+	var rib_segs = rib_points[rib_i] as Array
+	var pt: Vector3
+	if rib_segs.size() <= seg_idx:
+		pt = rib_segs[clamp(seg_idx, 0, rib_segs.size() - 1)] as Vector3 if rib_segs.size() > 0 else Vector3.ZERO
+	else:
+		pt = rib_segs[seg_idx] as Vector3
+	var pt_below: Vector3
+	if rib_segs.size() > seg_idx + 1:
+		pt_below = rib_segs[seg_idx + 1] as Vector3
+	else:
+		pt_below = pt
+	var tangent_rib = (pt - pt_below).normalized()
+	var tangent_length = Vector3(1, 0, 0)
+	if rib_i > 0 and rib_i < rib_count - 1:
+		var prev_rib = rib_points[rib_i - 1] as Array
+		var next_rib = rib_points[rib_i + 1] as Array
+		if prev_rib.size() > seg_idx and next_rib.size() > seg_idx:
+			tangent_length = ((next_rib[seg_idx] as Vector3) - (prev_rib[seg_idx] as Vector3)).normalized()
+	var normal = tangent_rib.cross(tangent_length).normalized()
+	if normal.z * side_sign < 0:
+		normal = -normal
+	return normal
 
 
 ## Helper: add 2 vertices per strake point (single layer, double-sided via CULL_DISABLED)
