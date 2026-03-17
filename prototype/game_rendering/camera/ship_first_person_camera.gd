@@ -58,6 +58,9 @@ func enter(ship: Node3D, on_exit: Callable) -> void:
 	
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	camera.current = true
+	var listener = camera.get_node_or_null("AudioListener") as AudioListener3D
+	if listener:
+		listener.make_current()
 	set_process(true)
 	set_process_input(true)
 

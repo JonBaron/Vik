@@ -88,15 +88,15 @@ static func create_ship(length: float, beam: float, rib_count: int,
 		# Add ambient ship audio (ocean and wind)
 		var ocean_stream = load("res://game_rendering/ship/assets/audio/ocean_loop.wav") as AudioStream
 		if ocean_stream:
-			# Set loop mode if the imported resource supports it
 			if ocean_stream is AudioStreamWAV:
 				(ocean_stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
 			var ocean_player = AudioStreamPlayer3D.new()
 			ocean_player.name = "OceanAudio"
 			ocean_player.stream = ocean_stream
 			ocean_player.autoplay = true
-			ocean_player.max_distance = 100.0
-			ocean_player.unit_size = 2.0
+			ocean_player.max_distance = 500.0
+			ocean_player.unit_size = 20.0
+			ocean_player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 			ship.add_child(ocean_player)
 
 		var wind_stream = load("res://game_rendering/ship/assets/audio/wind_loop.wav") as AudioStream
@@ -107,8 +107,9 @@ static func create_ship(length: float, beam: float, rib_count: int,
 			wind_player.name = "WindAudio"
 			wind_player.stream = wind_stream
 			wind_player.autoplay = true
-			wind_player.max_distance = 100.0
-			wind_player.unit_size = 2.0
+			wind_player.max_distance = 500.0
+			wind_player.unit_size = 20.0
+			wind_player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 			ship.add_child(wind_player)
 	
 	return ship
