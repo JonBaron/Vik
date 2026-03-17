@@ -38,6 +38,14 @@ func _input(event: InputEvent) -> void:
 	# ESC must not close this modal; consume ui_cancel only
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
+	# Y/N keyboard shortcuts for quick event resolution
+	if event is InputEventKey and event.pressed:
+		if event.keycode == KEY_Y:
+			_on_yes_pressed()
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_N:
+			_on_no_pressed()
+			get_viewport().set_input_as_handled()
 
 
 func _on_yes_pressed() -> void:

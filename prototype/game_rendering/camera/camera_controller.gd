@@ -40,6 +40,8 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	if not camera or not camera.current:
+		return
 	_handle_input(delta)
 	_update_camera_position()
 
@@ -69,15 +71,34 @@ func _handle_input(delta: float) -> void:
 	
 	if move != Vector3.ZERO:
 		move = move.normalized()
-		# Rotate move direction by camera yaw
 		var rotated = move.rotated(Vector3.UP, deg_to_rad(yaw))
 		focus_point += rotated * pan_speed * delta
 		
 		focus_point.x = clamp(focus_point.x, 0.0, _map_size)
 		focus_point.z = clamp(focus_point.z, 0.0, _map_size)
+	
+	# Q/E: rotate camera yaw
+	if Input.is_key_pressed(KEY_Q):
+		yaw += rotation_speed * 60.0 * delta
+	if Input.is_key_pressed(KEY_E):
+		yaw -= rotation_speed * 60.0 * delta
+	
+	# R/F: zoom in/out
+	if Input.is_key_pressed(KEY_R):
+		distance = max(min_distance, distance - zoom_speed * 3.0 * delta)
+	if Input.is_key_pressed(KEY_F):
+		distance = min(max_distance, distance + zoom_speed * 3.0 * delta)
+	
+	# Z/X: pitch camera up/down
+	if Input.is_key_pressed(KEY_Z):
+		pitch = clamp(pitch - rotation_speed * 60.0 * delta, 15.0, 85.0)
+	if Input.is_key_pressed(KEY_X):
+		pitch = clamp(pitch + rotation_speed * 60.0 * delta, 15.0, 85.0)
 
 
 func _input(event: InputEvent) -> void:
+	if not camera or not camera.current:
+		return
 	# Mouse wheel for zoom
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:

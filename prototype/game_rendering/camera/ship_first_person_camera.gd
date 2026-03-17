@@ -5,6 +5,10 @@ extends Node3D
 ## vertical motion and tilt to feel like a heavy vessel on water.
 
 @export var mouse_sensitivity: float = 0.002
+@export var keyboard_rotate_speed: float = 2.0  # Radians/sec for Q/E rotation
+@export var keyboard_zoom_speed: float = 30.0   # FOV degrees/sec for R/F zoom
+@export var min_fov: float = 20.0
+@export var max_fov: float = 90.0
 @export var stern_offset_ratio: float = 0.25  # How far back from center (0.5 = at stern)
 @export var eye_height_ratio: float = 0.58   # Height above deck (beam * ratio)
 @export var y_smooth_speed: float = 8.0       # Vertical follow speed (shock absorber)
@@ -19,6 +23,7 @@ var _exited: Callable     # Callback when user presses Escape
 var _smoothed_y: float = 0.0
 var _smoothed_ship_pitch: float = 0.0
 var _smoothed_ship_roll: float = 0.0
+var _base_fov: float = 60.0
 
 func _ready() -> void:
 	camera = Camera3D.new()
@@ -56,6 +61,7 @@ func enter(ship: Node3D, on_exit: Callable) -> void:
 	_smoothed_ship_pitch = _target_ship.rotation.x
 	_smoothed_ship_roll = _target_ship.rotation.z
 	
+	camera.fov = _base_fov
 	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 	camera.current = true
 	var listener = camera.get_node_or_null("AudioListener") as AudioListener3D
@@ -81,7 +87,28 @@ func _process(delta: float) -> void:
 	if not _target_ship or not is_instance_valid(_target_ship):
 		exit_camera()
 		return
+	_handle_keyboard_look(delta)
 	_update_position(delta)
+
+
+@export var keyboard_pitch_speed: float = 1.5  # Radians/sec for Z/X pitch
+
+func _handle_keyboard_look(delta: float) -> void:
+	# Q/E: rotate camera left/right
+	if Input.is_key_pressed(KEY_Q):
+		_yaw += keyboard_rotate_speed * delta
+	if Input.is_key_pressed(KEY_E):
+		_yaw -= keyboard_rotate_speed * delta
+	# Z/X: look up/down
+	if Input.is_key_pressed(KEY_Z):
+		_pitch = clampf(_pitch + keyboard_pitch_speed * delta, -TAU / 4 * 0.9, TAU / 4 * 0.9)
+	if Input.is_key_pressed(KEY_X):
+		_pitch = clampf(_pitch - keyboard_pitch_speed * delta, -TAU / 4 * 0.9, TAU / 4 * 0.9)
+	# R/F: zoom in/out (FOV)
+	if Input.is_key_pressed(KEY_R):
+		camera.fov = clampf(camera.fov - keyboard_zoom_speed * delta, min_fov, max_fov)
+	if Input.is_key_pressed(KEY_F):
+		camera.fov = clampf(camera.fov + keyboard_zoom_speed * delta, min_fov, max_fov)
 
 
 func _input(event: InputEvent) -> void:

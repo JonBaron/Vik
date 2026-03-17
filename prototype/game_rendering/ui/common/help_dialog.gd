@@ -7,19 +7,52 @@ const HELP_BBCODE: String = """[center][b]VIK[/b][/center]
 [i]Millom Bakkar og Berg ut med Havet
 heve Nordmannen fenget sin Heim,
 der han sjølv heve Tufterna gravet
-og sett sjølv sine Hus uppaa deim.
-
-Han saag ut paa dei steinutte Strender;
-det var ingen, som der hadde bygt.
-«Lat oss rydja og byggja oss Grender,
-og so eiga me Rudningen trygt.»
-
-Han saag ut paa det baarutte Havet;
-der var ruskutt aa leggja ut paa;
-men der leikade Fisk ned i Kavet,
-og den Leiken den vilde han sjaa.[/i]
+og sett sjølv sine Hus uppaa deim.[/i]
 
 — Ivar Aasen, [i]Nordmannen[/i] (1863)
+
+[b]═══════════════════════════════[/b]
+[b]  HURTIGTASTER[/b]
+[b]═══════════════════════════════[/b]
+
+[b]Kamera (verdensutsikt)[/b]
+  W A S D / Piltaster — Flytt kamera
+  Q / E — Roter kamera venstre / høyre
+  Z / X — Vipp kamera opp / ned
+  R / F — Zoom inn / ut
+  Musehjul — Zoom inn / ut
+  Høyre/midtre mus — Roter kamera
+
+[b]Skip (førsteperson)[/b]
+  1–9, 0 — Velg skip 1–10 (førstepersonmodus)
+  Q / E — Roter blikk venstre / høyre
+  Z / X — Se opp / ned
+  R / F — Zoom inn / ut (synsfelt)
+  Mus — Se rundt
+  ESC — Gå tilbake til verdenskamera
+
+[b]Bygninger[/b]
+  L — Åpne/lukke Langhus
+  N — Åpne Naust (skipsbygging)
+
+[b]Spill[/b]
+  SPACE — Pause / Fortsett
+  ENTER — Neste tur
+  Ctrl+S — Lagre spill
+
+[b]Hendelser[/b]
+  Y — Ja (godta tilbud)
+  N — Nei (avslå tilbud)
+
+[b]Visning[/b]
+  F1 — Vis/skjul denne hjelpen
+  F3 — Vis/skjul observatørlogg
+  T — Vis/skjul terreng-grid
+  G — Gå til bosetting (senter kamera)
+  M — Vis/skjul minikart
+  P — Skjermdump
+
+[b]═══════════════════════════════[/b]
 
 [b]Konsept[/b]
 
@@ -27,15 +60,7 @@ VIK er et tur-basert spill der du styrer en nordisk landsby rundt år 700. Du sp
 
 Spillmekanismen ligner Sid Meier's Colonization fra 1994, men er satt i vikingtida, da skipene fikk seil og virkelig ble havgående.
 
-Du ankommer fra det store havet med din lille knarr til kysten av et ubebodd landskap: små øyer, skog, åser, myr, enger og fjell. Alt er klart for å slå seg ned. Du har to figurer i båten som representerer to familier. De kan gå i land. Velg et sted nær sjøen og bygg det første langhuset; den ene figuren etablerer det. I langhuset oppbevares alle varer. Du kan plassere familie-figurene ute i utmarka for å samle råvarer, eller ved arbeidsstasjonene for å lage foredlede varer.
-
-Du kan navigere med skipet i det lokale farvannet for å bli bedre kjent, eller sende en figur til å gå rundt på land. Det kan skje gode eller dårlige hendelser på veien.
-
-Med overskudd kan du laste varer i skipet, seile ut på det store havet og dra til Kaupangen. Det tar noen turer før du kommer dit. Der kan du selge og kjøpe varer for sølv, og ta med flere folk hjem. Folkene kan ha profesjoner, være vanlige bønder eller treller, og gir ulik bonus til produksjon.
-
-Når du har ressurser nok, bygger du større og flere skip for å laste mer og handle mer.
-
-Andre skip kan dukke opp langs kysten. Seiler de forbi? Søker noen ly? Eller er det herjere som kommer for å rane og brenne? Spilleren får et forvarsel og må ta stilling. Det er et spill, som kan gå bra eller dårlig.
+Du ankommer fra det store havet med din lille knarr til kysten av et ubebodd landskap: små øyer, skog, åser, myr, enger og fjell. Alt er klart for å slå seg ned.
 
 [b]Kjerneprinsipper[/b]
 
@@ -44,58 +69,23 @@ Andre skip kan dukke opp langs kysten. Seiler de forbi? Søker noen ly? Eller er
 
 [b]2. Historisk forankring[/b]
 • Basert på arkeologi og historiske kilder
-• Nord-Europa: Norge, Island, Finland, Baltikum, Newfoundland
 • Periode: 500–1000 e.Kr. (Vendeltid til Vikingtid)
-• Realistiske teknologier og ressurser
 
 [b]3. Skipsbygging som hovedmål[/b]
 • Hele landsbyens økonomi retter seg mot skipsbygging
-• Fra enkle robåter via knarr til langskip
 • Teknologitrase: tretyper, jernnagler, seil (ull → spinneri → veving)
-• Skip åpner for senere multiplayer
 
 [b]4. Ekspedisjoner og handel[/b]
 • Med skip sender du ekspedisjoner til fjerne steder
-• Handel på markeder
-• Raids med risiko og belønning
-• Ingen direkte spiller-mot-spiller
-
-[b]Game turn[/b]
-
-En [b]game turn[/b] er en tidsperiode (konfigurerbar). I løpet av en tick samler arbeidere ressurser, bygninger produserer, og prosjekter fremskrider.
+• Handel på markeder; raids med risiko og belønning
 
 [b]Skipene er kjernen[/b]
 
-Skip er ikke ferdige modeller. Alle skip genereres fra enkle parametere (spant, årer, seil, farge) med troverdig form og proporsjon, og blir lesbare identiteter.
-
-Skip er kapital, transport, risiko og signal. Et skip i horisonten forteller en historie før én eneste tekst vises.
+Skip genereres fra enkle parametere (spant, årer, seil, farge) med troverdig form og proporsjon. Skip er kapital, transport, risiko og signal.
 
 [b]Langhuset er alt[/b]
 
-Det finnes ingen spesialbygninger, verft eller fabrikker. Langhuset er hjem, lager, verksted, fjøs og sosial struktur.
-
-Størrelse er kapasitet. Kapasitet er spenning. Spenning er valg.
-
-[b]Vold er mulig, men dyrt[/b]
-
-Raid og herjing kan skje. Men folk gjemmer seg, ressurser skjules, sølv går sjelden tapt helt, og samfunnet overlever.
-
-Tap er smertefullt, men sjelden endelig. Ære, rykte og relasjoner teller mer enn styrke.
-
-[b]Målet[/b]
-
-Hvis spilleren etter mange år kan si:
-
-[i]«Denne viken kjenner jeg.»
-«Dette er folkene mine.»
-«Dette var et godt år.»
-«Neste år må vi gjøre noe annet.»[/i]
-
-… da har spillet lyktes.
-
-[b]En siste setning[/b]
-
-Dette er et spill om mennesker som lever på kanten av det mulige, og som bare kan dytte verden litt i riktig retning.
+Langhuset er hjem, lager, verksted, fjøs og sosial struktur. Størrelse er kapasitet.
 
 [b]Lisens[/b]
 

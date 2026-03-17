@@ -952,13 +952,81 @@ func _get_langhus_hover_text(node: Node) -> String:
 func _input(event: InputEvent) -> void:
 	if loading_screen and is_instance_valid(loading_screen):
 		return
-	# SPACE toggles pause (blocked during event modals — player must resolve first)
-	if event is InputEventKey and event.pressed and event.keycode == KEY_SPACE:
+	
+	if not (event is InputEventKey and event.pressed):
+		_handle_mouse_input(event)
+		return
+	
+	var key_event := event as InputEventKey
+	
+	# SPACE toggles pause (blocked during event modals)
+	if key_event.keycode == KEY_SPACE:
 		if not (event_modal_instance and is_instance_valid(event_modal_instance)):
 			_toggle_pause()
 			get_viewport().set_input_as_handled()
 		return
-	# Block 3D world clicks when modal overlays are open (naust, langhus, event)
+	
+	# ESC: close modals/overlays in priority order
+	if key_event.keycode == KEY_ESCAPE:
+		if help_dialog_instance and help_dialog_instance.visible:
+			help_dialog_instance.hide()
+		elif _ship_first_person_camera and _ship_first_person_camera.camera.current:
+			_ship_first_person_camera.exit_camera()
+		elif naust_instance and naust_instance.visible:
+			close_naust()
+		elif langhus_instance and langhus_instance.visible:
+			close_langhus()
+		get_viewport().set_input_as_handled()
+		return
+	
+	# F1: toggle help overlay
+	if key_event.keycode == KEY_F1:
+		_toggle_help()
+		get_viewport().set_input_as_handled()
+		return
+	
+	# F3: toggle observer log
+	if key_event.keycode == KEY_F3:
+		_on_log_toggle()
+		get_viewport().set_input_as_handled()
+		return
+	
+	# Block other keys when modal overlays are open
+	if (langhus_instance and langhus_instance.visible) or (naust_instance and naust_instance.visible) or (event_modal_instance and event_modal_instance.visible):
+		return
+	
+	# Block world keys when in first-person camera (Q/E/R/F handled by camera itself)
+	if _ship_first_person_camera and _ship_first_person_camera.camera.current:
+		return
+	
+	match key_event.keycode:
+		KEY_ENTER, KEY_KP_ENTER:
+			_advance_turn()
+			get_viewport().set_input_as_handled()
+		KEY_N:
+			open_naust()
+		KEY_S:
+			if key_event.ctrl_pressed:
+				save_game()
+		KEY_L:
+			if langhus_instance:
+				close_langhus()
+			else:
+				open_langhus()
+		KEY_T:
+			if terrain_renderer:
+				terrain_renderer.toggle_grid()
+		KEY_G:
+			_focus_camera_on_settlement()
+		KEY_M:
+			_toggle_minimap()
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0:
+			var ship_index := (key_event.keycode - KEY_1) if key_event.keycode != KEY_0 else 9
+			_enter_ship_by_index(ship_index)
+			get_viewport().set_input_as_handled()
+
+
+func _handle_mouse_input(event: InputEvent) -> void:
 	if (langhus_instance and langhus_instance.visible) or (naust_instance and naust_instance.visible) or (event_modal_instance and event_modal_instance.visible):
 		return
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -974,36 +1042,6 @@ func _input(event: InputEvent) -> void:
 			return
 		if current_hover_tile != Vector2i(-1, -1):
 			_handle_tile_click(current_hover_tile)
-	if event is InputEventKey and event.pressed:
-		match event.keycode:
-			KEY_ENTER:
-				_advance_turn()
-				get_viewport().set_input_as_handled()
-				return
-			KEY_KP_ENTER:
-				_advance_turn()
-				get_viewport().set_input_as_handled()
-				return
-			KEY_N:
-				new_game()
-			KEY_S:
-				if event.ctrl_pressed:
-					save_game()
-			KEY_ESCAPE:
-				if _ship_first_person_camera and _ship_first_person_camera.camera.current:
-					_ship_first_person_camera.exit_camera()
-				elif naust_instance and naust_instance.visible:
-					close_naust()
-				elif langhus_instance and langhus_instance.visible:
-					close_langhus()
-			KEY_L:
-				if langhus_instance:
-					close_langhus()
-				else:
-					open_langhus()
-			KEY_T:
-				if terrain_renderer:
-					terrain_renderer.toggle_grid()
 
 
 func _handle_tile_click(tile_pos: Vector2i) -> void:
@@ -1029,6 +1067,35 @@ func _exit_ship_first_person() -> void:
 	if cam_ctrl and cam_ctrl.camera:
 		cam_ctrl.camera.make_current()
 	print("World: Exited first-person camera")
+
+
+func _enter_ship_by_index(index: int) -> void:
+	var ships := get_tree().get_nodes_in_group("world_ships")
+	if index < 0 or index >= ships.size():
+		return
+	var ship := ships[index] as Node3D
+	if ship and is_instance_valid(ship):
+		print("World: Entering first-person on ship #%d '%s'" % [index + 1, ship.name])
+		_enter_ship_first_person(ship)
+
+
+func _toggle_help() -> void:
+	if help_dialog_instance and help_dialog_instance.visible:
+		help_dialog_instance.hide()
+		return
+	_on_help_pressed()
+
+
+func _focus_camera_on_settlement() -> void:
+	var cam_ctrl := get_node_or_null("CameraController") as CameraController
+	if cam_ctrl and langhus_marker and is_instance_valid(langhus_marker):
+		cam_ctrl.focus_on(langhus_marker.global_position)
+
+
+func _toggle_minimap() -> void:
+	var minimap = get_node_or_null("UI/Minimap")
+	if minimap:
+		minimap.visible = not minimap.visible
 
 
 func _on_help_pressed() -> void:

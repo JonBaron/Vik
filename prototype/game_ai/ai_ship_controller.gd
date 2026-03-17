@@ -86,7 +86,7 @@ static func process_ai_turn(world_grid: Node, ai_players: Array, occupied: Array
 				continue
 			unit["stuck_turns"] = 0
 
-			print("  %s: destinasjon (%d, %d) -> (%d, %d)%s" % [ship_name, old_pos.x, old_pos.y, new_pos.x, new_pos.y, " [returning]" if returning else ""])
+			ObserverLog.log("  %s: destinasjon (%d, %d) -> (%d, %d)%s" % [ship_name, old_pos.x, old_pos.y, new_pos.x, new_pos.y, " [returning]" if returning else ""])
 			occupied.erase(old_pos)
 			unit.tile_pos = new_pos
 			occupied.append(new_pos)
