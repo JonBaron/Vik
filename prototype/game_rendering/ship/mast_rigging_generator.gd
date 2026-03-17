@@ -94,11 +94,12 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData, flag_color:
 		var port_attach = Vector3(x_offset, attach_y, -cd.half_beam_max)  # babord = -Z
 		mast_root.add_child(_create_rope(rigging_top, port_attach, rope_mat, 0.015))
 	
-	# Yard lifts (from rigging top to yard ends – static, stay in mast_root)
-	var yard_end_starboard = Vector3(yard_forward_offset, yard_height, yard_length * 0.5)
-	var yard_end_port = Vector3(yard_forward_offset, yard_height, -yard_length * 0.5)
-	mast_root.add_child(_create_rope(rigging_top, yard_end_starboard, rope_mat, 0.012))
-	mast_root.add_child(_create_rope(rigging_top, yard_end_port, rope_mat, 0.012))
+	# Yard lifts (rigging top → yard ends) – children of YardAndSail so they rotate with the yard
+	var rigging_top_local = Vector3(0, rigging_top.y - yard_height, 0)
+	var yard_end_starboard_local = Vector3(yard_forward_offset, 0, yard_length * 0.5)
+	var yard_end_port_local = Vector3(yard_forward_offset, 0, -yard_length * 0.5)
+	yard_and_sail.add_child(_create_rope(rigging_top_local, yard_end_starboard_local, rope_mat, 0.012))
+	yard_and_sail.add_child(_create_rope(rigging_top_local, yard_end_port_local, rope_mat, 0.012))
 	
 	return mast_root
 
