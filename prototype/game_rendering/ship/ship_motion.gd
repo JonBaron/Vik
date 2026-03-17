@@ -24,9 +24,8 @@ var _y_initialized: bool = false
 func _ready() -> void:
 	if has_meta("rib_count"):
 		rib_count = get_meta("rib_count")
-	# Apply naust color overrides (bordgang, stavn, seil) when ship is fully in tree
 	_apply_color_overrides()
-	# Find TerrainRenderer (sibling of ship's parent World)
+	_start_audio_loops()
 	var parent = get_parent()
 	if parent:
 		_terrain_renderer = parent.get_node_or_null("TerrainRenderer")
@@ -61,6 +60,14 @@ func _process(delta: float) -> void:
 ## Set ship size for motion (affects tilt response).
 func set_ship_size(ribs: int) -> void:
 	rib_count = ribs
+
+
+## Start audio loops once the ship is in the scene tree (autoplay doesn't work before that).
+func _start_audio_loops() -> void:
+	for child_name in ["OceanAudio", "WindAudio"]:
+		var player = get_node_or_null(child_name) as AudioStreamPlayer3D
+		if player and not player.playing:
+			player.play()
 
 
 ## Apply hull, sail, flag colors from naust UI overrides (stored as meta "color_overrides").
