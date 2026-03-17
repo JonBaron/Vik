@@ -21,11 +21,10 @@ extends RefCounted
 ##   preview_only: If true, skip crew, stern wake; force include_oars=false (for UI preview).
 static func create_ship(length: float, beam: float, rib_count: int,
 						show_debug_curves: bool = false, curves_only: bool = false,
-						_include_mast: bool = true, include_oars: bool = true, wood_id: int = 0,
+						_include_mast: bool = true, _include_oars: bool = true, wood_id: int = 0,
 						flag_color: Color = Color(0.8, 0.1, 0.1), preview_only: bool = false) -> Node3D:
 	var ship = Node3D.new()
 	ship.name = "Ship"
-	var effective_include_oars: bool = include_oars and not preview_only
 
 	# Calculate strake count based on ship size
 	var strake_count = ShipDesignParams.calculate_strake_count(rib_count)
@@ -60,21 +59,18 @@ static func create_ship(length: float, beam: float, rib_count: int,
 		var curves = ShipCurveVisualizer.create_design_curves(design, cd)
 		ship.add_child(curves)
 	
-	# Add oars for larger ships (when propulsion is oars)
-	if rib_count >= 4 and effective_include_oars:
+	# Always generate oars (for rowing when sailing into the wind)
+	if rib_count >= 4 and not preview_only:
 		var oars = ShipAccessoryGenerator.create_oars(design, cd)
+		oars.visible = false
 		ship.add_child(oars)
-		
-		# var shields = ShipAccessoryGenerator.create_shields(design, cd)
-		# ship.add_child(shields)
 	
-	# Mast and rigging always; sail visible only when propulsion is sail (hidden when oars)
+	# Always generate mast, yard, and sail; start with sail hidden
 	var mast = MastRiggingGenerator.create_mast(design, cd, flag_color)
 	ship.add_child(mast)
-	if effective_include_oars:
-		var sail_node = mast.find_child("Sail", true, false)
-		if sail_node:
-			sail_node.visible = false
+	var sail_node = mast.find_child("Sail", true, false)
+	if sail_node:
+		sail_node.visible = false
 	
 	# Steering oar (styrror) at stern starboard (all ships)
 	var steering_oar = ShipAccessoryGenerator.create_steering_oar(design, cd)

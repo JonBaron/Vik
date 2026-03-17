@@ -41,8 +41,14 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData, flag_color:
 	pole.material_override = wood_mat
 	mast_root.add_child(pole)
 	
-	# Yard (horizontal beam) – forward of mast; 30% wider than base
+	# YardAndSail pivot – rotates around Y-axis for sail trimming
 	var yard_length = design.beam * 1.5 * 1.3
+	var yard_and_sail = Node3D.new()
+	yard_and_sail.name = "YardAndSail"
+	yard_and_sail.position = Vector3(0, yard_height, 0)
+	mast_root.add_child(yard_and_sail)
+	
+	# Yard (horizontal beam) – positions are relative to YardAndSail pivot
 	var yard = MeshInstance3D.new()
 	yard.name = "Yard"
 	var yard_mesh = CylinderMesh.new()
@@ -50,17 +56,17 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData, flag_color:
 	yard_mesh.top_radius = mast_radius * 0.35
 	yard_mesh.bottom_radius = mast_radius * 0.35
 	yard.mesh = yard_mesh
-	yard.position = Vector3(yard_forward_offset, yard_height, 0)
+	yard.position = Vector3(yard_forward_offset, 0, 0)
 	yard.rotation.x = deg_to_rad(90)
 	yard.material_override = wood_mat
-	mast_root.add_child(yard)
+	yard_and_sail.add_child(yard)
 	
-	# Sail – 7x8 grid under the yard, bulged; 50% solid color, 50% alternating columns (two colors)
+	# Sail – 7x8 grid under the yard, bulged
 	var sail_height: float = mast_height * 0.55
 	var sail_color_1 := ShipMaterials.get_random_top_strake_color()
 	var sail_color_2: Color = sail_color_1 if randf() < 0.5 else ShipMaterials.get_random_top_strake_color()
-	var sail_mesh_instance := _create_sail(yard_height, yard_length, sail_height, yard_forward_offset, sail_color_1, sail_color_2)
-	mast_root.add_child(sail_mesh_instance)
+	var sail_mesh_instance := _create_sail(yard_length, sail_height, yard_forward_offset, sail_color_1, sail_color_2)
+	yard_and_sail.add_child(sail_mesh_instance)
 	
 	# Flag at mast top
 	var flag_mesh := _create_flag(deck_y + mast_height, design.beam, flag_color)
@@ -88,31 +94,23 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData, flag_color:
 		var port_attach = Vector3(x_offset, attach_y, -cd.half_beam_max)  # babord = -Z
 		mast_root.add_child(_create_rope(rigging_top, port_attach, rope_mat, 0.015))
 	
-	# Yard lifts (yard ends are forward of mast with the yard)
-	var yard_end_starboard = Vector3(yard_forward_offset, yard_height, yard_length * 0.5)   # styrbord = +Z
-	var yard_end_port = Vector3(yard_forward_offset, yard_height, -yard_length * 0.5)  # babord = -Z
+	# Yard lifts (from rigging top to yard ends – static, stay in mast_root)
+	var yard_end_starboard = Vector3(yard_forward_offset, yard_height, yard_length * 0.5)
+	var yard_end_port = Vector3(yard_forward_offset, yard_height, -yard_length * 0.5)
 	mast_root.add_child(_create_rope(rigging_top, yard_end_starboard, rope_mat, 0.012))
 	mast_root.add_child(_create_rope(rigging_top, yard_end_port, rope_mat, 0.012))
-	
-	# Braces
-	var brace_starboard = Vector3(cd.stern_top.x * 0.5, deck_y, cd.half_beam_max * 0.8)   # styrbord = +Z
-	mast_root.add_child(_create_rope(yard_end_starboard, brace_starboard, rope_mat, 0.012))
-	
-	var brace_port = Vector3(cd.stern_top.x * 0.5, deck_y, -cd.half_beam_max * 0.8)  # babord = -Z
-	mast_root.add_child(_create_rope(yard_end_port, brace_port, rope_mat, 0.012))
 	
 	return mast_root
 
 
 ## 7x8 grid sail hanging from yard; four surfaces (front/back × even/odd columns). Alternating columns use color1/color2.
-static func _create_sail(yard_height: float, yard_length: float, sail_height: float, yard_forward_offset: float, color1: Color, color2: Color) -> MeshInstance3D:
+## Positions are relative to YardAndSail pivot (Y=0 is yard height).
+static func _create_sail(yard_length: float, sail_height: float, yard_forward_offset: float, color1: Color, color2: Color) -> MeshInstance3D:
 	const GRID_ROWS := 7
 	const GRID_COLS := 8
 	var sail = MeshInstance3D.new()
 	sail.name = "Sail"
-	# Local: Y = down from yard (0 to -sail_height), Z = across (-yard_length/2 .. +yard_length/2), X = bulge (wind)
-	# Deeper bulge like reference: max around mid-height, curved foot, rounded cross-section
-	var bulge_amplitude := yard_length * 0.19  # half of previous (0.38)
+	var bulge_amplitude := yard_length * 0.19
 	var verts_front := PackedVector3Array()
 	var normals_front := PackedVector3Array()
 	for i in GRID_ROWS:
@@ -171,8 +169,7 @@ static func _create_sail(yard_height: float, yard_length: float, sail_height: fl
 	sail.set_surface_override_material(1, mat2)
 	sail.set_surface_override_material(2, mat1)
 	sail.set_surface_override_material(3, mat2)
-	# Top edge at yard; sail hangs down. Center X already in mesh (bulge), position so top at yard_height
-	sail.position = Vector3(yard_forward_offset, yard_height, 0)
+	sail.position = Vector3(yard_forward_offset, 0, 0)
 	return sail
 
 

@@ -1518,6 +1518,8 @@ func _animate_ship_movement(ship: Node3D, from_pos: Vector3, to_pos: Vector3, _d
 	# Phase 1: turn in place to face movement direction (no wake)
 	tween.tween_property(ship, "rotation:y", final_rotation_y, SHIP_TURN_DURATION)
 	tween.tween_callback(_snap_ship_heading.bind(ship, target_rotation_y))
+	# Set sail/oar/yard state based on heading relative to wind
+	tween.tween_callback(_apply_sailing_state.bind(ship, target_rotation_y))
 	tween.tween_callback(_show_ship_stern_wake.bind(ship))
 	# Phase 2: move straight forward (only XZ so ShipMotion can keep Y on water surface)
 	tween.tween_method(_set_ship_position_xz.bind(ship), from_pos, to_pos, SHIP_MOVE_DURATION)
@@ -1533,6 +1535,11 @@ func _set_ship_position_xz(lerped_pos: Vector3, ship_node: Node3D) -> void:
 
 func _show_ship_stern_wake(_ship: Node3D) -> void:
 	pass
+
+
+func _apply_sailing_state(ship: Node3D, heading_y: float) -> void:
+	if is_instance_valid(ship):
+		ShipSailingController.update_sailing_state(ship, heading_y)
 
 
 func _snap_ship_heading(ship: Node3D, heading_y: float) -> void:
@@ -1571,17 +1578,14 @@ func _get_goal_water_tiles() -> Array:
 	return world_grid.get_water_tiles_in_radius(langhus_tile, 1.0, 5.0, [])
 
 
-## Set oars, sail, and oar wake visibility: when at_goal all hidden; when not at goal show only the ship's propulsion.
+## Set oars, sail, and yard angle based on heading relative to wind, or idle when at_goal.
 func _set_ship_oars_sail_visible(ship: Node3D, at_goal: bool) -> void:
 	if not ship or not is_instance_valid(ship):
 		return
-	var use_sail: bool = ship.get_meta("propulsion_sail", false)
-	var oars = ship.get_node_or_null("Oars")
-	if oars:
-		oars.visible = false if at_goal else not use_sail
-	var sail = ship.find_child("Sail", true, false)
-	if sail:
-		sail.visible = false if at_goal else use_sail
+	if at_goal:
+		ShipSailingController.set_idle(ship)
+	else:
+		ShipSailingController.update_sailing_state(ship, ship.rotation.y)
 
 
 ## After each turn, hide oars and sail on ships that are at goal (water near langhus); show on others.
