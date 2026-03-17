@@ -60,6 +60,12 @@ uniform float horizon_fade_extent : hint_range(0.0, 3000.0) = 1200.0; // Fade zo
 uniform int ship_count : hint_range(0, 8) = 0;
 uniform vec4 ship_data[8];
 
+// Wake trail: ring buffer of recent ship positions for persistent wake tracks.
+// 8 ships x 16 trail points = 128 entries. Layout: ship i starts at i*16.
+uniform vec4 ship_trail_data[128];
+uniform float ship_trail_counts[8];
+uniform float trail_foam_strength : hint_range(0.0, 1.0) = 0.6;
+
 // Tile grid: line exactly at tile boundaries (toggle with T; default off)
 uniform bool show_grid = false;
 uniform float tile_size : hint_range(0.1, 128.0) = 32.0;
@@ -173,6 +179,53 @@ float ship_foam_contribution(vec4 ship, vec2 pos, float time) {
                       * smoothstep(80.0, 28.0, wake_dist);  // fade out
 
     return clamp(hull * 0.85 + bow * 0.65 + wake * 0.45, 0.0, 1.0);
+}
+
+
+// Foam from a single trail point: simplified Kelvin V-wake only (no hull circle).
+// age: 0.0 = freshest, 1.0 = oldest. Returns intensity [0,1].
+float trail_point_foam(vec4 pt, vec2 pos, float time, float age) {
+    vec2 pt_xz = pt.xy;
+    vec2 fwd   = pt.zw;
+    vec2 side  = vec2(-fwd.y, fwd.x);
+
+    vec2  to_pixel = pos - pt_xz;
+    float dist     = length(to_pixel);
+
+    if (dist > 120.0) return 0.0;
+
+    float fwd_dot  = dot(to_pixel, fwd);
+    float side_dot = abs(dot(to_pixel, side));
+
+    // Kelvin V-wake behind this historic position (wider/longer than live wake)
+    float wake_dist   = max(0.0, -fwd_dot);
+    float wake_spread = wake_dist * 0.35;
+    float wake_n      = snoise(pos * 0.07 - vec2(time * 0.06, 0.0)) * 0.5 + 0.5;
+    float wake_w      = wake_spread + 5.0 + wake_n * 6.0;
+    float wake        = smoothstep(wake_w, wake_w * 0.25, side_dot)
+                      * smoothstep(0.0,  8.0, wake_dist)
+                      * smoothstep(100.0, 30.0, wake_dist);
+
+    // Quadratic age falloff
+    float fade = (1.0 - age) * (1.0 - age);
+    return wake * fade;
+}
+
+
+// Accumulate trail foam for one ship (index i). Returns max foam [0,1].
+float trail_foam_for_ship(int ship_idx, vec2 pos, float time) {
+    int count = int(ship_trail_counts[ship_idx]);
+    if (count < 2) return 0.0;
+    int base = ship_idx * 16;
+    float foam = 0.0;
+    float count_f = float(count - 1);
+    // Fixed upper bound for shader loop unrolling; break when past valid points
+    for (int j = 1; j < 16; j++) {
+        if (j >= count) break;
+        float age = float(j) / count_f;
+        foam = max(foam, trail_point_foam(ship_trail_data[base + j], pos, time, age));
+    }
+    return foam;
 }
 
 
@@ -345,8 +398,16 @@ void fragment() {
     }
     final_color = mix(final_color, foam_color.rgb, ship_foam_total);
 
+    // --- Wake trail: fading foam along recent ship paths ---
+    float trail_foam_total = 0.0;
+    for (int i = 0; i < ship_count; i++) {
+        trail_foam_total = max(trail_foam_total, trail_foam_for_ship(i, world_pos.xz, t));
+    }
+    trail_foam_total *= trail_foam_strength;
+    final_color = mix(final_color, foam_color.rgb, trail_foam_total);
+
     ALBEDO = final_color;
-    float all_foam = max(max(foam_mask, shore_foam_t), ship_foam_total);
+    float all_foam = max(max(foam_mask, shore_foam_t), max(ship_foam_total, trail_foam_total));
     METALLIC = metallic * (1.0 - all_foam);
     ROUGHNESS = mix(roughness, 0.85, all_foam);
     SPECULAR = 0.3;
@@ -355,7 +416,7 @@ void fragment() {
     float dist_from_center = length(world_pos.xz - fade_center);
     float edge_t = smoothstep(map_radius - map_edge_blend, map_radius, dist_from_center);
     float base_alpha = mix(water_alpha, 1.0, edge_t);
-    ALPHA = mix(base_alpha, 1.0, max(shore_foam_t, ship_foam_total));
+    ALPHA = mix(base_alpha, 1.0, max(shore_foam_t, max(ship_foam_total, trail_foam_total)));
 
     // Horizon fade: outer edge fades to transparent, blending with skybox
     float horizon_alpha = smoothstep(horizon_fade_start + horizon_fade_extent, horizon_fade_start, dist_from_center);
