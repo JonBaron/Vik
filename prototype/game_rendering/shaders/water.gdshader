@@ -43,7 +43,7 @@ uniform float reflection_distortion : hint_range(0.0, 0.1) = 0.025;
 // Planar reflection: mirrored SubViewport texture (ships only)
 uniform sampler2D reflection_texture : hint_default_transparent;
 uniform bool has_reflection_texture = false;
-uniform float planar_reflection_strength : hint_range(0.0, 1.0) = 0.85;
+uniform float planar_reflection_strength : hint_range(0.0, 1.0) = 0.6;
 uniform mat4 reflection_vp_matrix;
 
 // Map edge: blend to fully opaque outside the play area
@@ -64,7 +64,7 @@ uniform vec4 ship_data[8];
 // 8 ships x 16 trail points = 128 entries. Layout: ship i starts at i*16.
 uniform vec4 ship_trail_data[128];
 uniform float ship_trail_counts[8];
-uniform float trail_foam_strength : hint_range(0.0, 1.0) = 0.6;
+uniform float trail_foam_strength : hint_range(0.0, 1.0) = 0.05;
 
 // Tile grid: line exactly at tile boundaries (toggle with T; default off)
 uniform bool show_grid = false;
@@ -182,33 +182,36 @@ float ship_foam_contribution(vec4 ship, vec2 pos, float time) {
 }
 
 
-// Foam from a single trail point: simplified Kelvin V-wake only (no hull circle).
+// Foam from a single trail point: subtle Kelvin V-wake, no center streak.
 // age: 0.0 = freshest, 1.0 = oldest. Returns intensity [0,1].
 float trail_point_foam(vec4 pt, vec2 pos, float time, float age) {
     vec2 pt_xz = pt.xy;
     vec2 fwd   = pt.zw;
-    vec2 side  = vec2(-fwd.y, fwd.x);
+    if (length(pt_xz) < 0.1) return 0.0;
+    if (length(fwd) < 0.5) return 0.0;
 
+    vec2 side  = vec2(-fwd.y, fwd.x);
     vec2  to_pixel = pos - pt_xz;
     float dist     = length(to_pixel);
-
-    if (dist > 120.0) return 0.0;
+    if (dist > 50.0) return 0.0;
 
     float fwd_dot  = dot(to_pixel, fwd);
     float side_dot = abs(dot(to_pixel, side));
 
-    // Kelvin V-wake behind this historic position (wider/longer than live wake)
     float wake_dist   = max(0.0, -fwd_dot);
-    float wake_spread = wake_dist * 0.35;
-    float wake_n      = snoise(pos * 0.07 - vec2(time * 0.06, 0.0)) * 0.5 + 0.5;
-    float wake_w      = wake_spread + 5.0 + wake_n * 6.0;
-    float wake        = smoothstep(wake_w, wake_w * 0.25, side_dot)
-                      * smoothstep(0.0,  8.0, wake_dist)
-                      * smoothstep(100.0, 30.0, wake_dist);
+    float wake_spread = wake_dist * 0.25;
+    float wake_n      = snoise(pos * 0.08 - vec2(time * 0.05, 0.0)) * 0.5 + 0.5;
+    float wake_w      = wake_spread + 2.0 + wake_n * 2.5;
+    float wake        = smoothstep(wake_w, wake_w * 0.4, side_dot)
+                      * smoothstep(2.0, 8.0, wake_dist)
+                      * smoothstep(40.0, 18.0, wake_dist);
 
-    // Quadratic age falloff
+    // Suppress center streak: foam only appears in V-arms
+    float center_damp = smoothstep(0.0, 3.0, side_dot);
+    wake *= center_damp;
+
     float fade = (1.0 - age) * (1.0 - age);
-    return wake * fade;
+    return wake * 0.3 * fade;
 }
 
 
@@ -328,15 +331,19 @@ void fragment() {
     final_color = mix(final_color, reflection, fresnel * reflection_strength);
     
     // Planar reflection: sharp ship reflections from mirrored SubViewport
-    if (has_reflection_texture) {
+    if (has_reflection_texture && planar_reflection_strength > 0.01) {
         vec4 refl_clip = reflection_vp_matrix * vec4(world_pos, 1.0);
-        vec2 planar_uv = (refl_clip.xy / refl_clip.w) * 0.5 + 0.5;
-        planar_uv.y = 1.0 - planar_uv.y;
-        planar_uv += NORMAL.xz * reflection_distortion * 0.8;
-        planar_uv = clamp(planar_uv, vec2(0.001), vec2(0.999));
-        vec4 planar_sample = texture(reflection_texture, planar_uv);
-        float ship_alpha = planar_sample.a * planar_reflection_strength * fresnel;
-        final_color = mix(final_color, planar_sample.rgb, clamp(ship_alpha, 0.0, 1.0));
+        if (refl_clip.w > 0.001) {
+            vec2 planar_uv = (refl_clip.xy / refl_clip.w) * 0.5 + 0.5;
+            planar_uv.y = 1.0 - planar_uv.y;
+            planar_uv += NORMAL.xz * reflection_distortion * 0.8;
+            if (planar_uv.x > 0.001 && planar_uv.x < 0.999
+                && planar_uv.y > 0.001 && planar_uv.y < 0.999) {
+                vec4 planar_sample = texture(reflection_texture, planar_uv);
+                float ship_alpha = planar_sample.a * planar_reflection_strength * fresnel;
+                final_color = mix(final_color, planar_sample.rgb, clamp(ship_alpha, 0.0, 1.0));
+            }
+        }
     }
     
     // Tile grid: line exactly at tile boundaries (when show_grid enabled)
