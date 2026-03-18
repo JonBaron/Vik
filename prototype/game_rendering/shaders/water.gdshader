@@ -27,6 +27,12 @@ uniform float ripple_frequency : hint_range(0.01, 1.0) = 0.1;
 uniform float foam_amount : hint_range(0.0, 1.0) = 0.15;
 uniform float foam_sharpness : hint_range(1.0, 20.0) = 8.0;
 
+// Effect toggles (runtime)
+uniform bool enable_wave_foam = true;   // foam on wave crests
+uniform bool enable_shore_foam = true;  // depth-based shoreline foam
+uniform bool enable_ship_foam = true;   // hull foam + bow wave + Kelvin wake (per-ship)
+uniform bool enable_trail_foam = true;  // persistent wake trail foam
+
 // Shoreline foam: white foam where water is shallow (depth texture required)
 uniform float shore_foam_depth : hint_range(0.0, 10.0) = 2.5;   // Water depth (m) at which foam begins
 uniform float shore_foam_strength : hint_range(0.0, 1.0) = 0.85; // Max foam opacity at shore edge
@@ -317,6 +323,9 @@ void fragment() {
     float foam_mask = pow(wave_crest, foam_sharpness) * foam_amount;
     foam_mask += snoise(world_pos.xz * 0.5 + TIME * 0.1) * 0.1 * foam_amount;
     foam_mask = clamp(foam_mask, 0.0, 1.0);
+    if (!enable_wave_foam) {
+        foam_mask = 0.0;
+    }
     
     vec3 final_color = water_base;
     final_color += sss_color;
@@ -394,21 +403,28 @@ void fragment() {
     float shore_foam_t = 1.0 - smoothstep(0.0, foam_threshold, water_depth_m);
     shore_foam_t = pow(shore_foam_t, 1.5);  // sharpen toward shore edge
     shore_foam_t *= foam_valid;             // suppress foam on ships, trees, and mesh edge
+    if (!enable_shore_foam) {
+        shore_foam_t = 0.0;
+    }
 
     final_color = mix(final_color, foam_color.rgb, shore_foam_t * shore_foam_strength);
 
     // --- Ship hull foam + Kelvin wake ---
     float ship_foam_total = 0.0;
     float t = TIME * wave_speed;
-    for (int i = 0; i < ship_count; i++) {
-        ship_foam_total = max(ship_foam_total, ship_foam_contribution(ship_data[i], world_pos.xz, t));
+    if (enable_ship_foam) {
+        for (int i = 0; i < ship_count; i++) {
+            ship_foam_total = max(ship_foam_total, ship_foam_contribution(ship_data[i], world_pos.xz, t));
+        }
     }
     final_color = mix(final_color, foam_color.rgb, ship_foam_total);
 
     // --- Wake trail: fading foam along recent ship paths ---
     float trail_foam_total = 0.0;
-    for (int i = 0; i < ship_count; i++) {
-        trail_foam_total = max(trail_foam_total, trail_foam_for_ship(i, world_pos.xz, t));
+    if (enable_trail_foam) {
+        for (int i = 0; i < ship_count; i++) {
+            trail_foam_total = max(trail_foam_total, trail_foam_for_ship(i, world_pos.xz, t));
+        }
     }
     trail_foam_total *= trail_foam_strength;
     final_color = mix(final_color, foam_color.rgb, trail_foam_total);

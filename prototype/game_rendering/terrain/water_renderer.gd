@@ -4,6 +4,12 @@ extends Node3D
 
 @export var show_water: bool = true
 
+# Water foam/wake toggles (shader-driven)
+@export var enable_wave_foam: bool = true
+@export var enable_shore_foam: bool = true
+@export var enable_ship_foam: bool = true
+@export var enable_trail_foam: bool = true
+
 var world_grid: WorldGrid
 var water_mesh_instance: MeshInstance3D
 var ocean_expanse_mesh_instance: MeshInstance3D
@@ -25,6 +31,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	_update_reflection_camera()
+	_sync_water_effect_toggles()
 
 
 func _setup_reflection_viewport() -> void:
@@ -106,6 +113,21 @@ func _update_reflection_vp_matrix() -> void:
 	var view := Projection(_reflection_camera.global_transform.affine_inverse())
 	var vp := proj * view
 	mat.set_shader_parameter("reflection_vp_matrix", vp)
+
+
+func _apply_foam_toggles(mat: ShaderMaterial) -> void:
+	if not mat:
+		return
+	mat.set_shader_parameter("enable_wave_foam", enable_wave_foam)
+	mat.set_shader_parameter("enable_shore_foam", enable_shore_foam)
+	mat.set_shader_parameter("enable_ship_foam", enable_ship_foam)
+	mat.set_shader_parameter("enable_trail_foam", enable_trail_foam)
+
+
+func _sync_water_effect_toggles() -> void:
+	var mat := _get_active_water_material()
+	if mat:
+		_apply_foam_toggles(mat)
 
 
 ## Set visibility layer on all MeshInstance3D children of a ship node so the reflection camera can see them.
@@ -495,6 +517,7 @@ func _create_ocean_expanse_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("tile_size", tile_size)
 		shader_mat.set_shader_parameter("grid_line_color", Color(0.08, 0.12, 0.18, 0.7))
 		shader_mat.set_shader_parameter("grid_line_width", 0.015)
+		_apply_foam_toggles(shader_mat)
 		mesh_instance.material_override = shader_mat
 	else:
 		var mat = StandardMaterial3D.new()
@@ -546,6 +569,7 @@ func _create_water_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("tile_size", tile_size)
 		shader_mat.set_shader_parameter("grid_line_color", Color(0.08, 0.12, 0.18, 0.7))
 		shader_mat.set_shader_parameter("grid_line_width", 0.015)
+		_apply_foam_toggles(shader_mat)
 		mesh_instance.material_override = shader_mat
 		print("WaterRenderer: Using advanced water shader with foam")
 	else:

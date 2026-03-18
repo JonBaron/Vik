@@ -19,10 +19,16 @@ extends RefCounted
 ##   include_oars: If true, add oars (and oar wakes); when true, sail is hidden but mast/rigging stay visible.
 ##   flag_color: Color for the flag at mast top (player color in game).
 ##   preview_only: If true, skip crew, stern wake; force include_oars=false (for UI preview).
+##   enable_oar_wakes: If true, add small wake splash meshes at oar tips.
+##   enable_hull_waterline_wake: If true, add animated foam band mesh at hull waterline.
+##   enable_stern_wake: If true, add a simple stern wake mesh (visibility is up to gameplay/runtime).
 static func create_ship(length: float, beam: float, rib_count: int,
 						show_debug_curves: bool = false, curves_only: bool = false,
 						_include_mast: bool = true, _include_oars: bool = true, wood_id: int = 0,
-						flag_color: Color = Color(0.8, 0.1, 0.1), preview_only: bool = false) -> Node3D:
+						flag_color: Color = Color(0.8, 0.1, 0.1), preview_only: bool = false,
+						enable_oar_wakes: bool = false,
+						enable_hull_waterline_wake: bool = false,
+						enable_stern_wake: bool = false) -> Node3D:
 	var ship = Node3D.new()
 	ship.name = "Ship"
 
@@ -83,6 +89,18 @@ static func create_ship(length: float, beam: float, rib_count: int,
 	# - Shoreline/hull foam (depth-based in fragment shader)
 	# - Ship hull foam + Kelvin V-wake (ship_data[] uniform from world.gd)
 	# - Wave crest foam
+	#
+	# Optional mesh-based wake effects can be enabled for debugging/alternative visuals.
+	if not preview_only:
+		if enable_oar_wakes and rib_count >= 4:
+			var oar_wakes = ShipMeshGenerator.create_oar_wakes_for_ship_with_curves(design, cd)
+			ship.add_child(oar_wakes)
+		if enable_hull_waterline_wake:
+			var waterline_wake = ShipMeshGenerator.create_hull_waterline_wake(design, cd)
+			ship.add_child(waterline_wake)
+		if enable_stern_wake:
+			var stern_wake = ShipMeshGenerator.create_stern_wake(design, cd)
+			ship.add_child(stern_wake)
 
 	if not preview_only:
 		var ocean_stream = load("res://game_rendering/ship/assets/audio/ocean_loop.wav") as AudioStream
