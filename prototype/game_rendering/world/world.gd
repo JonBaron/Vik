@@ -54,6 +54,7 @@ var _debug_timer_label: Label = null
 
 ## Water material reference for ship wake/foam uniforms (set when terrain is ready).
 var _water_material: ShaderMaterial = null
+var _prev_ship_positions: Dictionary = {}  # instance_id -> Vector2(x, z)
 
 
 ## In-game observer log UI
@@ -249,7 +250,7 @@ func _on_terrain_generated() -> void:
 	print("World: Ready!")
 
 
-## Push ship positions/headings into the water shader for hull foam + wake.
+## Push ship positions/headings/speeds into the water shader for hull foam + wake.
 func _update_ship_wake_uniforms(delta: float) -> void:
 	if not _water_material:
 		return
@@ -257,8 +258,12 @@ func _update_ship_wake_uniforms(delta: float) -> void:
 	var count := mini(ships.size(), 8)
 	var data := PackedVector4Array()
 	data.resize(8)
+	var speeds: Array[float] = []
+	speeds.resize(8)
 	for i in 8:
 		data[i] = Vector4(0.0, 0.0, 1.0, 0.0)
+		speeds[i] = 0.0
+	var inv_delta := 1.0 / maxf(delta, 0.001)
 	for i in count:
 		var ship := ships[i] as Node3D
 		if not is_instance_valid(ship):
@@ -266,8 +271,14 @@ func _update_ship_wake_uniforms(delta: float) -> void:
 			continue
 		var ry: float = ship.rotation.y
 		data[i] = Vector4(ship.position.x, ship.position.z, cos(ry), -sin(ry))
+		var sid := ship.get_instance_id()
+		var cur_pos := Vector2(ship.position.x, ship.position.z)
+		if _prev_ship_positions.has(sid):
+			speeds[i] = cur_pos.distance_to(_prev_ship_positions[sid]) * inv_delta
+		_prev_ship_positions[sid] = cur_pos
 	_water_material.set_shader_parameter("ship_count", count)
 	_water_material.set_shader_parameter("ship_data", data)
+	_water_material.set_shader_parameter("ship_speeds", speeds)
 
 
 var _prev_phase: int = -1

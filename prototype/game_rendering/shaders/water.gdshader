@@ -60,10 +60,12 @@ uniform float map_edge_blend : hint_range(0.0, 500.0) = 150.0;   // Blend zone i
 uniform float horizon_fade_start : hint_range(0.0, 5000.0) = 800.0;   // Distance from fade_center where full alpha ends
 uniform float horizon_fade_extent : hint_range(0.0, 3000.0) = 1200.0; // Fade zone width; beyond start+extent alpha=0
 
-// Ship foam: positions/headings passed from world.gd each frame.
+// Ship foam: positions/headings/speeds passed from world.gd each frame.
 // ship_data[i] = vec4(world_x, world_z, fwd_x, fwd_z)  fwd = normalized bow direction in XZ
+// ship_speeds[i] = speed in m/s (0 = stationary, wake only appears when moving)
 uniform int ship_count : hint_range(0, 8) = 0;
 uniform vec4 ship_data[8];
+uniform float ship_speeds[8];
 
 // Tile grid: line exactly at tile boundaries (toggle with T; default off)
 uniform bool show_grid = false;
@@ -145,9 +147,9 @@ vec2 wave_sum_derivatives(vec2 uv, float time, float wind_angle) {
     return grad;
 }
 
-// Ship foam: hull splash + center wake line + a few V-wake lines.
-// Returns hard-edged intensity meant to be thresholded to binary foam.
-float ship_foam_contribution(vec4 ship, vec2 pos, float time) {
+// Ship foam: hull splash + center wake line + single V-wake line.
+// speed: ship speed in m/s; wake only appears when moving.
+float ship_foam_contribution(vec4 ship, vec2 pos, float time, float speed) {
     vec2 ship_xz = ship.xy;
     vec2 fwd     = ship.zw;
     vec2 side    = vec2(-fwd.y, fwd.x);
@@ -159,30 +161,29 @@ float ship_foam_contribution(vec4 ship, vec2 pos, float time) {
     float fwd_dot  = dot(to_pixel, fwd);
     float side_dot = abs(dot(to_pixel, side));
 
-    // Hull splash: tight noisy ring around ship
+    // Speed factor: 0 at rest, ramps to 1 around 2-5 m/s
+    float spd = smoothstep(0.5, 4.0, speed);
+
+    // Hull splash: tight noisy ring, present even at low speed but subtle
     float hull_noise = snoise(pos * 0.3 + time * 0.15) * 0.5 + 0.5;
     float hull_r = 5.0 + hull_noise * 2.5;
-    float hull = 1.0 - smoothstep(hull_r * 0.5, hull_r, dist);
+    float hull = (1.0 - smoothstep(hull_r * 0.5, hull_r, dist)) * (0.15 + 0.85 * spd);
 
-    // Center wake line: thin strip directly behind ship
+    // Center wake line: thin strip directly behind ship, only when moving
     float wake_dist = max(0.0, -fwd_dot);
     float center_line = (1.0 - smoothstep(0.4, 1.0, side_dot))
                       * smoothstep(4.0, 7.0, wake_dist)
-                      * (1.0 - smoothstep(25.0, 40.0, wake_dist));
+                      * (1.0 - smoothstep(25.0, 40.0, wake_dist))
+                      * spd;
 
-    // V-wake lines: 3 discrete thin lines at Kelvin-like angles
-    float v_foam = 0.0;
-    for (int j = 0; j < 3; j++) {
-        float fj = float(j);
-        float offset = 8.0 + fj * 8.0;
-        float v_at = max(0.0, wake_dist - offset);
-        float arm_pos = v_at * (0.28 + fj * 0.04);
-        float line_thick = 0.5 + fj * 0.15;
-        float on_line = 1.0 - smoothstep(line_thick * 0.4, line_thick, abs(side_dot - arm_pos));
-        float fade_in = smoothstep(0.0, 3.0, v_at);
-        float fade_out = 1.0 - smoothstep(12.0 + fj * 5.0, 20.0 + fj * 6.0, v_at);
-        v_foam = max(v_foam, on_line * fade_in * fade_out);
-    }
+    // Single V-wake line at ~19° (tan ≈ 0.34), only when moving
+    float v_at = max(0.0, wake_dist - 8.0);
+    float arm_pos = v_at * 0.34;
+    float on_line = 1.0 - smoothstep(0.2, 0.6, abs(side_dot - arm_pos));
+    float v_foam = on_line
+                 * smoothstep(0.0, 3.0, v_at)
+                 * (1.0 - smoothstep(18.0, 30.0, v_at))
+                 * spd;
 
     return clamp(max(hull, max(center_line, v_foam)), 0.0, 1.0);
 }
@@ -365,7 +366,7 @@ void fragment() {
     float t = TIME * wave_speed;
     if (enable_ship_foam) {
         for (int i = 0; i < ship_count; i++) {
-            ship_foam_total = max(ship_foam_total, ship_foam_contribution(ship_data[i], world_pos.xz, t));
+            ship_foam_total = max(ship_foam_total, ship_foam_contribution(ship_data[i], world_pos.xz, t, ship_speeds[i]));
         }
     }
     float ship_foam_hard = smoothstep(0.3, 0.5, ship_foam_total);
