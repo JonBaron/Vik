@@ -147,8 +147,8 @@ vec2 wave_sum_derivatives(vec2 uv, float time, float wind_angle) {
     return grad;
 }
 
-// Ship foam: hull splash + center wake line + single V-wake line.
-// speed: ship speed in m/s; wake only appears when moving.
+// Subtle ship wake for slow Viking ships (reference: Draken Harald Hårfagre).
+// Returns low intensity - these are oar/sail-powered, not motorboats.
 float ship_foam_contribution(vec4 ship, vec2 pos, float time, float speed) {
     vec2 ship_xz = ship.xy;
     vec2 fwd     = ship.zw;
@@ -156,36 +156,35 @@ float ship_foam_contribution(vec4 ship, vec2 pos, float time, float speed) {
 
     vec2  to_pixel = pos - ship_xz;
     float dist     = length(to_pixel);
-    if (dist > 55.0) return 0.0;
+    if (dist > 40.0) return 0.0;
 
     float fwd_dot  = dot(to_pixel, fwd);
     float side_dot = abs(dot(to_pixel, side));
 
-    // Speed factor: 0 at rest, ramps to 1 around 2-5 m/s
-    float spd = smoothstep(0.5, 4.0, speed);
+    // Speed factor: nothing at rest, gentle ramp (Viking ships top ~5-6 knots ≈ 2.5-3 m/s)
+    float spd = smoothstep(0.3, 3.0, speed);
 
-    // Hull splash: tight noisy ring, present even at low speed but subtle
-    float hull_noise = snoise(pos * 0.3 + time * 0.15) * 0.5 + 0.5;
-    float hull_r = 5.0 + hull_noise * 2.5;
-    float hull = (1.0 - smoothstep(hull_r * 0.5, hull_r, dist)) * (0.15 + 0.85 * spd);
+    // Hull disturbance: very faint turbulence right at the waterline
+    float hull_r = 4.0;
+    float hull = (1.0 - smoothstep(hull_r * 0.6, hull_r, dist)) * 0.12 * spd;
 
-    // Center wake line: thin strip directly behind ship, only when moving
+    // Stern wake: thin faint line directly behind, fades quickly
     float wake_dist = max(0.0, -fwd_dot);
-    float center_line = (1.0 - smoothstep(0.4, 1.0, side_dot))
-                      * smoothstep(4.0, 7.0, wake_dist)
-                      * (1.0 - smoothstep(25.0, 40.0, wake_dist))
-                      * spd;
+    float center_line = (1.0 - smoothstep(0.3, 0.8, side_dot))
+                      * smoothstep(3.0, 6.0, wake_dist)
+                      * (1.0 - smoothstep(15.0, 28.0, wake_dist))
+                      * 0.15 * spd;
 
-    // Single V-wake line at ~19° (tan ≈ 0.34), only when moving
-    float v_at = max(0.0, wake_dist - 8.0);
+    // Single subtle V-line (~19°), very faint
+    float v_at = max(0.0, wake_dist - 6.0);
     float arm_pos = v_at * 0.34;
-    float on_line = 1.0 - smoothstep(0.2, 0.6, abs(side_dot - arm_pos));
+    float on_line = 1.0 - smoothstep(0.15, 0.5, abs(side_dot - arm_pos));
     float v_foam = on_line
-                 * smoothstep(0.0, 3.0, v_at)
-                 * (1.0 - smoothstep(18.0, 30.0, v_at))
-                 * spd;
+                 * smoothstep(0.0, 2.0, v_at)
+                 * (1.0 - smoothstep(12.0, 22.0, v_at))
+                 * 0.10 * spd;
 
-    return clamp(max(hull, max(center_line, v_foam)), 0.0, 1.0);
+    return clamp(hull + center_line + v_foam, 0.0, 1.0);
 }
 
 
@@ -361,7 +360,7 @@ void fragment() {
     float shore_foam_hard = smoothstep(0.3, 0.45, shore_foam_t * shore_foam_strength);
     final_color = mix(final_color, foam_color.rgb, shore_foam_hard);
 
-    // --- Ship hull foam + wake lines (hard threshold for crisp white) ---
+    // --- Ship wake: subtle disturbance, crisp when visible ---
     float ship_foam_total = 0.0;
     float t = TIME * wave_speed;
     if (enable_ship_foam) {
@@ -369,7 +368,7 @@ void fragment() {
             ship_foam_total = max(ship_foam_total, ship_foam_contribution(ship_data[i], world_pos.xz, t, ship_speeds[i]));
         }
     }
-    float ship_foam_hard = smoothstep(0.3, 0.5, ship_foam_total);
+    float ship_foam_hard = smoothstep(0.06, 0.12, ship_foam_total);
     final_color = mix(final_color, foam_color.rgb, ship_foam_hard);
 
     ALBEDO = final_color;
