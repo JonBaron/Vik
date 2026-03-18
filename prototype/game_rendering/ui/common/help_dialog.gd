@@ -1,8 +1,8 @@
 extends Window
-## In-game help dialog: shows game concept and design (from README).
-## Used by world scene via a Help button.
+## In-game help dialog: shows game concept and keybindings (auto-generated from InputActions).
+## Used by world scene via a Help button or F1.
 
-const HELP_BBCODE: String = """[center][b]VIK[/b][/center]
+const _HELP_HEADER: String = """[center][b]VIK[/b][/center]
 
 [i]Millom Bakkar og Berg ut med Havet
 heve Nordmannen fenget sin Heim,
@@ -14,44 +14,9 @@ og sett sjølv sine Hus uppaa deim.[/i]
 [b]═══════════════════════════════[/b]
 [b]  HURTIGTASTER[/b]
 [b]═══════════════════════════════[/b]
+"""
 
-[b]Kamera (verdensutsikt)[/b]
-  W A S D / Piltaster — Flytt kamera
-  Q / E — Roter kamera venstre / høyre
-  Z / X — Vipp kamera opp / ned
-  R / F — Zoom inn / ut
-  Musehjul — Zoom inn / ut
-  Høyre/midtre mus — Roter kamera
-
-[b]Skip (førsteperson)[/b]
-  1–9, 0 — Velg skip 1–10 (førstepersonmodus)
-  Q / E — Roter blikk venstre / høyre
-  Z / X — Se opp / ned
-  R / F — Zoom inn / ut (synsfelt)
-  Mus — Se rundt
-  ESC — Gå tilbake til verdenskamera
-
-[b]Bygninger[/b]
-  L — Åpne/lukke Langhus
-  N — Åpne Naust (skipsbygging)
-
-[b]Spill[/b]
-  SPACE — Pause / Fortsett
-  ENTER — Neste tur
-  Ctrl+S — Lagre spill
-
-[b]Hendelser[/b]
-  Y — Ja (godta tilbud)
-  N — Nei (avslå tilbud)
-
-[b]Visning[/b]
-  F1 — Vis/skjul denne hjelpen
-  F3 — Vis/skjul observatørlogg
-  T — Vis/skjul terreng-grid
-  G — Gå til bosetting (senter kamera)
-  M — Vis/skjul minikart
-  P — Skjermdump
-
+const _HELP_FOOTER: String = """
 [b]═══════════════════════════════[/b]
 
 [b]Konsept[/b]
@@ -92,6 +57,10 @@ Langhuset er hjem, lager, verksted, fjøs og sosial struktur. Størrelse er kapa
 Prosjekt under utvikling."""
 
 
+static func _build_help_text() -> String:
+	return _HELP_HEADER + InputActions.generate_help_bbcode() + _HELP_FOOTER
+
+
 @onready var _scroll: ScrollContainer = $MarginContainer/VBox/ScrollContainer
 @onready var _rich_label: RichTextLabel = $MarginContainer/VBox/ScrollContainer/RichTextLabel
 @onready var _close_btn: Button = $MarginContainer/VBox/CloseButton
@@ -99,7 +68,7 @@ Prosjekt under utvikling."""
 
 func _ready() -> void:
 	_rich_label.bbcode_enabled = true
-	_rich_label.text = HELP_BBCODE
+	_rich_label.text = _build_help_text()
 	_rich_label.fit_content = true
 	_close_btn.pressed.connect(_on_close)
 	close_requested.connect(_on_close)

@@ -896,15 +896,13 @@ func _input(event: InputEvent) -> void:
 	
 	var key_event := event as InputEventKey
 	
-	# SPACE toggles pause (blocked during event modals)
-	if key_event.keycode == KEY_SPACE:
+	if key_event.keycode == InputActions.KEY_PAUSE:
 		if not (event_modal_instance and is_instance_valid(event_modal_instance)):
 			_toggle_pause()
 			get_viewport().set_input_as_handled()
 		return
 	
-	# ESC: close modals/overlays in priority order
-	if key_event.keycode == KEY_ESCAPE:
+	if key_event.keycode == InputActions.KEY_CLOSE:
 		if help_dialog_instance and help_dialog_instance.visible:
 			help_dialog_instance.hide()
 		elif _ship_first_person_camera and _ship_first_person_camera.camera.current:
@@ -916,14 +914,12 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	
-	# F1: toggle help overlay
-	if key_event.keycode == KEY_F1:
+	if key_event.keycode == InputActions.KEY_HELP:
 		_toggle_help()
 		get_viewport().set_input_as_handled()
 		return
 	
-	# F3: toggle observer log
-	if key_event.keycode == KEY_F3:
+	if key_event.keycode == InputActions.KEY_LOG:
 		_on_log_toggle()
 		get_viewport().set_input_as_handled()
 		return
@@ -937,25 +933,25 @@ func _input(event: InputEvent) -> void:
 		return
 	
 	match key_event.keycode:
-		KEY_ENTER, KEY_KP_ENTER:
+		InputActions.KEY_NEXT_TURN, KEY_KP_ENTER:
 			_advance_turn()
 			get_viewport().set_input_as_handled()
-		KEY_N:
+		InputActions.KEY_NAUST:
 			open_naust()
-		KEY_S:
+		InputActions.KEY_SAVE:
 			if key_event.ctrl_pressed:
 				save_game()
-		KEY_L:
+		InputActions.KEY_LANGHUS:
 			if langhus_instance:
 				close_langhus()
 			else:
 				open_langhus()
-		KEY_T:
+		InputActions.KEY_GRID:
 			if terrain_renderer:
 				terrain_renderer.toggle_grid()
-		KEY_G:
+		InputActions.KEY_SETTLEMENT:
 			_focus_camera_on_settlement()
-		KEY_M:
+		InputActions.KEY_MINIMAP:
 			_toggle_minimap()
 		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0:
 			var ship_index := (key_event.keycode - KEY_1) if key_event.keycode != KEY_0 else 9

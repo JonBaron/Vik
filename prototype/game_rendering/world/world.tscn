@@ -99,6 +99,7 @@ theme_override_font_sizes/font_size = 18
 text = "Save & Exit"
 
 [node name="Minimap" type="Control" parent="UI" unique_id=290598856]
+visible = false
 layout_mode = 3
 anchors_preset = 0
 offset_left = 10.0

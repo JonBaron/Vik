@@ -12,7 +12,7 @@ func _ready() -> void:
 func _input(event: InputEvent) -> void:
 	if not _is_dev_mode():
 		return
-	if event is InputEventKey and event.pressed and event.keycode == KEY_P:
+	if event is InputEventKey and event.pressed and event.keycode == InputActions.KEY_SCREENSHOT:
 		take_screenshot()
 
 
