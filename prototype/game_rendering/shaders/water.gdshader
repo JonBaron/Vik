@@ -185,6 +185,10 @@ float ship_foam_contribution(vec4 ship, vec2 pos, float time) {
                       * smoothstep(6.0,  18.0, wake_dist)               // fade in
                       * (1.0 - smoothstep(28.0, 80.0, wake_dist));      // fade out
 
+    // Suppress center streak: wake should mainly appear in the Kelvin V arms
+    float wake_center_damp = smoothstep(0.0, 3.0, side_dot);
+    wake *= wake_center_damp;
+
     float kelvin = enable_kelvin_wake ? wake * 0.45 : 0.0;
     return clamp(hull * 0.85 + bow * 0.65 + kelvin, 0.0, 1.0);
 }
