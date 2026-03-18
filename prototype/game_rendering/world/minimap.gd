@@ -82,7 +82,8 @@ func _draw() -> void:
 			var cy = (sc.y + 0.5) * cell_h
 			draw_arc(Vector2(cx, cy), dot_r, 0.0, TAU, 24, Color.WHITE, -1.0)
 			draw_arc(Vector2(cx, cy), dot_r, 0.0, TAU, 24, Color(0.15, 0.15, 0.25), 1.5)
-	# Gul prikk for hvert skip
+	# Bright white dot for each ship
+	var ship_r = maxf(4.0, minf(cell_w, cell_h) * 0.55)
 	if GameState:
 		for ai in GameState.ai_players:
 			for unit in ai.get("units", []):
@@ -90,8 +91,8 @@ func _draw() -> void:
 				if pos.x >= 0 and pos.x < gs and pos.y >= 0 and pos.y < gs:
 					var cx = (pos.x + 0.5) * cell_w
 					var cy = (pos.y + 0.5) * cell_h
-					draw_arc(Vector2(cx, cy), dot_r * 0.8, 0.0, TAU, 24, Color.YELLOW, -1.0)
-					draw_arc(Vector2(cx, cy), dot_r * 0.8, 0.0, TAU, 24, Color(0.2, 0.18, 0.1), 1.0)
+					draw_circle(Vector2(cx, cy), ship_r, Color.WHITE)
+					draw_arc(Vector2(cx, cy), ship_r, 0.0, TAU, 24, Color(0.1, 0.1, 0.2), 1.5)
 	# V marker: camera focus position and look direction
 	_draw_camera_marker(gs, cell_w, cell_h)
 
@@ -122,8 +123,8 @@ func _draw_camera_marker(gs: int, cell_w: float, cell_h: float) -> void:
 	var dir_screen = Vector2(dx * cell_w / tile_size * inv_len, dz * cell_h / tile_size * inv_len)
 	dir_screen = dir_screen.normalized()
 	# V shape: tip points in look direction
-	var v_len: float = maxf(8.0, minf(cell_w, cell_h) * 1.2)
-	var v_width: float = v_len * 0.6
+	var v_len: float = maxf(14.0, minf(cell_w, cell_h) * 2.0)
+	var v_width: float = v_len * 0.55
 	var tip = Vector2(px, py) + dir_screen * v_len
 	var perp = Vector2(-dir_screen.y, dir_screen.x)
 	var base_left = Vector2(px, py) - dir_screen * v_len * 0.5 + perp * v_width * 0.5
