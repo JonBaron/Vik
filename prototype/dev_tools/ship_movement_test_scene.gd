@@ -52,12 +52,7 @@ var _path_container: Node3D
 var _path_visible: bool = true
 
 # Water shader wake uniforms (matches world.gd pattern)
-const TRAIL_MAX_POINTS: int = 16
-const TRAIL_SAMPLE_INTERVAL: float = 0.3  # seconds between trail samples
-const TRAIL_MIN_DISTANCE: float = 1.5     # metres – skip sample if ship hasn't moved
 var _water_material: ShaderMaterial
-var _ship_trails: Dictionary = {}  # int (instance_id) -> Array[Vector4]
-var _trail_timer: float = 0.0
 
 # Debug labels (like ship_test)
 const LABEL_3D_SCALE: float = 0.15
@@ -151,8 +146,6 @@ func _create_ui() -> void:
 	_add_water_toggle(vbox, "Wave foam", "enable_wave_foam")
 	_add_water_toggle(vbox, "Shore foam", "enable_shore_foam")
 	_add_water_toggle(vbox, "Ship foam", "enable_ship_foam")
-	_add_water_toggle(vbox, "Kelvin V-wake", "enable_kelvin_wake")
-	_add_water_toggle(vbox, "Wake trail", "enable_trail_foam")
 
 	var sep = HSeparator.new()
 	vbox.add_child(sep)
@@ -223,61 +216,6 @@ func _update_ship_wake_uniforms(delta: float) -> void:
 		data[i] = Vector4(ship.position.x, ship.position.z, cos(ry), -sin(ry))
 	_water_material.set_shader_parameter("ship_count", count)
 	_water_material.set_shader_parameter("ship_data", data)
-
-	_trail_timer += delta
-	if _trail_timer >= TRAIL_SAMPLE_INTERVAL:
-		_trail_timer -= TRAIL_SAMPLE_INTERVAL
-		_sample_ship_trails(ships, count)
-
-	# Godot shader uniform arrays need plain Array for reliable upload.
-	var trail_data: Array[Vector4] = []
-	trail_data.resize(8 * TRAIL_MAX_POINTS)
-	var trail_counts: Array[float] = []
-	trail_counts.resize(8)
-	var default_pt := Vector4(0.0, 0.0, 1.0, 0.0)
-	for j in trail_data.size():
-		trail_data[j] = default_pt
-	for j in trail_counts.size():
-		trail_counts[j] = 0.0
-	for i in count:
-		var ship := ships[i] as Node3D
-		if not is_instance_valid(ship):
-			continue
-		var sid: int = ship.get_instance_id()
-		var trail: Array = _ship_trails.get(sid, []) as Array
-		trail_counts[i] = float(trail.size())
-		for j in trail.size():
-			trail_data[i * TRAIL_MAX_POINTS + j] = trail[j]
-	_water_material.set_shader_parameter("ship_trail_data", trail_data)
-	_water_material.set_shader_parameter("ship_trail_counts", trail_counts)
-
-
-func _sample_ship_trails(ships: Array[Node], count: int) -> void:
-	var live_ids: Array[int] = []
-	for i in range(count):
-		var ship := ships[i] as Node3D
-		if not is_instance_valid(ship):
-			continue
-		var sid: int = ship.get_instance_id()
-		live_ids.append(sid)
-		var ry: float = ship.rotation.y
-		var pt := Vector4(ship.position.x, ship.position.z, cos(ry), -sin(ry))
-		if not _ship_trails.has(sid):
-			_ship_trails[sid] = [pt]
-			continue
-		var trail: Array = _ship_trails[sid] as Array
-		var last: Vector4 = trail[0]
-		var dx: float = pt.x - last.x
-		var dz: float = pt.y - last.y  # vec4.y = world_z
-		var dist_sq: float = dx * dx + dz * dz
-		if dist_sq < TRAIL_MIN_DISTANCE * TRAIL_MIN_DISTANCE:
-			continue
-		trail.insert(0, pt)
-		if trail.size() > TRAIL_MAX_POINTS:
-			trail.resize(TRAIL_MAX_POINTS)
-	for sid in _ship_trails.keys():
-		if sid not in live_ids:
-			_ship_trails.erase(sid)
 
 
 func _setup_lighting() -> void:
@@ -361,8 +299,6 @@ func _create_and_animate_ships() -> void:
 func _restart_test() -> void:
 	# Preserve UI toggle state (water toggles live on _water_renderer; helper lines tracked by _path_visible).
 	_ship_movement_tweens.clear()
-	_ship_trails.clear()
-	_trail_timer = 0.0
 
 	if is_instance_valid(_ships_container):
 		_ships_container.queue_free()

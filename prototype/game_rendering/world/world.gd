@@ -55,13 +55,6 @@ var _debug_timer_label: Label = null
 ## Water material reference for ship wake/foam uniforms (set when terrain is ready).
 var _water_material: ShaderMaterial = null
 
-## Wake trail: ring buffer of recent positions per ship (keyed by ship instance ID).
-## Each entry is Array[Vector4] with up to TRAIL_MAX_POINTS elements (newest first).
-const TRAIL_MAX_POINTS: int = 16
-const TRAIL_SAMPLE_INTERVAL: float = 0.3  # seconds between trail samples
-const TRAIL_MIN_DISTANCE: float = 1.5     # metres – skip sample if ship hasn't moved
-var _ship_trails: Dictionary = {}  # int (instance_id) -> Array[Vector4]
-var _trail_timer: float = 0.0
 
 ## In-game observer log UI
 var _log_panel: PanelContainer = null
@@ -275,73 +268,6 @@ func _update_ship_wake_uniforms(delta: float) -> void:
 		data[i] = Vector4(ship.position.x, ship.position.z, cos(ry), -sin(ry))
 	_water_material.set_shader_parameter("ship_count", count)
 	_water_material.set_shader_parameter("ship_data", data)
-
-	# --- Trail sampling (throttled) ---
-	_trail_timer += delta
-	if _trail_timer >= TRAIL_SAMPLE_INTERVAL:
-		_trail_timer -= TRAIL_SAMPLE_INTERVAL
-		_sample_ship_trails(ships, count)
-
-	# --- Pack trails into flat uniform arrays ---
-	# Godot shader uniform arrays need plain Array, not PackedArray, for reliable upload.
-	var trail_data: Array[Vector4] = []
-	trail_data.resize(8 * TRAIL_MAX_POINTS)
-	var trail_counts: Array[float] = []
-	trail_counts.resize(8)
-	var default_pt := Vector4(0.0, 0.0, 1.0, 0.0)
-	for j in trail_data.size():
-		trail_data[j] = default_pt
-	for j in trail_counts.size():
-		trail_counts[j] = 0.0
-	for i in count:
-		var ship := ships[i] as Node3D
-		if not is_instance_valid(ship):
-			continue
-		var sid: int = ship.get_instance_id()
-		var trail: Array = _ship_trails.get(sid, []) as Array
-		trail_counts[i] = float(trail.size())
-		for j in trail.size():
-			trail_data[i * TRAIL_MAX_POINTS + j] = trail[j]
-	_water_material.set_shader_parameter("ship_trail_data", trail_data)
-	_water_material.set_shader_parameter("ship_trail_counts", trail_counts)
-
-
-var _trail_debug_counter: int = 0
-
-func _sample_ship_trails(ships: Array[Node], count: int) -> void:
-	var live_ids: Array[int] = []
-	for i in range(count):
-		var ship := ships[i] as Node3D
-		if not is_instance_valid(ship):
-			continue
-		var sid: int = ship.get_instance_id()
-		live_ids.append(sid)
-		var ry: float = ship.rotation.y
-		var pt := Vector4(ship.position.x, ship.position.z, cos(ry), -sin(ry))
-		if not _ship_trails.has(sid):
-			_ship_trails[sid] = [pt]
-			continue
-		var trail: Array = _ship_trails[sid] as Array
-		var last: Vector4 = trail[0]
-		var dx: float = pt.x - last.x
-		var dz: float = pt.y - last.y  # vec4.y = world_z
-		var dist_sq: float = dx * dx + dz * dz
-		if dist_sq < TRAIL_MIN_DISTANCE * TRAIL_MIN_DISTANCE:
-			continue
-		trail.insert(0, pt)
-		if trail.size() > TRAIL_MAX_POINTS:
-			trail.resize(TRAIL_MAX_POINTS)
-	# Debug: print every ~5s
-	_trail_debug_counter += 1
-	if _trail_debug_counter % 16 == 0:
-		var info := "Wake trails: %d ships, trails=" % count
-		for sid in _ship_trails:
-			info += "%d " % (_ship_trails[sid] as Array).size()
-		print(info)
-	# Prune trails for ships that no longer exist
-	for sid in _ship_trails.keys():
-		if sid not in live_ids:
-			_ship_trails.erase(sid)
 
 
 var _prev_phase: int = -1

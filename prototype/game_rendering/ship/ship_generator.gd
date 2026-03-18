@@ -86,11 +86,9 @@ static func create_ship(length: float, beam: float, rib_count: int,
 	ShipCrewPlacer.place_crew_on_ship(ship, design, cd)	
 	
 	# Wake/foam meshes removed – water shader handles all foam via:
-	# - Shoreline/hull foam (depth-based in fragment shader)
-	# - Ship hull foam + Kelvin V-wake (ship_data[] uniform from world.gd)
+	# - Shoreline foam (depth-based in fragment shader)
+	# - Ship hull foam + short stern wake (ship_data[] uniform from world.gd)
 	# - Wave crest foam
-	#
-	# Optional mesh-based wake effects can be enabled for debugging/alternative visuals.
 	if not preview_only:
 		if enable_oar_wakes and rib_count >= 4:
 			var oar_wakes = ShipMeshGenerator.create_oar_wakes_for_ship_with_curves(design, cd)

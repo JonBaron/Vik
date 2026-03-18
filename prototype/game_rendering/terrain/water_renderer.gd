@@ -8,8 +8,6 @@ extends Node3D
 @export var enable_wave_foam: bool = true
 @export var enable_shore_foam: bool = true
 @export var enable_ship_foam: bool = true
-@export var enable_kelvin_wake: bool = true
-@export var enable_trail_foam: bool = false
 
 var world_grid: WorldGrid
 var water_mesh_instance: MeshInstance3D
@@ -122,8 +120,6 @@ func _apply_foam_toggles(mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter("enable_wave_foam", enable_wave_foam)
 	mat.set_shader_parameter("enable_shore_foam", enable_shore_foam)
 	mat.set_shader_parameter("enable_ship_foam", enable_ship_foam)
-	mat.set_shader_parameter("enable_kelvin_wake", enable_kelvin_wake)
-	mat.set_shader_parameter("enable_trail_foam", enable_trail_foam)
 
 
 func _sync_water_effect_toggles() -> void:
@@ -236,28 +232,28 @@ func get_season_colors(season_index: int) -> Dictionary:
 				"deep_color": Color(0.03, 0.05, 0.10, 0.92),
 				"mid_color": Color(0.05, 0.08, 0.14, 0.90),
 				"shallow_color": Color(0.08, 0.12, 0.20, 0.85),
-				"foam_color": Color(0.58, 0.62, 0.68, 0.88)
+				"foam_color": Color(0.92, 0.92, 0.92, 1.0)
 			}
 		1:  # spring - cool gray-blue, ice melt
 			return {
 				"deep_color": Color(0.04, 0.10, 0.20, 0.88),
 				"mid_color": Color(0.08, 0.18, 0.30, 0.84),
 				"shallow_color": Color(0.14, 0.26, 0.36, 0.78),
-				"foam_color": Color(0.72, 0.78, 0.84, 0.92)
+				"foam_color": Color(0.96, 0.96, 0.96, 1.0)
 			}
 		2:  # summer - Norwegian fjord: deep teal-gray, not tropical blue
 			return {
 				"deep_color": Color(0.05, 0.12, 0.22, 0.88),
 				"mid_color": Color(0.10, 0.22, 0.34, 0.82),
 				"shallow_color": Color(0.16, 0.32, 0.42, 0.76),
-				"foam_color": Color(0.80, 0.85, 0.90, 0.94)
+				"foam_color": Color(1.0, 1.0, 1.0, 1.0)
 			}
 		3:  # autumn - darker, moodier waters
 			return {
 				"deep_color": Color(0.04, 0.10, 0.20, 0.90),
 				"mid_color": Color(0.08, 0.18, 0.28, 0.84),
 				"shallow_color": Color(0.14, 0.26, 0.36, 0.78),
-				"foam_color": Color(0.70, 0.76, 0.82, 0.92)
+				"foam_color": Color(0.95, 0.95, 0.95, 1.0)
 			}
 		_:
 			return get_season_colors(2)
@@ -493,7 +489,7 @@ func _create_ocean_expanse_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("deep_color", Color(0.02, 0.05, 0.10, 0.95))
 		shader_mat.set_shader_parameter("mid_color", Color(0.04, 0.08, 0.16, 0.92))
 		shader_mat.set_shader_parameter("shallow_color", Color(0.06, 0.14, 0.22, 0.88))
-		shader_mat.set_shader_parameter("foam_color", Color(0.52, 0.56, 0.62, 0.82))
+		shader_mat.set_shader_parameter("foam_color", Color(1.0, 1.0, 1.0, 1.0))
 		shader_mat.set_shader_parameter("wave_speed", 0.3)
 		shader_mat.set_shader_parameter("wave_height", 1.5)
 		shader_mat.set_shader_parameter("wave_frequency", 0.026)
@@ -554,7 +550,7 @@ func _create_water_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("deep_color", Color(0.05, 0.12, 0.22, 0.88))
 		shader_mat.set_shader_parameter("mid_color", Color(0.10, 0.22, 0.34, 0.82))
 		shader_mat.set_shader_parameter("shallow_color", Color(0.16, 0.32, 0.42, 0.76))
-		shader_mat.set_shader_parameter("foam_color", Color(0.80, 0.85, 0.90, 0.94))
+		shader_mat.set_shader_parameter("foam_color", Color(1.0, 1.0, 1.0, 1.0))
 		shader_mat.set_shader_parameter("wave_speed", 0.3)
 		shader_mat.set_shader_parameter("wave_height", 0.2)
 		shader_mat.set_shader_parameter("wave_frequency", 0.012)

@@ -5,7 +5,7 @@ render_mode blend_mix, depth_draw_always, cull_back, diffuse_burley, specular_sc
 uniform vec4 deep_color : source_color = vec4(0.05, 0.12, 0.22, 0.88);
 uniform vec4 mid_color : source_color = vec4(0.10, 0.22, 0.34, 0.82);
 uniform vec4 shallow_color : source_color = vec4(0.16, 0.32, 0.42, 0.76);
-uniform vec4 foam_color : source_color = vec4(0.80, 0.85, 0.90, 0.94);
+uniform vec4 foam_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 
 // Material properties
 uniform float metallic : hint_range(0.0, 1.0) = 0.3;
@@ -30,9 +30,7 @@ uniform float foam_sharpness : hint_range(1.0, 20.0) = 8.0;
 // Effect toggles (runtime)
 uniform bool enable_wave_foam = true;   // foam on wave crests
 uniform bool enable_shore_foam = true;  // depth-based shoreline foam
-uniform bool enable_ship_foam = true;   // hull foam + bow wave + wake (per-ship)
-uniform bool enable_kelvin_wake = true; // Kelvin V-wake arms inside ship_foam_contribution()
-uniform bool enable_trail_foam = true;  // persistent wake trail foam
+uniform bool enable_ship_foam = true;   // hull foam + short wake (per-ship)
 
 // Shoreline foam: white foam where water is shallow (depth texture required)
 uniform float shore_foam_depth : hint_range(0.0, 10.0) = 2.5;   // Water depth (m) at which foam begins
@@ -62,16 +60,10 @@ uniform float map_edge_blend : hint_range(0.0, 500.0) = 150.0;   // Blend zone i
 uniform float horizon_fade_start : hint_range(0.0, 5000.0) = 800.0;   // Distance from fade_center where full alpha ends
 uniform float horizon_fade_extent : hint_range(0.0, 3000.0) = 1200.0; // Fade zone width; beyond start+extent alpha=0
 
-// Ship wake + hull foam: positions/headings passed from world.gd each frame.
+// Ship foam: positions/headings passed from world.gd each frame.
 // ship_data[i] = vec4(world_x, world_z, fwd_x, fwd_z)  fwd = normalized bow direction in XZ
 uniform int ship_count : hint_range(0, 8) = 0;
 uniform vec4 ship_data[8];
-
-// Wake trail: ring buffer of recent ship positions for persistent wake tracks.
-// 8 ships x 16 trail points = 128 entries. Layout: ship i starts at i*16.
-uniform vec4 ship_trail_data[128];
-uniform float ship_trail_counts[8];
-uniform float trail_foam_strength : hint_range(0.0, 1.0) = 0.05;
 
 // Tile grid: line exactly at tile boundaries (toggle with T; default off)
 uniform bool show_grid = false;
@@ -153,94 +145,34 @@ vec2 wave_sum_derivatives(vec2 uv, float time, float wind_angle) {
     return grad;
 }
 
-// Returns foam intensity [0,1] for hull + Kelvin V-wake of one ship.
+// Simple ship foam: compact hull glow + short tapered wake behind the ship.
 // ship: xy = world XZ position, zw = normalized bow direction in XZ plane.
 float ship_foam_contribution(vec4 ship, vec2 pos, float time) {
     vec2 ship_xz = ship.xy;
-    vec2 fwd     = ship.zw;                    // bow direction
-    vec2 side    = vec2(-fwd.y, fwd.x);        // perpendicular (starboard)
+    vec2 fwd     = ship.zw;
+    vec2 side    = vec2(-fwd.y, fwd.x);
 
-    vec2  to_pixel    = pos - ship_xz;
-    float dist        = length(to_pixel);
-    float fwd_dot     = dot(to_pixel, fwd);    // + ahead, - behind
-    float side_dot    = abs(dot(to_pixel, side));
-
-    // Hull foam: tight circle around hull, noise-broken edge
-    float hull_n = snoise(pos * 0.18 + time * 0.12) * 0.5 + 0.5;
-    float hull_r = 10.0 + hull_n * 6.0;       // 10–16 m radius
-    float hull   = 1.0 - smoothstep(hull_r * 0.35, hull_r, dist);
-
-    // Bow wave: small crescent ahead of hull
-    float bow_dist   = max(0.0, fwd_dot);
-    float bow_spread = bow_dist * 0.55;
-    float bow        = (1.0 - smoothstep(bow_spread, bow_spread + 5.0, side_dot))
-                     * (1.0 - smoothstep(4.0, 18.0, bow_dist));
-
-    // Kelvin wake (V-shape behind): half-angle ≈ 19.5°, tan ≈ 0.35
-    float wake_dist   = max(0.0, -fwd_dot);
-    float wake_spread = wake_dist * 0.35;
-    float wake_n      = snoise(pos * 0.09 - vec2(time * 0.08, 0.0)) * 0.5 + 0.5;
-    float wake_w      = wake_spread + 4.0 + wake_n * 5.0;  // noisy edge
-    float wake        = (1.0 - smoothstep(wake_w * 0.3, wake_w, side_dot))
-                      * smoothstep(6.0,  18.0, wake_dist)               // fade in
-                      * (1.0 - smoothstep(28.0, 80.0, wake_dist));      // fade out
-
-    // Suppress center streak: wake should mainly appear in the Kelvin V arms
-    float wake_center_damp = smoothstep(0.0, 3.0, side_dot);
-    wake *= wake_center_damp;
-
-    float kelvin = enable_kelvin_wake ? wake * 0.45 : 0.0;
-    return clamp(hull * 0.85 + bow * 0.65 + kelvin, 0.0, 1.0);
-}
-
-
-// Foam from a single trail point: subtle Kelvin V-wake, no center streak.
-// age: 0.0 = freshest, 1.0 = oldest. Returns intensity [0,1].
-float trail_point_foam(vec4 pt, vec2 pos, float time, float age) {
-    vec2 pt_xz = pt.xy;
-    vec2 fwd   = pt.zw;
-    if (length(pt_xz) < 0.1) return 0.0;
-    if (length(fwd) < 0.5) return 0.0;
-
-    vec2 side  = vec2(-fwd.y, fwd.x);
-    vec2  to_pixel = pos - pt_xz;
+    vec2  to_pixel = pos - ship_xz;
     float dist     = length(to_pixel);
-    if (dist > 50.0) return 0.0;
+    if (dist > 45.0) return 0.0;
 
     float fwd_dot  = dot(to_pixel, fwd);
     float side_dot = abs(dot(to_pixel, side));
 
-    float wake_dist   = max(0.0, -fwd_dot);
-    float wake_spread = wake_dist * 0.25;
-    float wake_n      = snoise(pos * 0.08 - vec2(time * 0.05, 0.0)) * 0.5 + 0.5;
-    float wake_w      = wake_spread + 2.0 + wake_n * 2.5;
-    float wake        = (1.0 - smoothstep(wake_w * 0.4, wake_w, side_dot))
-                      * smoothstep(2.0, 8.0, wake_dist)
-                      * (1.0 - smoothstep(18.0, 40.0, wake_dist));
+    // Hull glow: soft circle around ship (~8m radius, noise-broken edge)
+    float hull_noise = snoise(pos * 0.25 + time * 0.1) * 0.5 + 0.5;
+    float hull_r = 6.0 + hull_noise * 3.0;
+    float hull = (1.0 - smoothstep(hull_r * 0.4, hull_r, dist)) * 0.35;
 
-    // Suppress center streak: foam only appears in V-arms
-    float center_damp = smoothstep(0.0, 3.0, side_dot);
-    wake *= center_damp;
+    // Short stern wake: tapered foam strip behind ship, fading out by ~35m
+    float wake_dist = max(0.0, -fwd_dot);
+    float wake_width = 2.0 + wake_dist * 0.12;
+    float wake = (1.0 - smoothstep(wake_width * 0.5, wake_width, side_dot))
+               * smoothstep(3.0, 8.0, wake_dist)
+               * (1.0 - smoothstep(20.0, 35.0, wake_dist))
+               * 0.25;
 
-    float fade = (1.0 - age) * (1.0 - age);
-    return wake * 0.3 * fade;
-}
-
-
-// Accumulate trail foam for one ship (index i). Returns max foam [0,1].
-float trail_foam_for_ship(int ship_idx, vec2 pos, float time) {
-    int count = int(ship_trail_counts[ship_idx]);
-    if (count < 2) return 0.0;
-    int base = ship_idx * 16;
-    float foam = 0.0;
-    float count_f = float(count - 1);
-    // Fixed upper bound for shader loop unrolling; break when past valid points
-    for (int j = 1; j < 16; j++) {
-        if (j >= count) break;
-        float age = float(j) / count_f;
-        foam = max(foam, trail_point_foam(ship_trail_data[base + j], pos, time, age));
-    }
-    return foam;
+    return clamp(hull + wake, 0.0, 1.0);
 }
 
 
@@ -415,7 +347,7 @@ void fragment() {
 
     final_color = mix(final_color, foam_color.rgb, shore_foam_t * shore_foam_strength);
 
-    // --- Ship hull foam + Kelvin wake ---
+    // --- Ship hull foam + short wake ---
     float ship_foam_total = 0.0;
     float t = TIME * wave_speed;
     if (enable_ship_foam) {
@@ -425,18 +357,8 @@ void fragment() {
     }
     final_color = mix(final_color, foam_color.rgb, ship_foam_total);
 
-    // --- Wake trail: fading foam along recent ship paths ---
-    float trail_foam_total = 0.0;
-    if (enable_trail_foam) {
-        for (int i = 0; i < ship_count; i++) {
-            trail_foam_total = max(trail_foam_total, trail_foam_for_ship(i, world_pos.xz, t));
-        }
-    }
-    trail_foam_total *= trail_foam_strength;
-    final_color = mix(final_color, foam_color.rgb, trail_foam_total);
-
     ALBEDO = final_color;
-    float all_foam = max(max(foam_mask, shore_foam_t), max(ship_foam_total, trail_foam_total));
+    float all_foam = max(max(foam_mask, shore_foam_t), ship_foam_total);
     METALLIC = metallic * (1.0 - all_foam);
     ROUGHNESS = mix(roughness, 0.85, all_foam);
     SPECULAR = 0.3;
@@ -445,7 +367,7 @@ void fragment() {
     float dist_from_center = length(world_pos.xz - fade_center);
     float edge_t = smoothstep(map_radius - map_edge_blend, map_radius, dist_from_center);
     float base_alpha = mix(water_alpha, 1.0, edge_t);
-    ALPHA = mix(base_alpha, 1.0, max(shore_foam_t, max(ship_foam_total, trail_foam_total)));
+    ALPHA = mix(base_alpha, 1.0, max(shore_foam_t, ship_foam_total));
 
     // Horizon fade: outer edge fades to transparent, blending with skybox
     float horizon_alpha = smoothstep(horizon_fade_start + horizon_fade_extent, horizon_fade_start, dist_from_center);
