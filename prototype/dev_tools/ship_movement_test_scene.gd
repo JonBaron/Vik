@@ -48,6 +48,15 @@ var _camera_controller: Node3D
 var _ships_container: Node3D
 var _water_renderer: Node3D
 var _world_grid: Node
+var _path_container: Node3D
+
+# Water shader wake uniforms (matches world.gd pattern)
+const TRAIL_MAX_POINTS: int = 16
+const TRAIL_SAMPLE_INTERVAL: float = 0.3  # seconds between trail samples
+const TRAIL_MIN_DISTANCE: float = 1.5     # metres – skip sample if ship hasn't moved
+var _water_material: ShaderMaterial
+var _ship_trails: Dictionary = {}  # int (instance_id) -> Array[Vector4]
+var _trail_timer: float = 0.0
 
 # Debug labels (like ship_test)
 const LABEL_3D_SCALE: float = 0.15
@@ -63,6 +72,10 @@ func _ready() -> void:
 	_create_ui()
 	_create_and_animate_ships()
 	print("8 ships moving to fixed destinations. WASD pan, mouse wheel zoom, middle/right drag orbit.")
+
+
+func _process(delta: float) -> void:
+	_update_ship_wake_uniforms(delta)
 
 
 func _setup_environment() -> void:
@@ -140,6 +153,10 @@ func _create_ui() -> void:
 	_add_water_toggle(vbox, "Kelvin V-wake", "enable_kelvin_wake")
 	_add_water_toggle(vbox, "Wake trail", "enable_trail_foam")
 
+	var sep = HSeparator.new()
+	vbox.add_child(sep)
+	_add_path_toggle(vbox)
+
 
 func _go_to_start_screen() -> void:
 	get_tree().change_scene_to_file("res://start_screen/start_screen.tscn")
@@ -166,10 +183,99 @@ func _add_water_toggle(parent: Control, label: String, prop_name: String) -> voi
 	)
 
 
+func _add_path_toggle(parent: Control) -> void:
+	var cb = CheckButton.new()
+	cb.text = "Helper lines"
+	cb.focus_mode = Control.FOCUS_NONE
+	parent.add_child(cb)
+
+	cb.button_pressed = true
+	cb.toggled.connect(func(pressed: bool) -> void:
+		if is_instance_valid(_path_container):
+			_path_container.visible = pressed
+	)
+
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
 		if event.keycode == KEY_ESCAPE or event.keycode == KEY_F5:
 			_go_to_start_screen()
+
+
+## Push ship positions/headings into the water shader for hull foam + wake (matches world.gd).
+func _update_ship_wake_uniforms(delta: float) -> void:
+	if not _water_material:
+		return
+	var ships := get_tree().get_nodes_in_group("world_ships")
+	var count := mini(ships.size(), 8)
+	var data := PackedVector4Array()
+	data.resize(8)
+	for i in 8:
+		data[i] = Vector4(0.0, 0.0, 1.0, 0.0)
+	for i in count:
+		var ship := ships[i] as Node3D
+		if not is_instance_valid(ship):
+			count -= 1
+			continue
+		var ry: float = ship.rotation.y
+		data[i] = Vector4(ship.position.x, ship.position.z, cos(ry), -sin(ry))
+	_water_material.set_shader_parameter("ship_count", count)
+	_water_material.set_shader_parameter("ship_data", data)
+
+	_trail_timer += delta
+	if _trail_timer >= TRAIL_SAMPLE_INTERVAL:
+		_trail_timer -= TRAIL_SAMPLE_INTERVAL
+		_sample_ship_trails(ships, count)
+
+	# Godot shader uniform arrays need plain Array for reliable upload.
+	var trail_data: Array[Vector4] = []
+	trail_data.resize(8 * TRAIL_MAX_POINTS)
+	var trail_counts: Array[float] = []
+	trail_counts.resize(8)
+	var default_pt := Vector4(0.0, 0.0, 1.0, 0.0)
+	for j in trail_data.size():
+		trail_data[j] = default_pt
+	for j in trail_counts.size():
+		trail_counts[j] = 0.0
+	for i in count:
+		var ship := ships[i] as Node3D
+		if not is_instance_valid(ship):
+			continue
+		var sid: int = ship.get_instance_id()
+		var trail: Array = _ship_trails.get(sid, []) as Array
+		trail_counts[i] = float(trail.size())
+		for j in trail.size():
+			trail_data[i * TRAIL_MAX_POINTS + j] = trail[j]
+	_water_material.set_shader_parameter("ship_trail_data", trail_data)
+	_water_material.set_shader_parameter("ship_trail_counts", trail_counts)
+
+
+func _sample_ship_trails(ships: Array[Node], count: int) -> void:
+	var live_ids: Array[int] = []
+	for i in range(count):
+		var ship := ships[i] as Node3D
+		if not is_instance_valid(ship):
+			continue
+		var sid: int = ship.get_instance_id()
+		live_ids.append(sid)
+		var ry: float = ship.rotation.y
+		var pt := Vector4(ship.position.x, ship.position.z, cos(ry), -sin(ry))
+		if not _ship_trails.has(sid):
+			_ship_trails[sid] = [pt]
+			continue
+		var trail: Array = _ship_trails[sid] as Array
+		var last: Vector4 = trail[0]
+		var dx: float = pt.x - last.x
+		var dz: float = pt.y - last.y  # vec4.y = world_z
+		var dist_sq: float = dx * dx + dz * dz
+		if dist_sq < TRAIL_MIN_DISTANCE * TRAIL_MIN_DISTANCE:
+			continue
+		trail.insert(0, pt)
+		if trail.size() > TRAIL_MAX_POINTS:
+			trail.resize(TRAIL_MAX_POINTS)
+	for sid in _ship_trails.keys():
+		if sid not in live_ids:
+			_ship_trails.erase(sid)
 
 
 func _setup_lighting() -> void:
@@ -193,6 +299,10 @@ func _create_water() -> void:
 	_water_renderer.name = "WaterRenderer"
 	add_child(_water_renderer)
 	_water_renderer.generate_water(_world_grid)
+	if _water_renderer and _water_renderer.ocean_expanse_mesh_instance:
+		var mi := _water_renderer.ocean_expanse_mesh_instance as MeshInstance3D
+		if mi and mi.material_override is ShaderMaterial:
+			_water_material = mi.material_override as ShaderMaterial
 
 
 func _setup_camera() -> void:
@@ -209,15 +319,15 @@ func _create_and_animate_ships() -> void:
 	add_child(_ships_container)
 
 	# First: create all 8 path visuals from center (spawn) to each destination
-	var path_container = Node3D.new()
-	path_container.name = "PathVisuals"
-	add_child(path_container)
+	_path_container = Node3D.new()
+	_path_container.name = "PathVisuals"
+	add_child(_path_container)
 	for i in range(8):
 		var dest_dir = DEST_DIRECTIONS[i]
 		var to_pos = CENTER + dest_dir * DEST_DISTANCE
 		var path_visual = _create_movement_path_visual(CENTER, to_pos)
 		path_visual.name = "Path_%d" % i
-		path_container.add_child(path_visual)
+		_path_container.add_child(path_visual)
 
 	# Then: create ships and animate
 	for i in range(8):
@@ -231,6 +341,7 @@ func _create_and_animate_ships() -> void:
 		_apply_ship_colors(ship)
 		ship.name = "Ship_%d" % i
 		ship.position = from_pos
+		ship.add_to_group("world_ships")
 		_ships_container.add_child(ship)
 		WaterRenderer.tag_ship_for_reflection(ship)
 		_add_ship_debug_visuals(ship, from_pos, i)
