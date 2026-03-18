@@ -334,12 +334,11 @@ void fragment() {
     // Guard 1: far plane / no geometry (water mesh edge, open sky) — depth_raw near 1.0
     float not_far_plane = 1.0 - smoothstep(0.98, 1.0, depth_raw);
 
-    // Guard 2: object is above water surface → no shore foam.
-    // Shore terrain sits well below water (Y < -1). Ships/trees near or above surface
-    // must not trigger foam. We require the depth-buffer object to be clearly below
-    // the water surface (at least 0.8m under) before shore foam can appear.
-    float seabed_above_surface = seabed_world_y - world_pos.y;
-    float above_water_mask = 1.0 - smoothstep(-0.8, -0.3, seabed_above_surface);
+    // Guard 2: only allow shore foam where the depth-buffer object is actual seabed.
+    // Seabed is well below water surface (world Y << 0). Ships, rigging, sails, and
+    // trees are at or above the water surface and must never produce shore foam.
+    // We use the absolute world Y of the depth object: real seabed is typically Y < -1.
+    float above_water_mask = 1.0 - smoothstep(-2.0, -0.5, seabed_world_y);
 
     float foam_valid = not_far_plane * above_water_mask;
 
@@ -352,7 +351,7 @@ void fragment() {
     float foam_threshold = shore_foam_depth * (0.6 + 0.4 * shore_noise);
     float shore_foam_t = 1.0 - smoothstep(0.0, foam_threshold, water_depth_m);
     shore_foam_t = pow(shore_foam_t, 1.5);  // sharpen toward shore edge
-    shore_foam_t *= foam_valid;             // suppress foam on ships, trees, and mesh edge
+    shore_foam_t *= foam_valid;             // suppress foam on ships, rigging, trees
     if (!enable_shore_foam) {
         shore_foam_t = 0.0;
     }
