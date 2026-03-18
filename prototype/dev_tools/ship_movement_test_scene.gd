@@ -49,6 +49,7 @@ var _ships_container: Node3D
 var _water_renderer: Node3D
 var _world_grid: Node
 var _path_container: Node3D
+var _path_visible: bool = true
 
 # Water shader wake uniforms (matches world.gd pattern)
 const TRAIL_MAX_POINTS: int = 16
@@ -163,7 +164,7 @@ func _go_to_start_screen() -> void:
 
 
 func _on_restart_test() -> void:
-	get_tree().reload_current_scene()
+	_restart_test()
 
 
 func _add_water_toggle(parent: Control, label: String, prop_name: String) -> void:
@@ -189,8 +190,9 @@ func _add_path_toggle(parent: Control) -> void:
 	cb.focus_mode = Control.FOCUS_NONE
 	parent.add_child(cb)
 
-	cb.button_pressed = true
+	cb.button_pressed = _path_visible
 	cb.toggled.connect(func(pressed: bool) -> void:
+		_path_visible = pressed
 		if is_instance_valid(_path_container):
 			_path_container.visible = pressed
 	)
@@ -311,6 +313,10 @@ func _setup_camera() -> void:
 	_camera_controller.set_script(CameraControllerScene)
 	add_child(_camera_controller)
 	await get_tree().process_frame  # Let CameraController _ready run
+	if _camera_controller and _camera_controller.has_method("set_map_size"):
+		_camera_controller.set_map_size(WORLD_SIZE)
+	if _camera_controller and _camera_controller.has_method("focus_on"):
+		_camera_controller.focus_on(CENTER)
 
 
 func _create_and_animate_ships() -> void:
@@ -321,6 +327,7 @@ func _create_and_animate_ships() -> void:
 	# First: create all 8 path visuals from center (spawn) to each destination
 	_path_container = Node3D.new()
 	_path_container.name = "PathVisuals"
+	_path_container.visible = _path_visible
 	add_child(_path_container)
 	for i in range(8):
 		var dest_dir = DEST_DIRECTIONS[i]
@@ -349,6 +356,28 @@ func _create_and_animate_ships() -> void:
 		call_deferred("_animate_ship_movement", ship, from_pos, to_pos)
 
 	_add_center_marker()
+
+
+func _restart_test() -> void:
+	# Preserve UI toggle state (water toggles live on _water_renderer; helper lines tracked by _path_visible).
+	_ship_movement_tweens.clear()
+	_ship_trails.clear()
+	_trail_timer = 0.0
+
+	if is_instance_valid(_ships_container):
+		_ships_container.queue_free()
+	_ships_container = null
+	if is_instance_valid(_path_container):
+		_path_container.queue_free()
+	_path_container = null
+	var center_marker = get_node_or_null("CenterMarker")
+	if center_marker:
+		center_marker.queue_free()
+
+	_create_and_animate_ships()
+
+	if _camera_controller and _camera_controller.has_method("focus_on"):
+		_camera_controller.focus_on(CENTER)
 
 
 func _add_ship_debug_visuals(ship: Node3D, pos: Vector3, index: int) -> void:
