@@ -30,7 +30,8 @@ uniform float foam_sharpness : hint_range(1.0, 20.0) = 8.0;
 // Effect toggles (runtime)
 uniform bool enable_wave_foam = true;   // foam on wave crests
 uniform bool enable_shore_foam = true;  // depth-based shoreline foam
-uniform bool enable_ship_foam = true;   // hull foam + bow wave + Kelvin wake (per-ship)
+uniform bool enable_ship_foam = true;   // hull foam + bow wave + wake (per-ship)
+uniform bool enable_kelvin_wake = true; // Kelvin V-wake arms inside ship_foam_contribution()
 uniform bool enable_trail_foam = true;  // persistent wake trail foam
 
 // Shoreline foam: white foam where water is shallow (depth texture required)
@@ -184,7 +185,8 @@ float ship_foam_contribution(vec4 ship, vec2 pos, float time) {
                       * smoothstep(6.0,  18.0, wake_dist)   // fade in
                       * smoothstep(80.0, 28.0, wake_dist);  // fade out
 
-    return clamp(hull * 0.85 + bow * 0.65 + wake * 0.45, 0.0, 1.0);
+    float kelvin = enable_kelvin_wake ? wake * 0.45 : 0.0;
+    return clamp(hull * 0.85 + bow * 0.65 + kelvin, 0.0, 1.0);
 }
 
 

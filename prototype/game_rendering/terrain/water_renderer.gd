@@ -8,7 +8,8 @@ extends Node3D
 @export var enable_wave_foam: bool = true
 @export var enable_shore_foam: bool = true
 @export var enable_ship_foam: bool = true
-@export var enable_trail_foam: bool = true
+@export var enable_kelvin_wake: bool = true
+@export var enable_trail_foam: bool = false
 
 var world_grid: WorldGrid
 var water_mesh_instance: MeshInstance3D
@@ -121,6 +122,7 @@ func _apply_foam_toggles(mat: ShaderMaterial) -> void:
 	mat.set_shader_parameter("enable_wave_foam", enable_wave_foam)
 	mat.set_shader_parameter("enable_shore_foam", enable_shore_foam)
 	mat.set_shader_parameter("enable_ship_foam", enable_ship_foam)
+	mat.set_shader_parameter("enable_kelvin_wake", enable_kelvin_wake)
 	mat.set_shader_parameter("enable_trail_foam", enable_trail_foam)
 
 
