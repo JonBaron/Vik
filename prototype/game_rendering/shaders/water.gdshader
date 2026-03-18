@@ -334,12 +334,12 @@ void fragment() {
     // Guard 1: far plane / no geometry (water mesh edge, open sky) — depth_raw near 1.0
     float not_far_plane = 1.0 - smoothstep(0.98, 1.0, depth_raw);
 
-    // Guard 2: object is above water surface.
-    // True shoreline terrain is at world Y ≈ [-30, +0.5] (underwater to just above water).
-    // Ships, trees, and elevated land are at world Y >> water surface → no foam.
-    // world_pos.y is the animated water surface height (~0 + wave offset).
+    // Guard 2: object is above water surface → no shore foam.
+    // Shore terrain sits well below water (Y < -1). Ships/trees near or above surface
+    // must not trigger foam. We require the depth-buffer object to be clearly below
+    // the water surface (at least 0.8m under) before shore foam can appear.
     float seabed_above_surface = seabed_world_y - world_pos.y;
-    float above_water_mask = 1.0 - smoothstep(0.3, 1.5, seabed_above_surface);
+    float above_water_mask = 1.0 - smoothstep(-0.8, -0.3, seabed_above_surface);
 
     float foam_valid = not_far_plane * above_water_mask;
 
