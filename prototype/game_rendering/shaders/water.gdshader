@@ -145,8 +145,8 @@ vec2 wave_sum_derivatives(vec2 uv, float time, float wind_angle) {
     return grad;
 }
 
-// Simple ship foam: compact hull glow + short tapered wake behind the ship.
-// ship: xy = world XZ position, zw = normalized bow direction in XZ plane.
+// Ship foam: hull splash + center wake line + a few V-wake lines.
+// Returns hard-edged intensity meant to be thresholded to binary foam.
 float ship_foam_contribution(vec4 ship, vec2 pos, float time) {
     vec2 ship_xz = ship.xy;
     vec2 fwd     = ship.zw;
@@ -154,25 +154,37 @@ float ship_foam_contribution(vec4 ship, vec2 pos, float time) {
 
     vec2  to_pixel = pos - ship_xz;
     float dist     = length(to_pixel);
-    if (dist > 45.0) return 0.0;
+    if (dist > 55.0) return 0.0;
 
     float fwd_dot  = dot(to_pixel, fwd);
     float side_dot = abs(dot(to_pixel, side));
 
-    // Hull glow: soft circle around ship (~8m radius, noise-broken edge)
-    float hull_noise = snoise(pos * 0.25 + time * 0.1) * 0.5 + 0.5;
-    float hull_r = 6.0 + hull_noise * 3.0;
-    float hull = (1.0 - smoothstep(hull_r * 0.4, hull_r, dist)) * 0.35;
+    // Hull splash: tight noisy ring around ship
+    float hull_noise = snoise(pos * 0.3 + time * 0.15) * 0.5 + 0.5;
+    float hull_r = 5.0 + hull_noise * 2.5;
+    float hull = 1.0 - smoothstep(hull_r * 0.5, hull_r, dist);
 
-    // Short stern wake: tapered foam strip behind ship, fading out by ~35m
+    // Center wake line: thin strip directly behind ship
     float wake_dist = max(0.0, -fwd_dot);
-    float wake_width = 2.0 + wake_dist * 0.12;
-    float wake = (1.0 - smoothstep(wake_width * 0.5, wake_width, side_dot))
-               * smoothstep(3.0, 8.0, wake_dist)
-               * (1.0 - smoothstep(20.0, 35.0, wake_dist))
-               * 0.25;
+    float center_line = (1.0 - smoothstep(0.4, 1.0, side_dot))
+                      * smoothstep(4.0, 7.0, wake_dist)
+                      * (1.0 - smoothstep(25.0, 40.0, wake_dist));
 
-    return clamp(hull + wake, 0.0, 1.0);
+    // V-wake lines: 3 discrete thin lines at Kelvin-like angles
+    float v_foam = 0.0;
+    for (int j = 0; j < 3; j++) {
+        float fj = float(j);
+        float offset = 8.0 + fj * 8.0;
+        float v_at = max(0.0, wake_dist - offset);
+        float arm_pos = v_at * (0.28 + fj * 0.04);
+        float line_thick = 0.5 + fj * 0.15;
+        float on_line = 1.0 - smoothstep(line_thick * 0.4, line_thick, abs(side_dot - arm_pos));
+        float fade_in = smoothstep(0.0, 3.0, v_at);
+        float fade_out = 1.0 - smoothstep(12.0 + fj * 5.0, 20.0 + fj * 6.0, v_at);
+        v_foam = max(v_foam, on_line * fade_in * fade_out);
+    }
+
+    return clamp(max(hull, max(center_line, v_foam)), 0.0, 1.0);
 }
 
 
@@ -257,10 +269,10 @@ void fragment() {
     float sss = pow(max(dot(VIEW, -sun_dir), 0.0), 2.0) * 0.15;
     vec3 sss_color = shallow_color.rgb * sss;
     
-    // Foam on wave crests
-    float foam_mask = pow(wave_crest, foam_sharpness) * foam_amount;
-    foam_mask += snoise(world_pos.xz * 0.5 + TIME * 0.1) * 0.1 * foam_amount;
-    foam_mask = clamp(foam_mask, 0.0, 1.0);
+    // Foam on wave crests (hard threshold for crisp white foam)
+    float foam_raw = pow(wave_crest, foam_sharpness) * foam_amount;
+    foam_raw += snoise(world_pos.xz * 0.5 + TIME * 0.1) * 0.1 * foam_amount;
+    float foam_mask = smoothstep(0.25, 0.35, foam_raw);
     if (!enable_wave_foam) {
         foam_mask = 0.0;
     }
@@ -345,9 +357,10 @@ void fragment() {
         shore_foam_t = 0.0;
     }
 
-    final_color = mix(final_color, foam_color.rgb, shore_foam_t * shore_foam_strength);
+    float shore_foam_hard = smoothstep(0.3, 0.45, shore_foam_t * shore_foam_strength);
+    final_color = mix(final_color, foam_color.rgb, shore_foam_hard);
 
-    // --- Ship hull foam + short wake ---
+    // --- Ship hull foam + wake lines (hard threshold for crisp white) ---
     float ship_foam_total = 0.0;
     float t = TIME * wave_speed;
     if (enable_ship_foam) {
@@ -355,19 +368,20 @@ void fragment() {
             ship_foam_total = max(ship_foam_total, ship_foam_contribution(ship_data[i], world_pos.xz, t));
         }
     }
-    final_color = mix(final_color, foam_color.rgb, ship_foam_total);
+    float ship_foam_hard = smoothstep(0.3, 0.5, ship_foam_total);
+    final_color = mix(final_color, foam_color.rgb, ship_foam_hard);
 
     ALBEDO = final_color;
-    float all_foam = max(max(foam_mask, shore_foam_t), ship_foam_total);
+    float all_foam = max(max(foam_mask, shore_foam_hard), ship_foam_hard);
     METALLIC = metallic * (1.0 - all_foam);
-    ROUGHNESS = mix(roughness, 0.85, all_foam);
+    ROUGHNESS = mix(roughness, 0.9, all_foam);
     SPECULAR = 0.3;
 
-    // Uniform transparency inside play area; foam at shore is always opaque
+    // Uniform transparency inside play area; foam is always opaque
     float dist_from_center = length(world_pos.xz - fade_center);
     float edge_t = smoothstep(map_radius - map_edge_blend, map_radius, dist_from_center);
     float base_alpha = mix(water_alpha, 1.0, edge_t);
-    ALPHA = mix(base_alpha, 1.0, max(shore_foam_t, ship_foam_total));
+    ALPHA = mix(base_alpha, 1.0, all_foam);
 
     // Horizon fade: outer edge fades to transparent, blending with skybox
     float horizon_alpha = smoothstep(horizon_fade_start + horizon_fade_extent, horizon_fade_start, dist_from_center);
