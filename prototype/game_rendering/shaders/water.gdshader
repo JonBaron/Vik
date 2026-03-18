@@ -168,22 +168,22 @@ float ship_foam_contribution(vec4 ship, vec2 pos, float time) {
     // Hull foam: tight circle around hull, noise-broken edge
     float hull_n = snoise(pos * 0.18 + time * 0.12) * 0.5 + 0.5;
     float hull_r = 10.0 + hull_n * 6.0;       // 10–16 m radius
-    float hull   = smoothstep(hull_r, hull_r * 0.35, dist);
+    float hull   = 1.0 - smoothstep(hull_r * 0.35, hull_r, dist);
 
     // Bow wave: small crescent ahead of hull
     float bow_dist   = max(0.0, fwd_dot);
     float bow_spread = bow_dist * 0.55;
-    float bow        = smoothstep(bow_spread + 5.0, bow_spread, side_dot)
-                     * smoothstep(18.0, 4.0, bow_dist);
+    float bow        = (1.0 - smoothstep(bow_spread, bow_spread + 5.0, side_dot))
+                     * (1.0 - smoothstep(4.0, 18.0, bow_dist));
 
     // Kelvin wake (V-shape behind): half-angle ≈ 19.5°, tan ≈ 0.35
     float wake_dist   = max(0.0, -fwd_dot);
     float wake_spread = wake_dist * 0.35;
     float wake_n      = snoise(pos * 0.09 - vec2(time * 0.08, 0.0)) * 0.5 + 0.5;
     float wake_w      = wake_spread + 4.0 + wake_n * 5.0;  // noisy edge
-    float wake        = smoothstep(wake_w, wake_w * 0.3, side_dot)
-                      * smoothstep(6.0,  18.0, wake_dist)   // fade in
-                      * smoothstep(80.0, 28.0, wake_dist);  // fade out
+    float wake        = (1.0 - smoothstep(wake_w * 0.3, wake_w, side_dot))
+                      * smoothstep(6.0,  18.0, wake_dist)               // fade in
+                      * (1.0 - smoothstep(28.0, 80.0, wake_dist));      // fade out
 
     float kelvin = enable_kelvin_wake ? wake * 0.45 : 0.0;
     return clamp(hull * 0.85 + bow * 0.65 + kelvin, 0.0, 1.0);
@@ -210,9 +210,9 @@ float trail_point_foam(vec4 pt, vec2 pos, float time, float age) {
     float wake_spread = wake_dist * 0.25;
     float wake_n      = snoise(pos * 0.08 - vec2(time * 0.05, 0.0)) * 0.5 + 0.5;
     float wake_w      = wake_spread + 2.0 + wake_n * 2.5;
-    float wake        = smoothstep(wake_w, wake_w * 0.4, side_dot)
+    float wake        = (1.0 - smoothstep(wake_w * 0.4, wake_w, side_dot))
                       * smoothstep(2.0, 8.0, wake_dist)
-                      * smoothstep(40.0, 18.0, wake_dist);
+                      * (1.0 - smoothstep(18.0, 40.0, wake_dist));
 
     // Suppress center streak: foam only appears in V-arms
     float center_damp = smoothstep(0.0, 3.0, side_dot);
