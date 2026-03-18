@@ -6,6 +6,8 @@ extends Node3D
 
 const ShipGenerator = preload("res://game_rendering/ship/ship_generator.gd")
 const CameraControllerScene = preload("res://game_rendering/camera/camera_controller.gd")
+const WaterRenderer = preload("res://game_rendering/terrain/water_renderer.gd")
+const WorldGrid = preload("res://game_engine/tiles/tile_world.gd")
 
 # Match game world: 32 tiles × 32m = 1024m
 const WORLD_SIZE: float = 1024.0
@@ -44,6 +46,8 @@ const DEST_DIRECTIONS: Array[Vector3] = [
 var _ship_movement_tweens: Dictionary = {}
 var _camera_controller: Node3D
 var _ships_container: Node3D
+var _water_renderer: Node3D
+var _world_grid: Node
 
 # Debug labels (like ship_test)
 const LABEL_3D_SCALE: float = 0.15
@@ -111,6 +115,31 @@ func _create_ui() -> void:
 	btn.pressed.connect(_on_restart_test)
 	canvas.add_child(btn)
 
+	# Water shader toggle panel (wired to WaterRenderer exports used in-game)
+	var panel = PanelContainer.new()
+	panel.name = "WaterTogglePanel"
+	panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	panel.offset_left = 10
+	panel.offset_top = 60
+	panel.offset_right = 290
+	panel.offset_bottom = 260
+	canvas.add_child(panel)
+
+	var vbox = VBoxContainer.new()
+	vbox.name = "VBox"
+	vbox.add_theme_constant_override("separation", 6)
+	panel.add_child(vbox)
+
+	var title = Label.new()
+	title.text = "Water shader toggles"
+	vbox.add_child(title)
+
+	_add_water_toggle(vbox, "Wave foam", "enable_wave_foam")
+	_add_water_toggle(vbox, "Shore foam", "enable_shore_foam")
+	_add_water_toggle(vbox, "Ship foam", "enable_ship_foam")
+	_add_water_toggle(vbox, "Kelvin V-wake", "enable_kelvin_wake")
+	_add_water_toggle(vbox, "Wake trail", "enable_trail_foam")
+
 
 func _go_to_start_screen() -> void:
 	get_tree().change_scene_to_file("res://start_screen/start_screen.tscn")
@@ -118,6 +147,23 @@ func _go_to_start_screen() -> void:
 
 func _on_restart_test() -> void:
 	get_tree().reload_current_scene()
+
+
+func _add_water_toggle(parent: Control, label: String, prop_name: String) -> void:
+	var cb = CheckButton.new()
+	cb.text = label
+	cb.focus_mode = Control.FOCUS_NONE
+	parent.add_child(cb)
+
+	var initial := true
+	if is_instance_valid(_water_renderer) and (prop_name in _water_renderer):
+		initial = bool(_water_renderer.get(prop_name))
+	cb.button_pressed = initial
+
+	cb.toggled.connect(func(pressed: bool) -> void:
+		if is_instance_valid(_water_renderer) and (prop_name in _water_renderer):
+			_water_renderer.set(prop_name, pressed)
+	)
 
 
 func _input(event: InputEvent) -> void:
@@ -136,37 +182,17 @@ func _setup_lighting() -> void:
 
 
 func _create_water() -> void:
-	var mesh_instance = MeshInstance3D.new()
-	mesh_instance.name = "WaterMesh"
-	var plane_mesh = PlaneMesh.new()
-	plane_mesh.size = Vector2(WORLD_SIZE, WORLD_SIZE)
-	plane_mesh.subdivide_width = 200
-	plane_mesh.subdivide_depth = 200
-	mesh_instance.mesh = plane_mesh
-	mesh_instance.position = Vector3(WORLD_SIZE / 2, -0.3, WORLD_SIZE / 2)
+	# Use the same WaterRenderer pipeline as in-game (ocean expanse mesh + reflection viewport).
+	_world_grid = WorldGrid.new()
+	_world_grid.name = "WorldGrid"
+	add_child(_world_grid)
+	_world_grid.set_grid_size(int(WORLD_SIZE / TILE_SIZE))
+	_world_grid.set_tile_size_meters(TILE_SIZE)
 
-	var shader = load("res://game_rendering/shaders/water.gdshader")
-	if shader:
-		var shader_mat = ShaderMaterial.new()
-		shader_mat.shader = shader
-		shader_mat.set_shader_parameter("deep_color", Color(0.02, 0.08, 0.15, 0.88))
-		shader_mat.set_shader_parameter("mid_color", Color(0.05, 0.18, 0.28, 0.82))
-		shader_mat.set_shader_parameter("shallow_color", Color(0.08, 0.28, 0.38, 0.75))
-		shader_mat.set_shader_parameter("foam_color", Color(0.85, 0.92, 0.98, 0.95))
-		shader_mat.set_shader_parameter("wave_speed", 0.3)
-		shader_mat.set_shader_parameter("wave_height", 0.2)
-		shader_mat.set_shader_parameter("wave_frequency", 0.012)
-		shader_mat.set_shader_parameter("sun_direction", Vector3(0.5, 0.707, 0.5))
-		shader_mat.set_shader_parameter("sun_intensity", 0.2)
-		mesh_instance.material_override = shader_mat
-	else:
-		var mat = StandardMaterial3D.new()
-		mat.albedo_color = Color(0.08, 0.18, 0.28, 1.0)
-		mat.roughness = 0.05
-		mat.metallic = 0.6
-		mesh_instance.material_override = mat
-
-	add_child(mesh_instance)
+	_water_renderer = WaterRenderer.new()
+	_water_renderer.name = "WaterRenderer"
+	add_child(_water_renderer)
+	_water_renderer.generate_water(_world_grid)
 
 
 func _setup_camera() -> void:
@@ -206,6 +232,7 @@ func _create_and_animate_ships() -> void:
 		ship.name = "Ship_%d" % i
 		ship.position = from_pos
 		_ships_container.add_child(ship)
+		WaterRenderer.tag_ship_for_reflection(ship)
 		_add_ship_debug_visuals(ship, from_pos, i)
 		# Defer so ship is fully in tree and rotation tween runs correctly for all 360° directions
 		call_deferred("_animate_ship_movement", ship, from_pos, to_pos)
