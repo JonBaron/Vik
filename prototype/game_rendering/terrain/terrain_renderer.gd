@@ -42,21 +42,19 @@ var _season_target_coniferous: Array[Color] = []
 var _season_target_crop: Color = Color.WHITE
 
 # Constants
-const TERRAIN_TRANSITION_MARGIN: float = 0.1  # Terrace model: 10% of tile at each edge is transition zone; 80% center is flat
-## Below this max neighbor height diff (m): use bilinear (smooth slope, no flat center). Above TERRAIN_TERRACE_HEIGHT_THRESHOLD: terrace.
-const TERRAIN_SMOOTH_HEIGHT_THRESHOLD: float = 1.0
-## At or above this max neighbor height diff (m): use terrace (10%+80%+10%). Between the two thresholds: use terrace.
-const TERRAIN_TERRACE_HEIGHT_THRESHOLD: float = 4.0
+const TERRAIN_TRANSITION_MARGIN: float = 0.25  # Terrace model: 25% of tile at each edge is transition zone; 50% center is flat
+## Below this max neighbor height diff (m): use bilinear (smooth slope, no flat center). Above threshold: terrace.
+const TERRAIN_SMOOTH_HEIGHT_THRESHOLD: float = 6.0
 ## Post-pass: Laplacian smoothing over vertex height grid. Iterations and blend strength (0=no smooth, 1=full average).
-const TERRAIN_MESH_SMOOTH_ITERATIONS: int = 2
-const TERRAIN_MESH_SMOOTH_STRENGTH: float = 0.45
+const TERRAIN_MESH_SMOOTH_ITERATIONS: int = 3
+const TERRAIN_MESH_SMOOTH_STRENGTH: float = 0.55
 ## Surface micro-noise added after smoothing to break up the perfectly flat terraces.
 ## Two octaves: coarse (large bumps/dips) + fine (small-scale surface roughness).
-const TERRAIN_SURFACE_NOISE_AMPLITUDE: float = 1.8   # metres; max bump height (coarse octave)
-const TERRAIN_SURFACE_NOISE_FREQUENCY: float = 0.035  # 1/period; ~28m wavelength (coarse)
-const TERRAIN_SURFACE_NOISE_FINE_AMP: float = 0.5    # metres; fine detail bumps
-const TERRAIN_SURFACE_NOISE_FINE_FREQ: float = 0.12  # 1/period; ~8m wavelength (fine)
-const TERRAIN_SURFACE_NOISE_MIN_HEIGHT: float = 1.5  # below this (near water) noise fades to 0
+const TERRAIN_SURFACE_NOISE_AMPLITUDE: float = 2.5   # metres; max bump height (coarse octave)
+const TERRAIN_SURFACE_NOISE_FREQUENCY: float = 0.025  # 1/period; ~40m wavelength (coarse)
+const TERRAIN_SURFACE_NOISE_FINE_AMP: float = 1.0    # metres; fine detail bumps
+const TERRAIN_SURFACE_NOISE_FINE_FREQ: float = 0.08  # 1/period; ~12m wavelength (fine)
+const TERRAIN_SURFACE_NOISE_MIN_HEIGHT: float = 0.5  # below this (near water) noise fades to 0
 const SEASON_TRANSITION_DURATION: float = 2.0
 # Raycast onto terrain mesh (e.g. for foliage placement and surface queries)
 const FOLIAGE_RAY_ORIGIN_HEIGHT: float = 200.0
@@ -831,11 +829,14 @@ func _smoothstep(edge0: float, edge1: float, x: float) -> float:
 ## Fades to zero at and below TERRAIN_SURFACE_NOISE_MIN_HEIGHT so the waterline stays clean.
 func _apply_surface_noise(heights: Array, n: int, sub_size: float) -> void:
 	if not _surface_noise:
+		print("  Surface noise: SKIPPED (_surface_noise is null)")
 		return
 	var fine_noise := FastNoiseLite.new()
 	fine_noise.noise_type = FastNoiseLite.TYPE_PERLIN
 	fine_noise.frequency = TERRAIN_SURFACE_NOISE_FINE_FREQ
 	fine_noise.seed = _surface_noise.seed + 7919
+	var affected: int = 0
+	var max_displacement: float = 0.0
 	for vx in range(n):
 		for vz in range(n):
 			var h: float = heights[vx][vz]
@@ -846,7 +847,11 @@ func _apply_surface_noise(heights: Array, n: int, sub_size: float) -> void:
 			var wz: float = vz * sub_size
 			var coarse: float = _surface_noise.get_noise_2d(wx, wz) * TERRAIN_SURFACE_NOISE_AMPLITUDE
 			var fine: float = fine_noise.get_noise_2d(wx, wz) * TERRAIN_SURFACE_NOISE_FINE_AMP
-			heights[vx][vz] = h + (coarse + fine) * fade
+			var displacement: float = (coarse + fine) * fade
+			heights[vx][vz] = h + displacement
+			affected += 1
+			max_displacement = maxf(max_displacement, absf(displacement))
+	print("  Surface noise: %d/%d vertices affected, max displacement %.2fm" % [affected, n * n, max_displacement])
 
 
 func _smooth_terrain_height_grid(heights: Array, n: int, iterations: int, strength: float) -> void:
