@@ -71,22 +71,23 @@ texture = ExtResource("loading_bg")
 expand_mode = 1
 stretch_mode = 6
 
-[node name="MenuButtons" type="Control" parent="." unique_id=500543220]
+[node name="MenuButtons" type="VBoxContainer" parent="." unique_id=500543220]
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_top = 200.0
-offset_bottom = -200.0
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -176.0
+offset_top = 100.0
+offset_right = 176.0
+offset_bottom = 300.0
 grow_horizontal = 2
 grow_vertical = 2
+theme_override_constants/separation = 16
 
 [node name="NewGameBtn" type="Button" parent="MenuButtons" unique_id=448050788]
-layout_mode = 0
-offset_left = 781.0
-offset_top = 501.0
-offset_right = 1133.0
-offset_bottom = 557.0
+layout_mode = 2
 theme_override_colors/font_color = Color(0.42828658, 0.3685467, 0.16814992, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
 theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
@@ -97,11 +98,7 @@ theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
 text = "Nytt spill"
 
 [node name="LoadGameBtn" type="Button" parent="MenuButtons" unique_id=44662839]
-layout_mode = 0
-offset_left = 784.0
-offset_top = 588.0
-offset_right = 1133.0
-offset_bottom = 650.0
+layout_mode = 2
 theme_override_colors/font_color = Color(0.4816833, 0.4157685, 0.194958, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
 theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
@@ -112,11 +109,7 @@ theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
 text = "Last spill"
 
 [node name="AiOnlyBtn" type="Button" parent="MenuButtons" unique_id=1580594312]
-layout_mode = 0
-offset_left = 784.0
-offset_top = 682.0
-offset_right = 1133.0
-offset_bottom = 744.0
+layout_mode = 2
 theme_override_colors/font_color = Color(0.4816833, 0.4157685, 0.194958, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
 theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
@@ -126,12 +119,17 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
 text = "Auto AI-play"
 
-[node name="TerrainGenTestBtn" type="Button" parent="MenuButtons" unique_id=290880151]
-layout_mode = 0
-offset_left = 8.0
-offset_top = -187.0
-offset_right = 188.0
-offset_bottom = -139.0
+[node name="DevButtons" type="VBoxContainer" parent="." unique_id=500543221]
+layout_mode = 1
+anchors_preset = 0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 200.0
+offset_bottom = 600.0
+theme_override_constants/separation = 6
+
+[node name="TerrainGenTestBtn" type="Button" parent="DevButtons" unique_id=290880151]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.5146154, 0.40109348, 0.1667535, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
 theme_override_colors/font_hover_color = Color(0.0075340644, 0.0037927858, 0.0016405998, 1)
@@ -141,12 +139,8 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
 text = "Landskapstest"
 
-[node name="TileWorldMapTestBtn" type="Button" parent="MenuButtons" unique_id=244144012]
-layout_mode = 0
-offset_left = 7.0
-offset_top = -133.0
-offset_right = 184.0
-offset_bottom = -85.0
+[node name="TileWorldMapTestBtn" type="Button" parent="DevButtons" unique_id=244144012]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.5146154, 0.40109348, 0.1667535, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
 theme_override_colors/font_hover_color = Color(0.0075340644, 0.0037927858, 0.0016405998, 1)
@@ -156,12 +150,8 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
 text = "Tile kart"
 
-[node name="HeightmapImageTestBtn" type="Button" parent="MenuButtons" unique_id=301862986]
-layout_mode = 0
-offset_left = 10.0
-offset_top = 203.0
-offset_right = 181.0
-offset_bottom = 251.0
+[node name="HeightmapImageTestBtn" type="Button" parent="DevButtons" unique_id=301862986]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.5146154, 0.40109348, 0.1667535, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
 theme_override_colors/font_hover_color = Color(0.0075340644, 0.0037927858, 0.0016405998, 1)
@@ -171,12 +161,8 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
 text = "Lag save"
 
-[node name="ShipTestBtn" type="Button" parent="MenuButtons" unique_id=290880147]
-layout_mode = 0
-offset_left = 8.0
-offset_top = 88.0
-offset_right = 180.0
-offset_bottom = 136.0
+[node name="ShipTestBtn" type="Button" parent="DevButtons" unique_id=290880147]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.5146154, 0.40109348, 0.1667535, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
 theme_override_colors/font_hover_color = Color(0.0075340644, 0.0037927858, 0.0016405998, 1)
@@ -186,12 +172,8 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
 text = "Skipstest"
 
-[node name="FigureTestBtn" type="Button" parent="MenuButtons" unique_id=173286621]
-layout_mode = 0
-offset_left = 7.0
-offset_top = -77.0
-offset_right = 182.0
-offset_bottom = -29.0
+[node name="FigureTestBtn" type="Button" parent="DevButtons" unique_id=173286621]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.5146154, 0.40109348, 0.1667535, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
 theme_override_colors/font_hover_color = Color(0.0075340644, 0.0037927858, 0.0016405998, 1)
@@ -201,12 +183,8 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
 text = "Figurtest"
 
-[node name="ShipMovementTestBtn" type="Button" parent="MenuButtons" unique_id=290880148]
-layout_mode = 0
-offset_left = 8.0
-offset_top = -22.0
-offset_right = 185.0
-offset_bottom = 26.0
+[node name="ShipMovementTestBtn" type="Button" parent="DevButtons" unique_id=290880148]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.5146154, 0.40109348, 0.1667535, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
 theme_override_colors/font_hover_color = Color(0.0075340644, 0.0037927858, 0.0016405998, 1)
@@ -216,12 +194,8 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
 text = "Skipbevegelse"
 
-[node name="NaturePackTestBtn" type="Button" parent="MenuButtons" unique_id=290880150]
-layout_mode = 0
-offset_left = 8.0
-offset_top = 33.0
-offset_right = 181.0
-offset_bottom = 81.0
+[node name="NaturePackTestBtn" type="Button" parent="DevButtons" unique_id=290880150]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.5146154, 0.40109348, 0.1667535, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
 theme_override_colors/font_hover_color = Color(0.0075340644, 0.0037927858, 0.0016405998, 1)
@@ -231,12 +205,8 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
 text = "Nature Pack"
 
-[node name="BillboardGeneratorBtn" type="Button" parent="MenuButtons" unique_id=290880153]
-layout_mode = 0
-offset_left = 10.0
-offset_top = 260.0
-offset_right = 183.0
-offset_bottom = 308.0
+[node name="BillboardGeneratorBtn" type="Button" parent="DevButtons" unique_id=290880153]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.5146154, 0.40109348, 0.1667535, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
 theme_override_colors/font_hover_color = Color(0.0075340644, 0.0037927858, 0.0016405998, 1)
@@ -246,12 +216,8 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
 theme_override_styles/hover = SubResource("StyleBoxFlat_btn_hover")
 text = "Billboard"
 
-[node name="NaustTestBtn" type="Button" parent="MenuButtons" unique_id=290880152]
-layout_mode = 0
-offset_left = 8.0
-offset_top = 143.0
-offset_right = 181.0
-offset_bottom = 191.0
+[node name="NaustTestBtn" type="Button" parent="DevButtons" unique_id=290880152]
+layout_mode = 2
 theme_override_colors/font_color = Color(0.5146154, 0.40109348, 0.1667535, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
 theme_override_colors/font_hover_color = Color(0.0075340644, 0.0037927858, 0.0016405998, 1)

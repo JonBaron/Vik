@@ -11,15 +11,16 @@ const QuaterniusBillboard = preload("res://game_rendering/terrain/quaternius_bil
 @onready var new_game_btn: Button = $MenuButtons/NewGameBtn
 @onready var load_game_btn: Button = $MenuButtons/LoadGameBtn
 @onready var ai_only_btn: Button = $MenuButtons/AiOnlyBtn
-@onready var terrain_gen_test_btn: Button = $MenuButtons/TerrainGenTestBtn
-@onready var ship_test_btn: Button = $MenuButtons/ShipTestBtn
-@onready var figure_test_btn: Button = $MenuButtons/FigureTestBtn
-@onready var ship_movement_test_btn: Button = $MenuButtons/ShipMovementTestBtn
-@onready var nature_pack_test_btn: Button = $MenuButtons/NaturePackTestBtn
-@onready var billboard_generator_btn: Button = $MenuButtons/BillboardGeneratorBtn
-@onready var tile_world_map_test_btn: Button = $MenuButtons/TileWorldMapTestBtn
-@onready var heightmap_image_test_btn: Button = $MenuButtons/HeightmapImageTestBtn
-@onready var naust_test_btn: Button = $MenuButtons/NaustTestBtn
+@onready var dev_buttons: Control = $DevButtons
+@onready var terrain_gen_test_btn: Button = $DevButtons/TerrainGenTestBtn
+@onready var ship_test_btn: Button = $DevButtons/ShipTestBtn
+@onready var figure_test_btn: Button = $DevButtons/FigureTestBtn
+@onready var ship_movement_test_btn: Button = $DevButtons/ShipMovementTestBtn
+@onready var nature_pack_test_btn: Button = $DevButtons/NaturePackTestBtn
+@onready var billboard_generator_btn: Button = $DevButtons/BillboardGeneratorBtn
+@onready var tile_world_map_test_btn: Button = $DevButtons/TileWorldMapTestBtn
+@onready var heightmap_image_test_btn: Button = $DevButtons/HeightmapImageTestBtn
+@onready var naust_test_btn: Button = $DevButtons/NaustTestBtn
 @onready var credits_label: Label = $CreditsLabel
 @onready var progress_container: Control = $ProgressContainer
 @onready var progress_bar: ProgressBar = $ProgressContainer/ProgressBar
@@ -60,7 +61,7 @@ func _input(event: InputEvent) -> void:
 func _apply_theme() -> void:
 	# Menu buttons: style is defined in start_screen.tscn (theme overrides + StyleBox sub-resources)
 	# Dev label (optional)
-	var dev_label = $MenuButtons.get_node_or_null("DevLabel")
+	var dev_label = dev_buttons.get_node_or_null("DevLabel")
 	if dev_label:
 		dev_label.add_theme_font_size_override("font_size", 18)
 		dev_label.add_theme_color_override("font_color", Color(0.7, 0.65, 0.5))
@@ -82,6 +83,7 @@ func _apply_theme() -> void:
 
 func _set_loading_visible(loading: bool) -> void:
 	menu_buttons.visible = not loading
+	dev_buttons.visible = not loading
 	if loading:
 		progress_bar.value = 0.0
 		progress_bar.visible = false
@@ -173,6 +175,7 @@ func _show_load_panel() -> void:
 	if _load_panel and is_instance_valid(_load_panel):
 		_load_panel.queue_free()
 	menu_buttons.visible = false
+	dev_buttons.visible = false
 	_load_panel = _create_load_panel()
 	add_child(_load_panel)
 	_populate_save_list()
@@ -184,6 +187,7 @@ func _hide_load_panel() -> void:
 		_load_panel = null
 		_load_panel_list = null
 	menu_buttons.visible = true
+	dev_buttons.visible = true
 
 
 func _create_load_panel() -> PanelContainer:
