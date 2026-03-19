@@ -51,9 +51,12 @@ const TERRAIN_TERRACE_HEIGHT_THRESHOLD: float = 4.0
 const TERRAIN_MESH_SMOOTH_ITERATIONS: int = 2
 const TERRAIN_MESH_SMOOTH_STRENGTH: float = 0.45
 ## Surface micro-noise added after smoothing to break up the perfectly flat terraces.
-const TERRAIN_SURFACE_NOISE_AMPLITUDE: float = 0.8   # metres; max bump height
-const TERRAIN_SURFACE_NOISE_FREQUENCY: float = 0.055 # 1/period; ~18m wavelength
-const TERRAIN_SURFACE_NOISE_MIN_HEIGHT: float = 1.8  # below this (near water) noise fades to 0
+## Two octaves: coarse (large bumps/dips) + fine (small-scale surface roughness).
+const TERRAIN_SURFACE_NOISE_AMPLITUDE: float = 1.8   # metres; max bump height (coarse octave)
+const TERRAIN_SURFACE_NOISE_FREQUENCY: float = 0.035  # 1/period; ~28m wavelength (coarse)
+const TERRAIN_SURFACE_NOISE_FINE_AMP: float = 0.5    # metres; fine detail bumps
+const TERRAIN_SURFACE_NOISE_FINE_FREQ: float = 0.12  # 1/period; ~8m wavelength (fine)
+const TERRAIN_SURFACE_NOISE_MIN_HEIGHT: float = 1.5  # below this (near water) noise fades to 0
 const SEASON_TRANSITION_DURATION: float = 2.0
 # Raycast onto terrain mesh (e.g. for foliage placement and surface queries)
 const FOLIAGE_RAY_ORIGIN_HEIGHT: float = 200.0
@@ -829,17 +832,21 @@ func _smoothstep(edge0: float, edge1: float, x: float) -> float:
 func _apply_surface_noise(heights: Array, n: int, sub_size: float) -> void:
 	if not _surface_noise:
 		return
+	var fine_noise := FastNoiseLite.new()
+	fine_noise.noise_type = FastNoiseLite.TYPE_PERLIN
+	fine_noise.frequency = TERRAIN_SURFACE_NOISE_FINE_FREQ
+	fine_noise.seed = _surface_noise.seed + 7919
 	for vx in range(n):
 		for vz in range(n):
 			var h: float = heights[vx][vz]
 			if h <= TERRAIN_SURFACE_NOISE_MIN_HEIGHT:
 				continue
-			# Fade from 0 at min_height to full at min_height + 4 m
-			var fade: float = clampf((h - TERRAIN_SURFACE_NOISE_MIN_HEIGHT) / 4.0, 0.0, 1.0)
+			var fade: float = clampf((h - TERRAIN_SURFACE_NOISE_MIN_HEIGHT) / 3.0, 0.0, 1.0)
 			var wx: float = vx * sub_size
 			var wz: float = vz * sub_size
-			var noise_val: float = _surface_noise.get_noise_2d(wx, wz)
-			heights[vx][vz] = h + noise_val * TERRAIN_SURFACE_NOISE_AMPLITUDE * fade
+			var coarse: float = _surface_noise.get_noise_2d(wx, wz) * TERRAIN_SURFACE_NOISE_AMPLITUDE
+			var fine: float = fine_noise.get_noise_2d(wx, wz) * TERRAIN_SURFACE_NOISE_FINE_AMP
+			heights[vx][vz] = h + (coarse + fine) * fade
 
 
 func _smooth_terrain_height_grid(heights: Array, n: int, iterations: int, strength: float) -> void:
