@@ -22,23 +22,17 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0, 0, 0, 0.45)
 
-[node name="CenterContainer" type="Control" parent="." unique_id=141210204]
-layout_mode = 1
-anchor_left = 0.2
-anchor_top = 0.2
-anchor_right = 0.8
-anchor_bottom = 0.8
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="MainPanel" type="Control" parent="CenterContainer" unique_id=409424738]
-custom_minimum_size = Vector2(520, 340)
+[node name="CenterContainer" type="CenterContainer" parent="." unique_id=141210204]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+
+[node name="MainPanel" type="Control" parent="CenterContainer" unique_id=409424738]
+custom_minimum_size = Vector2(1152, 648)
+layout_mode = 2
 
 [node name="Background" type="TextureRect" parent="CenterContainer/MainPanel" unique_id=252696039]
 layout_mode = 1
@@ -53,10 +47,11 @@ stretch_mode = 5
 
 [node name="EventIllustration" type="TextureRect" parent="CenterContainer/MainPanel" unique_id=400000001]
 layout_mode = 1
-anchors_preset = -1
-anchor_left = 0.25
-anchor_right = 0.75
+anchors_preset = 10
+anchor_right = 1.0
+offset_left = 284.0
 offset_top = 93.0
+offset_right = -284.0
 offset_bottom = 412.0
 grow_horizontal = 2
 texture = ExtResource("3_kctu5")
@@ -80,11 +75,13 @@ vertical_alignment = 1
 
 [node name="BodyLabel" type="Label" parent="CenterContainer/MainPanel" unique_id=1741366032]
 layout_mode = 1
-anchors_preset = -1
-anchor_left = 0.25
-anchor_top = 0.6
-anchor_right = 0.75
-anchor_bottom = 0.82
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 295.0
+offset_top = 418.0
+offset_right = -291.0
+offset_bottom = -123.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_font_sizes/font_size = 14
@@ -93,11 +90,14 @@ autowrap_mode = 3
 
 [node name="ButtonsContainer" type="HBoxContainer" parent="CenterContainer/MainPanel" unique_id=2057689819]
 layout_mode = 1
-anchors_preset = -1
-anchor_left = 0.25
-anchor_top = 0.85
-anchor_right = 0.75
-anchor_bottom = 0.93
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 286.0
+offset_top = -90.0
+offset_right = -280.0
+offset_bottom = -39.0
 grow_horizontal = 2
 grow_vertical = 0
 theme_override_constants/separation = 16

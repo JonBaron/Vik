@@ -155,24 +155,18 @@ grow_vertical = 2
 mouse_filter = 0
 color = Color(0, 0, 0, 0.45)
 
-[node name="CenterContainer" type="Control" parent="." unique_id=1848700217]
-layout_mode = 1
-anchor_left = 0.15
-anchor_top = 0.15
-anchor_right = 0.85
-anchor_bottom = 0.85
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="MainPanel" type="Control" parent="CenterContainer" unique_id=73211511]
-clip_contents = true
-custom_minimum_size = Vector2(400, 420)
+[node name="CenterContainer" type="CenterContainer" parent="." unique_id=1848700217]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+
+[node name="MainPanel" type="Control" parent="CenterContainer" unique_id=73211511]
+clip_contents = true
+custom_minimum_size = Vector2(1344, 756)
+layout_mode = 2
 
 [node name="NaustImage" type="TextureRect" parent="CenterContainer/MainPanel" unique_id=127007294]
 layout_mode = 1
@@ -318,13 +312,15 @@ theme_override_styles/hover = SubResource("StyleBoxFlat_btn_opaque_hover")
 
 [node name="ShipInfoPanel" type="PanelContainer" parent="CenterContainer/MainPanel" unique_id=209514077]
 layout_mode = 1
-anchors_preset = -1
-anchor_left = 0.55
-anchor_top = 0.75
-anchor_right = 0.77
-anchor_bottom = 1.0
-offset_top = -103.0
-offset_bottom = -100.0
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = 113.0
+offset_top = 84.0
+offset_right = 334.0
+offset_bottom = 276.0
 grow_horizontal = 2
 grow_vertical = 0
 theme_override_styles/panel = SubResource("StyleBoxFlat_info_panel")
@@ -342,13 +338,15 @@ vertical_alignment = 1
 
 [node name="ResourcesBar" type="MarginContainer" parent="CenterContainer/MainPanel" unique_id=209514076]
 layout_mode = 1
-anchors_preset = -1
-anchor_left = 0.38
-anchor_top = 0.75
-anchor_right = 0.55
-anchor_bottom = 1.0
-offset_top = -100.0
-offset_bottom = -97.0
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -68.0
+offset_top = 84.0
+offset_right = 107.0
+offset_bottom = 276.0
 grow_horizontal = 2
 grow_vertical = 0
 theme_override_constants/margin_left = 8
