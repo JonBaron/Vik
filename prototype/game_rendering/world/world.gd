@@ -371,6 +371,7 @@ func _create_paused_label() -> void:
 	_debug_timer_label.offset_left = 10
 	_debug_timer_label.offset_top = -110
 	_debug_timer_label.offset_bottom = -40
+	_debug_timer_label.visible = false
 	$UI.add_child(_debug_timer_label)
 
 
