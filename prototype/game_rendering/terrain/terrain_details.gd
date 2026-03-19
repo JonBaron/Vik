@@ -72,6 +72,10 @@ const _QUATERNIUS_FLOWERS_SCENE: String = "Flowers.fbx"
 const FOLIAGE_MIN_HEIGHT_ABOVE_WATER: float = 1.5 # Do not place foliage where terrain surface is below this above water (was 1.0; trees on water)
 const FOLIAGE_COAST_MARGIN: float = 0.55 # Tiles adjacent to water: use 35% margin to avoid placing at edge (blend zone)
 const FOLIAGE_MAX_SLOPE: float = 0.65 # Max slope for placing FBX/foliage (0=flat, 1=vertical)
+## Min horizontal distance (m) between any two tree / crop / scatter samples on the same tile.
+## Without this, independent random loops often place a tree, rock, and bush at nearly the same XZ.
+const FOLIAGE_MIN_PLACEMENT_SEPARATION_M: float = 4.5
+const FOLIAGE_PLACEMENT_MAX_ATTEMPTS: int = 36
 const FOLIAGE_DENSITY_FACTOR: float = 0.5
 ## Grid size above which foliage density is scaled down to keep object count manageable.
 const DENSITY_SCALE_GRID_THRESHOLD: int = 64
@@ -285,6 +289,9 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 			var tile_type = Tiles.get_by_id(terrain_type)
 			if not tile_type:
 				continue
+			# One list per land tile: trees, crops, and scatter share it so they do not stack at the same XZ.
+			var tile_occupied_xz: Array[Vector2] = []
+			var fol_margin: float = tile_size * (FOLIAGE_COAST_MARGIN if _has_adjacent_water(world_grid, x, y) else 0.05)
 			var foliage_list = tile_type.Foliage
 			var density = tile_type.FoliageDensity
 
@@ -328,11 +335,13 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 				else:
 					filtered_list = foliage_list
 
-				var margin: float = tile_size * (FOLIAGE_COAST_MARGIN if _has_adjacent_water(world_grid, x, y) else 0.05)
 				for _i in range(trees_per_tile):
 					var foliage_type: String = filtered_list[randi() % filtered_list.size()]
-					var local_x: float = randf_range(margin, tile_size - margin)
-					var local_z: float = randf_range(margin, tile_size - margin)
+					var sample_xz: Vector2 = _sample_tile_xz_avoiding_overlap(tile_occupied_xz, tile_size, fol_margin, FOLIAGE_MIN_PLACEMENT_SEPARATION_M, FOLIAGE_PLACEMENT_MAX_ATTEMPTS)
+					if is_inf(sample_xz.x):
+						continue
+					var local_x: float = sample_xz.x
+					var local_z: float = sample_xz.y
 					var world_x: float = x * tile_size + local_x
 					var world_z: float = y * tile_size + local_z
 
@@ -350,6 +359,7 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 						if _slope_from_normal(surface.normal) > FOLIAGE_MAX_SLOPE:
 							continue
 						pos = pos_val
+					tile_occupied_xz.append(Vector2(local_x, local_z))
 					var size_scale: float = randf_range(0.7, 1.3)
 					var is_deciduous: bool = foliage_type in ["oak_tree", "ash_tree", "birch_tree"]
 					var scene_name: String = _QUATERNIUS_DECIDUOUS_SCENES[randi() % _QUATERNIUS_DECIDUOUS_SCENES.size()] if is_deciduous else _QUATERNIUS_CONIFEROUS_SCENES[randi() % _QUATERNIUS_CONIFEROUS_SCENES.size()]
@@ -368,10 +378,12 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 
 				if create_meshes and terrain_type == Tiles.Farmland.Id:
 					var crops_count: int = maxi(1, int(round(randi_range(2, 5) * density_scale * FOLIAGE_DENSITY_FACTOR)))
-					var crop_margin: float = tile_size * (FOLIAGE_COAST_MARGIN if _has_adjacent_water(world_grid, x, y) else 0.05)
 					for _c in range(crops_count):
-						var local_x: float = randf_range(crop_margin, tile_size - crop_margin)
-						var local_z: float = randf_range(crop_margin, tile_size - crop_margin)
+						var crop_sample: Vector2 = _sample_tile_xz_avoiding_overlap(tile_occupied_xz, tile_size, fol_margin, FOLIAGE_MIN_PLACEMENT_SEPARATION_M, FOLIAGE_PLACEMENT_MAX_ATTEMPTS)
+						if is_inf(crop_sample.x):
+							continue
+						var local_x: float = crop_sample.x
+						var local_z: float = crop_sample.y
 						var world_x: float = x * tile_size + local_x
 						var world_z: float = y * tile_size + local_z
 						var surface: Dictionary = _get_terrain_surface_via_renderer(terrain_renderer, world_x, world_z)
@@ -388,6 +400,7 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 							if _slope_from_normal(surface.normal) > FOLIAGE_MAX_SLOPE:
 								continue
 							pos = pos_val
+						tile_occupied_xz.append(Vector2(local_x, local_z))
 						var scene_name: String = _QUATERNIUS_CROP_SCENES[randi() % _QUATERNIUS_CROP_SCENES.size()]
 						var crop_local: Vector3 = pos - billboard_origin
 						var crop_obj = _instantiate_quaternius_decoration(scene_name, crop_local, randf_range(0.7, 1.3))
@@ -399,10 +412,12 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 
 			if create_meshes:
 				var num_scatter: int = maxi(1, int(round(randi_range(QUATERNIUS_RANDOM_PER_TILE_MIN, QUATERNIUS_RANDOM_PER_TILE_MAX) * density_scale * FOLIAGE_DENSITY_FACTOR)))
-				var scatter_margin: float = tile_size * (FOLIAGE_COAST_MARGIN if _has_adjacent_water(world_grid, x, y) else 0.05)
 				for _k in range(num_scatter):
-					var local_x: float = randf_range(scatter_margin, tile_size - scatter_margin)
-					var local_z: float = randf_range(scatter_margin, tile_size - scatter_margin)
+					var sc_sample: Vector2 = _sample_tile_xz_avoiding_overlap(tile_occupied_xz, tile_size, fol_margin, FOLIAGE_MIN_PLACEMENT_SEPARATION_M, FOLIAGE_PLACEMENT_MAX_ATTEMPTS)
+					if is_inf(sc_sample.x):
+						continue
+					var local_x: float = sc_sample.x
+					var local_z: float = sc_sample.y
 					var world_x: float = x * tile_size + local_x
 					var world_z: float = y * tile_size + local_z
 					var surface: Dictionary = _get_terrain_surface_via_renderer(terrain_renderer, world_x, world_z)
@@ -419,6 +434,7 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 						if _slope_from_normal(surface.normal) > FOLIAGE_MAX_SLOPE:
 							continue
 						pos = pos_val
+					tile_occupied_xz.append(Vector2(local_x, local_z))
 					var scatter_scenes: Array = _QUATERNIUS_FOREST_SCATTER_SCENES if terrain_type in [Tiles.SoftWoodForest.Id, Tiles.HardWoodForest.Id] else _QUATERNIUS_OTHER_SCENES
 					var scene_name: String = scatter_scenes[randi() % scatter_scenes.size()]
 					var scatter_local: Vector3 = pos - billboard_origin
@@ -477,6 +493,22 @@ func _get_height_via_renderer(terrain_renderer: Node, world_x: float, world_z: f
 
 func _slope_from_normal(normal: Vector3) -> float:
 	return 1.0 - abs(normal.normalized().dot(Vector3.UP))
+
+
+## Pick a random (local_x, local_z) inside one tile, at least min_sep meters from existing samples.
+## Does not modify occupied — caller appends after terrain height/slope checks succeed.
+## On failure returns (INF, INF).
+func _sample_tile_xz_avoiding_overlap(occupied: Array[Vector2], tile_size: float, margin: float, min_sep: float, max_attempts: int) -> Vector2:
+	for _a in range(max_attempts):
+		var p := Vector2(randf_range(margin, tile_size - margin), randf_range(margin, tile_size - margin))
+		var ok := true
+		for q in occupied:
+			if p.distance_to(q) < min_sep:
+				ok = false
+				break
+		if ok:
+			return p
+	return Vector2(INF, INF)
 
 
 func _track_farmland_crop(node: Node3D) -> void:
