@@ -9,7 +9,7 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData, flag_color:
 	var mast_root = Node3D.new()
 	mast_root.name = "MastAndRigging"
 	
-	var mast_height := design.length * 0.75  # mast total height = 85% of ship length
+	var mast_height := design.length * 0.70  # mast total height = 85% of ship length
 	var mast_radius = 0.05 + design.rib_count * 0.003
 	
 	var gunwale_y = cd.gunwale_y_center
@@ -82,16 +82,15 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData, flag_color:
 	var stern_attachment = Vector3(cd.stern_top.x * 0.9, stern_gunwale.y - rigging_drop, 0)
 	mast_root.add_child(_create_rope(rigging_top, stern_attachment, rope_mat, 0.02))
 	
-	# Shrouds
-	var shroud_count = 3
+	# Shrouds (vants): mast → ripa. +X is bow; all attachments must lie astern of mast (-X) so lines
+	# do not run forward through the sail. Two positions per side → four shrouds total.
+	var shroud_count: int = 2
 	for i in range(shroud_count):
-		var t = float(i) / float(shroud_count - 1) if shroud_count > 1 else 0.5
-		var x_offset = lerp(-design.length * 0.15, design.length * 0.15, t)
-		
-		var starboard_attach = Vector3(x_offset, attach_y, cd.half_beam_max)   # styrbord = +Z
+		var t: float = float(i) / float(shroud_count - 1) if shroud_count > 1 else 0.5
+		var x_offset: float = lerpf(-design.length * 0.22, -design.length * 0.07, t)
+		var starboard_attach := Vector3(x_offset, attach_y, cd.half_beam_max)
 		mast_root.add_child(_create_rope(rigging_top, starboard_attach, rope_mat, 0.015))
-		
-		var port_attach = Vector3(x_offset, attach_y, -cd.half_beam_max)  # babord = -Z
+		var port_attach := Vector3(x_offset, attach_y, -cd.half_beam_max)
 		mast_root.add_child(_create_rope(rigging_top, port_attach, rope_mat, 0.015))
 	
 	# Yard lifts (rigging top → yard ends) – children of YardAndSail so they rotate with the yard
