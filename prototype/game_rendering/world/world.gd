@@ -150,6 +150,10 @@ func _ready() -> void:
 	_ship_first_person_camera.name = "ShipFirstPersonCamera"
 	add_child(_ship_first_person_camera)
 
+	var altitude_wind := AltitudeWindAudio.new()
+	altitude_wind.name = "AltitudeWindAudio"
+	add_child(altitude_wind)
+
 	if GameState.pending_action == "load_game":
 		_update_loading(20, "Laster lagret spill...")
 		print("World: Loading saved game...")

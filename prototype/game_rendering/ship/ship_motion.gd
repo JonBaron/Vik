@@ -64,7 +64,7 @@ func set_ship_size(ribs: int) -> void:
 
 ## Start audio loops once the ship is in the scene tree (autoplay doesn't work before that).
 func _start_audio_loops() -> void:
-	for child_name in ["OceanAudio", "WindAudio"]:
+	for child_name in ["OceanAudio"]:
 		var player = get_node_or_null(child_name) as AudioStreamPlayer3D
 		if player and not player.playing:
 			player.play()
