@@ -3,15 +3,8 @@ extends Node3D
 ## Shows a single ship with adjustable rom (1 rom = 2 spant = 1 lasterom)
 ## Includes Bezier curves, wireframe, and final mesh views
 
-@onready var camera: Camera3D = $Camera3D
+@onready var _camera_controller: CameraController = $CameraController
 @onready var ships_container: Node3D = $Ships
-
-# Camera control
-var camera_target: Vector3 = Vector3.ZERO
-var camera_distance: float = 25.0
-var camera_angle: float = 0.3
-var camera_pitch: float = 0.4
-var camera_speed: float = 15.0
 
 # Current ship settings (rom: 1 rom = 2 spant = 1 lasterom)
 var current_rom: int = 5
@@ -77,8 +70,7 @@ func _ready() -> void:
 	_setup_lighting()
 	_create_ui()
 	_create_ships()
-	_update_camera()
-	print("Controls: +/- to change ribs, WASD to move, scroll to zoom, right-click to orbit")
+	print("Controls: +/- rom | Same camera as world (WASD pan, Q/E yaw, R/F zoom, Z/X pitch, MMB/RMB orbit)")
 
 
 func _setup_environment() -> void:
@@ -332,7 +324,7 @@ func _create_ui() -> void:
 	# Help text at bottom
 	var help_label = Label.new()
 	help_label.name = "HelpLabel"
-	help_label.text = "WASD - Flytt | Scroll - Zoom | Høyreklikk+dra - Roter | SPACE - Screenshot | ESC - Tilbake"
+	help_label.text = "Kamera som i verden: WASD/piler pan | Q/E yaw | R/F zoom | Z/X pitch | MMB/RMB rotasjon | ESC - Tilbake"
 	help_label.position = Vector2(20, 0)
 	help_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	help_label.position.y = -40
@@ -698,8 +690,7 @@ Mast: %s""" % [
 	# Add labels for wireframe view: view title + reference
 	_add_view_reference_label(ship_wireframe, ship_name, "WIREFRAME", "Bak", length)
 	
-	# Update camera target to center ship
-	camera_target = Vector3(0, dims.beam * 0.5, 0)
+	_sync_orbital_camera()
 	
 	var mast_str = "mast %.1f m" % mast_height_m
 	print("Created: %s | Skipstype: %s | %d rom (%d lasterom) | %.1f m x %.1f m | %d årepar | %d mann | %s" % [
@@ -916,15 +907,17 @@ func _create_wireframe_material(color: Color) -> Material:
 		return mat
 
 
-func _update_camera() -> void:
-	var offset = Vector3(
-		sin(camera_angle) * camera_distance,
-		camera_distance * camera_pitch,
-		cos(camera_angle) * camera_distance
-	)
-	
-	camera.global_position = camera_target + offset
-	camera.look_at(camera_target + Vector3(0, 1.0, 0))
+func _sync_orbital_camera() -> void:
+	if not _camera_controller:
+		return
+	var dims_now = ShipDesignParams.calculate_dimensions(current_rom * 2)
+	var length: float = dims_now.length
+	var beam: float = dims_now.beam
+	var spacing_z: float = length * 0.8
+	var margin: float = maxf(length * 0.5, 40.0)
+	_camera_controller.set_pan_bounds(-margin, margin, -(spacing_z + margin), spacing_z + margin)
+	_camera_controller.focus_on(Vector3(0.0, beam * 0.5, 0.0))
+	_camera_controller.distance = clampf(length * 2.2, 35.0, 140.0)
 
 
 func _input(event: InputEvent) -> void:
@@ -943,39 +936,3 @@ func _input(event: InputEvent) -> void:
 			KEY_ESCAPE, KEY_F5:
 				_go_to_start_screen()
 	
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			camera_distance = max(5.0, camera_distance - 2.0)
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			camera_distance = min(100.0, camera_distance + 2.0)
-	
-	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-		camera_angle += event.relative.x * 0.01
-		camera_pitch = clamp(camera_pitch + event.relative.y * 0.005, 0.1, 2.0)
-
-
-func _process(delta: float) -> void:
-	var move_dir = Vector3.ZERO
-	
-	if Input.is_key_pressed(KEY_W) and not Input.is_key_pressed(KEY_CTRL):
-		move_dir.z -= 1
-	if Input.is_key_pressed(KEY_S) and not Input.is_key_pressed(KEY_CTRL):
-		move_dir.z += 1
-	if Input.is_key_pressed(KEY_A):
-		move_dir.x -= 1
-	if Input.is_key_pressed(KEY_D):
-		move_dir.x += 1
-	if Input.is_key_pressed(KEY_Q):
-		move_dir.y -= 1
-	if Input.is_key_pressed(KEY_E):
-		move_dir.y += 1
-	
-	if move_dir != Vector3.ZERO:
-		var forward = Vector3(sin(camera_angle), 0, cos(camera_angle))
-		var right = Vector3(cos(camera_angle), 0, -sin(camera_angle))
-		
-		camera_target += forward * move_dir.z * camera_speed * delta
-		camera_target += right * move_dir.x * camera_speed * delta
-		camera_target.y += move_dir.y * camera_speed * delta
-	
-	_update_camera()

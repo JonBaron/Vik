@@ -5,7 +5,6 @@ extends Node3D
 ## Tests ship movement animation, path visual, and rotation.
 
 const ShipGenerator = preload("res://game_rendering/ship/ship_generator.gd")
-const CameraControllerScene = preload("res://game_rendering/camera/camera_controller.gd")
 const WaterRenderer = preload("res://game_rendering/terrain/water_renderer.gd")
 const WorldGrid = preload("res://game_engine/tiles/tile_world.gd")
 
@@ -44,7 +43,7 @@ const DEST_DIRECTIONS: Array[Vector3] = [
 ]
 
 var _ship_movement_tweens: Dictionary = {}
-var _camera_controller: Node3D
+@onready var _camera_controller: CameraController = $CameraController
 var _ships_container: Node3D
 var _water_renderer: Node3D
 var _world_grid: Node
@@ -68,7 +67,7 @@ func _ready() -> void:
 	_setup_camera()
 	_create_ui()
 	_create_and_animate_ships()
-	print("8 ships moving to fixed destinations. WASD pan, mouse wheel zoom, middle/right drag orbit.")
+	print("8 ships moving to fixed destinations. Same orbital camera as main world.")
 
 
 func _process(delta: float) -> void:
@@ -257,15 +256,8 @@ func _create_water() -> void:
 
 
 func _setup_camera() -> void:
-	_camera_controller = Node3D.new()
-	_camera_controller.name = "CameraController"
-	_camera_controller.set_script(CameraControllerScene)
-	add_child(_camera_controller)
-	await get_tree().process_frame  # Let CameraController _ready run
-	if _camera_controller and _camera_controller.has_method("set_map_size"):
-		_camera_controller.set_map_size(WORLD_SIZE)
-	if _camera_controller and _camera_controller.has_method("focus_on"):
-		_camera_controller.focus_on(CENTER)
+	_camera_controller.set_map_size(WORLD_SIZE)
+	_camera_controller.focus_on(CENTER)
 
 
 func _create_and_animate_ships() -> void:
@@ -324,8 +316,7 @@ func _restart_test() -> void:
 
 	_create_and_animate_ships()
 
-	if _camera_controller and _camera_controller.has_method("focus_on"):
-		_camera_controller.focus_on(CENTER)
+	_camera_controller.focus_on(CENTER)
 
 
 func _add_ship_debug_visuals(ship: Node3D, pos: Vector3, index: int) -> void:

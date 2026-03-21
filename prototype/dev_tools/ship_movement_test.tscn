@@ -1,9 +1,13 @@
-[gd_scene load_steps=2 format=3 uid="uid://ship_movement_test"]
+[gd_scene load_steps=3 format=3 uid="uid://ship_movement_test"]
 
 [ext_resource type="Script" path="res://dev_tools/ship_movement_test_scene.gd" id="1_main"]
+[ext_resource type="Script" path="res://game_rendering/camera/camera_controller.gd" id="2_camera"]
 
 [node name="ShipMovementTest" type="Node3D"]
 script = ExtResource("1_main")
+
+[node name="CameraController" type="Node3D" parent="."]
+script = ExtResource("2_camera")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 

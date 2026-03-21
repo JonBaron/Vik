@@ -1,6 +1,7 @@
 class_name CameraController
 extends Node3D
-## Orbital camera controller for viewing the village
+## Orbital camera for the main world and dev test scenes (consistent WASD / QERF / ZX / wheel / MMB–RMB).
+## Ship boarding first-person stays in ship_first_person_camera.gd (ShipFirstPersonCamera), not here.
 
 @export var distance: float = 400.0
 @export var min_distance: float = 30.0
@@ -14,6 +15,10 @@ extends Node3D
 var camera: Camera3D
 var focus_point: Vector3 = Vector3.ZERO
 var _map_size: float = 2048.0  # Updated by set_map_size() when world is ready
+var _pan_min_x: float = 0.0
+var _pan_max_x: float = 2048.0
+var _pan_min_z: float = 0.0
+var _pan_max_z: float = 2048.0
 
 
 func _ready() -> void:
@@ -32,6 +37,10 @@ func _ready() -> void:
 	camera.add_child(listener)
 	listener.make_current()
 	
+	_pan_min_x = 0.0
+	_pan_max_x = _map_size
+	_pan_min_z = 0.0
+	_pan_max_z = _map_size
 	focus_point = Vector3(_map_size * 0.5, 0, _map_size * 0.5)
 	
 	_update_camera_position()
@@ -74,8 +83,8 @@ func _handle_input(delta: float) -> void:
 		var rotated = move.rotated(Vector3.UP, deg_to_rad(yaw))
 		focus_point += rotated * pan_speed * delta
 		
-		focus_point.x = clamp(focus_point.x, 0.0, _map_size)
-		focus_point.z = clamp(focus_point.z, 0.0, _map_size)
+		focus_point.x = clamp(focus_point.x, _pan_min_x, _pan_max_x)
+		focus_point.z = clamp(focus_point.z, _pan_min_z, _pan_max_z)
 	
 	# Q/E: rotate camera yaw
 	if Input.is_key_pressed(KEY_Q):
@@ -141,5 +150,20 @@ func focus_on(world_pos: Vector3) -> void:
 
 func set_map_size(size: float) -> void:
 	_map_size = size
+	_pan_min_x = 0.0
+	_pan_max_x = size
+	_pan_min_z = 0.0
+	_pan_max_z = size
 	focus_point = Vector3(_map_size * 0.5, 0, _map_size * 0.5)
+	_update_camera_position()
+
+
+## Clamp pan to arbitrary XZ bounds (e.g. origin-centered dev scenes). Does not move focus.
+func set_pan_bounds(min_x: float, max_x: float, min_z: float, max_z: float) -> void:
+	_pan_min_x = min_x
+	_pan_max_x = max_x
+	_pan_min_z = min_z
+	_pan_max_z = max_z
+	focus_point.x = clampf(focus_point.x, _pan_min_x, _pan_max_x)
+	focus_point.z = clampf(focus_point.z, _pan_min_z, _pan_max_z)
 	_update_camera_position()

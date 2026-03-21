@@ -33,7 +33,7 @@ var _camera_pos_label: Label
 var _debug_label: Label
 var _debug_update_timer: float = 0.0
 
-@onready var camera: Camera3D = $Camera3D
+@onready var _camera_controller: CameraController = $CameraController
 
 
 func _ready() -> void:
@@ -251,7 +251,7 @@ func _create_ui() -> void:
 	foliage_row.add_child(foliage_cb)
 
 	var hint = Label.new()
-	hint.text = "WASD flytt | Scroll zoom | Høyreklikk+dra roter | ESC tilbake"
+	hint.text = "Kamera som i verden (WASD/piler, Q/E, R/F, Z/X, hjul, MMB/RMB) | ESC tilbake"
 	hint.add_theme_font_size_override("font_size", 16)
 	hint.modulate = Color(0.85, 0.85, 0.85)
 	vbox.add_child(hint)
@@ -405,10 +405,12 @@ func _build_forest_only_terrain() -> void:
 
 func _regenerate() -> void:
 	# Camera far plane: when high above center, distance to corners can exceed diagonal.
-	# Max dist = sqrt((map/2)^2 + height^2 + (map/2)^2); at height=10km that's ~10.2km for 96x96.
 	var map_side: float = world_grid.grid_size * world_grid.TILE_SIZE
 	var map_diagonal: float = map_side * sqrt(2.0)
-	camera.far = max(4000.0, map_diagonal * 2.5)
+	var far_plane: float = max(4000.0, map_diagonal * 2.5)
+	if _camera_controller and _camera_controller.camera:
+		_camera_controller.camera.far = far_plane
+	_sync_camera_to_world(map_side)
 	terrain_renderer.clear_terrain()
 	var mode: int = _landscape_option.selected
 	if mode == LANDSCAPE_GENERATED:
@@ -447,8 +449,16 @@ func _on_ny_seed() -> void:
 		_regenerate()
 
 
+func _sync_camera_to_world(map_side: float) -> void:
+	if not _camera_controller:
+		return
+	_camera_controller.set_map_size(map_side)
+	_camera_controller.focus_on(Vector3(map_side * 0.5, 0.0, map_side * 0.5))
+	var diag: float = map_side * sqrt(2.0)
+	_camera_controller.distance = clampf(diag * 0.35, 120.0, 900.0)
+
+
 func _go_to_start_screen() -> void:
-	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	get_tree().change_scene_to_file("res://start_screen/start_screen.tscn")
 
 
@@ -456,32 +466,9 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
 		if event.keycode == KEY_ESCAPE or event.keycode == KEY_F5:
 			_go_to_start_screen()
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_RIGHT:
-			Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED if event.pressed else Input.MOUSE_MODE_VISIBLE)
-		elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			camera.position.y = max(50.0, camera.position.y - 20.0)
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			camera.position.y += 20.0
-	if event is InputEventMouseMotion and Input.get_mouse_button_mask() & MOUSE_BUTTON_MASK_RIGHT:
-		camera.rotate_y(-event.relative.x * 0.005)
-		var up = camera.transform.basis.y
-		camera.rotate_object_local(Vector3.RIGHT, -event.relative.y * 0.005)
 
 
-func _process(delta: float) -> void:
-	var move = Vector3.ZERO
-	if Input.is_key_pressed(KEY_W):
-		move -= camera.global_transform.basis.z
-	if Input.is_key_pressed(KEY_S):
-		move += camera.global_transform.basis.z
-	if Input.is_key_pressed(KEY_A):
-		move -= camera.global_transform.basis.x
-	if Input.is_key_pressed(KEY_D):
-		move += camera.global_transform.basis.x
-	move.y = 0.0
-	if move != Vector3.ZERO:
-		camera.global_position += move.normalized() * 80.0 * delta
+func _process(_delta: float) -> void:
 	_update_camera_pos_label()
 	_debug_update_timer += delta
 	if _debug_update_timer >= 0.5:
@@ -490,10 +477,12 @@ func _process(delta: float) -> void:
 
 
 func _update_camera_pos_label() -> void:
-	if _camera_pos_label and camera:
-		var p = camera.global_position
-		var map_size: float = world_grid.grid_size * world_grid.TILE_SIZE
-		_camera_pos_label.text = "Kamera: (%.0f, %.0f, %.0f)  Kart: %.0f×%.0f m  far=%.0f" % [p.x, p.y, p.z, map_size, map_size, camera.far]
+	if not _camera_pos_label or not _camera_controller or not _camera_controller.camera:
+		return
+	var cam: Camera3D = _camera_controller.camera
+	var p = cam.global_position
+	var map_size: float = world_grid.grid_size * world_grid.TILE_SIZE
+	_camera_pos_label.text = "Kamera: (%.0f, %.0f, %.0f)  Kart: %.0f×%.0f m  far=%.0f" % [p.x, p.y, p.z, map_size, map_size, cam.far]
 
 
 func _update_debug_label() -> void:

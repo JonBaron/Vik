@@ -2,15 +2,8 @@ extends Node3D
 ## Test scene showing all 12 figure outfit colors (ShipMaterials.TOP_STRAKE_COLORS).
 ## Each figure is created with FigureGenerator.create_figure() and placed in a 4x3 grid.
 
-@onready var camera: Camera3D = $Camera3D
+@onready var _camera_controller: CameraController = $CameraController
 @onready var figures_container: Node3D = $Figures
-
-# Camera control
-var camera_target: Vector3 = Vector3.ZERO
-var camera_distance: float = 12.0
-var camera_angle: float = 0.3
-var camera_pitch: float = 0.4
-var camera_speed: float = 15.0
 
 # Figure layout: 4 columns x 3 rows, spacing in meters
 const GRID_COLS: int = 4
@@ -30,8 +23,8 @@ func _ready() -> void:
 	_setup_lighting()
 	_create_figures()
 	_create_ui()
-	_update_camera()
-	print("Controls: WASD move, scroll zoom, right-click orbit, ESC back to main")
+	_setup_orbital_camera()
+	print("Controls: Same as world camera (WASD pan, Q/E, R/F, Z/X, wheel, MMB/RMB). ESC back.")
 
 
 func _setup_environment() -> void:
@@ -96,8 +89,6 @@ func _create_figures() -> void:
 		)
 		figures_container.add_child(fig)
 
-	# Camera looks at center of grid (slightly above ground so figures are in view)
-	camera_target = Vector3(0.0, FIGURE_HEIGHT * 0.5, 0.0)
 
 
 func _create_ui() -> void:
@@ -118,7 +109,7 @@ func _create_ui() -> void:
 
 	var help_label = Label.new()
 	help_label.name = "HelpLabel"
-	help_label.text = "WASD – Flytt | Scroll – Zoom | Høyreklikk+dra – Roter | ESC – Tilbake"
+	help_label.text = "Kamera som i verden (WASD/piler, Q/E, R/F, Z/X, hjul, MMB/RMB) | ESC – Tilbake"
 	help_label.position = Vector2(20, 0)
 	help_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	help_label.position.y = -40
@@ -138,14 +129,15 @@ func _create_ui() -> void:
 	container.add_child(close_btn)
 
 
-func _update_camera() -> void:
-	var offset = Vector3(
-		sin(camera_angle) * camera_distance,
-		camera_distance * camera_pitch,
-		cos(camera_angle) * camera_distance
-	)
-	camera.global_position = camera_target + offset
-	camera.look_at(camera_target + Vector3(0, 1.0, 0))
+func _setup_orbital_camera() -> void:
+	if not _camera_controller:
+		return
+	var extent: float = maxf((GRID_COLS - 1) * GRID_SPACING * 0.5, 8.0) + 4.0
+	_camera_controller.set_pan_bounds(-extent, extent, -extent, extent)
+	_camera_controller.focus_on(Vector3(0.0, FIGURE_HEIGHT * 0.5, 0.0))
+	_camera_controller.distance = 14.0
+	_camera_controller.pitch = 45.0
+	_camera_controller.yaw = 35.0
 
 
 func _go_to_start_screen() -> void:
@@ -157,37 +149,3 @@ func _input(event: InputEvent) -> void:
 		if event.keycode == KEY_ESCAPE or event.keycode == KEY_F5:
 			_go_to_start_screen()
 
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			camera_distance = max(4.0, camera_distance - 2.0)
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			camera_distance = min(50.0, camera_distance + 2.0)
-
-	if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
-		camera_angle += event.relative.x * 0.01
-		camera_pitch = clamp(camera_pitch + event.relative.y * 0.005, 0.1, 2.0)
-
-
-func _process(delta: float) -> void:
-	var move_dir = Vector3.ZERO
-	if Input.is_key_pressed(KEY_W):
-		move_dir.z -= 1
-	if Input.is_key_pressed(KEY_S):
-		move_dir.z += 1
-	if Input.is_key_pressed(KEY_A):
-		move_dir.x -= 1
-	if Input.is_key_pressed(KEY_D):
-		move_dir.x += 1
-	if Input.is_key_pressed(KEY_Q):
-		move_dir.y -= 1
-	if Input.is_key_pressed(KEY_E):
-		move_dir.y += 1
-
-	if move_dir != Vector3.ZERO:
-		var forward = Vector3(sin(camera_angle), 0, cos(camera_angle))
-		var right = Vector3(cos(camera_angle), 0, -sin(camera_angle))
-		camera_target += forward * move_dir.z * camera_speed * delta
-		camera_target += right * move_dir.x * camera_speed * delta
-		camera_target.y += move_dir.y * camera_speed * delta
-
-	_update_camera()
