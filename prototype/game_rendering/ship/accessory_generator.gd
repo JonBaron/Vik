@@ -133,9 +133,11 @@ static func _build_steering_oar_unified_mesh(B: float, uv_s: float) -> ArrayMesh
 	# Slim profile (user feedback: still too thick with separate prisms)
 	var zh_top: float = B * 0.0035
 	var zh_bot: float = B * 0.0065
-	var h1: float = B * 0.11
-	var h2: float = B * 0.13
-	var h3: float = B * 0.19
+	# ~25% longer blade/shaft below gunwale (deeper in water)
+	var depth_mul: float = 1.25
+	var h1: float = B * 0.11 * depth_mul
+	var h2: float = B * 0.13 * depth_mul
+	var h3: float = B * 0.19 * depth_mul
 	var y0: float = 0.0
 	var y1: float = y0 - h1
 	var y2: float = y1 - h2
@@ -244,7 +246,7 @@ static func create_steering_oar(design: ShipDesignParams, cd: ShipCurveData, woo
 	tiller.mesh = cyl
 	tiller.material_override = mat
 	# Cylinder default axis +Y; z=π → handle along -X (90° more than previous π/2 along +X)
-	tiller.rotation.z = PI
+#	tiller.rotation.z = PI
 	tiller.position = Vector3(0, B * 0.032, 0)
 	root.add_child(tiller)
 
