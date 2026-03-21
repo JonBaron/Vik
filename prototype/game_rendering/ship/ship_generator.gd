@@ -79,7 +79,7 @@ static func create_ship(length: float, beam: float, rib_count: int,
 		sail_node.visible = false
 	
 	# Steering oar (styrror) at stern starboard (all ships)
-	var steering_oar = ShipAccessoryGenerator.create_steering_oar(design, cd)
+	var steering_oar = ShipAccessoryGenerator.create_steering_oar(design, cd, wood_id)
 	ship.add_child(steering_oar)
 	
 	# Place crew (game-wide people system; figures added after ship is built)
