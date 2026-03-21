@@ -7,8 +7,7 @@ alwaysApply: true
 
 ## Spillbrettet (Logisk Grid)
 - **32×32 tiles** - hver tile er 32×32 meter
-- Totalt kart: ~1km × 1km (1024m)
-- Referanse: Vestlandsk kystlandskap med fjord, skog, enger og gårder
+- Referanse: Skandinavisk kystlandskap med fjord, skog, enger og gårder
 - Hver tile har:
   - **Terrengtype** (skog, fjell, eng, kyst, etc.)
   - **Ressurs** (valgfritt - tømmer, stein, etc.)
