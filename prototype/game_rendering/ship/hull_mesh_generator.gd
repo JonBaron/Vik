@@ -108,9 +108,11 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, woo
 			vertices.append(pt_s - forward * half_rw + Vector3(0, half_rt, 0))
 			vertices.append(pt_s - forward * half_rw - Vector3(0, half_rt, 0))
 			var outward_s = Vector3(0, 0, 1)
+			var rib_v_along_ship = float(rib_i) / float(rib_count)
 			for _j in range(4):
 				normals.append(outward_s)
-				uvs.append(Vector2(seg_t, float(rib_i) / float(rib_count)))
+				# 90° UV swap: grain along rib (seg_t on V), not across (was seg_t on U)
+				uvs.append(Vector2(rib_v_along_ship, seg_t))
 			
 			# Port vertices (4 per segment)
 			vertices.append(pt_p + forward * half_rw - Vector3(0, half_rt, 0))
@@ -120,7 +122,7 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, woo
 			var outward_p = Vector3(0, 0, -1)
 			for _j in range(4):
 				normals.append(outward_p)
-				uvs.append(Vector2(seg_t, float(rib_i) / float(rib_count)))
+				uvs.append(Vector2(rib_v_along_ship, seg_t))
 		
 		# Rib triangles
 		for seg_i in range(rib_mesh_segments):
@@ -674,13 +676,12 @@ static func _add_stem_point_mesh(
 			normals.append(up)
 			normals.append(up)
 			
-			# UVs: swap axes vs keel-style (u along curve, v across section) so wood grain runs
-			# along stavn length, same convention as strakes (Vector2(v, u) there).
-			var u_along = t
-			uvs.append(Vector2(0.0, u_along))
-			uvs.append(Vector2(0.33, u_along))
-			uvs.append(Vector2(0.66, u_along))
-			uvs.append(Vector2(1.0, u_along))
+			# UVs
+			var u_val = t
+			uvs.append(Vector2(u_val, 0.0))
+			uvs.append(Vector2(u_val, 0.33))
+			uvs.append(Vector2(u_val, 0.66))
+			uvs.append(Vector2(u_val, 1.0))
 		
 		# Generate triangle indices (same structure as keel)
 		for i in range(curve_points.size() - 1):
