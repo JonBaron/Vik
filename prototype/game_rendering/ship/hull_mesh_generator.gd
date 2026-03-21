@@ -310,6 +310,57 @@ static func _build_spine_mesh(
 		indices.append(base + 3); indices.append(next_base + 0); indices.append(next_base + 3)
 
 
+## Extra lengthwise segments along bordgangen near stavn (stern/bow): was 1 quad end-cap, now `subdiv` quads.
+const STRAKE_END_LENGTH_SUBDIV: int = 3
+
+
+## Insert (subdiv - 1) interpolated stations between row[0]-row[1] and row[n-2]-row[n-1] (3× faces in each end run).
+static func _expand_strake_row_end_subdivisions(
+	pts: Array, nrms: Array, us: Array, subdiv: int
+) -> Dictionary:
+	var n: int = pts.size()
+	if n < 2 or subdiv < 2:
+		return {"pts": pts.duplicate(), "nrms": nrms.duplicate(), "us": us.duplicate()}
+	var out_p: Array = []
+	var out_n: Array = []
+	var out_u: Array = []
+	if n == 2:
+		out_p.append(pts[0])
+		out_n.append(nrms[0])
+		out_u.append(us[0])
+		for k in range(1, subdiv):
+			var a2: float = float(k) / float(subdiv)
+			out_p.append((pts[0] as Vector3).lerp(pts[1] as Vector3, a2))
+			out_n.append(((nrms[0] as Vector3).lerp(nrms[1] as Vector3, a2)).normalized())
+			out_u.append(lerpf(float(us[0]), float(us[1]), a2))
+		out_p.append(pts[1])
+		out_n.append(nrms[1])
+		out_u.append(us[1])
+		return {"pts": out_p, "nrms": out_n, "us": out_u}
+	# Stern → første indre stasjon
+	out_p.append(pts[0])
+	out_n.append(nrms[0])
+	out_u.append(us[0])
+	for k in range(1, subdiv):
+		var a0: float = float(k) / float(subdiv)
+		out_p.append((pts[0] as Vector3).lerp(pts[1] as Vector3, a0))
+		out_n.append(((nrms[0] as Vector3).lerp(nrms[1] as Vector3, a0)).normalized())
+		out_u.append(lerpf(float(us[0]), float(us[1]), a0))
+	for i in range(1, n - 1):
+		out_p.append(pts[i])
+		out_n.append(nrms[i])
+		out_u.append(us[i])
+	for k in range(1, subdiv):
+		var a1: float = float(k) / float(subdiv)
+		out_p.append((pts[n - 2] as Vector3).lerp(pts[n - 1] as Vector3, a1))
+		out_n.append(((nrms[n - 2] as Vector3).lerp(nrms[n - 1] as Vector3, a1)).normalized())
+		out_u.append(lerpf(float(us[n - 2]), float(us[n - 1]), a1))
+	out_p.append(pts[n - 1])
+	out_n.append(nrms[n - 1])
+	out_u.append(us[n - 1])
+	return {"pts": out_p, "nrms": out_n, "us": out_u}
+
+
 ## Add strake (bordgang) mesh - planking with SHARED vertices between strakes (edge-to-edge, no gaps).
 ## Grid: (strake_count+1) rows (ripe to keel) x n_stations cols (stern..bow). Adjacent strakes share the same row.
 ## When level==strake_count-1 (top strake, highest Y, nearest gunwale/ripa), vertices are also copied into vert_ts for paint surface.
@@ -337,8 +388,14 @@ static func _add_strake_mesh_from_ribs(
 		return
 	
 	var n_levels = strake_count + 1  # 0 = ripe, strake_count = keel
-	# Double resolution: add one interpolated station between each pair of ribs
-	var n_stations = 2 + rib_count + max(0, rib_count - 1)  # stern + ribs + midpoints + bow
+	# Base stations: stern + ribs + midpoints + bow (before stavn-end densification)
+	var n_stations_old: int = 2 + rib_count + max(0, rib_count - 1)
+	var subdiv_end: int = STRAKE_END_LENGTH_SUBDIV
+	var n_stations: int
+	if n_stations_old == 2:
+		n_stations = subdiv_end + 1
+	else:
+		n_stations = n_stations_old + 2 * (subdiv_end - 1)
 	
 	for side_idx in range(2):  # 0 = starboard (+Z), 1 = port (-Z)
 		var rib_points = rib_points_starboard if side_idx == 0 else rib_points_port
@@ -352,7 +409,10 @@ static func _add_strake_mesh_from_ribs(
 			var extra_offset = beam * 0.025 if level == 0 else 0.0
 			var plank_offset = plank_offset_base + extra_offset
 			
-			for station in range(n_stations):
+			var row_pts: Array = []
+			var row_nrms: Array = []
+			var row_us: Array = []
+			for station in range(n_stations_old):
 				var pt: Vector3
 				var normal: Vector3
 				var u: float
@@ -365,14 +425,14 @@ static func _add_strake_mesh_from_ribs(
 					pt = Vector3(stern_spine.x, y, 0)
 					normal = Vector3(-1, 0, side_sign * 0.3).normalized()
 					u = 0.0
-				elif station == n_stations - 1:
+				elif station == n_stations_old - 1:
 					# Bow
 					var bow_spine = cd.get_spine_point(1.0)
 					var bow_gunwale = cd.get_gunwale_point(1.0)
 					var y = lerp(bow_gunwale.y, bow_spine.y, float(level) / float(strake_count))
 					pt = Vector3(bow_spine.x, y, 0)
 					normal = Vector3(1, 0, side_sign * 0.3).normalized()
-					u = float(n_stations - 1)
+					u = float(n_stations_old - 1)
 				else:
 					# Map station to rib index or midpoint
 					# Layout: stern(0), rib0(1), mid0-1(2), rib1(3), mid1-2(4), ...
@@ -412,12 +472,24 @@ static func _add_strake_mesh_from_ribs(
 						normal = _strake_rib_normal(rib_points, rib_i, seg_idx, rib_count, side_sign)
 					u = float(station)
 				
+				row_pts.append(pt)
+				row_nrms.append(normal)
+				row_us.append(u)
+			
+			var expanded: Dictionary = _expand_strake_row_end_subdivisions(row_pts, row_nrms, row_us, subdiv_end)
+			var exp_pts: Array = expanded["pts"] as Array
+			var exp_nrms: Array = expanded["nrms"] as Array
+			var exp_us: Array = expanded["us"] as Array
+			for si in range(exp_pts.size()):
+				var pt_e: Vector3 = exp_pts[si] as Vector3
+				var normal_e: Vector3 = exp_nrms[si] as Vector3
+				var u_e: float = float(exp_us[si])
 				# v = level, u = station. Swap to Vector2(v, u) so plank grain runs along bordgangen (ship length), not across
 				var v = float(level)
-				var pos = pt + normal * (plank_offset + plank_thickness * 0.5)
+				var pos = pt_e + normal_e * (plank_offset + plank_thickness * 0.5)
 				vertices.append(pos)
-				normals.append(normal)
-				uvs.append(Vector2(v, u))
+				normals.append(normal_e)
+				uvs.append(Vector2(v, u_e))
 		
 		# Indices: for each strake band (level k to k+1), each station segment (i to i+1), one quad
 		# Top strake (level strake_count-1) goes only to surface 2 – exclude from surface 1 to avoid z-fighting
