@@ -362,7 +362,7 @@ static func _expand_strake_row_end_subdivisions(
 
 
 ## Add strake (bordgang) mesh - planking with SHARED vertices between strakes (edge-to-edge, no gaps).
-## Grid: (strake_count+1) rows (ripe to keel) x n_stations cols (stern..bow). Adjacent strakes share the same row.
+## Grid: (strake_count+1) rows (ripe to keel) x n_stations cols (stern, each rib, bow; optional stavn subdiv). Adjacent strakes share the same row.
 ## When level==strake_count-1 (top strake, highest Y, nearest gunwale/ripa), vertices are also copied into vert_ts for paint surface.
 static func _add_strake_mesh_from_ribs(
 	vertices: PackedVector3Array,
@@ -388,8 +388,8 @@ static func _add_strake_mesh_from_ribs(
 		return
 	
 	var n_levels = strake_count + 1  # 0 = ripe, strake_count = keel
-	# Base stations: stern + ribs + midpoints + bow (before stavn-end densification)
-	var n_stations_old: int = 2 + rib_count + max(0, rib_count - 1)
+	# Base stations: stern + one per rib + bow (no extra vertices between ribs)
+	var n_stations_old: int = 2 + rib_count
 	var subdiv_end: int = STRAKE_END_LENGTH_SUBDIV
 	var n_stations: int
 	if n_stations_old == 2:
@@ -434,42 +434,14 @@ static func _add_strake_mesh_from_ribs(
 					normal = Vector3(1, 0, side_sign * 0.3).normalized()
 					u = float(n_stations_old - 1)
 				else:
-					# Map station to rib index or midpoint
-					# Layout: stern(0), rib0(1), mid0-1(2), rib1(3), mid1-2(4), ...
-					var inner_idx = station - 1  # 0-based within ribs+midpoints
-					var rib_i = inner_idx / 2
-					var is_midpoint = (inner_idx % 2 == 1)
-					
-					if is_midpoint and rib_i < rib_count - 1:
-						# Interpolate between rib_i and rib_i+1
-						var rib_a = rib_points[rib_i] as Array
-						var rib_b = rib_points[rib_i + 1] as Array
-						var pt_a: Vector3
-						var pt_b: Vector3
-						if rib_a.size() <= seg_idx:
-							pt_a = rib_a[clamp(seg_idx, 0, rib_a.size() - 1)] as Vector3 if rib_a.size() > 0 else Vector3.ZERO
-						else:
-							pt_a = rib_a[seg_idx] as Vector3
-						if rib_b.size() <= seg_idx:
-							pt_b = rib_b[clamp(seg_idx, 0, rib_b.size() - 1)] as Vector3 if rib_b.size() > 0 else Vector3.ZERO
-						else:
-							pt_b = rib_b[seg_idx] as Vector3
-						pt = pt_a.lerp(pt_b, 0.5)
-						# Normal: average of neighbours
-						var norm_a = _strake_rib_normal(rib_points, rib_i, seg_idx, rib_count, side_sign)
-						var norm_b = _strake_rib_normal(rib_points, rib_i + 1, seg_idx, rib_count, side_sign)
-						normal = (norm_a + norm_b).normalized()
-						if normal.z * side_sign < 0:
-							normal = -normal
+					# Layout: stern(0), rib0(1)..rib_{n-1}(rib_count), bow(rib_count+1)
+					var rib_i: int = clampi(station - 1, 0, rib_count - 1)
+					var rib_segs = rib_points[rib_i] as Array
+					if rib_segs.size() <= seg_idx:
+						pt = (rib_points[rib_i - 1] as Array)[clamp(seg_idx, 0, rib_segs.size() - 1)] as Vector3 if rib_i > 0 else Vector3.ZERO
 					else:
-						# Actual rib
-						rib_i = clamp(rib_i, 0, rib_count - 1)
-						var rib_segs = rib_points[rib_i] as Array
-						if rib_segs.size() <= seg_idx:
-							pt = (rib_points[rib_i - 1] as Array)[clamp(seg_idx, 0, rib_segs.size() - 1)] as Vector3 if rib_i > 0 else Vector3.ZERO
-						else:
-							pt = rib_segs[seg_idx] as Vector3
-						normal = _strake_rib_normal(rib_points, rib_i, seg_idx, rib_count, side_sign)
+						pt = rib_segs[seg_idx] as Vector3
+					normal = _strake_rib_normal(rib_points, rib_i, seg_idx, rib_count, side_sign)
 					u = float(station)
 				
 				row_pts.append(pt)
