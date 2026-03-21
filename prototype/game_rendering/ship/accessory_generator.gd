@@ -134,7 +134,7 @@ static func _build_steering_oar_unified_mesh(B: float, uv_s: float) -> ArrayMesh
 	var zh_top: float = B * 0.0035
 	var zh_bot: float = B * 0.0065
 	# ~25% longer blade/shaft below gunwale (deeper in water)
-	var depth_mul: float = 1.25
+	var depth_mul: float = 1.85
 	var h1: float = B * 0.11 * depth_mul
 	var h2: float = B * 0.13 * depth_mul
 	var h3: float = B * 0.19 * depth_mul
@@ -239,15 +239,17 @@ static func create_steering_oar(design: ShipDesignParams, cd: ShipCurveData, woo
 	var tiller: MeshInstance3D = MeshInstance3D.new()
 	tiller.name = "Tiller"
 	var cyl: CylinderMesh = CylinderMesh.new()
-	cyl.height = B * 0.34
+	var tiller_len: float = B * 0.34
+	cyl.height = tiller_len
 	cyl.top_radius = B * 0.021
 	cyl.bottom_radius = B * 0.021
 	cyl.radial_segments = 10
 	tiller.mesh = cyl
 	tiller.material_override = mat
-	# Cylinder default axis +Y; z=π → handle along -X (90° more than previous π/2 along +X)
-#	tiller.rotation.z = PI
-	tiller.position = Vector3(0, B * 0.032, 0)
+	# Cylinder default axis +Y → rotation.x = -π/2 gives axis along parent -Z (inn mot skipet på styrbord).
+	# Sentrum forskjøvet -t_len/2 på Z slik at +Z-enden av sylinderen (ved skaftets topp, y≈0) er rotasjonspunkt mot åren.
+	tiller.rotation = Vector3(-PI * 0.5, 0.0, 0.0)
+	tiller.position = Vector3(0.0, B * 0.012, -tiller_len * 0.5)
 	root.add_child(tiller)
 
 	return root
