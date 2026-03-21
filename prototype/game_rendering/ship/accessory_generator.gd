@@ -120,90 +120,100 @@ static func _array_mesh_from_tris(
 	return am
 
 
-## Trapezoidal prism: parallel edges along X at z = ±z_half; extruded from y_top to y_bottom (y_top > y_bottom).
-static func _create_trapezoid_prism_mesh_y(
-	y_top: float,
-	y_bottom: float,
-	z_half: float,
-	half_w_neg_z_top: float,
-	half_w_pos_z_top: float,
-	half_w_neg_z_bottom: float,
-	half_w_pos_z_bottom: float,
-	uv_scale: float
-) -> ArrayMesh:
-	var zh: float = z_half
+## UV for steering oar body (plank direction roughly along -Y on hull).
+static func _steering_oar_body_uv(p: Vector3, uv_scale: float) -> Vector2:
+	return Vector2((p.x + p.z) * 0.35 / uv_scale, -p.y / uv_scale)
+
+
+## One continuous hull: stacked trapezoid rings along Y (shared edges, smooth join) + boss in same surface.
+static func _build_steering_oar_unified_mesh(B: float, uv_s: float) -> ArrayMesh:
 	var verts: PackedVector3Array = PackedVector3Array()
 	var uvs: PackedVector2Array = PackedVector2Array()
 	var indices: PackedInt32Array = PackedInt32Array()
-	verts.append(Vector3(-half_w_neg_z_top, y_top, -zh))
-	verts.append(Vector3(half_w_neg_z_top, y_top, -zh))
-	verts.append(Vector3(half_w_pos_z_top, y_top, zh))
-	verts.append(Vector3(-half_w_pos_z_top, y_top, zh))
-	verts.append(Vector3(-half_w_neg_z_bottom, y_bottom, -zh))
-	verts.append(Vector3(half_w_neg_z_bottom, y_bottom, -zh))
-	verts.append(Vector3(half_w_pos_z_bottom, y_bottom, zh))
-	verts.append(Vector3(-half_w_pos_z_bottom, y_bottom, zh))
-	for vi in range(verts.size()):
-		var p: Vector3 = verts[vi]
-		uvs.append(Vector2((p.x + p.z) * 0.35 / uv_scale, -p.y / uv_scale))
-	# Top +Y
-	indices.append_array([0, 2, 1, 0, 3, 2])
-	# Bottom -Y
-	indices.append_array([4, 5, 6, 4, 6, 7])
-	# z = -zh
-	indices.append_array([0, 4, 5, 0, 5, 1])
-	# z = +zh
-	indices.append_array([3, 2, 6, 3, 6, 7])
-	# Slanted -X side
-	indices.append_array([0, 3, 7, 0, 7, 4])
-	# Slanted +X side
-	indices.append_array([1, 5, 6, 1, 6, 2])
+	# Slim profile (user feedback: still too thick with separate prisms)
+	var zh_top: float = B * 0.0035
+	var zh_bot: float = B * 0.0065
+	var h1: float = B * 0.11
+	var h2: float = B * 0.13
+	var h3: float = B * 0.19
+	var y0: float = 0.0
+	var y1: float = y0 - h1
+	var y2: float = y1 - h2
+	var y3: float = y2 - h3
+	var ring_y: Array = [y0, y1, y2, y3]
+	var n0: float = B * 0.027
+	var p0: float = B * 0.033
+	var n3: float = B * 0.058
+	var p3: float = B * 0.092
+	var n1: float = lerpf(n0, n3, 0.34)
+	var p1: float = lerpf(p0, p3, 0.34)
+	var n2: float = lerpf(n0, n3, 0.67)
+	var p2: float = lerpf(p0, p3, 0.67)
+	var ring_n: Array = [n0, n1, n2, n3]
+	var ring_p: Array = [p0, p1, p2, p3]
+	var ring_zh: Array = [
+		zh_top,
+		lerpf(zh_top, zh_bot, 0.34),
+		lerpf(zh_top, zh_bot, 0.67),
+		zh_bot
+	]
+	var R: int = ring_y.size()
+	var base_ring: int = verts.size()
+	for r in range(R):
+		var y: float = float(ring_y[r])
+		var hn: float = float(ring_n[r])
+		var hp: float = float(ring_p[r])
+		var zh: float = float(ring_zh[r])
+		var corners: Array = [
+			Vector3(-hn, y, -zh), Vector3(hn, y, -zh),
+			Vector3(hp, y, zh), Vector3(-hp, y, zh)
+		]
+		for p in corners:
+			verts.append(p)
+			uvs.append(_steering_oar_body_uv(p, uv_s))
+	# Top cap (+Y)
+	indices.append_array([base_ring + 0, base_ring + 2, base_ring + 1, base_ring + 0, base_ring + 3, base_ring + 2])
+	# Bottom cap (-Y)
+	var b: int = base_ring + (R - 1) * 4
+	indices.append_array([b + 0, b + 1, b + 2, b + 0, b + 2, b + 3])
+	# Side quads between consecutive rings
+	for r in range(R - 1):
+		for c in range(4):
+			var a: int = base_ring + r * 4 + c
+			var bv: int = base_ring + r * 4 + ((c + 1) % 4)
+			var d: int = base_ring + (r + 1) * 4 + c
+			var e: int = base_ring + (r + 1) * 4 + ((c + 1) % 4)
+			indices.append_array([a, d, e, a, e, bv])
+	# --- Boss (same mesh), offset toward hull ---
+	var off: Vector3 = Vector3(0, -B * 0.055, 0)
+	var z_lo: float = -B * 0.03
+	var z_hi: float = B * 0.01
+	var y_lo_b: float = -B * 0.012
+	var y_hi_b: float = B * 0.012
+	var w_lo_h: float = B * 0.088
+	var w_hi_h: float = B * 0.054
+	var w_lo_o: float = B * 0.044
+	var w_hi_o: float = B * 0.028
+	var boss_pts: Array = [
+		Vector3(-w_lo_h, y_lo_b, z_lo) + off, Vector3(w_lo_h, y_lo_b, z_lo) + off,
+		Vector3(w_hi_h, y_hi_b, z_lo) + off, Vector3(-w_hi_h, y_hi_b, z_lo) + off,
+		Vector3(-w_lo_o, y_lo_b, z_hi) + off, Vector3(w_lo_o, y_lo_b, z_hi) + off,
+		Vector3(w_hi_o, y_hi_b, z_hi) + off, Vector3(-w_hi_o, y_hi_b, z_hi) + off
+	]
+	var vb: int = verts.size()
+	for p in boss_pts:
+		verts.append(p)
+		uvs.append(Vector2((p.x + p.y) * 0.4 / uv_s, p.z / uv_s))
+	indices.append_array([vb + 0, vb + 2, vb + 1, vb + 0, vb + 3, vb + 2])
+	indices.append_array([vb + 4, vb + 5, vb + 6, vb + 4, vb + 6, vb + 7])
+	indices.append_array([vb + 0, vb + 4, vb + 5, vb + 0, vb + 5, vb + 1])
+	indices.append_array([vb + 3, vb + 2, vb + 6, vb + 3, vb + 6, vb + 7])
+	indices.append_array([vb + 0, vb + 3, vb + 7, vb + 0, vb + 7, vb + 4])
+	indices.append_array([vb + 1, vb + 5, vb + 6, vb + 1, vb + 6, vb + 2])
 	return _array_mesh_from_tris(verts, uvs, indices)
 
 
-## Trapezoidal prism extruded along Z: hull side z_lo (-Z), oar side z_hi (+Z). Parallel edges along X at y = y_lo and y = y_hi.
-## W_* = half-width at y_lo; w_* = half-width at y_hi (top of trapezoid in +Y).
-static func _create_trapezoid_prism_mesh_z(
-	z_lo: float,
-	z_hi: float,
-	y_lo: float,
-	y_hi: float,
-	half_w_ylo_zlo: float,
-	half_w_yhi_zlo: float,
-	half_w_ylo_zhi: float,
-	half_w_yhi_zhi: float,
-	uv_scale: float
-) -> ArrayMesh:
-	var verts: PackedVector3Array = PackedVector3Array()
-	var uvs: PackedVector2Array = PackedVector2Array()
-	var indices: PackedInt32Array = PackedInt32Array()
-	verts.append(Vector3(-half_w_ylo_zlo, y_lo, z_lo))
-	verts.append(Vector3(half_w_ylo_zlo, y_lo, z_lo))
-	verts.append(Vector3(half_w_yhi_zlo, y_hi, z_lo))
-	verts.append(Vector3(-half_w_yhi_zlo, y_hi, z_lo))
-	verts.append(Vector3(-half_w_ylo_zhi, y_lo, z_hi))
-	verts.append(Vector3(half_w_ylo_zhi, y_lo, z_hi))
-	verts.append(Vector3(half_w_yhi_zhi, y_hi, z_hi))
-	verts.append(Vector3(-half_w_yhi_zhi, y_hi, z_hi))
-	for vi in range(verts.size()):
-		var p: Vector3 = verts[vi]
-		uvs.append(Vector2((p.x + p.y) * 0.4 / uv_scale, p.z / uv_scale))
-	# Face z = z_lo, outward -Z (toward hull)
-	indices.append_array([0, 2, 1, 0, 3, 2])
-	# Face z = z_hi, outward +Z (toward oar)
-	indices.append_array([4, 5, 6, 4, 6, 7])
-	# y = y_lo
-	indices.append_array([0, 4, 5, 0, 5, 1])
-	# y = y_hi
-	indices.append_array([3, 2, 6, 3, 6, 7])
-	# Slanted -X
-	indices.append_array([0, 3, 7, 0, 7, 4])
-	# Slanted +X
-	indices.append_array([1, 5, 6, 1, 6, 2])
-	return _array_mesh_from_tris(verts, uvs, indices)
-
-
-## Create steering oar (styrror) on starboard: tiller + three stacked Y-trapezoids + Z-trapezoid boss; hull plank texture.
+## Create steering oar (styrror) on starboard: one continuous OarBody mesh + tiller; hull plank texture.
 static func create_steering_oar(design: ShipDesignParams, cd: ShipCurveData, wood_id: int = 0) -> Node3D:
 	var root: Node3D = Node3D.new()
 	root.name = "SteeringOar"
@@ -218,61 +228,11 @@ static func create_steering_oar(design: ShipDesignParams, cd: ShipCurveData, woo
 	root.position = Vector3(gunwale_pt.x, gunwale_at["y"] + raise_y, gunwale_at["z"] * 1.02)
 	root.rotation.z = deg_to_rad(-30)
 
-	# Boss: wide at z_lo (toward hull -Z), narrower at z_hi toward oar (slim Y/Z = 1/4 prior thickness)
-	var thick_scale: float = 0.25
-	var z_lo: float = -B * 0.12 * thick_scale
-	var z_hi: float = B * 0.038 * thick_scale
-	var y_lo_b: float = -B * 0.045 * thick_scale
-	var y_hi_b: float = B * 0.045 * thick_scale
-	var boss: MeshInstance3D = MeshInstance3D.new()
-	boss.name = "Boss"
-	boss.mesh = _create_trapezoid_prism_mesh_z(
-		z_lo, z_hi, y_lo_b, y_hi_b,
-		B * 0.095, B * 0.058,
-		B * 0.048, B * 0.030,
-		uv_s
-	)
-	boss.material_override = mat
-	boss.position = Vector3(0, -B * 0.055, 0)
-	root.add_child(boss)
-
-	# Three oar segments along -Y; trapezoid half-widths at -Z / +Z edges grow toward blade
-	var n0: float = B * 0.027
-	var p0: float = B * 0.033
-	var n3: float = B * 0.058
-	var p3: float = B * 0.092
-	var n1: float = lerpf(n0, n3, 0.34)
-	var p1: float = lerpf(p0, p3, 0.34)
-	var n2: float = lerpf(n0, n3, 0.67)
-	var p2: float = lerpf(p0, p3, 0.67)
-	var h1: float = B * 0.11
-	var h2: float = B * 0.13
-	var h3: float = B * 0.19
-	var y0: float = 0.0
-	var y1: float = y0 - h1
-	var y2: float = y1 - h2
-	var y3: float = y2 - h3
-	var zt1: float = lerpf(B * 0.041, B * 0.063, 0.25)
-	var zt2: float = lerpf(B * 0.041, B * 0.063, 0.55)
-	var zt3: float = lerpf(B * 0.041, B * 0.063, 0.88)
-
-	var seg1: MeshInstance3D = MeshInstance3D.new()
-	seg1.name = "OarSegment1"
-	seg1.mesh = _create_trapezoid_prism_mesh_y(y0, y1, zt1, n0, p0, n1, p1, uv_s)
-	seg1.material_override = mat
-	root.add_child(seg1)
-
-	var seg2: MeshInstance3D = MeshInstance3D.new()
-	seg2.name = "OarSegment2"
-	seg2.mesh = _create_trapezoid_prism_mesh_y(y1, y2, zt2, n1, p1, n2, p2, uv_s)
-	seg2.material_override = mat
-	root.add_child(seg2)
-
-	var seg3: MeshInstance3D = MeshInstance3D.new()
-	seg3.name = "OarSegment3"
-	seg3.mesh = _create_trapezoid_prism_mesh_y(y2, y3, zt3, n2, p2, n3, p3, uv_s)
-	seg3.material_override = mat
-	root.add_child(seg3)
+	var body: MeshInstance3D = MeshInstance3D.new()
+	body.name = "OarBody"
+	body.mesh = _build_steering_oar_unified_mesh(B, uv_s)
+	body.material_override = mat
+	root.add_child(body)
 
 	var tiller: MeshInstance3D = MeshInstance3D.new()
 	tiller.name = "Tiller"
