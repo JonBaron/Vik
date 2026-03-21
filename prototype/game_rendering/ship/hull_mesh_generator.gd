@@ -674,12 +674,13 @@ static func _add_stem_point_mesh(
 			normals.append(up)
 			normals.append(up)
 			
-			# UVs
-			var u_val = t
-			uvs.append(Vector2(u_val, 0.0))    # Bottom-left
-			uvs.append(Vector2(u_val, 0.33))    # Bottom-right
-			uvs.append(Vector2(u_val, 0.66))    # Top-right
-			uvs.append(Vector2(u_val, 1.0))     # Top-left
+			# UVs: swap axes vs keel-style (u along curve, v across section) so wood grain runs
+			# along stavn length, same convention as strakes (Vector2(v, u) there).
+			var u_along = t
+			uvs.append(Vector2(0.0, u_along))
+			uvs.append(Vector2(0.33, u_along))
+			uvs.append(Vector2(0.66, u_along))
+			uvs.append(Vector2(1.0, u_along))
 		
 		# Generate triangle indices (same structure as keel)
 		for i in range(curve_points.size() - 1):
