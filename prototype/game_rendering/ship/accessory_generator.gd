@@ -218,11 +218,12 @@ static func create_steering_oar(design: ShipDesignParams, cd: ShipCurveData, woo
 	root.position = Vector3(gunwale_pt.x, gunwale_at["y"] + raise_y, gunwale_at["z"] * 1.02)
 	root.rotation.z = deg_to_rad(-30)
 
-	# Boss: wide at z_lo (toward hull -Z), narrower at z_hi toward oar
-	var z_lo: float = -B * 0.12
-	var z_hi: float = B * 0.038
-	var y_lo_b: float = -B * 0.045
-	var y_hi_b: float = B * 0.045
+	# Boss: wide at z_lo (toward hull -Z), narrower at z_hi toward oar (slim Y/Z = 1/4 prior thickness)
+	var thick_scale: float = 0.25
+	var z_lo: float = -B * 0.12 * thick_scale
+	var z_hi: float = B * 0.038 * thick_scale
+	var y_lo_b: float = -B * 0.045 * thick_scale
+	var y_hi_b: float = B * 0.045 * thick_scale
 	var boss: MeshInstance3D = MeshInstance3D.new()
 	boss.name = "Boss"
 	boss.mesh = _create_trapezoid_prism_mesh_z(
@@ -282,7 +283,8 @@ static func create_steering_oar(design: ShipDesignParams, cd: ShipCurveData, woo
 	cyl.radial_segments = 10
 	tiller.mesh = cyl
 	tiller.material_override = mat
-	tiller.rotation.z = PI * 0.5
+	# Cylinder default axis +Y; z=π → handle along -X (90° more than previous π/2 along +X)
+	tiller.rotation.z = PI
 	tiller.position = Vector3(0, B * 0.032, 0)
 	root.add_child(tiller)
 
