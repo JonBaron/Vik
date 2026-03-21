@@ -78,11 +78,18 @@ static func _create_single_oar(total_length: float, inboard: float, mat: Standar
 	return oar_root
 
 
-## Same hull plank material as UnifiedHull (texture + normal when available).
+## Plank color/AO like hull, but no normal/height maps: procedural UV breaks tangent space,
+## which inverts lighting (bright in shadow, dark in sun) when T_Wood_Normal is sampled.
 static func _steering_oar_hull_material(wood_id: int) -> StandardMaterial3D:
+	var base: StandardMaterial3D
 	if wood_id > 0:
-		return ShipMaterials.hull_planks_variant(wood_id, "ships")
-	return ShipMaterials.hull_planks()
+		base = ShipMaterials.hull_planks_variant(wood_id, "ships")
+	else:
+		base = ShipMaterials.hull_planks()
+	var mat: StandardMaterial3D = base.duplicate()
+	mat.normal_enabled = false
+	mat.heightmap_enabled = false
+	return mat
 
 
 ## Build ArrayMesh from triangle list; smooths vertex normals from face normals.
