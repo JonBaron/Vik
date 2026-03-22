@@ -54,6 +54,8 @@ uniform sampler2D reflection_texture : hint_default_transparent;
 uniform bool has_reflection_texture = false;
 uniform float planar_reflection_strength : hint_range(0.0, 1.0) = 0.6;
 uniform mat4 reflection_vp_matrix;
+// World Y of the mirror plane (must match WaterRenderer WATER_LEVEL); UVs use flat XZ on this plane — not wave-displaced Y
+uniform float reflection_plane_y = 0.0;
 
 // Map edge: blend to fully opaque outside the play area
 uniform vec2 fade_center = vec2(0.0, 0.0);
@@ -290,26 +292,30 @@ void fragment() {
     final_color += sss_color;
     final_color = mix(final_color, foam_color.rgb, foam_mask);
     
-    // Reflection: sample screen texture with wave-normal perturbation for environment reflection
-    vec2 reflect_uv = SCREEN_UV + NORMAL.xz * reflection_distortion;
+    // Screen-space reflection: only perturb U (view-space NORMAL.x). NORMAL.z was shifting V and pulling masts/sails into wrong scanlines.
+    vec2 reflect_uv = SCREEN_UV + vec2(NORMAL.x, 0.0) * reflection_distortion;
     reflect_uv = clamp(reflect_uv, vec2(0.001), vec2(0.999));
     vec3 reflected_scene = texture(screen_texture, reflect_uv).rgb;
     vec3 sky_tint = vec3(0.45, 0.52, 0.62);
     vec3 reflection = mix(sky_tint, reflected_scene, 0.7);
     final_color = mix(final_color, reflection, fresnel * reflection_strength);
     
-    // Planar reflection: sharp ship reflections from mirrored SubViewport
+    // Planar reflection: project XZ at the mirror plane (flat water), not wave-displaced Y — avoids bogus UVs / upright ship ghosts in sky.
     if (has_reflection_texture && planar_reflection_strength > 0.01) {
-        vec4 refl_clip = reflection_vp_matrix * vec4(world_pos, 1.0);
+        vec3 planar_world = vec3(world_pos.x, reflection_plane_y, world_pos.z);
+        vec4 refl_clip = reflection_vp_matrix * vec4(planar_world, 1.0);
         if (refl_clip.w > 0.001) {
-            vec2 planar_uv = (refl_clip.xy / refl_clip.w) * 0.5 + 0.5;
-            planar_uv.y = 1.0 - planar_uv.y;
-            planar_uv += NORMAL.xz * reflection_distortion * 0.8;
-            if (planar_uv.x > 0.001 && planar_uv.x < 0.999
-                && planar_uv.y > 0.001 && planar_uv.y < 0.999) {
-                vec4 planar_sample = texture(reflection_texture, planar_uv);
-                float ship_alpha = planar_sample.a * planar_reflection_strength * fresnel;
-                final_color = mix(final_color, planar_sample.rgb, clamp(ship_alpha, 0.0, 1.0));
+            vec2 ndc = refl_clip.xy / refl_clip.w;
+            if (abs(ndc.x) < 0.96 && abs(ndc.y) < 0.96) {
+                vec2 planar_uv = ndc * 0.5 + 0.5;
+                planar_uv.y = 1.0 - planar_uv.y;
+                planar_uv += vec2(NORMAL.x, 0.0) * reflection_distortion * 0.8;
+                if (planar_uv.x > 0.02 && planar_uv.x < 0.98
+                    && planar_uv.y > 0.02 && planar_uv.y < 0.98) {
+                    vec4 planar_sample = texture(reflection_texture, planar_uv);
+                    float ship_alpha = planar_sample.a * planar_reflection_strength * fresnel;
+                    final_color = mix(final_color, planar_sample.rgb, clamp(ship_alpha, 0.0, 1.0));
+                }
             }
         }
     }

@@ -5,7 +5,7 @@ extends Node3D
 const TILE_SIZE_STEP: float = 8.0
 const TILE_SIZE_MIN: float = 16.0
 const TILE_SIZE_MAX: float = 64.0
-const GRID_SIZE_DEFAULT: int = 92   # Half of WorldGrid.DEFAULT_GRID_SIZE for fast initial load
+const GRID_SIZE_DEFAULT: int = 32   # Half of WorldGrid.DEFAULT_GRID_SIZE for fast initial load
 const GRID_SIZE_STEP: int = 4
 const GRID_SIZE_MIN: int = 16
 const GRID_SIZE_MAX: int = 128
