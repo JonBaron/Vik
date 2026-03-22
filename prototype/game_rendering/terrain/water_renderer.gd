@@ -13,6 +13,9 @@ var world_grid: WorldGrid
 var water_mesh_instance: MeshInstance3D
 var ocean_expanse_mesh_instance: MeshInstance3D
 
+## Shared seamless noise for crest foam (Fase 2); recreated after clear_water.
+var _foam_noise_texture: NoiseTexture2D = null
+
 # Planar reflection: SubViewport renders mirrored ships only
 var _reflection_viewport: SubViewport
 var _reflection_camera: Camera3D
@@ -153,6 +156,7 @@ func clear_water() -> void:
 	if ocean_expanse_mesh_instance:
 		ocean_expanse_mesh_instance.queue_free()
 		ocean_expanse_mesh_instance = null
+	_foam_noise_texture = null
 
 
 func generate_water(p_world_grid: WorldGrid) -> void:
@@ -394,6 +398,30 @@ func get_water_gradient_at(world_x: float, world_z: float) -> Vector2:
 # --- Mesh creation ---
 
 
+func _ensure_foam_noise_texture() -> NoiseTexture2D:
+	if _foam_noise_texture != null:
+		return _foam_noise_texture
+	var tex := NoiseTexture2D.new()
+	tex.width = 512
+	tex.height = 512
+	tex.seamless = true
+	var noise := FastNoiseLite.new()
+	noise.seed = 77231
+	noise.frequency = 0.015
+	noise.fractal_type = FastNoiseLite.FRACTAL_FBM
+	noise.fractal_octaves = 5
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	tex.noise = noise
+	_foam_noise_texture = tex
+	return tex
+
+
+func _bind_foam_noise_to_material(shader_mat: ShaderMaterial) -> void:
+	shader_mat.set_shader_parameter("foam_noise", _ensure_foam_noise_texture())
+	shader_mat.set_shader_parameter("foam_noise_strength", 0.52)
+	shader_mat.set_shader_parameter("foam_noise_scale", 0.085)
+
+
 ## Builds a 1D list of positions from 0 to extent with variable step: inner_step from 0 to inner_radius,
 ## then mid_step to mid_radius, then outer_step to extent.
 func _ocean_grid_axis_positions(inner_radius: float, mid_radius: float, extent: float, inner_step: float) -> PackedFloat32Array:
@@ -515,6 +543,7 @@ func _create_ocean_expanse_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("tile_size", tile_size)
 		shader_mat.set_shader_parameter("grid_line_color", Color(0.08, 0.12, 0.18, 0.7))
 		shader_mat.set_shader_parameter("grid_line_width", 0.015)
+		_bind_foam_noise_to_material(shader_mat)
 		_apply_foam_toggles(shader_mat)
 		mesh_instance.material_override = shader_mat
 	else:
@@ -567,6 +596,7 @@ func _create_water_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("tile_size", tile_size)
 		shader_mat.set_shader_parameter("grid_line_color", Color(0.08, 0.12, 0.18, 0.7))
 		shader_mat.set_shader_parameter("grid_line_width", 0.015)
+		_bind_foam_noise_to_material(shader_mat)
 		_apply_foam_toggles(shader_mat)
 		mesh_instance.material_override = shader_mat
 		print("WaterRenderer: Using advanced water shader with foam")

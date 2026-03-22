@@ -26,6 +26,10 @@ uniform float ripple_frequency : hint_range(0.01, 1.0) = 0.1;
 // Wave crest foam
 uniform float foam_amount : hint_range(0.0, 1.0) = 0.15;
 uniform float foam_sharpness : hint_range(1.0, 20.0) = 8.0;
+// Seamless world-space foam variation (NoiseTexture2D); default white = no change if unset
+uniform sampler2D foam_noise : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform float foam_noise_strength : hint_range(0.0, 1.0) = 0.55;
+uniform float foam_noise_scale : hint_range(0.002, 1.0) = 0.09;
 
 // Effect toggles (runtime)
 uniform bool enable_wave_foam = true;   // foam on wave crests
@@ -269,9 +273,14 @@ void fragment() {
     float sss = pow(max(dot(VIEW, -sun_dir), 0.0), 2.0) * 0.15;
     vec3 sss_color = shallow_color.rgb * sss;
     
-    // Foam on wave crests (hard threshold for crisp white foam)
-    float foam_raw = pow(wave_crest, foam_sharpness) * foam_amount;
-    foam_raw += snoise(world_pos.xz * 0.5 + TIME * 0.1) * 0.1 * foam_amount;
+    // Foam on wave crests: base × seamless texture modulation + light procedural detail
+    float foam_base = pow(wave_crest, foam_sharpness) * foam_amount;
+    vec2 foam_nuv = world_pos.xz * foam_noise_scale + vec2(TIME * 0.035, TIME * 0.022);
+    float foam_n = texture(foam_noise, foam_nuv).r;
+    float foam_mod = mix(1.0, mix(0.72, 1.28, foam_n), foam_noise_strength);
+    float foam_raw = foam_base * foam_mod;
+    float detail_w = 1.0 - foam_noise_strength * 0.65;
+    foam_raw += snoise(world_pos.xz * 0.5 + TIME * 0.1) * 0.1 * foam_amount * detail_w;
     float foam_mask = smoothstep(0.25, 0.35, foam_raw);
     if (!enable_wave_foam) {
         foam_mask = 0.0;
