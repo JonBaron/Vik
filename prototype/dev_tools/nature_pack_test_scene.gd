@@ -432,4 +432,3 @@ func _process(delta: float) -> void:
 		phase_index = (phase_index + 1) % 8
 		_apply_season_animated(phase_index)
 		_update_season_ui()
-
