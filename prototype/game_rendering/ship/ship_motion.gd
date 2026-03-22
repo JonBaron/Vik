@@ -3,8 +3,6 @@ class_name ShipMotion
 ## Makes the ship follow the water surface (buoyancy). Uses TerrainRenderer's wave formula
 ## so the ship rides the same waves as the ocean shader. Optional pitch/roll from wave slope.
 
-const ShipMaterials = preload("res://game_rendering/ship/ship_materials.gd")
-
 # Ship size (affects how much we blend pitch/roll from wave slope)
 var rib_count: int = 5
 
@@ -78,30 +76,4 @@ func _apply_color_overrides() -> void:
 	if not overrides is Dictionary:
 		return
 	remove_meta("color_overrides")
-	var hull_node = get_node_or_null("Hull")
-	var hull = hull_node.get_node_or_null("UnifiedHull") as MeshInstance3D if hull_node else null
-	if hull:
-		if overrides.has("top_strake"):
-			var c: Color = ShipMaterials.TOP_STRAKE_COLORS[int(overrides["top_strake"]) % ShipMaterials.TOP_STRAKE_COLORS.size()]
-			hull.set_surface_override_material(2, ShipMaterials.top_strake_paint(c))
-		if overrides.has("stem_ornament"):
-			var c: Color = ShipMaterials.TOP_STRAKE_COLORS[int(overrides["stem_ornament"]) % ShipMaterials.TOP_STRAKE_COLORS.size()]
-			hull.set_surface_override_material(4, ShipMaterials.top_strake_paint(c))
-	var mast_rigging = find_child("MastAndRigging", true, false)
-	if mast_rigging:
-		if overrides.has("sail_1") and overrides.has("sail_2"):
-			var sail_node = mast_rigging.find_child("Sail", true, false)
-			if sail_node is MeshInstance3D:
-				var color1: Color = ShipMaterials.TOP_STRAKE_COLORS[int(overrides["sail_1"]) % ShipMaterials.TOP_STRAKE_COLORS.size()]
-				var color2: Color = ShipMaterials.TOP_STRAKE_COLORS[int(overrides["sail_2"]) % ShipMaterials.TOP_STRAKE_COLORS.size()]
-				var mat1 := ShipMaterials.sail_colored(color1)
-				var mat2 := ShipMaterials.sail_colored(color2)
-				(sail_node as MeshInstance3D).set_surface_override_material(0, mat1)
-				(sail_node as MeshInstance3D).set_surface_override_material(1, mat2)
-				(sail_node as MeshInstance3D).set_surface_override_material(2, mat1)
-				(sail_node as MeshInstance3D).set_surface_override_material(3, mat2)
-		if overrides.has("flag"):
-			var flag_node = mast_rigging.find_child("Flag", true, false)
-			if flag_node is MeshInstance3D:
-				var flag_color: Color = ShipMaterials.TOP_STRAKE_COLORS[int(overrides["flag"]) % ShipMaterials.TOP_STRAKE_COLORS.size()]
-				(flag_node as MeshInstance3D).material_override = ShipMaterials.sail_colored(flag_color)
+	ShipAppearance.apply_color_overrides(self, overrides)

@@ -1,0 +1,242 @@
+class_name WorldShipPresenter
+extends RefCounted
+## Spawns world ships, syncs movement tweens and arrival sail/oar state.
+
+
+const Resources = preload("res://game_engine/economy/resources.gd")
+
+var world_root: Node3D
+var world_grid: WorldGrid
+var terrain_renderer: TerrainRenderer
+var movement: ShipWorldMovement
+var wake: WorldWaterWakeSync
+
+
+func _init() -> void:
+	movement = ShipWorldMovement.new()
+	wake = WorldWaterWakeSync.new()
+
+
+func setup(p_world_root: Node3D, p_grid: WorldGrid, p_terrain: TerrainRenderer) -> void:
+	world_root = p_world_root
+	world_grid = p_grid
+	terrain_renderer = p_terrain
+	movement.setup(p_world_root)
+
+
+func capture_water_material() -> void:
+	wake.setup_from_terrain(terrain_renderer)
+
+
+func process_wake(delta: float) -> void:
+	if world_root:
+		wake.update(delta, world_root.get_tree())
+
+
+func clear_ships() -> void:
+	GameState.clear_ai_players()
+	if world_root:
+		movement.clear_all_tweens_under_world(world_root)
+		for child in world_root.get_children():
+			if child.is_in_group("world_ships"):
+				child.queue_free()
+
+
+func spawn_initial_ai_ships() -> void:
+	var count: int = GameSession.players.size()
+	if count == 0:
+		return
+	var num_with_ships: int = maxi(1, count / 2)
+	var indices: Array[int] = []
+	for i in count:
+		indices.append(i)
+	indices.shuffle()
+	for i in range(mini(num_with_ships, indices.size())):
+		var home_idx: int = indices[i]
+		var rom: int = randi_range(4, 6)
+		GameState.request_ship_spawn.emit(home_idx, rom, {})
+
+
+func on_request_ship_spawn(home_idx: int, rom: int, color_overrides: Dictionary) -> void:
+	if not world_grid:
+		print("  -> No ship spawned (no world grid).")
+		return
+	var occupied = GameState.get_occupied_tile_positions()
+	var water_tiles := world_grid.get_water_tiles_near_settlement(home_idx, 1.0, 4.0, occupied)
+	if water_tiles.is_empty():
+		print("  -> No ship spawned (no water tiles near AI settlement %d)." % home_idx)
+		return
+	var tile_pos: Vector2i = water_tiles[randi() % water_tiles.size()]
+	var use_sail: bool = true
+	var flag_color: Color
+	if color_overrides.has("flag"):
+		flag_color = ShipMaterials.TOP_STRAKE_COLORS[int(color_overrides["flag"]) % ShipMaterials.TOP_STRAKE_COLORS.size()]
+	elif color_overrides.has("stem_ornament"):
+		flag_color = ShipMaterials.TOP_STRAKE_COLORS[int(color_overrides["stem_ornament"]) % ShipMaterials.TOP_STRAKE_COLORS.size()]
+	else:
+		var pl = GameSession.players[home_idx]
+		flag_color = ShipMaterials.TOP_STRAKE_COLORS[pl.color_index % 12] if pl else ShipMaterials.get_random_top_strake_color()
+	var ship = ShipGenerator.create_ship_from_rom(rom, false, use_sail, not use_sail, 7, flag_color)
+	var custom_name: String = str(color_overrides.get("ship_name", "")).strip_edges()
+	if not custom_name.is_empty():
+		ship.name = custom_name
+		ShipNameGenerator.use_name(custom_name)
+	else:
+		ship.name = ShipNameGenerator.get_unique_name()
+	ship.set_meta("rib_count", rom * 2)
+	ship.set_script(preload("res://game_rendering/ship/ship_motion.gd") as GDScript)
+	position_ship_at_tile(ship, tile_pos)
+	world_root.add_child(ship)
+	ship.add_to_group("world_ships")
+	WaterRenderer.tag_ship_for_reflection(ship)
+	if color_overrides.is_empty():
+		ShipAppearance.apply_player_hull_colors(ship, home_idx)
+	else:
+		ship.set_meta("color_overrides", color_overrides)
+	var dims = ShipGenerator.get_ship_dimensions_from_rom(rom)
+	ship.set_meta("rom", rom)
+	ship.set_meta("length", dims.length)
+	ship.set_meta("beam", dims.beam)
+	ship.set_meta("lasterom", dims.lasterom)
+	ship.set_meta("oar_pairs", dims.oar_pairs)
+	ship.set_meta("total_crew", dims.total_crew)
+	ship.set_meta("ship_type", ShipGenerator.get_ship_type_name(dims.length))
+	ship.set_meta("propulsion_sail", use_sail)
+	var box_size = Vector3(dims.length, dims.beam * 1.5, dims.beam * 1.5)
+	WorldClickableUtils.add_clickable_area(ship, box_size)
+	var ship_hint = WorldClickableUtils.create_clickable_hint_label()
+	ship_hint.position = Vector3(0, dims.beam * 1.2, 0)
+	ship_hint.visible = false
+	ship.add_child(ship_hint)
+	var capacity: int = maxi(1, rom * 10)
+	var trade: Dictionary = GameState.pick_ai_ship_trade_target(home_idx, capacity)
+	var cargo_rid: String = trade.get("cargo_rid", "")
+	var target_idx: int = int(trade.get("target_idx", home_idx))
+	GameState.register_ai_player_with_unit(ship, tile_pos, home_idx, target_idx)
+	var prop_str: String = "seil" if use_sail else "årer"
+	var chieftain: String = GameState._ai_player_name(home_idx)
+	var target_name: String = GameState._ai_player_name(target_idx)
+	var cargo_str: String = ""
+	if not cargo_rid.is_empty():
+		var rt = Resources.get_by_id(cargo_rid)
+		cargo_str = " med %s" % [rt.name if rt else cargo_rid]
+	ObserverLog.log("  -> Skip '%s' (%s) spawnet ved (%d,%d) · høvding '%s' → mål '%s'%s" % [ship.name, prop_str, tile_pos.x, tile_pos.y, chieftain, target_name, cargo_str])
+
+
+func on_request_outside_ship_spawn(target_idx: int, rom: int) -> void:
+	if not world_grid:
+		return
+	var occupied := GameState.get_occupied_tile_positions()
+	var spawn_tile: Vector2i = world_grid.get_random_edge_deep_sea_tile(occupied)
+	if spawn_tile.x < 0:
+		ObserverLog.log("  [Fremmed] Ingen ledig kant-flise — fremmed skip avlyst")
+		return
+	var flag_color: Color = ShipMaterials.get_random_top_strake_color()
+	var ship := ShipGenerator.create_ship_from_rom(rom, false, true, false, 7, flag_color)
+	ShipAppearance.apply_player_hull_colors(ship, -1)
+	ship.name = ShipNameGenerator.get_unique_name()
+	ship.set_meta("rib_count", rom * 2)
+	ship.set_script(preload("res://game_rendering/ship/ship_motion.gd") as GDScript)
+	position_ship_at_tile(ship, spawn_tile)
+	world_root.add_child(ship)
+	ship.add_to_group("world_ships")
+	WaterRenderer.tag_ship_for_reflection(ship)
+	var dims := ShipGenerator.get_ship_dimensions_from_rom(rom)
+	ship.set_meta("rom", rom)
+	ship.set_meta("length", dims.length)
+	ship.set_meta("beam", dims.beam)
+	ship.set_meta("lasterom", dims.lasterom)
+	ship.set_meta("oar_pairs", dims.oar_pairs)
+	ship.set_meta("total_crew", dims.total_crew)
+	ship.set_meta("ship_type", ShipGenerator.get_ship_type_name(dims.length))
+	ship.set_meta("propulsion_sail", true)
+	var box_size := Vector3(dims.length, dims.beam * 1.5, dims.beam * 1.5)
+	WorldClickableUtils.add_clickable_area(ship, box_size)
+	var ship_hint := WorldClickableUtils.create_clickable_hint_label()
+	ship_hint.position = Vector3(0, dims.beam * 1.2, 0)
+	ship_hint.visible = false
+	ship.add_child(ship_hint)
+	GameState.register_outside_ship(ship, spawn_tile, target_idx)
+	var pl = GameSession.players[target_idx] if target_idx < GameSession.players.size() else null
+	var target_name: String = pl.display_name if pl else "?"
+	ObserverLog.log("  -> Fremmed skip '%s' spawnet ved kanten (%d,%d) → mål '%s'" % [ship.name, spawn_tile.x, spawn_tile.y, target_name])
+
+
+func on_unit_moved(unit: Dictionary, old_tile_pos: Vector2i, new_tile_pos: Vector2i) -> void:
+	var node = unit.get("node")
+	if not node or not is_instance_valid(node):
+		return
+	var from_pos = tile_to_world_position(old_tile_pos)
+	var to_pos = tile_to_world_position(new_tile_pos)
+	movement.animate_ship_movement(node as Node3D, from_pos, to_pos)
+
+
+func tile_to_world_position(tile_pos: Vector2i) -> Vector3:
+	var tile_size = world_grid.TILE_SIZE
+	var center_x = (tile_pos.x + 0.5) * tile_size
+	var center_z = (tile_pos.y + 0.5) * tile_size
+	var y := 0.0
+	if terrain_renderer and terrain_renderer.has_method("get_water_height_at"):
+		y = terrain_renderer.get_water_height_at(center_x, center_z)
+	return Vector3(center_x, y, center_z)
+
+
+func position_ship_at_tile(ship_node: Node3D, tile_pos: Vector2i) -> void:
+	ship_node.position = tile_to_world_position(tile_pos)
+
+
+func get_goal_water_tiles() -> Array:
+	if not world_grid or not world_grid.has_method("get_human_settlement_tile") or not world_grid.has_method("get_water_tiles_in_radius"):
+		return []
+	var langhus_tile: Vector2i = world_grid.get_human_settlement_tile()
+	return world_grid.get_water_tiles_in_radius(langhus_tile, 1.0, 5.0, [])
+
+
+func update_ships_arrival_visibility() -> void:
+	var goal_tiles = get_goal_water_tiles()
+	for ai in GameState.ai_players:
+		for unit in ai.units:
+			var node = unit.get("node")
+			if not node or not is_instance_valid(node):
+				continue
+			var at_goal: bool = (unit.tile_pos in goal_tiles) and not unit.get("returning", false)
+			_set_ship_oars_sail_visible(node as Node3D, at_goal)
+
+
+func ship_event_choose_exit(ship: Node) -> void:
+	var unit = GameState.get_unit_for_ship_node(ship)
+	if unit.is_empty():
+		return
+	unit["returning"] = true
+	unit.erase("exit_tile")
+	var ship_node := ship as Node3D
+	if not ship_node or not world_grid:
+		return
+	var home_idx: int = unit.get("home_player_index", -1)
+	var home_tile: Vector2i = world_grid.get_settlement_tile(home_idx) if home_idx >= 0 else Vector2i(-1, -1)
+	var target_pos := tile_to_world_position(home_tile) if home_tile.x >= 0 else tile_to_world_position(unit.tile_pos)
+	var from_pos := tile_to_world_position(unit.tile_pos)
+	var direction := Vector3(target_pos.x - from_pos.x, 0.0, target_pos.z - from_pos.z)
+	if direction.length_squared() < 0.01:
+		_set_ship_oars_sail_visible(ship_node, false)
+		return
+	var target_rotation_y := atan2(-direction.z, direction.x)
+	movement.animate_turn_to_heading(ship_node, target_rotation_y, movement.finished_callback_for_ship(ship_node))
+	_set_ship_oars_sail_visible(ship_node, false)
+
+
+func on_ship_exited_remove_node(unit: Dictionary) -> void:
+	var node = unit.get("node")
+	if node and is_instance_valid(node):
+		movement.kill_tween_for_ship(node)
+		GameState.remove_ai_unit(unit)
+		node.queue_free()
+
+
+func _set_ship_oars_sail_visible(ship: Node3D, at_goal: bool) -> void:
+	if not ship or not is_instance_valid(ship):
+		return
+	if at_goal:
+		ShipSailingController.set_idle(ship)
+	else:
+		ShipSailingController.update_sailing_state(ship, ship.rotation.y)

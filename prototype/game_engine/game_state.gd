@@ -115,7 +115,7 @@ func _init_players() -> void:
 
 func get_player(player_id: String) -> Player:
 	return _players.get(player_id, null)
-
+vann
 
 func get_current_human_player_id() -> String:
 	for pid in _players:
@@ -676,6 +676,51 @@ func get_cargo_resource_for_trade(player_idx: int, capacity: int) -> String:
 	return best_rid
 
 
+## Pick trade destination for an AI ship: { "cargo_rid": String, "target_idx": int }.
+## cargo_rid may be empty if nothing to trade; target_idx falls back to home_idx when no other players.
+func pick_ai_ship_trade_target(home_idx: int, capacity: int) -> Dictionary:
+	var cargo_rid: String = get_cargo_resource_for_trade(home_idx, capacity)
+	var all_indices: Array[int] = []
+	for i in GameSession.players.size():
+		if i != home_idx:
+			all_indices.append(i)
+	var target_idx: int = home_idx
+	if all_indices.is_empty():
+		pass
+	elif cargo_rid.is_empty():
+		target_idx = all_indices[randi() % all_indices.size()]
+	else:
+		var best_value: float = -INF
+		for i in all_indices:
+			var pl = GameSession.players[i]
+			var pid: String = pl.id if pl else ""
+			if pid.is_empty():
+				continue
+			var v: float = PlayerValueModel.get_buy_value(pid, cargo_rid)
+			if v > best_value:
+				best_value = v
+				target_idx = i
+	return {"cargo_rid": cargo_rid, "target_idx": target_idx}
+
+
+## AI settlement indices with no ship currently at sea (home_player_index on units).
+func get_ai_player_indices_without_active_ships() -> Array[int]:
+	var active_home_indices: Array[int] = []
+	for ai in ai_players:
+		for unit in ai.units:
+			var idx: int = unit.get("home_player_index", -1)
+			if idx >= 0 and idx not in active_home_indices:
+				active_home_indices.append(idx)
+	var result: Array[int] = []
+	for i in range(GameSession.players.size()):
+		var pl = GameSession.players[i]
+		if pl and pl.is_human:
+			continue
+		if i not in active_home_indices:
+			result.append(i)
+	return result
+
+
 ## Load the ship's cargo from the home player's most sellable resource (lowest subjective value).
 ## Only loads EXCESS — reserves resources needed for next ship. Never sends planks/iron/ship_parts/cloth they need.
 func _load_ship_cargo(unit: Dictionary, player_idx: int) -> void:
@@ -834,6 +879,15 @@ func _ai_player_name(home_player_index: int) -> String:
 		return "ai_%d" % home_player_index
 	var pl: Player = GameSession.players[home_player_index]
 	return pl.display_name if pl else ("ai_%d" % home_player_index)
+
+
+## Unit dict for a ship node in ai_players, or empty if not found.
+func get_unit_for_ship_node(ship_node: Node) -> Dictionary:
+	for ai in ai_players:
+		for unit in ai.units:
+			if unit.get("node") == ship_node:
+				return unit
+	return {}
 
 
 ## Remove a unit from ai_players (e.g. when ship reaches map edge and despawns). Finds the ai that contains this unit.

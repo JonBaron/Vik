@@ -3,7 +3,7 @@ extends RefCounted
 ## Controls yard/sail angle and oar/sail visibility based on ship heading relative to wind.
 ## Wind is always from west (negative world X). Ship bow is +X in local space.
 ##
-## Usage from world.gd:
+## Usage from ShipWorldMovement / world ship flow:
 ##   ShipSailingController.update_sailing_state(ship, ship.rotation.y)
 ##   ShipSailingController.set_idle(ship)  # when ship is at goal / not moving
 
