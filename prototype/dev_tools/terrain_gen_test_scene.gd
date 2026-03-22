@@ -468,7 +468,7 @@ func _input(event: InputEvent) -> void:
 			_go_to_start_screen()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_update_camera_pos_label()
 	_debug_update_timer += delta
 	if _debug_update_timer >= 0.5:

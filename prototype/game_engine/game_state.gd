@@ -115,7 +115,7 @@ func _init_players() -> void:
 
 func get_player(player_id: String) -> Player:
 	return _players.get(player_id, null)
-vann
+
 
 func get_current_human_player_id() -> String:
 	for pid in _players:

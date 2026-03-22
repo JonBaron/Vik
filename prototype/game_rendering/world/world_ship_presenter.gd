@@ -61,7 +61,7 @@ func on_request_ship_spawn(home_idx: int, rom: int, color_overrides: Dictionary)
 	if not world_grid:
 		print("  -> No ship spawned (no world grid).")
 		return
-	var occupied = GameState.get_occupied_tile_positions()
+	var occupied: Array = GameState.get_occupied_tile_positions()
 	var water_tiles := world_grid.get_water_tiles_near_settlement(home_idx, 1.0, 4.0, occupied)
 	if water_tiles.is_empty():
 		print("  -> No ship spawned (no water tiles near AI settlement %d)." % home_idx)
@@ -126,7 +126,7 @@ func on_request_ship_spawn(home_idx: int, rom: int, color_overrides: Dictionary)
 func on_request_outside_ship_spawn(target_idx: int, rom: int) -> void:
 	if not world_grid:
 		return
-	var occupied := GameState.get_occupied_tile_positions()
+	var occupied: Array = GameState.get_occupied_tile_positions()
 	var spawn_tile: Vector2i = world_grid.get_random_edge_deep_sea_tile(occupied)
 	if spawn_tile.x < 0:
 		ObserverLog.log("  [Fremmed] Ingen ledig kant-flise — fremmed skip avlyst")
@@ -204,7 +204,7 @@ func update_ships_arrival_visibility() -> void:
 
 
 func ship_event_choose_exit(ship: Node) -> void:
-	var unit = GameState.get_unit_for_ship_node(ship)
+	var unit: Dictionary = GameState.get_unit_for_ship_node(ship)
 	if unit.is_empty():
 		return
 	unit["returning"] = true
