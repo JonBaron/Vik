@@ -87,7 +87,7 @@ static func create_ship(length: float, beam: float, rib_count: int,
 	
 	# Wake/foam meshes removed – water shader handles all foam via:
 	# - Shoreline foam (depth-based in fragment shader)
-	# - Ship hull foam + short stern wake (ship_data[] uniform from world.gd)
+	# - Ship hull foam + short stern wake (ship_data[] uniform via WorldWaterWakeSync)
 	# - Wave crest foam
 	if not preview_only:
 		if enable_oar_wakes and rib_count >= 4:
