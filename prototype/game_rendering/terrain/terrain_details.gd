@@ -16,6 +16,7 @@ extends Node
 const QuaterniusBillboard = preload("res://game_rendering/terrain/quaternius_billboard.gd")
 const QuaterniusScale = preload("res://game_rendering/terrain/quaternius_scale.gd")
 const QuaterniusSeasonColors = preload("res://game_rendering/terrain/quaternius_season_colors.gd")
+const _WILLOW_FOLIAGE_SHADER: Shader = preload("res://game_rendering/shaders/willow_foliage.gdshader")
 
 # Quaternius Ultimate Nature Pack (FBX) - two tree types: deciduous (løv) and coniferous (bartre)
 const QUATERNIUS_FBX_BASE: String = "res://game_rendering/world/assets/Ultimate Nature Pack by Quaternius/FBX/"
@@ -119,6 +120,8 @@ var farmland_crops: Array[MeshInstance3D] = []
 # Billboard ShaderMaterials: parallel to billboard_foliage_variants. Updated on season change.
 var billboard_foliage_materials: Array[ShaderMaterial] = []
 var billboard_foliage_variants: Array[String] = []
+## Willow leaf surfaces (Green/DarkGreen): shader mats; idx = palette index for get_foliage_color_for_phase.
+var willow_leaf_season_materials: Array[Dictionary] = []
 
 # Gradual billboard update state (apply_billboard_season_gradual)
 var _billboard_gradual_phase: int = 0
@@ -133,6 +136,7 @@ func clear_foliage_tracking() -> void:
 	coniferous_foliage_materials.clear()
 	billboard_foliage_materials.clear()
 	billboard_foliage_variants.clear()
+	willow_leaf_season_materials.clear()
 	farmland_crops.clear()
 	_chunk_mode = false
 	set_process(false)
@@ -519,6 +523,14 @@ func _track_farmland_crop(node: Node3D) -> void:
 		farmland_crops.append(mesh_inst)
 
 
+## Quaternius FBX leaf materials are named Green / DarkGreen (see string scan on .fbx). Wood stays on trunk.
+func _is_quaternius_named_leaf_material(mat: Material) -> bool:
+	if not mat is StandardMaterial3D:
+		return false
+	var n: String = (mat as StandardMaterial3D).resource_name.to_lower()
+	return n.contains("green")
+
+
 ## Detect foliage material: green-dominant colors only.
 ## Bark/trunk (brown/dark/gray/white like birch) is excluded.
 ## Threshold: green must dominate by >0.05 and be > 0.22 to catch foliage, exclude white/light materials.
@@ -547,30 +559,87 @@ func _get_current_phase() -> int:
 	return GameState.get_phase()
 
 
-func _apply_foliage_season_to_instance(instance: Node, is_deciduous: bool, materials_out: Array) -> void:
+func _willow_leaf_hidden_for_phase(phase: int) -> float:
+	return 1.0 if SeasonPhase.phase_to_season(clampi(phase, 0, 7)) == 0 else 0.0
+
+
+func _create_willow_leaf_shader_material(src: StandardMaterial3D, phase: int, foliage_palette_index: int) -> ShaderMaterial:
+	var sm := ShaderMaterial.new()
+	sm.shader = _WILLOW_FOLIAGE_SHADER
+	var tint: Color = QuaterniusSeasonColors.get_foliage_color_for_phase(phase, foliage_palette_index, true)
+	sm.set_shader_parameter("albedo_tint", tint)
+	var tex: Texture2D = src.albedo_texture
+	if tex:
+		sm.set_shader_parameter("albedo_tex", tex)
+		sm.set_shader_parameter("use_texture", true)
+	else:
+		sm.set_shader_parameter("use_texture", false)
+	sm.set_shader_parameter("willow_foliage_hidden", _willow_leaf_hidden_for_phase(phase))
+	return sm
+
+
+## Sync Willow leaf shader (winter = no draw) and tint. phase 0-7.
+func apply_willow_leaf_season(phase: int) -> void:
+	phase = clampi(phase, 0, 7)
+	var hidden: float = _willow_leaf_hidden_for_phase(phase)
+	for entry in willow_leaf_season_materials:
+		var sm: ShaderMaterial = entry.get("mat") as ShaderMaterial
+		var idx: int = int(entry.get("idx", 0))
+		if not is_instance_valid(sm):
+			continue
+		sm.set_shader_parameter("willow_foliage_hidden", hidden)
+		sm.set_shader_parameter("albedo_tint", QuaterniusSeasonColors.get_foliage_color_for_phase(phase, idx, true))
+
+
+func _apply_willow_leaf_surface(mesh_instance: MeshInstance3D, surface_idx: int, src: StandardMaterial3D, phase: int, foliage_palette_index: int) -> ShaderMaterial:
+	var sm := _create_willow_leaf_shader_material(src, phase, foliage_palette_index)
+	mesh_instance.set_surface_override_material(surface_idx, sm)
+	willow_leaf_season_materials.append({"mat": sm, "idx": foliage_palette_index})
+	return sm
+
+
+func _apply_foliage_season_to_instance(instance: Node, is_deciduous: bool, materials_out: Array, tree_scene_basename: String = "") -> void:
 	var phase: int = _get_current_phase()
+	var is_willow: bool = is_deciduous and tree_scene_basename.matchn("*Willow*")
 	for mesh_instance in _find_mesh_instances(instance):
 		var mesh = mesh_instance.mesh
 		if not mesh:
 			continue
 		# Check material_override first (some FBX imports place materials here)
-		if mesh_instance.material_override and _is_foliage_material(mesh_instance.material_override):
-			var mat = mesh_instance.material_override.duplicate() as StandardMaterial3D
-			mat.albedo_color = QuaterniusSeasonColors.get_foliage_color_for_phase(phase, materials_out.size(), is_deciduous)
-			mesh_instance.material_override = mat
-			materials_out.append(mat)
+		if mesh_instance.material_override:
+			var om: Material = mesh_instance.material_override
+			if is_willow and om is StandardMaterial3D:
+				var std_om: StandardMaterial3D = om as StandardMaterial3D
+				if _is_quaternius_named_leaf_material(std_om) or _is_foliage_material(std_om):
+					var foliage_idx_o: int = materials_out.size()
+					var sm_o := _create_willow_leaf_shader_material(std_om.duplicate() as StandardMaterial3D, phase, foliage_idx_o)
+					mesh_instance.material_override = sm_o
+					willow_leaf_season_materials.append({"mat": sm_o, "idx": foliage_idx_o})
+					continue
+			if _is_foliage_material(om):
+				var mat = om.duplicate() as StandardMaterial3D
+				mat.albedo_color = QuaterniusSeasonColors.get_foliage_color_for_phase(phase, materials_out.size(), is_deciduous)
+				mesh_instance.material_override = mat
+				materials_out.append(mat)
 			continue
 		for surface_idx in range(mesh.get_surface_count()):
-			# Check per-surface override, then mesh material
 			var active_mat: Material = mesh_instance.get_surface_override_material(surface_idx)
 			if not active_mat:
 				active_mat = mesh.surface_get_material(surface_idx)
-			if not active_mat or not _is_foliage_material(active_mat):
+			if not active_mat:
 				continue
-			var mat = active_mat.duplicate() as StandardMaterial3D
-			mat.albedo_color = QuaterniusSeasonColors.get_foliage_color_for_phase(phase, materials_out.size(), is_deciduous)
-			mesh_instance.set_surface_override_material(surface_idx, mat)
-			materials_out.append(mat)
+			if is_willow and active_mat is StandardMaterial3D:
+				var std_am: StandardMaterial3D = active_mat as StandardMaterial3D
+				if _is_quaternius_named_leaf_material(std_am) or _is_foliage_material(std_am):
+					var foliage_idx: int = materials_out.size()
+					_apply_willow_leaf_surface(mesh_instance, surface_idx, std_am.duplicate() as StandardMaterial3D, phase, foliage_idx)
+					continue
+			if not _is_foliage_material(active_mat):
+				continue
+			var mat2 = active_mat.duplicate() as StandardMaterial3D
+			mat2.albedo_color = QuaterniusSeasonColors.get_foliage_color_for_phase(phase, materials_out.size(), is_deciduous)
+			mesh_instance.set_surface_override_material(surface_idx, mat2)
+			materials_out.append(mat2)
 
 
 func _get_cached_scene(path: String) -> PackedScene:
@@ -687,7 +756,7 @@ func _create_quaternius_tree(scene_name: String, pos: Vector3, size_scale: float
 	var total_scale: float = size_scale * QuaterniusScale.ASSET_SCALE
 	instance.scale = Vector3(total_scale, total_scale, total_scale)
 	var materials_out: Array = coniferous_foliage_materials if not is_deciduous else deciduous_foliage_materials
-	_apply_foliage_season_to_instance(instance, is_deciduous, materials_out)
+	_apply_foliage_season_to_instance(instance, is_deciduous, materials_out, scene_name.get_basename())
 	return instance
 
 

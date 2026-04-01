@@ -40,6 +40,8 @@ var _season_target_terrain: Dictionary = {}
 var _season_target_deciduous: Array[Color] = []
 var _season_target_coniferous: Array[Color] = []
 var _season_target_crop: Color = Color.WHITE
+## Phase the current/last season tween was heading to (for snapping Willow + interrupt handling).
+var _season_tween_target_phase: int = 0
 
 # Constants
 const TERRAIN_TRANSITION_MARGIN: float = 0.25  # Terrace model: 25% of tile at each edge is transition zone; 50% center is flat
@@ -240,6 +242,9 @@ func apply_season(phase: int, animate: bool = true) -> void:
 		for crop in crops:
 			if crop.material_override is StandardMaterial3D:
 				(crop.material_override as StandardMaterial3D).albedo_color = target_crop_color
+		if terrain_details.has_method("apply_willow_leaf_season"):
+			terrain_details.apply_willow_leaf_season(phase)
+		_season_tween_target_phase = phase
 		return
 	# Kill any existing season tween and snap to its target before starting new one
 	if _season_tween and _season_tween.is_valid():
@@ -248,6 +253,8 @@ func apply_season(phase: int, animate: bool = true) -> void:
 		# Snap to previous target (avoids starting from mid-transition color)
 		if _season_target_terrain.size() > 0:
 			set_terrain_colors(terrain_mat, _season_target_terrain)
+		if terrain_details.has_method("apply_willow_leaf_season"):
+			terrain_details.apply_willow_leaf_season(_season_tween_target_phase)
 		for i in range(deciduous_mats.size()):
 			if i < _season_target_deciduous.size():
 				deciduous_mats[i].albedo_color = _season_target_deciduous[i]
@@ -264,6 +271,7 @@ func apply_season(phase: int, animate: bool = true) -> void:
 	_season_target_coniferous.clear()
 	_season_target_coniferous.append_array(target_coniferous_colors)
 	_season_target_crop = target_crop_color
+	_season_tween_target_phase = phase
 	# Animated transition: read current colors (now correctly snapped), then tween
 	var start_terrain: Dictionary = {}
 	if terrain_mat:
@@ -301,6 +309,8 @@ func apply_season(phase: int, animate: bool = true) -> void:
 				var crop = crops[i]
 				if is_instance_valid(crop) and crop.material_override is StandardMaterial3D:
 					(crop.material_override as StandardMaterial3D).albedo_color = start_crop_colors[i].lerp(target_crop_color, t)
+		if terrain_details.has_method("apply_willow_leaf_season"):
+			terrain_details.apply_willow_leaf_season(phase)
 	, 0.0, 1.0, SEASON_TRANSITION_DURATION)
 
 
