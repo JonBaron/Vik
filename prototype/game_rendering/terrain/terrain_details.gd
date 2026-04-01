@@ -7,11 +7,11 @@ extends Node
 ## Map size = grid_size * TILE_SIZE (e.g. 56×32 = 1792 m).
 ## Quaternius FBX: scaled by ASSET_SCALE (6.0) to match world. Billboards: BILLBOARD_SIZE (9.6×18 m) in world units.
 ##
-## LOD strategy: Godot visibility_range on all GeometryInstance3D nodes.
-##   Full mesh trees: visible 0..BILLBOARD_START_DISTANCE (1000m) per-tree
-##   Billboard quads: visible BILLBOARD_LOD_BEGIN..far per-chunk (chunk center distance)
-##   Scatter (rocks, grass): visible 0..SCATTER_VISIBILITY_DISTANCE (600m) per-tree
-##   BILLBOARD_LOD_BEGIN < BILLBOARD_START_DISTANCE for overlap zone (no gap at transition)
+## LOD strategy: Godot visibility_range + VISIBILITY_RANGE_FADE_SELF (screen-space dither) on trees/billboards.
+##   Full mesh trees: per-tree visibility_range_end = BILLBOARD_START_DISTANCE; fade out at outer band
+##   Billboard quads: visibility_range_begin = BILLBOARD_LOD_BEGIN .. far; fade in; overlap hides gaps
+##   Scatter (rocks, grass): visible 0..SCATTER_VISIBILITY_DISTANCE per-tree (hard cutoff, no tree LOD fade)
+##   Require BILLBOARD_LOD_BEGIN < BILLBOARD_START_DISTANCE so mesh and billboard overlap and crossfade
 
 const QuaterniusBillboard = preload("res://game_rendering/terrain/quaternius_billboard.gd")
 const QuaterniusScale = preload("res://game_rendering/terrain/quaternius_scale.gd")
@@ -88,12 +88,11 @@ const CHUNK_SIZE: int = 8
 const CHUNK_LOAD_RADIUS: int = 16
 ## Seconds between chunk update checks (throttle _process).
 const CHUNK_UPDATE_INTERVAL: float = 0.5
-## Full mesh ends at this distance per-tree (~31 tiles at 32m).
-const BILLBOARD_START_DISTANCE: float = 800.0
-## Billboard begins at this distance per-chunk (from camera to chunk center).
-## Equal to BILLBOARD_START_DISTANCE: trees at chunk edges may briefly vanish (gap ~180m at 1km),
-## but this is preferable to doubled trees in the overlap zone.
-const BILLBOARD_LOD_BEGIN: float = 800.0
+## Full mesh trees: GeometryInstance3D visibility_range_end (m). Fades out near limit via FADE_SELF (dither).
+const BILLBOARD_START_DISTANCE: float = 980.0
+## Billboard batch visibility_range_begin (m). Lower than mesh end so overlap band crossfades (dither).
+## Chunk-sized billboard AABB can still cause edge cases; wider overlap reduces bare patches.
+const BILLBOARD_LOD_BEGIN: float = 640.0
 ## Scatter (rocks, grass, bushes) visibility: shorter than trees but far enough to avoid empty terrain.
 const SCATTER_VISIBILITY_DISTANCE: float = 500.0
 ## Fallback when map size unknown. Normally computed from grid_size * tile_size (map diagonal * 1.5).
@@ -373,7 +372,7 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 						var foliage_obj = _create_placeholder_foliage(foliage_type, local_pos, size_scale, scene_name)
 						if foliage_obj:
 							container.add_child(foliage_obj)
-							_apply_visibility_range(foliage_obj, BILLBOARD_START_DISTANCE)
+							_apply_visibility_range(foliage_obj, BILLBOARD_START_DISTANCE, true)
 							placed += 1
 
 				if create_meshes and terrain_type == Tiles.Farmland.Id:
@@ -589,7 +588,7 @@ func _billboard_far_distance(grid_size: int, tile_size: float) -> float:
 
 ## Billboard multimeshes: one MultiMeshInstance3D per tree variant.
 ## origin: container position (for local coords). far_distance: visibility end (m).
-## Billboards are always visible (begin=0) so z-buffer handles overlap with full mesh.
+## visibility_range_begin + FADE_SELF: dithered fade-in; overlaps full mesh fade-out in mid distance.
 func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_data: Array, origin: Vector3, far_distance: float) -> Array[Node3D]:
 	var result: Array[Node3D] = []
 	var billboard_mesh: Mesh = QuaterniusBillboard.create_mesh()
@@ -645,15 +644,22 @@ func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_dat
 		billboard_foliage_variants.append(variant)
 		mmi.visibility_range_begin = BILLBOARD_LOD_BEGIN
 		mmi.visibility_range_end = far_distance
+		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		result.append(mmi)
 	return result
 
 
-func _apply_visibility_range(node: Node3D, distance: float) -> void:
+func _apply_visibility_range(node: Node3D, distance: float, use_distance_fade: bool = false) -> void:
 	if node is GeometryInstance3D:
-		(node as GeometryInstance3D).visibility_range_end = distance
+		var gi: GeometryInstance3D = node as GeometryInstance3D
+		gi.visibility_range_end = distance
+		if use_distance_fade:
+			gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	for child in node.find_children("*", "GeometryInstance3D"):
-		(child as GeometryInstance3D).visibility_range_end = distance
+		var gic: GeometryInstance3D = child as GeometryInstance3D
+		gic.visibility_range_end = distance
+		if use_distance_fade:
+			gic.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 
 func _instantiate_quaternius_decoration(scene_name: String, pos: Vector3, size_scale: float) -> Node3D:
@@ -781,6 +787,8 @@ func get_debug_info() -> Dictionary:
 		"billboard_materials": billboard_foliage_materials.size(),
 		"billboard_lod_begin": BILLBOARD_LOD_BEGIN,
 		"mesh_lod_end": BILLBOARD_START_DISTANCE,
+		"tree_billboard_overlap_m": BILLBOARD_START_DISTANCE - BILLBOARD_LOD_BEGIN,
+		"tree_lod_fade": "VISIBILITY_RANGE_FADE_SELF",
 	}
 	for chunk_key in _chunks:
 		var chunk_node: Node3D = _chunks[chunk_key] as Node3D
