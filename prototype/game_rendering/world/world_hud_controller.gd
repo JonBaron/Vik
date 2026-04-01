@@ -5,7 +5,7 @@ extends RefCounted
 
 const Resources = preload("res://game_engine/economy/resources.gd")
 
-const AUTO_TICK_INTERVAL_SEC: float = 8.0
+const AUTO_TICK_INTERVAL_SEC: float = ShipWorldMovement.SHIP_MOVE_CYCLE_DURATION_SEC
 const AI_ONLY_MAX_TURNS: int = 200
 
 var _host: Node3D

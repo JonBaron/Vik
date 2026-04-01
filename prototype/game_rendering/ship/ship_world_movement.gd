@@ -5,6 +5,8 @@ extends RefCounted
 
 const SHIP_TURN_DURATION := 2.0
 const SHIP_MOVE_DURATION := 5.0
+## Full `animate_ship_movement` (sving + seil + forflytning). Auto-tick bruker samme varighet.
+const SHIP_MOVE_CYCLE_DURATION_SEC: float = SHIP_TURN_DURATION + SHIP_MOVE_DURATION
 
 var _tween_owner: Node = null
 var _ship_movement_tweens: Dictionary = {}

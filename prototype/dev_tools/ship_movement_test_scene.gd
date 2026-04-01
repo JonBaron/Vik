@@ -13,9 +13,9 @@ const WORLD_SIZE: float = 1024.0
 const TILE_SIZE: float = 32.0
 const CENTER: Vector3 = Vector3(512.0, 0.0, 512.0)
 
-# Ship movement (same as world.gd)
-const SHIP_TURN_DURATION := 2.0
-const SHIP_MOVE_DURATION := 5.0
+# Ship movement (same as ShipWorldMovement / auto-tick)
+const SHIP_TURN_DURATION := ShipWorldMovement.SHIP_TURN_DURATION
+const SHIP_MOVE_DURATION := ShipWorldMovement.SHIP_MOVE_DURATION
 
 # Offsets for 8 ships in a small ring (radius ~20m) so paths don't overlap
 const SHIP_START_OFFSETS: Array[Vector3] = [
