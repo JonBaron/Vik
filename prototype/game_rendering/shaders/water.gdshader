@@ -349,11 +349,12 @@ void fragment() {
     // Guard 1: far plane / no geometry (water mesh edge, open sky) — depth_raw near 1.0
     float not_far_plane = 1.0 - smoothstep(0.98, 1.0, depth_raw);
 
-    // Guard 2: only allow shore foam where the depth-buffer object is actual seabed.
-    // Seabed is well below water surface (world Y << 0). Ships, rigging, sails, and
-    // trees are at or above the water surface and must never produce shore foam.
-    // We use the absolute world Y of the depth object: real seabed is typically Y < -1.
-    float above_water_mask = 1.0 - smoothstep(-2.0, -0.5, seabed_world_y);
+    // Guard 2: suppress shore foam only where the depth hit is clearly above the water plane
+    // (masts, sails, upper hull, dry land). Shallow coast often has seabed world Y between
+    // -1 and +0.5; the old hard band (-2 .. -0.5) killed almost all real shoreline foam after
+    // ship-foam work tightened this path. Anchor to reflection_plane_y (same as WATER_LEVEL).
+    float shore_suppress = smoothstep(reflection_plane_y + 0.15, reflection_plane_y + 4.0, seabed_world_y);
+    float above_water_mask = 1.0 - shore_suppress;
 
     float foam_valid = not_far_plane * above_water_mask;
 
