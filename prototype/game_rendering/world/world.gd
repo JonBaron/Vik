@@ -36,6 +36,7 @@ var _langhus_opened_once: bool = false
 var _ship_hover_panel: PanelContainer = null
 var _ship_hover_label: Label = null
 var _ship_first_person_camera: ShipFirstPersonCamera = null
+var _ground_first_person_camera: GroundFirstPersonCamera = null
 
 var _prev_phase: int = -1
 
@@ -130,6 +131,11 @@ func _ready() -> void:
 	_ship_first_person_camera.name = "ShipFirstPersonCamera"
 	add_child(_ship_first_person_camera)
 
+	_ground_first_person_camera = GroundFirstPersonCamera.new()
+	_ground_first_person_camera.name = "GroundFirstPersonCamera"
+	add_child(_ground_first_person_camera)
+	_ground_first_person_camera.setup(terrain_renderer, world_grid, Callable(self, "is_world_camera_movement_paused"))
+
 	_pointer.setup(self, world_grid, _ship_first_person_camera, _ship_hover_panel, _ship_hover_label)
 
 	var altitude_wind := AltitudeWindAudio.new()
@@ -210,6 +216,12 @@ func _on_terrain_generated() -> void:
 	_sync_settlement_refs()
 	if cam_ctrl and langhus_marker and is_instance_valid(langhus_marker):
 		cam_ctrl.focus_on(langhus_marker.global_position)
+	if not GameSession.has_human_player():
+		if cam_ctrl and cam_ctrl.camera:
+			cam_ctrl.camera.make_current()
+			var olistener = cam_ctrl.camera.get_node_or_null("AudioListener") as AudioListener3D
+			if olistener:
+				olistener.make_current()
 	terrain_renderer.apply_season(GameState.get_phase(), false)
 	_prev_phase = GameState.get_phase()
 	_update_loading(98, "Ferdig!")
@@ -217,6 +229,8 @@ func _on_terrain_generated() -> void:
 	if not GameSession.has_human_player():
 		_ship_presenter.spawn_initial_ai_ships()
 	_hide_loading_screen()
+	if GameSession.has_human_player() and _ground_first_person_camera and langhus_marker and is_instance_valid(langhus_marker):
+		_ground_first_person_camera.activate_at_marker(langhus_marker)
 	_hud.update_turn_info()
 	var langhus_btn = get_node_or_null("UI/LanghusBtn") as Button
 	if langhus_btn:
@@ -292,6 +306,11 @@ func _input(event: InputEvent) -> void:
 		_hud.toggle_log_panel()
 		get_viewport().set_input_as_handled()
 		return
+	if key_event.keycode == InputActions.KEY_ORBITAL:
+		if not (_ship_first_person_camera and _ship_first_person_camera.camera.current):
+			_toggle_orbital_ground_camera()
+		get_viewport().set_input_as_handled()
+		return
 	if (langhus_instance and langhus_instance.visible) or (naust_instance and naust_instance.visible) or (event_modal_instance and event_modal_instance.visible):
 		return
 	if _ship_first_person_camera and _ship_first_person_camera.camera.current:
@@ -330,6 +349,8 @@ func enter_ship_first_person(ship: Node3D) -> void:
 	if not ship or not is_instance_valid(ship):
 		push_warning("World: ship is invalid")
 		return
+	if _ground_first_person_camera and _ground_first_person_camera.is_active():
+		_ground_first_person_camera.deactivate()
 	print("World: Entering first-person on ship '%s' at %s" % [ship.name, ship.global_position])
 	_ship_first_person_camera.enter(ship, _exit_ship_first_person)
 
@@ -342,9 +363,15 @@ func handle_world_tile_click(tile_pos: Vector2i) -> void:
 
 
 func _exit_ship_first_person() -> void:
-	var cam_ctrl := get_node_or_null("CameraController") as CameraController
-	if cam_ctrl and cam_ctrl.camera:
-		cam_ctrl.camera.make_current()
+	if GameSession.has_human_player() and _ground_first_person_camera and langhus_marker and is_instance_valid(langhus_marker):
+		_ground_first_person_camera.activate_at_marker(langhus_marker)
+	else:
+		var cam_ctrl := get_node_or_null("CameraController") as CameraController
+		if cam_ctrl and cam_ctrl.camera:
+			cam_ctrl.camera.make_current()
+			var slistener = cam_ctrl.camera.get_node_or_null("AudioListener") as AudioListener3D
+			if slistener:
+				slistener.make_current()
 	print("World: Exited first-person camera")
 
 
@@ -365,9 +392,43 @@ func _toggle_help() -> void:
 	_on_help_pressed()
 
 
+func is_world_camera_movement_paused() -> bool:
+	if loading_screen and is_instance_valid(loading_screen):
+		return true
+	if _hud.is_paused():
+		return true
+	if langhus_instance and langhus_instance.visible:
+		return true
+	if naust_instance and naust_instance.visible:
+		return true
+	if event_modal_instance and event_modal_instance.visible:
+		return true
+	return false
+
+
+func _toggle_orbital_ground_camera() -> void:
+	if not GameSession.has_human_player() or _ground_first_person_camera == null:
+		return
+	var cam_ctrl := get_node_or_null("CameraController") as CameraController
+	if cam_ctrl == null or cam_ctrl.camera == null:
+		return
+	if _ground_first_person_camera.is_active():
+		_ground_first_person_camera.deactivate()
+		cam_ctrl.camera.make_current()
+		var listener = cam_ctrl.camera.get_node_or_null("AudioListener") as AudioListener3D
+		if listener:
+			listener.make_current()
+	else:
+		_ground_first_person_camera.activate_below_orbital_focus(cam_ctrl)
+
+
 func _focus_camera_on_settlement() -> void:
 	var cam_ctrl := get_node_or_null("CameraController") as CameraController
-	if cam_ctrl and langhus_marker and is_instance_valid(langhus_marker):
+	if langhus_marker == null or not is_instance_valid(langhus_marker):
+		return
+	if _ground_first_person_camera and _ground_first_person_camera.is_active():
+		_ground_first_person_camera.activate_at_marker(langhus_marker)
+	elif cam_ctrl:
 		cam_ctrl.focus_on(langhus_marker.global_position)
 
 

@@ -18,6 +18,7 @@ const KEY_LOG := KEY_F3
 const KEY_GRID := KEY_T
 const KEY_SETTLEMENT := KEY_G
 const KEY_MINIMAP := KEY_M
+const KEY_ORBITAL := KEY_O
 const KEY_SCREENSHOT := KEY_P
 const KEY_CLOSE := KEY_ESCAPE
 
@@ -54,6 +55,8 @@ static var _bindings: Array[Binding] = [
 	Binding.new("R / F", "Zoom inn / ut", CAT_CAMERA),
 	Binding.new("Musehjul", "Zoom inn / ut", CAT_CAMERA),
 	Binding.new("Høyre/midtre mus", "Roter kamera", CAT_CAMERA),
+	Binding.new("Shift / Ctrl", "Fly opp / ned og land (førsteperson på land)", CAT_CAMERA),
+	Binding.new("O", "Bytt mellom førsteperson og oversiktskamera", CAT_CAMERA),
 
 	# Ship first-person
 	Binding.new("1–9, 0", "Velg skip 1–10 (førstepersonmodus)", CAT_SHIP),

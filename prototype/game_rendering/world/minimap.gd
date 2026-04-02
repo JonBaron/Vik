@@ -44,17 +44,33 @@ func _on_terrain_generated() -> void:
 
 
 func _process(_delta: float) -> void:
-	# Redraw when camera moves so V marker updates
-	if world_grid != null and _get_camera_controller() != null:
+	if world_grid == null:
+		return
+	var gfp := _get_ground_first_person()
+	if gfp != null and gfp.is_active():
+		queue_redraw()
+	elif _get_camera_controller() != null:
 		queue_redraw()
 
 
-func _get_camera_controller() -> Node:
+func _get_world_root() -> Node:
 	var parent = get_parent()
 	if parent:
-		parent = parent.get_parent()
-		if parent:
-			return parent.get_node_or_null("CameraController")
+		return parent.get_parent()
+	return null
+
+
+func _get_camera_controller() -> Node:
+	var w := _get_world_root()
+	if w:
+		return w.get_node_or_null("CameraController")
+	return null
+
+
+func _get_ground_first_person() -> GroundFirstPersonCamera:
+	var w := _get_world_root()
+	if w:
+		return w.get_node_or_null("GroundFirstPersonCamera") as GroundFirstPersonCamera
 	return null
 
 
@@ -98,30 +114,41 @@ func _draw() -> void:
 
 
 func _draw_camera_marker(gs: int, cell_w: float, cell_h: float) -> void:
-	var cam_ctrl = _get_camera_controller()
-	if cam_ctrl == null or not "focus_point" in cam_ctrl or not "camera" in cam_ctrl:
-		return
-	var cam_node: Camera3D = cam_ctrl.camera
-	if cam_node == null:
-		return
 	var tile_size: float = world_grid.TILE_SIZE
-	var focus: Vector3 = cam_ctrl.focus_point
-	var cam_pos: Vector3 = cam_node.global_position
-	# World (X,Z) -> minimap screen. grid (x,y) = (wx/tile_size, wz/tile_size). North up.
-	var tx: float = clampf(focus.x / tile_size, 0.0, float(gs - 1))
-	var ty: float = clampf(focus.z / tile_size, 0.0, float(gs - 1))
+	var tx: float
+	var ty: float
+	var dir_screen: Vector2
+	var gfp := _get_ground_first_person()
+	if gfp != null and gfp.is_active():
+		var fxz: Vector2 = gfp.get_minimap_focus_xz()
+		var lxz: Vector2 = gfp.get_minimap_look_dir_xz()
+		tx = clampf(fxz.x / tile_size, 0.0, float(gs - 1))
+		ty = clampf(fxz.y / tile_size, 0.0, float(gs - 1))
+		dir_screen = Vector2(lxz.x * cell_w / tile_size, lxz.y * cell_h / tile_size)
+		if dir_screen.length_squared() < 0.0001:
+			return
+		dir_screen = dir_screen.normalized()
+	else:
+		var cam_ctrl = _get_camera_controller()
+		if cam_ctrl == null or not "focus_point" in cam_ctrl or not "camera" in cam_ctrl:
+			return
+		var cam_node: Camera3D = cam_ctrl.camera
+		if cam_node == null:
+			return
+		var focus: Vector3 = cam_ctrl.focus_point
+		var cam_pos: Vector3 = cam_node.global_position
+		tx = clampf(focus.x / tile_size, 0.0, float(gs - 1))
+		ty = clampf(focus.z / tile_size, 0.0, float(gs - 1))
+		var dx: float = focus.x - cam_pos.x
+		var dz: float = focus.z - cam_pos.z
+		var len_sq: float = dx * dx + dz * dz
+		if len_sq < 0.01:
+			return
+		var inv_len: float = 1.0 / sqrt(len_sq)
+		dir_screen = Vector2(dx * cell_w / tile_size * inv_len, dz * cell_h / tile_size * inv_len)
+		dir_screen = dir_screen.normalized()
 	var px: float = tx * cell_w
 	var py: float = ty * cell_h
-	# Look direction in XZ plane (camera toward focus)
-	var dx: float = focus.x - cam_pos.x
-	var dz: float = focus.z - cam_pos.z
-	var len_sq: float = dx * dx + dz * dz
-	if len_sq < 0.01:
-		return
-	var inv_len: float = 1.0 / sqrt(len_sq)
-	# In minimap: +screen_x = +world X, +screen_y = +world Z (north up)
-	var dir_screen = Vector2(dx * cell_w / tile_size * inv_len, dz * cell_h / tile_size * inv_len)
-	dir_screen = dir_screen.normalized()
 	# V shape: tip points in look direction
 	var v_len: float = maxf(14.0, minf(cell_w, cell_h) * 2.0)
 	var v_width: float = v_len * 0.55
