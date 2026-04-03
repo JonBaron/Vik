@@ -67,10 +67,10 @@ func _get_camera_controller() -> Node:
 	return null
 
 
-func _get_ground_first_person() -> GroundFirstPersonCamera:
+func _get_ground_first_person() -> Node3D:
 	var w := _get_world_root()
 	if w:
-		return w.get_node_or_null("GroundFirstPersonCamera") as GroundFirstPersonCamera
+		return w.get_node_or_null("GroundFirstPersonCamera") as Node3D
 	return null
 
 

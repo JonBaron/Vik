@@ -1,6 +1,8 @@
 extends Node3D
 ## World entry: wires 3D scene, GameSession/WorldGrid, and sub-controllers (ships, HUD, pointer, settlements).
 
+const _GROUND_FIRST_PERSON_SCRIPT := preload("res://game_rendering/camera/ground_first_person_camera.gd")
+
 var world_grid: WorldGrid
 var terrain_renderer: TerrainRenderer
 
@@ -36,7 +38,7 @@ var _langhus_opened_once: bool = false
 var _ship_hover_panel: PanelContainer = null
 var _ship_hover_label: Label = null
 var _ship_first_person_camera: ShipFirstPersonCamera = null
-var _ground_first_person_camera: GroundFirstPersonCamera = null
+var _ground_first_person_camera: Node3D = null
 
 var _prev_phase: int = -1
 
@@ -131,7 +133,7 @@ func _ready() -> void:
 	_ship_first_person_camera.name = "ShipFirstPersonCamera"
 	add_child(_ship_first_person_camera)
 
-	_ground_first_person_camera = GroundFirstPersonCamera.new()
+	_ground_first_person_camera = _GROUND_FIRST_PERSON_SCRIPT.new()
 	_ground_first_person_camera.name = "GroundFirstPersonCamera"
 	add_child(_ground_first_person_camera)
 	_ground_first_person_camera.setup(terrain_renderer, world_grid, Callable(self, "is_world_camera_movement_paused"))

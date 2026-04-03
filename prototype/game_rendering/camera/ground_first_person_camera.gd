@@ -1,4 +1,3 @@
-class_name GroundFirstPersonCamera
 extends Node3D
 ## On-foot first person: walk on terrain; hold Shift to rise, Ctrl to go down and land.
 
