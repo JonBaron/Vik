@@ -322,6 +322,9 @@ func _input(event: InputEvent) -> void:
 			close_naust()
 		elif langhus_instance and langhus_instance.visible:
 			close_langhus()
+		elif is_ground_first_person_active():
+			# Release captured mouse so UI (e.g. Save & Exit) works; same as O (overview).
+			_toggle_orbital_ground_camera()
 		get_viewport().set_input_as_handled()
 		return
 	if key_event.keycode == InputActions.KEY_HELP:

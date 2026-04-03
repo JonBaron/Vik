@@ -86,7 +86,7 @@ static var _bindings: Array[Binding] = [
 	Binding.new("G", "Gå til bosetting", CAT_VIEW),
 	Binding.new("M", "Vis/skjul minikart", CAT_VIEW),
 	Binding.new("P", "Skjermdump", CAT_VIEW),
-	Binding.new("ESC", "Lukk / Tilbake", CAT_VIEW),
+	Binding.new("ESC", "Lukk / tilbake; fra bakke-førsteperson → oversikt (fri mus)", CAT_VIEW),
 ]
 
 
