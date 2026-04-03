@@ -109,6 +109,7 @@ func deactivate() -> void:
 	set_process(false)
 	set_process_unhandled_input(false)
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
 
 func _enable() -> void:
@@ -131,10 +132,7 @@ func _is_frozen() -> bool:
 func _process(delta: float) -> void:
 	if not _active or camera == null or not camera.current:
 		return
-	if _is_frozen():
-		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-		return
-	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	# Mouse mode / cursor (captured vs hand): World._apply_first_person_mouse_cursor after pointer hover.
 
 	_handle_keyboard_look(delta)
 	var map_max: float = world_grid.grid_size * world_grid.TILE_SIZE

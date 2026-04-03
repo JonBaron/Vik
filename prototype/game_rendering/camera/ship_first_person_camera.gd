@@ -76,6 +76,7 @@ func exit_camera() -> void:
 		return  # Already exited
 	_target_ship = null
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	camera.current = false
 	set_process(false)
 	set_process_input(false)

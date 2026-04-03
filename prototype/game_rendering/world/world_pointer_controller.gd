@@ -53,18 +53,17 @@ func update_clickable_hint_visibility(langhus_opened_once: bool, scene_tree: Sce
 
 
 func update_hover() -> void:
+	_host.fp_show_cursor_for_clickable = false
 	var camera = _host.get_viewport().get_camera_3d()
 	if not camera or not world_grid:
 		return
-	if _fp_cam and _fp_cam.camera.current:
-		_set_cursor_hand(false)
-		current_hover_clickable = null
-		if _tooltip_panel:
-			_tooltip_panel.visible = false
-		if _prev_hover_clickable:
-			_apply_hover_effect(_prev_hover_clickable, false)
-			_prev_hover_clickable = null
-		current_hover_tile = Vector2i(-1, -1)
+	var fp_ship := _fp_cam != null and _fp_cam.camera.current
+	var fp_ground := _host.has_method("is_ground_first_person_active") and _host.is_ground_first_person_active()
+	if fp_ship or fp_ground:
+		if _modals_open():
+			_clear_hover_tracking_for_first_person()
+			return
+		_update_hover_first_person(camera)
 		return
 	if _modals_open():
 		_set_cursor_hand(false)
@@ -128,6 +127,75 @@ func update_hover() -> void:
 	var query = PhysicsRayQueryParameters3D.create(from, to)
 	query.collision_mask = 1
 	var result = space_state.intersect_ray(query)
+	if result:
+		var hit_pos = result.position
+		var tile_x = int(hit_pos.x / world_grid.TILE_SIZE)
+		var tile_y = int(hit_pos.z / world_grid.TILE_SIZE)
+		if tile_x >= 0 and tile_x < world_grid.grid_size and tile_y >= 0 and tile_y < world_grid.grid_size:
+			current_hover_tile = Vector2i(tile_x, tile_y)
+		else:
+			current_hover_tile = Vector2i(-1, -1)
+	else:
+		current_hover_tile = Vector2i(-1, -1)
+
+
+func _clear_hover_tracking_for_first_person() -> void:
+	current_hover_clickable = null
+	if _tooltip_panel:
+		_tooltip_panel.visible = false
+	if _prev_hover_clickable:
+		_apply_hover_effect(_prev_hover_clickable, false)
+		_prev_hover_clickable = null
+	current_hover_tile = Vector2i(-1, -1)
+
+
+## Ray from viewport center: what the player is looking at in ship/ground first person.
+func _update_hover_first_person(camera: Camera3D) -> void:
+	var vp := _host.get_viewport()
+	var center := vp.get_visible_rect().size * 0.5
+	var from := camera.project_ray_origin(center)
+	var to := from + camera.project_ray_normal(center) * 2000.0
+	var space_state := _host.get_world_3d().direct_space_state
+	var query_clickable := PhysicsRayQueryParameters3D.create(from, to)
+	query_clickable.collision_mask = WorldClickableUtils.COLLISION_LAYER_CLICKABLE
+	var result_clickable := space_state.intersect_ray(query_clickable)
+	if result_clickable and result_clickable.collider is StaticBody3D:
+		var body := result_clickable.collider as StaticBody3D
+		var hovered := body.get_parent()
+		var treat_as_clickable := hovered.is_in_group("world_ships") or GameSession.has_human_player()
+		if treat_as_clickable:
+			_host.fp_show_cursor_for_clickable = true
+			current_hover_clickable = hovered
+			current_hover_tile = Vector2i(-1, -1)
+			if _prev_hover_clickable != hovered:
+				_apply_hover_effect(_prev_hover_clickable, false)
+			_apply_hover_effect(hovered, treat_as_clickable)
+			_prev_hover_clickable = hovered
+			if _tooltip_panel and _tooltip_label:
+				var tooltip_text := ""
+				if hovered.is_in_group("world_ships"):
+					tooltip_text = _get_ship_hover_text(hovered)
+				elif naust_marker and hovered == naust_marker:
+					tooltip_text = " ~ Naust ~\n\nKlikk for å bygge skip"
+				else:
+					tooltip_text = _get_langhus_hover_text(hovered)
+				if not tooltip_text.is_empty():
+					_tooltip_label.text = tooltip_text
+					_tooltip_panel.reset_size()
+					_position_tooltip_deferred.call_deferred(center + Vector2(16, 20))
+					_tooltip_panel.visible = true
+				else:
+					_tooltip_panel.visible = false
+			return
+	current_hover_clickable = null
+	if _tooltip_panel:
+		_tooltip_panel.visible = false
+	if _prev_hover_clickable:
+		_apply_hover_effect(_prev_hover_clickable, false)
+		_prev_hover_clickable = null
+	var query := PhysicsRayQueryParameters3D.create(from, to)
+	query.collision_mask = 1
+	var result := space_state.intersect_ray(query)
 	if result:
 		var hit_pos = result.position
 		var tile_x = int(hit_pos.x / world_grid.TILE_SIZE)

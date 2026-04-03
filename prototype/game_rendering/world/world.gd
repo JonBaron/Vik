@@ -39,6 +39,8 @@ var _ship_hover_panel: PanelContainer = null
 var _ship_hover_label: Label = null
 var _ship_first_person_camera: ShipFirstPersonCamera = null
 var _ground_first_person_camera: Node3D = null
+## Set by WorldPointerController: first-person center-ray hits a clickable (langhus, naust, ship).
+var fp_show_cursor_for_clickable: bool = false
 
 var _prev_phase: int = -1
 
@@ -273,8 +275,30 @@ func advance_turn_from_hud() -> void:
 func _process(delta: float) -> void:
 	_pointer.update_clickable_hint_visibility(_langhus_opened_once, get_tree())
 	_pointer.update_hover()
+	_apply_first_person_mouse_cursor()
 	_ship_presenter.process_wake(delta)
 	_hud.update_debug_timer_label()
+
+
+func is_ground_first_person_active() -> bool:
+	return _ground_first_person_camera != null and _ground_first_person_camera.has_method("is_active") and _ground_first_person_camera.is_active()
+
+
+func _apply_first_person_mouse_cursor() -> void:
+	var ship_fp := _ship_first_person_camera != null and _ship_first_person_camera.camera.current
+	var ground_fp := is_ground_first_person_active()
+	if not ship_fp and not ground_fp:
+		return
+	if is_world_camera_movement_paused():
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+		return
+	if fp_show_cursor_for_clickable:
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND)
+	else:
+		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+		Input.set_default_cursor_shape(Input.CURSOR_BLANK)
 
 
 func _input(event: InputEvent) -> void:
