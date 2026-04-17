@@ -1,8 +1,20 @@
 # VIK
 
-**Spill og dokumentasjon:** [https://jonbaron.github.io/vik-web/](https://jonbaron.github.io/vik-web/)
+Et spillprosjekt under utvikling, bygget i Godot 4.
 
-Prosjekt under utvikling.
+## Spill i nettleseren
+
+Spillet kan kjøres direkte i nettleseren via en WebAssembly-build:
+
+**Spill nå:** [jonbaron.github.io/vik-web](https://jonbaron.github.io/vik-web/)
+
+Anbefalt nettleser: Chrome, Edge eller Firefox (siste versjon). Krever
+WebGL2 og noen sekunder lastetid første gang.
+
+## Dokumentasjon
+
+Tilleggsinformasjon og spilldokumentasjon finnes på samme adresse:
+[jonbaron.github.io/vik-web](https://jonbaron.github.io/vik-web/)
 
 ---
 
