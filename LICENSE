@@ -1,0 +1,44 @@
+Copyright (c) 2026 Jon Hermansen. All rights reserved.
+
+This repository and its contents (including but not limited to source code,
+scripts, shaders, scenes, configuration files, documentation, and original
+art assets authored by the copyright holder) are made publicly available for
+viewing, reference, and portfolio/demonstration purposes only.
+
+No license, express or implied, is granted to any person obtaining a copy of
+this software or associated files to use, copy, modify, merge, publish,
+distribute, sublicense, create derivative works of, or sell copies of the
+software, in whole or in part, without the prior written permission of the
+copyright holder.
+
+Permitted without prior permission:
+  - Viewing the source code on GitHub or in a local clone.
+  - Using GitHub's built-in "fork" functionality as required by the GitHub
+    Terms of Service to browse the repository on the platform.
+  - Quoting short excerpts for the purposes of review, commentary, education
+    or news reporting, consistent with fair use / fair dealing principles.
+
+Expressly prohibited without prior written permission:
+  - Running, compiling, or deploying the software for any purpose beyond
+    personal, non-public evaluation.
+  - Redistributing the software or any substantial portion of it, in source
+    or binary form.
+  - Creating derivative works, mods, ports, or reimplementations.
+  - Any commercial use of any kind.
+  - Training machine-learning models on the contents of this repository.
+
+Third-party assets included in this repository are licensed separately by
+their respective authors. See THIRD_PARTY_LICENSES.md for details. Nothing
+in this license overrides or restricts the original licenses of third-party
+material; conversely, the third-party licenses do not grant any rights to
+the original work of the copyright holder.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+For licensing inquiries, please contact: jon@jonhermansen.no
