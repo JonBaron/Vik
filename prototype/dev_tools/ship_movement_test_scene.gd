@@ -291,7 +291,6 @@ func _create_and_animate_ships() -> void:
 		ship.position = from_pos
 		ship.add_to_group("world_ships")
 		_ships_container.add_child(ship)
-		WaterRenderer.tag_ship_for_reflection(ship)
 		_add_ship_debug_visuals(ship, from_pos, i)
 		# Defer so ship is fully in tree and rotation tween runs correctly for all 360° directions
 		call_deferred("_animate_ship_movement", ship, from_pos, to_pos)
