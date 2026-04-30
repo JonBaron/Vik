@@ -1,16 +1,15 @@
 shader_type spatial;
-render_mode blend_mix, depth_draw_always, cull_back, diffuse_burley, specular_schlick_ggx;
+render_mode depth_draw_always, cull_back, diffuse_burley, specular_schlick_ggx;
 
 // Water colors - Nordic fjord palette (muted teal-gray)
-uniform vec4 deep_color : source_color = vec4(0.05, 0.12, 0.22, 0.88);
-uniform vec4 mid_color : source_color = vec4(0.10, 0.22, 0.34, 0.82);
-uniform vec4 shallow_color : source_color = vec4(0.16, 0.32, 0.42, 0.76);
+uniform vec4 deep_color : source_color = vec4(0.05, 0.12, 0.22, 1.0);
+uniform vec4 mid_color : source_color = vec4(0.10, 0.22, 0.34, 1.0);
+uniform vec4 shallow_color : source_color = vec4(0.16, 0.32, 0.42, 1.0);
 uniform vec4 foam_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 
-// Material properties
+// Material properties (opaque water; SSR is provided by Godot Environment)
 uniform float metallic : hint_range(0.0, 1.0) = 0.3;
 uniform float roughness : hint_range(0.0, 1.0) = 0.1;
-uniform float water_alpha : hint_range(0.0, 1.0) = 0.60;  // Overall water transparency (0 = invisible, 1 = opaque)
 
 // Wave parameters - spectrum-inspired cascades
 uniform float wave_speed : hint_range(0.0, 2.0) = 0.4;
@@ -45,26 +44,18 @@ uniform float shore_foam_noise_scale : hint_range(0.005, 0.2) = 0.06; // Noise s
 uniform vec3 sun_direction = vec3(0.3, 0.8, 0.3);
 uniform float sun_intensity : hint_range(0.0, 1.0) = 0.25;
 
-// Screen-space reflection: sample the rendered scene with perturbed UVs for a reflection effect
-uniform float reflection_strength : hint_range(0.0, 1.0) = 0.35;
-uniform float reflection_distortion : hint_range(0.0, 0.1) = 0.025;
-
-// Planar reflection: mirrored SubViewport texture (ships only)
-uniform sampler2D reflection_texture : hint_default_transparent;
-uniform bool has_reflection_texture = false;
-uniform float planar_reflection_strength : hint_range(0.0, 1.0) = 0.6;
-uniform mat4 reflection_vp_matrix;
-// World Y of the mirror plane (must match WaterRenderer WATER_LEVEL); UVs use flat XZ on this plane — not wave-displaced Y
+// World Y of the water plane (anchor for shoreline foam suppression). Must match WaterRenderer WATER_LEVEL.
 uniform float reflection_plane_y = 0.0;
 
-// Map edge: blend to fully opaque outside the play area
+// Map edge: blend toward horizon color outside the play area
 uniform vec2 fade_center = vec2(0.0, 0.0);
-uniform float map_radius : hint_range(0.0, 10000.0) = 512.0;     // Half of play area; water goes opaque outside this
+uniform float map_radius : hint_range(0.0, 10000.0) = 512.0;     // Half of play area
 uniform float map_edge_blend : hint_range(0.0, 500.0) = 150.0;   // Blend zone in world units at map boundary
 
-// Horizon fade: outer edge of ocean fades to transparent, blending with skybox
-uniform float horizon_fade_start : hint_range(0.0, 5000.0) = 800.0;   // Distance from fade_center where full alpha ends
-uniform float horizon_fade_extent : hint_range(0.0, 3000.0) = 1200.0; // Fade zone width; beyond start+extent alpha=0
+// Horizon fade: outer edge of ocean blends color toward horizon_color (matches skybox tone)
+uniform float horizon_fade_start : hint_range(0.0, 5000.0) = 800.0;   // Distance where horizon fade begins
+uniform float horizon_fade_extent : hint_range(0.0, 3000.0) = 1200.0; // Fade zone width
+uniform vec4 horizon_color : source_color = vec4(0.55, 0.62, 0.70, 1.0); // Hazy sky-tone target color
 
 // Ship foam: positions/headings/speeds passed from world.gd each frame.
 // ship_data[i] = vec4(world_x, world_z, fwd_x, fwd_z)  fwd = normalized bow direction in XZ
@@ -79,12 +70,10 @@ uniform float tile_size : hint_range(0.1, 128.0) = 32.0;
 uniform vec4 grid_line_color : source_color = vec4(0.08, 0.12, 0.18, 0.7);  // Dark blue line on water
 uniform float grid_line_width : hint_range(0.001, 0.2) = 0.015;  // As fraction of tile
 
-// Depth-based light absorption (like GodotOceanWaves): red/green/blue absorbed at different depths.
-// Requires depth_texture and screen_texture (engine provides when available). Higher = that channel fades over longer distance.
-uniform bool use_depth_color_tint = false;  // Set true when depth/screen textures are provided (e.g. by engine or viewport)
-uniform vec3 depth_color_consumption = vec3(7.5, 22.0, 38.0);  // R, G, B: shallow→turquoise, deep→blue. Coastal: e.g. blue=18 for greener.
+// Depth-based color tinting: shallow=turquoise, deep=blue. Uses depth_texture only (water is opaque).
+uniform bool use_depth_color_tint = false;
+uniform vec3 depth_color_consumption = vec3(7.5, 22.0, 38.0);  // R, G, B falloff distances
 uniform sampler2D depth_texture : hint_depth_texture, filter_linear;
-uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;
 
 varying vec3 world_pos;
 varying float wave_crest;
@@ -240,41 +229,43 @@ void fragment() {
     // Fresnel effect - stronger reflections at grazing angles
     float fresnel = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 4.0);
     fresnel = clamp(fresnel, 0.1, 0.9);
-    
-    // Base water color: either depth-based absorption (real depth buffer) or view-angle mix
+
+    // Reconstruct view-space depth of whatever is behind the water surface.
+    // Used both for depth-based color tinting and for shoreline foam.
+    float depth_raw = texture(depth_texture, SCREEN_UV).r;
+    vec4 ndc_depth = vec4(SCREEN_UV * 2.0 - 1.0, depth_raw, 1.0);
+    vec4 view_seabed = INV_PROJECTION_MATRIX * ndc_depth;
+    view_seabed /= view_seabed.w;
+    float seabed_view_z = view_seabed.z;
+    float surface_view_z = (VIEW_MATRIX * vec4(world_pos, 1.0)).z;
+    float water_depth_m = max(0.0, surface_view_z - seabed_view_z);
+
+    // Base water color: depth-based blend (shallow -> mid -> deep) without seeing through.
+    // Even when use_depth_color_tint is off we fall back to a fresnel-driven blend.
     vec3 water_base;
     if (use_depth_color_tint) {
-        // Reconstruct seabed depth from depth buffer (opaque scene behind water)
-        float depth_tex = texture(depth_texture, SCREEN_UV).r;
-        vec4 ndc = vec4(SCREEN_UV * 2.0 - 1.0, depth_tex, 1.0);
-        vec4 view_pos_seabed = INV_PROJECTION_MATRIX * ndc;
-        view_pos_seabed /= view_pos_seabed.w;
-        float seabed_view_z = view_pos_seabed.z;
-        float surface_view_z = (VIEW_MATRIX * vec4(world_pos, 1.0)).z;
-        // Depth through water: positive when seabed is behind water surface
-        float water_depth = surface_view_z - seabed_view_z;
-        water_depth = max(0.0, water_depth);
         // Light absorption: red fades first, then green, then blue (shallow=turquoise, deep=blue)
-        float smooth_red = 1.0 - smoothstep(0.0, depth_color_consumption.r, water_depth);
-        float smooth_green = 1.0 - smoothstep(0.0, depth_color_consumption.g, water_depth);
-        float smooth_blue = 1.0 - smoothstep(0.0, depth_color_consumption.b, water_depth);
+        float smooth_red = 1.0 - smoothstep(0.0, depth_color_consumption.r, water_depth_m);
+        float smooth_green = 1.0 - smoothstep(0.0, depth_color_consumption.g, water_depth_m);
+        float smooth_blue = 1.0 - smoothstep(0.0, depth_color_consumption.b, water_depth_m);
         vec3 absorption = vec3(smooth_red, smooth_green, smooth_blue);
-        vec3 screen_albedo = texture(screen_texture, SCREEN_UV).rgb;
-        float depth_visibility_range = max(depth_color_consumption.r, max(depth_color_consumption.g, depth_color_consumption.b));
-        float factor_translucency = 1.0 - smoothstep(0.0, depth_visibility_range, water_depth);
-        factor_translucency = clamp(factor_translucency, 0.35, 1.0);
-        vec3 depth_water_color = mix(screen_albedo, mid_color.rgb, factor_translucency);
-        water_base = max(absorption * depth_water_color, deep_color.rgb);
+        // Depth-driven blend between palette tiers
+        float shallow_t = 1.0 - smoothstep(0.0, 5.0, water_depth_m);
+        float deep_t    = smoothstep(8.0, 30.0, water_depth_m);
+        vec3 base = mix(mid_color.rgb, shallow_color.rgb, shallow_t);
+        base = mix(base, deep_color.rgb, deep_t);
+        // Mild absorption tint adds spatial variation without revealing seabed
+        water_base = base * mix(vec3(1.0), absorption, 0.25);
     } else {
         float depth_factor = 1.0 - fresnel;
         water_base = mix(deep_color.rgb, mid_color.rgb, depth_factor * 0.5);
         water_base = mix(water_base, shallow_color.rgb, fresnel * 0.3);
     }
-    
+
     vec3 sun_dir = normalize(sun_direction);
     float sss = pow(max(dot(VIEW, -sun_dir), 0.0), 2.0) * 0.15;
     vec3 sss_color = shallow_color.rgb * sss;
-    
+
     // Foam on wave crests: base × seamless texture modulation + light procedural detail
     float foam_base = pow(wave_crest, foam_sharpness) * foam_amount;
     vec2 foam_nuv = world_pos.xz * foam_noise_scale + vec2(TIME * 0.035, TIME * 0.022);
@@ -287,39 +278,11 @@ void fragment() {
     if (!enable_wave_foam) {
         foam_mask = 0.0;
     }
-    
+
     vec3 final_color = water_base;
     final_color += sss_color;
     final_color = mix(final_color, foam_color.rgb, foam_mask);
-    
-    // Screen-space reflection: only perturb U (view-space NORMAL.x). NORMAL.z was shifting V and pulling masts/sails into wrong scanlines.
-    vec2 reflect_uv = SCREEN_UV + vec2(NORMAL.x, 0.0) * reflection_distortion;
-    reflect_uv = clamp(reflect_uv, vec2(0.001), vec2(0.999));
-    vec3 reflected_scene = texture(screen_texture, reflect_uv).rgb;
-    vec3 sky_tint = vec3(0.45, 0.52, 0.62);
-    vec3 reflection = mix(sky_tint, reflected_scene, 0.7);
-    final_color = mix(final_color, reflection, fresnel * reflection_strength);
-    
-    // Planar reflection: project XZ at the mirror plane (flat water), not wave-displaced Y — avoids bogus UVs / upright ship ghosts in sky.
-    if (has_reflection_texture && planar_reflection_strength > 0.01) {
-        vec3 planar_world = vec3(world_pos.x, reflection_plane_y, world_pos.z);
-        vec4 refl_clip = reflection_vp_matrix * vec4(planar_world, 1.0);
-        if (refl_clip.w > 0.001) {
-            vec2 ndc = refl_clip.xy / refl_clip.w;
-            if (abs(ndc.x) < 0.96 && abs(ndc.y) < 0.96) {
-                vec2 planar_uv = ndc * 0.5 + 0.5;
-                planar_uv.y = 1.0 - planar_uv.y;
-                planar_uv += vec2(NORMAL.x, 0.0) * reflection_distortion * 0.8;
-                if (planar_uv.x > 0.02 && planar_uv.x < 0.98
-                    && planar_uv.y > 0.02 && planar_uv.y < 0.98) {
-                    vec4 planar_sample = texture(reflection_texture, planar_uv);
-                    float ship_alpha = planar_sample.a * planar_reflection_strength * fresnel;
-                    final_color = mix(final_color, planar_sample.rgb, clamp(ship_alpha, 0.0, 1.0));
-                }
-            }
-        }
-    }
-    
+
     // Tile grid: line exactly at tile boundaries (when show_grid enabled)
     if (show_grid) {
         float frac_x = fract(world_pos.x / tile_size);
@@ -331,16 +294,10 @@ void fragment() {
         float line_factor = max(line_x, line_z) * grid_line_color.a;
         final_color = mix(final_color, grid_line_color.rgb, line_factor);
     }
-    
+
     // --- Shoreline foam: depth texture tells us how shallow the water is ---
     // terrain was rendered opaque before water, so depth_texture holds terrain/object depth here.
     // Hull at waterline gets foam; rigging (mast, sail) above water is excluded by Guard 2.
-    float depth_raw = texture(depth_texture, SCREEN_UV).r;
-
-    // Reconstruct view-space position of whatever is behind the water surface
-    vec4 ndc_shore = vec4(SCREEN_UV * 2.0 - 1.0, depth_raw, 1.0);
-    vec4 view_seabed = INV_PROJECTION_MATRIX * ndc_shore;
-    view_seabed /= view_seabed.w;
 
     // Reconstruct world-space Y of the depth-buffer object (terrain, ship, tree, etc.)
     vec4 world_seabed_pos = INV_VIEW_MATRIX * view_seabed;
@@ -350,17 +307,11 @@ void fragment() {
     float not_far_plane = 1.0 - smoothstep(0.98, 1.0, depth_raw);
 
     // Guard 2: suppress shore foam only where the depth hit is clearly above the water plane
-    // (masts, sails, upper hull, dry land). Shallow coast often has seabed world Y between
-    // -1 and +0.5; the old hard band (-2 .. -0.5) killed almost all real shoreline foam after
-    // ship-foam work tightened this path. Anchor to reflection_plane_y (same as WATER_LEVEL).
+    // (masts, sails, upper hull, dry land). Anchor to reflection_plane_y (same as WATER_LEVEL).
     float shore_suppress = smoothstep(reflection_plane_y + 0.15, reflection_plane_y + 4.0, seabed_world_y);
     float above_water_mask = 1.0 - shore_suppress;
 
     float foam_valid = not_far_plane * above_water_mask;
-
-    float seabed_z = view_seabed.z;
-    float surface_z = (VIEW_MATRIX * vec4(world_pos, 1.0)).z;
-    float water_depth_m = max(0.0, surface_z - seabed_z);
 
     // Noisy threshold so the foam edge is organic, not a clean line
     float shore_noise = snoise(world_pos.xz * shore_foam_noise_scale + vec2(TIME * 0.18, 0.0)) * 0.5 + 0.5;
@@ -386,21 +337,19 @@ void fragment() {
     float ship_foam_hard = smoothstep(0.06, 0.12, ship_foam_total);
     final_color = mix(final_color, foam_color.rgb, ship_foam_hard);
 
-    ALBEDO = final_color;
+    // Horizon fade: blend water color toward horizon_color so the outer ocean visually
+    // melts into the skybox without needing transparency.
+    float dist_from_center = length(world_pos.xz - fade_center);
+    float horizon_t = smoothstep(horizon_fade_start, horizon_fade_start + horizon_fade_extent, dist_from_center);
+    // Foam stays its own color (don't fade foam to horizon), so suppress fade where foam dominates
     float all_foam = max(max(foam_mask, shore_foam_hard), ship_foam_hard);
+    horizon_t *= (1.0 - all_foam);
+    final_color = mix(final_color, horizon_color.rgb, horizon_t);
+
+    ALBEDO = final_color;
     METALLIC = metallic * (1.0 - all_foam);
     ROUGHNESS = mix(roughness, 0.9, all_foam);
     SPECULAR = 0.3;
-
-    // Uniform transparency inside play area; foam is always opaque
-    float dist_from_center = length(world_pos.xz - fade_center);
-    float edge_t = smoothstep(map_radius - map_edge_blend, map_radius, dist_from_center);
-    float base_alpha = mix(water_alpha, 1.0, edge_t);
-    ALPHA = mix(base_alpha, 1.0, all_foam);
-
-    // Horizon fade: outer edge fades to transparent, blending with skybox
-    float horizon_alpha = smoothstep(horizon_fade_start + horizon_fade_extent, horizon_fade_start, dist_from_center);
-    ALPHA *= horizon_alpha;
 
     EMISSION = vec3(0.0);
 }
