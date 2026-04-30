@@ -9,9 +9,6 @@ const GRID_SIZE_DEFAULT: int = 32   # Half of WorldGrid.DEFAULT_GRID_SIZE for fa
 const GRID_SIZE_STEP: int = 4
 const GRID_SIZE_MIN: int = 16
 const GRID_SIZE_MAX: int = 128
-const WATER_ALPHA_STEP: float = 0.1
-const WATER_ALPHA_MIN: float = 0.1
-const WATER_ALPHA_MAX: float = 1.0
 
 const LANDSCAPE_FIXED: int = 0
 const LANDSCAPE_GENERATED: int = 1
@@ -23,8 +20,6 @@ var tile_size_label: Label
 var grid_size_label: Label
 var water_cb: CheckBox
 var grid_cb: CheckBox
-var water_alpha_label: Label
-var _water_alpha: float = 0.9
 var _landscape_option: OptionButton
 var _seed_label: Label
 var _ny_seed_btn: Button
@@ -43,7 +38,6 @@ func _ready() -> void:
 	_regenerate()
 	_update_tile_size_label()
 	_update_grid_size_label()
-	_update_water_alpha_label()
 	_update_camera_pos_label()
 	print("TerrainGenTest: Fixed test patterns. WASD move, scroll zoom, right-drag orbit, ESC back.")
 
@@ -70,10 +64,10 @@ func _setup_environment() -> void:
 	env.ssao_enabled = true
 	env.glow_enabled = true
 	env.ssr_enabled = true
-	env.ssr_max_steps = 64
+	env.ssr_max_steps = 128
 	env.ssr_fade_in = 0.15
 	env.ssr_fade_out = 2.0
-	env.ssr_depth_tolerance = 0.2
+	env.ssr_depth_tolerance = 0.5
 	$WorldEnvironment.environment = env
 
 	var light = $DirectionalLight3D
@@ -220,26 +214,6 @@ func _create_ui() -> void:
 	grid_cb.toggled.connect(_on_grid_toggled)
 	grid_row.add_child(grid_cb)
 
-	# Row 5c: Hav gjennomsiktighet (+ / -)
-	var water_alpha_row = HBoxContainer.new()
-	water_alpha_row.add_theme_constant_override("separation", 12)
-	vbox.add_child(water_alpha_row)
-	var wa_minus = Button.new()
-	wa_minus.text = "−"
-	wa_minus.custom_minimum_size = Vector2(44, 36)
-	wa_minus.pressed.connect(_on_water_alpha_minus)
-	water_alpha_row.add_child(wa_minus)
-	water_alpha_label = Label.new()
-	water_alpha_label.text = "Hav gjennomsiktighet: 78%"
-	water_alpha_label.add_theme_font_size_override("font_size", 18)
-	water_alpha_label.size = Vector2(220, 0)
-	water_alpha_row.add_child(water_alpha_label)
-	var wa_plus = Button.new()
-	wa_plus.text = "+"
-	wa_plus.custom_minimum_size = Vector2(44, 36)
-	wa_plus.pressed.connect(_on_water_alpha_plus)
-	water_alpha_row.add_child(wa_plus)
-
 	# Row 6: Med trær
 	var foliage_row = HBoxContainer.new()
 	foliage_row.add_theme_constant_override("separation", 8)
@@ -313,32 +287,6 @@ func _on_season(season_index: int) -> void:
 
 func _on_water_toggled(pressed: bool) -> void:
 	terrain_renderer.set_water_visible(pressed)
-	_apply_water_alpha()
-
-
-func _on_water_alpha_minus() -> void:
-	_water_alpha = clampf(_water_alpha - WATER_ALPHA_STEP, WATER_ALPHA_MIN, WATER_ALPHA_MAX)
-	_update_water_alpha_label()
-	_apply_water_alpha()
-
-
-func _on_water_alpha_plus() -> void:
-	_water_alpha = clampf(_water_alpha + WATER_ALPHA_STEP, WATER_ALPHA_MIN, WATER_ALPHA_MAX)
-	_update_water_alpha_label()
-	_apply_water_alpha()
-
-
-func _apply_water_alpha() -> void:
-	if not terrain_renderer:
-		return
-	var ocean = terrain_renderer.water_renderer.ocean_expanse_mesh_instance
-	if ocean and ocean.material_override is ShaderMaterial:
-		(ocean.material_override as ShaderMaterial).set_shader_parameter("water_alpha", _water_alpha)
-
-
-func _update_water_alpha_label() -> void:
-	if water_alpha_label:
-		water_alpha_label.text = "Hav gjennomsiktighet: %d%%" % int(round(_water_alpha * 100.0))
 
 
 func _on_grid_toggled(pressed: bool) -> void:
@@ -432,12 +380,11 @@ func _regenerate() -> void:
 			_ny_seed_btn.visible = false
 	await get_tree().process_frame
 	await terrain_renderer.generate_terrain()
-	# Reapply water visibility, grid, and water alpha after mesh is recreated
+	# Reapply water visibility and grid after mesh is recreated
 	if water_cb:
 		terrain_renderer.set_water_visible(water_cb.button_pressed)
 	if grid_cb:
 		terrain_renderer.set_grid_visible(grid_cb.button_pressed)
-	_apply_water_alpha()
 
 
 func _on_landscape_mode_changed(_index: int) -> void:
