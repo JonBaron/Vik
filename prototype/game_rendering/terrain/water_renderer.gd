@@ -1,6 +1,7 @@
 class_name WaterRenderer
 extends Node3D
-## Generates and manages water/ocean meshes, wave simulation, and planar ship reflections
+## Generates and manages water/ocean meshes and wave simulation.
+## Reflections are now provided by Godot's built-in SSR (Environment.ssr_*) — no SubViewport here.
 
 @export var show_water: bool = true
 
@@ -16,105 +17,12 @@ var ocean_expanse_mesh_instance: MeshInstance3D
 ## Shared seamless noise for crest foam (Fase 2); recreated after clear_water.
 var _foam_noise_texture: NoiseTexture2D = null
 
-# Planar reflection: SubViewport renders mirrored ships only
-var _reflection_viewport: SubViewport
-var _reflection_camera: Camera3D
-var _reflection_frame_skip: int = 0
-
 const WATER_LEVEL: float = 0.0
 const SEASON_TRANSITION_DURATION: float = 2.0
-const REFLECTION_LAYER: int = 2  # Visibility layer bit for ship reflections (1-indexed)
-const REFLECTION_VIEWPORT_SCALE: float = 0.35  # Fraction of screen resolution
-
-
-func _ready() -> void:
-	_setup_reflection_viewport()
 
 
 func _process(_delta: float) -> void:
-	_update_reflection_camera()
 	_sync_water_effect_toggles()
-
-
-func _setup_reflection_viewport() -> void:
-	_reflection_viewport = SubViewport.new()
-	_reflection_viewport.name = "ReflectionViewport"
-	var screen_size := DisplayServer.window_get_size()
-	_reflection_viewport.size = Vector2i(
-		int(screen_size.x * REFLECTION_VIEWPORT_SCALE),
-		int(screen_size.y * REFLECTION_VIEWPORT_SCALE)
-	)
-	_reflection_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	_reflection_viewport.transparent_bg = true
-	_reflection_viewport.world_3d = get_viewport().world_3d
-	_reflection_viewport.msaa_3d = Viewport.MSAA_DISABLED
-	_reflection_viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
-	_reflection_viewport.use_debanding = false
-	_reflection_viewport.positional_shadow_atlas_size = 0
-	add_child(_reflection_viewport)
-
-	_reflection_camera = Camera3D.new()
-	_reflection_camera.name = "ReflectionCamera"
-	_reflection_camera.cull_mask = 1 << (REFLECTION_LAYER - 1)
-	_reflection_camera.fov = 60.0
-	_reflection_camera.far = 2500.0
-	_reflection_camera.near = 1.0
-	var refl_env := Environment.new()
-	refl_env.background_mode = Environment.BG_COLOR
-	refl_env.background_color = Color(0, 0, 0, 0)
-	refl_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	refl_env.ambient_light_color = Color(0.6, 0.65, 0.7)
-	refl_env.ambient_light_energy = 0.6
-	refl_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	_reflection_camera.environment = refl_env
-	_reflection_viewport.add_child(_reflection_camera)
-
-
-func _update_reflection_camera() -> void:
-	if not _reflection_camera:
-		return
-	var main_camera := get_viewport().get_camera_3d()
-	if not main_camera:
-		return
-
-	_reflection_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-
-	# Mirror the main camera around Y = WATER_LEVEL
-	var cam_pos := main_camera.global_position
-	var mirrored_pos := Vector3(cam_pos.x, 2.0 * WATER_LEVEL - cam_pos.y, cam_pos.z)
-	_reflection_camera.global_position = mirrored_pos
-
-	# Mirror the look direction: reflect the forward vector around the Y axis
-	var cam_basis := main_camera.global_basis
-	var forward := -cam_basis.z
-	var up := cam_basis.y
-	var mirrored_forward := Vector3(forward.x, -forward.y, forward.z)
-	var mirrored_up := Vector3(up.x, -up.y, up.z)
-	_reflection_camera.look_at(mirrored_pos + mirrored_forward, mirrored_up)
-	_reflection_camera.fov = main_camera.fov
-
-	# Sync viewport size if screen changed
-	var screen_size := DisplayServer.window_get_size()
-	var target_size := Vector2i(
-		int(screen_size.x * REFLECTION_VIEWPORT_SCALE),
-		int(screen_size.y * REFLECTION_VIEWPORT_SCALE)
-	)
-	if _reflection_viewport.size != target_size:
-		_reflection_viewport.size = target_size
-
-	# Pass reflection VP matrix to water shader for correct UV projection
-	_update_reflection_vp_matrix()
-
-
-func _update_reflection_vp_matrix() -> void:
-	var mat := _get_active_water_material()
-	if not mat:
-		return
-	var aspect := float(_reflection_viewport.size.x) / float(_reflection_viewport.size.y)
-	var proj := Projection.create_perspective(_reflection_camera.fov, aspect, _reflection_camera.near, _reflection_camera.far)
-	var view := Projection(_reflection_camera.global_transform.affine_inverse())
-	var vp := proj * view
-	mat.set_shader_parameter("reflection_vp_matrix", vp)
 
 
 func _apply_foam_toggles(mat: ShaderMaterial) -> void:
@@ -129,24 +37,6 @@ func _sync_water_effect_toggles() -> void:
 	var mat := _get_active_water_material()
 	if mat:
 		_apply_foam_toggles(mat)
-
-
-## Set visibility layer on all MeshInstance3D children of a ship node so the reflection camera can see them.
-## Call this after adding a ship to the scene tree.
-static func tag_ship_for_reflection(ship_node: Node3D) -> void:
-	var layer_bit := 1 << (REFLECTION_LAYER - 1)
-	for child in ship_node.get_children():
-		if child is MeshInstance3D:
-			child.layers |= layer_bit
-		if child is Node3D:
-			tag_ship_for_reflection(child)
-
-
-## Get the reflection viewport texture (for passing to the water shader).
-func get_reflection_texture() -> Texture:
-	if _reflection_viewport:
-		return _reflection_viewport.get_texture()
-	return null
 
 
 func clear_water() -> void:
@@ -165,19 +55,6 @@ func generate_water(p_world_grid: WorldGrid) -> void:
 	ocean_expanse_mesh_instance = _create_ocean_expanse_mesh()
 	ocean_expanse_mesh_instance.visible = show_water
 	add_child(ocean_expanse_mesh_instance)
-	_bind_reflection_texture()
-
-
-func _bind_reflection_texture() -> void:
-	if not _reflection_viewport:
-		return
-	var tex := _reflection_viewport.get_texture()
-	if not tex:
-		return
-	var mat := _get_active_water_material()
-	if mat:
-		mat.set_shader_parameter("reflection_texture", tex)
-		mat.set_shader_parameter("has_reflection_texture", true)
 
 
 func set_water_visible(visible: bool) -> void:
@@ -233,30 +110,30 @@ func get_season_colors(season_index: int) -> Dictionary:
 	match season_index:
 		0:  # winter - dark, cold North Sea gray
 			return {
-				"deep_color": Color(0.03, 0.05, 0.10, 0.92),
-				"mid_color": Color(0.05, 0.08, 0.14, 0.90),
-				"shallow_color": Color(0.08, 0.12, 0.20, 0.85),
+				"deep_color": Color(0.03, 0.05, 0.10, 1.0),
+				"mid_color": Color(0.05, 0.08, 0.14, 1.0),
+				"shallow_color": Color(0.08, 0.12, 0.20, 1.0),
 				"foam_color": Color(0.92, 0.92, 0.92, 1.0)
 			}
 		1:  # spring - cool gray-blue, ice melt
 			return {
-				"deep_color": Color(0.04, 0.10, 0.20, 0.88),
-				"mid_color": Color(0.08, 0.18, 0.30, 0.84),
-				"shallow_color": Color(0.14, 0.26, 0.36, 0.78),
+				"deep_color": Color(0.04, 0.10, 0.20, 1.0),
+				"mid_color": Color(0.08, 0.18, 0.30, 1.0),
+				"shallow_color": Color(0.14, 0.26, 0.36, 1.0),
 				"foam_color": Color(0.96, 0.96, 0.96, 1.0)
 			}
 		2:  # summer - Norwegian fjord: deep teal-gray, not tropical blue
 			return {
-				"deep_color": Color(0.05, 0.12, 0.22, 0.88),
-				"mid_color": Color(0.10, 0.22, 0.34, 0.82),
-				"shallow_color": Color(0.16, 0.32, 0.42, 0.76),
+				"deep_color": Color(0.05, 0.12, 0.22, 1.0),
+				"mid_color": Color(0.10, 0.22, 0.34, 1.0),
+				"shallow_color": Color(0.16, 0.32, 0.42, 1.0),
 				"foam_color": Color(1.0, 1.0, 1.0, 1.0)
 			}
 		3:  # autumn - darker, moodier waters
 			return {
-				"deep_color": Color(0.04, 0.10, 0.20, 0.90),
-				"mid_color": Color(0.08, 0.18, 0.28, 0.84),
-				"shallow_color": Color(0.14, 0.26, 0.36, 0.78),
+				"deep_color": Color(0.04, 0.10, 0.20, 1.0),
+				"mid_color": Color(0.08, 0.18, 0.28, 1.0),
+				"shallow_color": Color(0.14, 0.26, 0.36, 1.0),
 				"foam_color": Color(0.95, 0.95, 0.95, 1.0)
 			}
 		_:
@@ -513,10 +390,9 @@ func _create_ocean_expanse_mesh() -> MeshInstance3D:
 	if shader:
 		var shader_mat = ShaderMaterial.new()
 		shader_mat.shader = shader
-		shader_mat.set_shader_parameter("water_alpha", 0.78)
-		shader_mat.set_shader_parameter("deep_color", Color(0.02, 0.05, 0.10, 0.95))
-		shader_mat.set_shader_parameter("mid_color", Color(0.04, 0.08, 0.16, 0.92))
-		shader_mat.set_shader_parameter("shallow_color", Color(0.06, 0.14, 0.22, 0.88))
+		shader_mat.set_shader_parameter("deep_color", Color(0.02, 0.05, 0.10, 1.0))
+		shader_mat.set_shader_parameter("mid_color", Color(0.04, 0.08, 0.16, 1.0))
+		shader_mat.set_shader_parameter("shallow_color", Color(0.06, 0.14, 0.22, 1.0))
 		shader_mat.set_shader_parameter("foam_color", Color(1.0, 1.0, 1.0, 1.0))
 		shader_mat.set_shader_parameter("wave_speed", 0.3)
 		shader_mat.set_shader_parameter("wave_height", 1.5)
@@ -527,16 +403,15 @@ func _create_ocean_expanse_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("foam_amount", 0.12)
 		shader_mat.set_shader_parameter("foam_sharpness", 4.0)
 		shader_mat.set_shader_parameter("metallic", 0.15)
-		shader_mat.set_shader_parameter("roughness", 0.25)
+		shader_mat.set_shader_parameter("roughness", 0.1)
 		shader_mat.set_shader_parameter("sun_direction", Vector3(0.5, 0.707, 0.5))
 		shader_mat.set_shader_parameter("sun_intensity", 0.04)
 		shader_mat.set_shader_parameter("fade_center", Vector2(world_size / 2.0, world_size / 2.0))
 		shader_mat.set_shader_parameter("map_radius", world_size * 0.5)
-		shader_mat.set_shader_parameter("depth_fade_near", 50.0)
-		shader_mat.set_shader_parameter("depth_fade_far", 1200.0)
 		shader_mat.set_shader_parameter("map_edge_blend", 150.0)
 		shader_mat.set_shader_parameter("horizon_fade_start", 1900.0)
 		shader_mat.set_shader_parameter("horizon_fade_extent", 650.0)
+		shader_mat.set_shader_parameter("horizon_color", Color(0.55, 0.62, 0.70, 1.0))
 		shader_mat.set_shader_parameter("reflection_plane_y", WATER_LEVEL)
 		shader_mat.set_shader_parameter("use_depth_color_tint", true)
 		shader_mat.set_shader_parameter("depth_color_consumption", Vector3(7.5, 22.0, 38.0))
@@ -577,9 +452,9 @@ func _create_water_mesh() -> MeshInstance3D:
 	if shader:
 		var shader_mat = ShaderMaterial.new()
 		shader_mat.shader = shader
-		shader_mat.set_shader_parameter("deep_color", Color(0.05, 0.12, 0.22, 0.88))
-		shader_mat.set_shader_parameter("mid_color", Color(0.10, 0.22, 0.34, 0.82))
-		shader_mat.set_shader_parameter("shallow_color", Color(0.16, 0.32, 0.42, 0.76))
+		shader_mat.set_shader_parameter("deep_color", Color(0.05, 0.12, 0.22, 1.0))
+		shader_mat.set_shader_parameter("mid_color", Color(0.10, 0.22, 0.34, 1.0))
+		shader_mat.set_shader_parameter("shallow_color", Color(0.16, 0.32, 0.42, 1.0))
 		shader_mat.set_shader_parameter("foam_color", Color(1.0, 1.0, 1.0, 1.0))
 		shader_mat.set_shader_parameter("wave_speed", 0.3)
 		shader_mat.set_shader_parameter("wave_height", 0.2)
@@ -590,7 +465,7 @@ func _create_water_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("foam_amount", 0.1)
 		shader_mat.set_shader_parameter("foam_sharpness", 6.0)
 		shader_mat.set_shader_parameter("metallic", 0.2)
-		shader_mat.set_shader_parameter("roughness", 0.15)
+		shader_mat.set_shader_parameter("roughness", 0.1)
 		shader_mat.set_shader_parameter("sun_direction", Vector3(0.5, 0.707, 0.5))
 		shader_mat.set_shader_parameter("sun_intensity", 0.2)
 		shader_mat.set_shader_parameter("reflection_plane_y", WATER_LEVEL)
