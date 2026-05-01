@@ -58,7 +58,7 @@ func update_hover() -> void:
 	if not camera or not world_grid:
 		return
 	var fp_ship := _fp_cam != null and _fp_cam.camera.current
-	var fp_ground := _host.has_method("is_ground_first_person_active") and _host.is_ground_first_person_active()
+	var fp_ground: bool = _host.has_method("is_ground_first_person_active") and _host.is_ground_first_person_active()
 	if fp_ship or fp_ground:
 		if _modals_open():
 			_clear_hover_tracking_for_first_person()
