@@ -53,14 +53,8 @@ func get_phase() -> int:
 # Players: Dictionary keyed by player_id. Values are Player objects.
 var _players: Dictionary = {}
 
-# Legacy accessors (delegate to human player for backward compat)
-var resources: Dictionary = {}
-var active_langhus_slots: Dictionary = {}
-
 # Langhus: resources produced per active slot per turn (single source of truth for UI and production)
 const LANGHUS_RESOURCES_PER_SLOT_PER_TURN := 3
-# Langhus: population (workers). Human starts with 3 so two can work crops. Cannot activate more slots than population.
-var langhus_population: int = 3
 
 # World reference (set by WorldGrid)
 var world_grid = null
@@ -108,13 +102,15 @@ func _init_players() -> void:
 	human.set_slot_active(PlayerConstants.LanghusSlot.FARMER2, true)
 	human.set_slot_active(PlayerConstants.LanghusSlot.LUMBER, true)
 	_players[HUMAN_ID] = human
-	resources = human.resources
-	active_langhus_slots = human.active_langhus_slots
-	langhus_population = human.langhus_population
 
 
 func get_player(player_id: String) -> Player:
 	return _players.get(player_id, null)
+
+
+## Player whose state the UI shows: the human, or the first player in AI-only observer mode.
+func get_local_player() -> Player:
+	return get_player(get_turn_trigger_player_id())
 
 
 func get_current_human_player_id() -> String:
@@ -143,8 +139,6 @@ func set_player_langhus_population(player_id: String, value: int) -> void:
 	var p := get_player(player_id)
 	if p:
 		p.langhus_population = value
-		if player_id == get_current_human_player_id():
-			langhus_population = value
 
 
 func reset_for_new_game() -> void:
@@ -168,17 +162,6 @@ func reset_for_new_game() -> void:
 			p.set_slot_active(Slot.WEAVER, true)
 			p.set_slot_active(Slot.SHIPBUILDER, true)
 			p.langhus_population = 6
-	# Keep legacy aliases pointing at human (or first AI) player
-	var human := get_player(HUMAN_ID)
-	if human:
-		resources = human.resources
-		active_langhus_slots = human.active_langhus_slots
-		langhus_population = human.langhus_population
-	elif _players.size() > 0:
-		var first_p: Player = _players[_players.keys()[0]]
-		resources = first_p.resources
-		active_langhus_slots = first_p.active_langhus_slots
-		langhus_population = 6
 	OutsidePlayerController.reset()
 	langhus_slots_changed.emit()
 	if game_log:
@@ -238,7 +221,6 @@ func apply_loaded_state(gs: Dictionary) -> void:
 		for k in gs.get("resources", {}):
 			human.resources[k] = gs.resources[k]
 		human.langhus_population = gs.get("langhus_population", 3)
-		langhus_population = human.langhus_population
 		human.active_langhus_slots.clear()
 		for slot_id in gs.get("active_langhus_slots", []):
 			human.set_slot_active(slot_id, true)
@@ -265,7 +247,7 @@ func perform_action(player_id: String, action: String, data: Dictionary = {}) ->
 		"langhus_slot_click":
 			var slot_id: String = data.get("slot_id", "")
 			if not slot_id.is_empty():
-				on_langhus_slot_clicked(slot_id)
+				on_langhus_slot_clicked(player_id, slot_id)
 				ok = true
 				if game_log:
 					game_log.log_move(player_id, action, {"slot_id": slot_id})
@@ -298,30 +280,23 @@ func perform_action(player_id: String, action: String, data: Dictionary = {}) ->
 
 ## Single entry point for langhus slot clicks. Game engine owns all assignment logic; UI only displays state.
 ## Handles: click active → deactivate. Click empty → activate (or swap if at capacity).
-func on_langhus_slot_clicked(slot_id: String) -> void:
+func on_langhus_slot_clicked(player_id: String, slot_id: String) -> void:
 	if slot_id not in ResourceConstants.SLOT_TO_RESOURCE_ID:
 		return
-	var was_active: bool = active_langhus_slots.get(slot_id, false)
-	if was_active:
-		active_langhus_slots.erase(slot_id)
+	var p := get_player(player_id)
+	if not p:
+		return
+	if p.is_slot_active(slot_id):
+		p.set_slot_active(slot_id, false)
+	elif p.active_langhus_slots.size() < p.langhus_population:
+		p.set_slot_active(slot_id, true)
 	else:
-		if active_langhus_slots.size() < langhus_population:
-			active_langhus_slots[slot_id] = true
-		else:
-			# At capacity: swap – deactivate random active slot, activate clicked
-			var candidates: Array[String] = []
-			for sid in active_langhus_slots:
-				candidates.append(sid)
-			if not candidates.is_empty():
-				var swap_out: String = candidates[randi() % candidates.size()]
-				active_langhus_slots.erase(swap_out)
-				active_langhus_slots[slot_id] = true
+		# At capacity: swap – deactivate random active slot, activate clicked
+		var candidates: Array = p.active_langhus_slots.keys()
+		if not candidates.is_empty():
+			p.set_slot_active(candidates[randi() % candidates.size()], false)
+			p.set_slot_active(slot_id, true)
 	langhus_slots_changed.emit()
-
-
-## Returns true if the change was applied. For external use (e.g. save/load). Prefer on_langhus_slot_clicked for UI.
-func set_langhus_slot_active(slot_id: String, active: bool) -> bool:
-	return set_player_langhus_slot_active(get_current_human_player_id(), slot_id, active)
 
 
 func set_player_langhus_slot_active(player_id: String, slot_id: String, active: bool) -> bool:
@@ -341,7 +316,8 @@ func set_player_langhus_slot_active(player_id: String, slot_id: String, active: 
 
 
 func is_langhus_slot_active(slot_id: String) -> bool:
-	return active_langhus_slots.get(slot_id, false)
+	var p := get_local_player()
+	return p.is_slot_active(slot_id) if p else false
 
 
 ## Returns true if player has enough inputs for the slot's production chain.
@@ -355,10 +331,8 @@ func has_slot_inputs(player_id: String, slot_id: String) -> bool:
 
 ## Returns how much of the slot's resource will be produced next turn (0 if slot inactive or missing inputs).
 func get_langhus_slot_production_per_turn(slot_id: String) -> int:
-	if not is_langhus_slot_active(slot_id):
-		return 0
-	var pid: String = get_current_human_player_id()
-	if pid.is_empty() or not has_slot_inputs(pid, slot_id):
+	var p := get_local_player()
+	if not p or not p.is_slot_active(slot_id) or not has_slot_inputs(p.id, slot_id):
 		return 0
 	return LANGHUS_RESOURCES_PER_SLOT_PER_TURN
 
@@ -373,11 +347,8 @@ func get_resource_production_per_turn(resource_id: String) -> int:
 
 
 func get_langhus_idle_count() -> int:
-	return maxi(0, langhus_population - active_langhus_slots.size())
-
-
-func add_resource(resource_id: String, amount: int) -> void:
-	add_player_resource(get_current_human_player_id(), resource_id, amount)
+	var p := get_local_player()
+	return maxi(0, p.langhus_population - p.active_langhus_slots.size()) if p else 0
 
 
 func add_player_resource(player_id: String, resource_id: String, amount: int) -> void:
@@ -387,10 +358,6 @@ func add_player_resource(player_id: String, resource_id: String, amount: int) ->
 	p.add_resource(resource_id, amount)
 	if player_id == get_current_human_player_id():
 		resources_changed.emit(resource_id, p.get_resource(resource_id))
-
-
-func remove_resource(resource_id: String, amount: int) -> bool:
-	return remove_player_resource(get_current_human_player_id(), resource_id, amount)
 
 
 func remove_player_resource(player_id: String, resource_id: String, amount: int) -> bool:
@@ -403,30 +370,14 @@ func remove_player_resource(player_id: String, resource_id: String, amount: int)
 	return ok
 
 
-
-
 func get_resource(resource_id: String) -> int:
-	return resources.get(resource_id, 0)
+	var p := get_local_player()
+	return p.get_resource(resource_id) if p else 0
 
 
 func get_player_resource(player_id: String, resource_id: String) -> int:
 	var p := get_player(player_id)
 	return p.get_resource(resource_id) if p else 0
-
-
-func has_resources(requirements: Dictionary) -> bool:
-	for resource_id in requirements:
-		if get_resource(resource_id) < requirements[resource_id]:
-			return false
-	return true
-
-
-func spend_resources(requirements: Dictionary) -> bool:
-	if not has_resources(requirements):
-		return false
-	for resource_id in requirements:
-		remove_resource(resource_id, requirements[resource_id])
-	return true
 
 
 func advance_turn() -> void:
@@ -567,7 +518,7 @@ func advance_turn() -> void:
 				}
 				event_no_food.emit(no_food_ev)
 	# Game over only for human player (observer mode has no human to lose)
-	if langhus_population <= 0 and GameSession.has_human_player():
+	if GameSession.has_human_player() and get_player_langhus_population(get_current_human_player_id()) <= 0:
 		game_over.emit("Alle er døde av sult")
 
 	# Log resource snapshot for every player

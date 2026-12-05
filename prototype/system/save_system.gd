@@ -144,23 +144,26 @@ static func delete_save(save_path: String) -> bool:
 
 
 static func _serialize_game_state() -> Dictionary:
-	var human = GameState.get_player(GameState.get_current_human_player_id())
-	var ship_colors: Dictionary = {}
-	if human:
-		ship_colors = {
-			"sail_1": human.sail_color_1,
-			"sail_2": human.sail_color_2,
-			"top_strake": human.top_strake_color,
-			"stem_ornament": human.stem_ornament_color
-		}
-	return {
+	var player: Player = GameState.get_local_player()
+	var data := {
 		"tick_count": GameState.tick_count,
 		"season": GameState.season,
-		"resources": GameState.resources.duplicate(),
-		"langhus_population": GameState.langhus_population,
-		"active_langhus_slots": GameState.active_langhus_slots.keys(),
-		"ship_colors": ship_colors
+		"resources": {},
+		"langhus_population": 0,
+		"active_langhus_slots": [],
+		"ship_colors": {}
 	}
+	if player:
+		data.resources = player.resources.duplicate()
+		data.langhus_population = player.langhus_population
+		data.active_langhus_slots = player.active_langhus_slots.keys()
+		data.ship_colors = {
+			"sail_1": player.sail_color_1,
+			"sail_2": player.sail_color_2,
+			"top_strake": player.top_strake_color,
+			"stem_ornament": player.stem_ornament_color
+		}
+	return data
 
 
 static func _serialize_world(world_grid: Node, height_offset: float = 0.0) -> Dictionary:
