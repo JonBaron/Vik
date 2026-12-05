@@ -36,83 +36,24 @@ static func get_foliage_color(season_index: int, foliage_index: int, is_deciduou
 			_: return _CONIFEROUS_SUMMER
 
 
-static func get_deciduous_colors_for_materials(season_index: int, count: int) -> Array[Color]:
-	var out: Array[Color] = []
-	season_index = clampi(season_index, 0, 3)
-	match season_index:
-		0:
-			for _i in range(count):
-				out.append(_DECIDUOUS_WINTER)
-		1:
-			for _i in range(count):
-				out.append(_DECIDUOUS_SPRING)
-		2:
-			for _i in range(count):
-				out.append(_DECIDUOUS_SUMMER)
-		3:
-			for i in range(count):
-				out.append(_AUTUMN_DECIDUOUS_PALETTE[i % _AUTUMN_DECIDUOUS_PALETTE.size()])
-		_:
-			for _i in range(count):
-				out.append(_DECIDUOUS_SUMMER)
-	return out
-
-
-static func get_coniferous_colors_for_materials(season_index: int, count: int) -> Array[Color]:
-	## Coniferous: green all year except winter (snow). No autumn colors.
-	var out: Array[Color] = []
-	season_index = clampi(season_index, 0, 3)
-	var color: Color = _CONIFEROUS_SUMMER
-	match season_index:
-		0: color = _CONIFEROUS_WINTER
-		1: color = _CONIFEROUS_SPRING
-		2, 3: color = _CONIFEROUS_SUMMER
-		_: color = _CONIFEROUS_SUMMER
-	for _i in range(count):
-		out.append(color)
-	return out
-
-
-## Phase 0-7: lerp between seasons using SeasonPhase mapping.
-## Winter (phase 0,1) stays pure winter - no blend towards spring.
+## Phase 0-7. Winter (phase 0,1) stays pure winter - no blend towards spring.
 static func get_foliage_color_for_phase(phase: int, foliage_index: int, is_deciduous: bool) -> Color:
-	var info := SeasonPhase.get_season_info(phase)
-	var blend: float = info.blend
-	# Force pure winter color during all of winter (phase 0 and 1)
-	if info.season_a == 0:
-		blend = 0.0
-	var c_a: Color = get_foliage_color(info.season_a, foliage_index, is_deciduous)
-	var c_b: Color = get_foliage_color(info.season_b, foliage_index, is_deciduous)
-	return c_a.lerp(c_b, blend)
+	var w := SeasonPalette.phase_weights(phase, true)
+	var c_a: Color = get_foliage_color(w.season_a, foliage_index, is_deciduous)
+	var c_b: Color = get_foliage_color(w.season_b, foliage_index, is_deciduous)
+	return c_a.lerp(c_b, w.blend)
 
 
 static func get_deciduous_colors_for_phase(phase: int, count: int) -> Array[Color]:
-	var info := SeasonPhase.get_season_info(phase)
-	var blend: float = info.blend
-	# Force pure winter color during all of winter (phase 0 and 1)
-	if info.season_a == 0:
-		blend = 0.0
-	var out: Array[Color] = []
-	var colors_a := get_deciduous_colors_for_materials(info.season_a, count)
-	var colors_b := get_deciduous_colors_for_materials(info.season_b, count)
-	for i in range(count):
-		var c_a: Color = colors_a[i] if i < colors_a.size() else _DECIDUOUS_SUMMER
-		var c_b: Color = colors_b[i] if i < colors_b.size() else _DECIDUOUS_SUMMER
-		out.append(c_a.lerp(c_b, blend))
-	return out
+	return _colors_for_phase(phase, count, true)
 
 
 static func get_coniferous_colors_for_phase(phase: int, count: int) -> Array[Color]:
-	var info := SeasonPhase.get_season_info(phase)
-	var blend: float = info.blend
-	# Force pure winter color during all of winter (phase 0 and 1)
-	if info.season_a == 0:
-		blend = 0.0
+	return _colors_for_phase(phase, count, false)
+
+
+static func _colors_for_phase(phase: int, count: int, is_deciduous: bool) -> Array[Color]:
 	var out: Array[Color] = []
-	var colors_a := get_coniferous_colors_for_materials(info.season_a, count)
-	var colors_b := get_coniferous_colors_for_materials(info.season_b, count)
 	for i in range(count):
-		var c_a: Color = colors_a[i] if i < colors_a.size() else _CONIFEROUS_SUMMER
-		var c_b: Color = colors_b[i] if i < colors_b.size() else _CONIFEROUS_SUMMER
-		out.append(c_a.lerp(c_b, blend))
+		out.append(get_foliage_color_for_phase(phase, i, is_deciduous))
 	return out

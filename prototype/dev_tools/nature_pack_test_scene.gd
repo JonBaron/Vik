@@ -108,7 +108,7 @@ func _create_ground() -> void:
 	ground_material = ShaderMaterial.new()
 	ground_material.shader = shader
 	var initial_colors = TerrainRenderer.get_terrain_colors_for_phase(0)
-	TerrainRenderer.set_terrain_colors(ground_material, initial_colors)
+	SeasonPalette.apply_params(ground_material, initial_colors)
 	
 	# Pass some basic uniforms so the shader works stand-alone
 	ground_material.set_shader_parameter("water_level", -10.0) # Hide water transition
@@ -314,7 +314,7 @@ func _apply_season(phase: int) -> void:
 			billboard_materials[i].set_shader_parameter("use_texture", false)
 			billboard_materials[i].set_shader_parameter("fallback_color", QuaterniusSeasonColors.get_foliage_color_for_phase(phase, 0, is_deciduous))
 	var terrain_colors = TerrainRenderer.get_terrain_colors_for_phase(phase)
-	TerrainRenderer.set_terrain_colors(ground_material, terrain_colors)
+	SeasonPalette.apply_params(ground_material, terrain_colors)
 
 
 func _apply_season_animated(phase: int) -> void:
@@ -328,15 +328,15 @@ func _apply_season_animated(phase: int) -> void:
 	
 	var start_fallbacks: Array[Color] = []
 	for mat in billboard_materials:
-		start_fallbacks.append(TerrainRenderer._param_to_color(mat.get_shader_parameter("fallback_color")))
+		start_fallbacks.append(SeasonPalette.to_color(mat.get_shader_parameter("fallback_color")))
 	var target_fallbacks: Array[Color] = []
 	for i in range(billboard_materials.size()):
 		var variant: String = billboard_variants[i] if i < billboard_variants.size() else ""
 		var is_deciduous: bool = QuaterniusBillboard.is_deciduous_tree(variant + ".fbx")
 		target_fallbacks.append(QuaterniusSeasonColors.get_foliage_color_for_phase(phase, 0, is_deciduous))
 		
-	var start_terrain = TerrainRenderer.get_current_terrain_colors(ground_material)
 	var target_terrain = TerrainRenderer.get_terrain_colors_for_phase(phase)
+	var start_terrain = SeasonPalette.read_params(ground_material, target_terrain.keys())
 
 	var tween = create_tween()
 	tween.set_parallel(true)
@@ -348,8 +348,8 @@ func _apply_season_animated(phase: int) -> void:
 			if i < start_fallbacks.size() and i < target_fallbacks.size():
 				billboard_materials[i].set_shader_parameter("fallback_color", start_fallbacks[i].lerp(target_fallbacks[i], t))
 		
-		var st = TerrainRenderer.lerp_terrain_colors(start_terrain, target_terrain, t)
-		TerrainRenderer.set_terrain_colors(ground_material, st)
+		var st = SeasonPalette.lerp_params(start_terrain, target_terrain, t)
+		SeasonPalette.apply_params(ground_material, st)
 	, 0.0, 1.0, SEASON_TRANSITION_DURATION)
 	tween.chain().tween_callback(func() -> void:
 		_apply_season(phase)

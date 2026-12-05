@@ -204,20 +204,47 @@ func get_water_level() -> float:
 # --- Season ---
 
 
+## Indexed by season (see SeasonPalette).
+const SEASON_COLORS: Array = [
+	{  # winter - dark, cold North Sea gray
+		"deep_color": Color(0.03, 0.05, 0.10, 0.92),
+		"mid_color": Color(0.05, 0.08, 0.14, 0.90),
+		"shallow_color": Color(0.08, 0.12, 0.20, 0.85),
+		"foam_color": Color(0.92, 0.92, 0.92, 1.0)
+	},
+	{  # spring - cool gray-blue, ice melt
+		"deep_color": Color(0.04, 0.10, 0.20, 0.88),
+		"mid_color": Color(0.08, 0.18, 0.30, 0.84),
+		"shallow_color": Color(0.14, 0.26, 0.36, 0.78),
+		"foam_color": Color(0.96, 0.96, 0.96, 1.0)
+	},
+	{  # summer - Norwegian fjord: deep teal-gray, not tropical blue
+		"deep_color": Color(0.05, 0.12, 0.22, 0.88),
+		"mid_color": Color(0.10, 0.22, 0.34, 0.82),
+		"shallow_color": Color(0.16, 0.32, 0.42, 0.76),
+		"foam_color": Color(1.0, 1.0, 1.0, 1.0)
+	},
+	{  # autumn - darker, moodier waters
+		"deep_color": Color(0.04, 0.10, 0.20, 0.90),
+		"mid_color": Color(0.08, 0.18, 0.28, 0.84),
+		"shallow_color": Color(0.14, 0.26, 0.36, 0.78),
+		"foam_color": Color(0.95, 0.95, 0.95, 1.0)
+	},
+]
+
+
 func apply_season(phase: int, animate: bool = true) -> void:
-	phase = clampi(phase, 0, 7)
 	var water_mat := _get_active_water_material()
 	if not water_mat or not water_mat.shader:
 		return
-	var target := get_colors_for_phase(phase)
+	var target := SeasonPalette.params_for_phase(SEASON_COLORS, phase)
 	if not animate:
-		_set_colors(water_mat, target)
+		SeasonPalette.apply_params(water_mat, target)
 		return
-	var start := _get_current_colors(water_mat)
+	var start := SeasonPalette.read_params(water_mat, target.keys())
 	var tween = create_tween()
 	tween.tween_method(func(t: float) -> void:
-		var blended := _lerp_colors(start, target, t)
-		_set_colors(water_mat, blended)
+		SeasonPalette.apply_params(water_mat, SeasonPalette.lerp_params(start, target, t))
 	, 0.0, 1.0, SEASON_TRANSITION_DURATION)
 
 
@@ -227,80 +254,6 @@ func _get_active_water_material() -> ShaderMaterial:
 	if ocean_expanse_mesh_instance:
 		return ocean_expanse_mesh_instance.material_override as ShaderMaterial
 	return null
-
-
-func get_season_colors(season_index: int) -> Dictionary:
-	match season_index:
-		0:  # winter - dark, cold North Sea gray
-			return {
-				"deep_color": Color(0.03, 0.05, 0.10, 0.92),
-				"mid_color": Color(0.05, 0.08, 0.14, 0.90),
-				"shallow_color": Color(0.08, 0.12, 0.20, 0.85),
-				"foam_color": Color(0.92, 0.92, 0.92, 1.0)
-			}
-		1:  # spring - cool gray-blue, ice melt
-			return {
-				"deep_color": Color(0.04, 0.10, 0.20, 0.88),
-				"mid_color": Color(0.08, 0.18, 0.30, 0.84),
-				"shallow_color": Color(0.14, 0.26, 0.36, 0.78),
-				"foam_color": Color(0.96, 0.96, 0.96, 1.0)
-			}
-		2:  # summer - Norwegian fjord: deep teal-gray, not tropical blue
-			return {
-				"deep_color": Color(0.05, 0.12, 0.22, 0.88),
-				"mid_color": Color(0.10, 0.22, 0.34, 0.82),
-				"shallow_color": Color(0.16, 0.32, 0.42, 0.76),
-				"foam_color": Color(1.0, 1.0, 1.0, 1.0)
-			}
-		3:  # autumn - darker, moodier waters
-			return {
-				"deep_color": Color(0.04, 0.10, 0.20, 0.90),
-				"mid_color": Color(0.08, 0.18, 0.28, 0.84),
-				"shallow_color": Color(0.14, 0.26, 0.36, 0.78),
-				"foam_color": Color(0.95, 0.95, 0.95, 1.0)
-			}
-		_:
-			return get_season_colors(2)
-
-
-## Phase 0-7: lerp between seasons. 0,2,4,6 = full season; 1,3,5,7 = 50% blend to next.
-func get_colors_for_phase(phase: int) -> Dictionary:
-	phase = clampi(phase, 0, 7)
-	var season_a: int = phase / 2
-	var season_b: int = (season_a + 1) % 4
-	var blend: float = 0.5 if phase % 2 == 1 else 0.0
-	return _lerp_colors(get_season_colors(season_a), get_season_colors(season_b), blend)
-
-
-func _get_current_colors(mat: ShaderMaterial) -> Dictionary:
-	return {
-		"deep_color": mat.get_shader_parameter("deep_color"),
-		"mid_color": mat.get_shader_parameter("mid_color"),
-		"shallow_color": mat.get_shader_parameter("shallow_color"),
-		"foam_color": mat.get_shader_parameter("foam_color")
-	}
-
-
-func _lerp_colors(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
-	return {
-		"deep_color": _param_to_color(a.get("deep_color", Color.WHITE)).lerp(_param_to_color(b.get("deep_color", Color.WHITE)), t),
-		"mid_color": _param_to_color(a.get("mid_color", Color.WHITE)).lerp(_param_to_color(b.get("mid_color", Color.WHITE)), t),
-		"shallow_color": _param_to_color(a.get("shallow_color", Color.WHITE)).lerp(_param_to_color(b.get("shallow_color", Color.WHITE)), t),
-		"foam_color": _param_to_color(a.get("foam_color", Color.WHITE)).lerp(_param_to_color(b.get("foam_color", Color.WHITE)), t)
-	}
-
-
-func _set_colors(mat: ShaderMaterial, colors: Dictionary) -> void:
-	for key in colors:
-		mat.set_shader_parameter(key, colors[key])
-
-
-func _param_to_color(v) -> Color:
-	if v is Color:
-		return v
-	if v is Vector4:
-		return Color(v.x, v.y, v.z, v.w)
-	return Color.WHITE
 
 
 # --- Wave simulation ---

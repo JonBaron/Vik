@@ -870,19 +870,9 @@ func get_debug_info() -> Dictionary:
 	return info
 
 
-## Season colors for deciduous foliage (for TerrainRenderer.apply_season).
-func get_deciduous_season_colors(season_index: int) -> Array[Color]:
-	return QuaterniusSeasonColors.get_deciduous_colors_for_materials(season_index, deciduous_foliage_materials.size())
-
-
 ## Deciduous colors for phase 0-7 (tidlig/sen per årstid).
 func get_deciduous_colors_for_phase(phase: int) -> Array[Color]:
 	return QuaterniusSeasonColors.get_deciduous_colors_for_phase(phase, deciduous_foliage_materials.size())
-
-
-## Season colors for coniferous foliage (for TerrainRenderer.apply_season).
-func get_coniferous_season_colors(season_index: int) -> Array[Color]:
-	return QuaterniusSeasonColors.get_coniferous_colors_for_materials(season_index, coniferous_foliage_materials.size())
 
 
 ## Coniferous colors for phase 0-7.
@@ -890,20 +880,15 @@ func get_coniferous_colors_for_phase(phase: int) -> Array[Color]:
 	return QuaterniusSeasonColors.get_coniferous_colors_for_phase(phase, coniferous_foliage_materials.size())
 
 
-## Season color for farmland crops (for TerrainRenderer.apply_season).
-func get_farmland_crop_season_color(season_index: int) -> Color:
-	match season_index:
-		0: return Color(0.85, 0.87, 0.90) # winter: snø
-		1: return Color(0.38, 0.32, 0.24) # spring: jord/mørkebrun
-		2: return Color(0.26, 0.40, 0.20) # summer: spirende korn (grønn)
-		3: return Color(0.62, 0.54, 0.24) # autumn: gulnet korn
-		_: return Color(0.35, 0.50, 0.22)
+## Farmland crop colors indexed by season (see SeasonPalette).
+const FARMLAND_CROP_SEASON_COLORS: Array[Color] = [
+	Color(0.85, 0.87, 0.90),  # winter: snø
+	Color(0.38, 0.32, 0.24),  # spring: jord/mørkebrun
+	Color(0.26, 0.40, 0.20),  # summer: spirende korn (grønn)
+	Color(0.62, 0.54, 0.24),  # autumn: gulnet korn
+]
 
 
 ## Farmland crop color for phase 0-7 (lerp between seasons).
 func get_farmland_crop_season_color_for_phase(phase: int) -> Color:
-	phase = clampi(phase, 0, 7)
-	var season_a: int = phase / 2
-	var season_b: int = (season_a + 1) % 4
-	var blend: float = 0.5 if phase % 2 == 1 else 0.0
-	return get_farmland_crop_season_color(season_a).lerp(get_farmland_crop_season_color(season_b), blend)
+	return SeasonPalette.color_for_phase(FARMLAND_CROP_SEASON_COLORS, phase)

@@ -223,7 +223,7 @@ func apply_season(phase: int, animate: bool = true) -> void:
 	if water_renderer:
 		water_renderer.apply_season(phase, animate)
 
-	var target_terrain = _get_terrain_colors_for_phase(phase)
+	var target_terrain = get_terrain_colors_for_phase(phase)
 	var target_deciduous_colors = terrain_details.get_deciduous_colors_for_phase(phase)
 	var target_coniferous_colors = terrain_details.get_coniferous_colors_for_phase(phase)
 	var target_crop_color = terrain_details.get_farmland_crop_season_color_for_phase(phase)
@@ -231,7 +231,7 @@ func apply_season(phase: int, animate: bool = true) -> void:
 	var coniferous_mats = terrain_details.coniferous_foliage_materials
 	var crops = terrain_details.farmland_crops
 	if not animate:
-		set_terrain_colors(terrain_mat, target_terrain)
+		SeasonPalette.apply_params(terrain_mat, target_terrain)
 		for i in range(deciduous_mats.size()):
 			if i < target_deciduous_colors.size():
 				deciduous_mats[i].albedo_color = target_deciduous_colors[i]
@@ -252,7 +252,7 @@ func apply_season(phase: int, animate: bool = true) -> void:
 		_season_tween = null
 		# Snap to previous target (avoids starting from mid-transition color)
 		if _season_target_terrain.size() > 0:
-			set_terrain_colors(terrain_mat, _season_target_terrain)
+			SeasonPalette.apply_params(terrain_mat, _season_target_terrain)
 		if terrain_details.has_method("apply_willow_leaf_season"):
 			terrain_details.apply_willow_leaf_season(_season_tween_target_phase)
 		for i in range(deciduous_mats.size()):
@@ -275,7 +275,7 @@ func apply_season(phase: int, animate: bool = true) -> void:
 	# Animated transition: read current colors (now correctly snapped), then tween
 	var start_terrain: Dictionary = {}
 	if terrain_mat:
-		start_terrain = get_current_terrain_colors(terrain_mat)
+		start_terrain = SeasonPalette.read_params(terrain_mat, target_terrain.keys())
 	var start_deciduous: Array[Color] = []
 	for i in range(deciduous_mats.size()):
 		start_deciduous.append(deciduous_mats[i].albedo_color)
@@ -292,8 +292,8 @@ func apply_season(phase: int, animate: bool = true) -> void:
 	terrain_details.apply_billboard_season_gradual(phase, SEASON_TRANSITION_DURATION)
 	_season_tween = create_tween()
 	_season_tween.tween_method(func(t: float) -> void:
-		var st = lerp_terrain_colors(start_terrain, target_terrain, t)
-		set_terrain_colors(terrain_mat, st)
+		var st = SeasonPalette.lerp_params(start_terrain, target_terrain, t)
+		SeasonPalette.apply_params(terrain_mat, st)
 		for i in range(deciduous_mats.size()):
 			if i < start_deciduous.size() and i < target_deciduous_colors.size():
 				var mat = deciduous_mats[i]
@@ -314,158 +314,86 @@ func apply_season(phase: int, animate: bool = true) -> void:
 	, 0.0, 1.0, SEASON_TRANSITION_DURATION)
 
 
-static func get_terrain_season_colors(season_index: int) -> Dictionary:
-	# winter=0, spring=1, summer=2, autumn=3. Multi-tone grass/rock lerped per season.
-	match season_index:
-		0:  # winter - muted snow/frost, gray-blue undertones (Vestland overcast winter)
-			return {
-				"beach_color": Color(0.55, 0.53, 0.50),
-				"bog_color": Color(0.38, 0.37, 0.38),
-				"grass_color": Color(0.82, 0.84, 0.86),
-				"grass_moss": Color(0.78, 0.80, 0.82),
-				"grass_yellow_green": Color(0.80, 0.82, 0.84),
-				"grass_straw": Color(0.78, 0.78, 0.80),
-				"grass_heather": Color(0.76, 0.78, 0.82),
-				"grass_bilberry": Color(0.74, 0.76, 0.80),
-				"rock_color": Color(0.42, 0.42, 0.44),
-				"rock_light": Color(0.58, 0.58, 0.60),
-				"rock_rust": Color(0.48, 0.45, 0.44),
-				"rock_moss": Color(0.45, 0.47, 0.48),
-				"forest_color": Color(0.75, 0.78, 0.80),
-				"snow_color": Color(0.88, 0.90, 0.92),
-				"snow_amount": 1.0,
-				"farmland_color": Color(0.85, 0.87, 0.90)
-			}
-		1:  # spring - soft, cool greens emerging (Norwegian late spring)
-			return {
-				"beach_color": Color(0.62, 0.58, 0.48),
-				"bog_color": Color(0.40, 0.38, 0.32),
-				"grass_color": Color(0.34, 0.44, 0.28),
-				"grass_moss": Color(0.30, 0.40, 0.26),
-				"grass_yellow_green": Color(0.38, 0.44, 0.26),
-				"grass_straw": Color(0.45, 0.44, 0.32),
-				"grass_heather": Color(0.32, 0.38, 0.28),
-				"grass_bilberry": Color(0.28, 0.36, 0.28),
-				"rock_color": Color(0.36, 0.35, 0.33),
-				"rock_light": Color(0.50, 0.49, 0.47),
-				"rock_rust": Color(0.40, 0.34, 0.30),
-				"rock_moss": Color(0.34, 0.38, 0.34),
-				"forest_color": Color(0.24, 0.35, 0.22),
-				"snow_color": Color(0.85, 0.87, 0.90),
-				"snow_amount": 0.0,
-				"farmland_color": Color(0.42, 0.36, 0.26)
-			}
-		2:  # summer - rich but muted greens (Norwegian coastal summer, not tropical)
-			return {
-				"beach_color": Color(0.64, 0.60, 0.48),
-				"bog_color": Color(0.42, 0.38, 0.30),
-				"grass_color": Color(0.28, 0.38, 0.22),
-				"grass_moss": Color(0.24, 0.34, 0.22),
-				"grass_yellow_green": Color(0.34, 0.40, 0.22),
-				"grass_straw": Color(0.44, 0.42, 0.28),
-				"grass_heather": Color(0.28, 0.32, 0.24),
-				"grass_bilberry": Color(0.22, 0.30, 0.24),
-				"rock_color": Color(0.36, 0.35, 0.33),
-				"rock_light": Color(0.46, 0.45, 0.43),
-				"rock_rust": Color(0.36, 0.28, 0.24),
-				"rock_moss": Color(0.28, 0.33, 0.26),
-				"forest_color": Color(0.18, 0.28, 0.16),
-				"snow_color": Color(0.90, 0.92, 0.94),
-				"snow_amount": 0.0,
-				"farmland_color": Color(0.34, 0.42, 0.24)
-			}
-		3:  # autumn - golden/amber tones, not vivid orange (Norwegian birch autumn)
-			return {
-				"beach_color": Color(0.55, 0.52, 0.45),
-				"bog_color": Color(0.40, 0.37, 0.30),
-				"grass_color": Color(0.46, 0.42, 0.28),
-				"grass_moss": Color(0.40, 0.38, 0.26),
-				"grass_yellow_green": Color(0.48, 0.44, 0.26),
-				"grass_straw": Color(0.50, 0.46, 0.30),
-				"grass_heather": Color(0.42, 0.38, 0.28),
-				"grass_bilberry": Color(0.38, 0.35, 0.28),
-				"rock_color": Color(0.38, 0.37, 0.35),
-				"rock_light": Color(0.48, 0.47, 0.45),
-				"rock_rust": Color(0.40, 0.32, 0.27),
-				"rock_moss": Color(0.34, 0.36, 0.32),
-				"forest_color": Color(0.44, 0.34, 0.18),
-				"snow_color": Color(0.86, 0.88, 0.90),
-				"snow_amount": 0.0,
-				"farmland_color": Color(0.55, 0.48, 0.26)
-			}
-		_:
-			return get_terrain_season_colors(2)
+## Indexed by season (see SeasonPalette). Multi-tone grass/rock lerped per season.
+const TERRAIN_SEASON_COLORS: Array = [
+	{  # winter - muted snow/frost, gray-blue undertones (Vestland overcast winter)
+		"beach_color": Color(0.55, 0.53, 0.50),
+		"bog_color": Color(0.38, 0.37, 0.38),
+		"grass_color": Color(0.82, 0.84, 0.86),
+		"grass_moss": Color(0.78, 0.80, 0.82),
+		"grass_yellow_green": Color(0.80, 0.82, 0.84),
+		"grass_straw": Color(0.78, 0.78, 0.80),
+		"grass_heather": Color(0.76, 0.78, 0.82),
+		"grass_bilberry": Color(0.74, 0.76, 0.80),
+		"rock_color": Color(0.42, 0.42, 0.44),
+		"rock_light": Color(0.58, 0.58, 0.60),
+		"rock_rust": Color(0.48, 0.45, 0.44),
+		"rock_moss": Color(0.45, 0.47, 0.48),
+		"forest_color": Color(0.75, 0.78, 0.80),
+		"snow_color": Color(0.88, 0.90, 0.92),
+		"snow_amount": 1.0,
+		"farmland_color": Color(0.85, 0.87, 0.90)
+	},
+	{  # spring - soft, cool greens emerging (Norwegian late spring)
+		"beach_color": Color(0.62, 0.58, 0.48),
+		"bog_color": Color(0.40, 0.38, 0.32),
+		"grass_color": Color(0.34, 0.44, 0.28),
+		"grass_moss": Color(0.30, 0.40, 0.26),
+		"grass_yellow_green": Color(0.38, 0.44, 0.26),
+		"grass_straw": Color(0.45, 0.44, 0.32),
+		"grass_heather": Color(0.32, 0.38, 0.28),
+		"grass_bilberry": Color(0.28, 0.36, 0.28),
+		"rock_color": Color(0.36, 0.35, 0.33),
+		"rock_light": Color(0.50, 0.49, 0.47),
+		"rock_rust": Color(0.40, 0.34, 0.30),
+		"rock_moss": Color(0.34, 0.38, 0.34),
+		"forest_color": Color(0.24, 0.35, 0.22),
+		"snow_color": Color(0.85, 0.87, 0.90),
+		"snow_amount": 0.0,
+		"farmland_color": Color(0.42, 0.36, 0.26)
+	},
+	{  # summer - rich but muted greens (Norwegian coastal summer, not tropical)
+		"beach_color": Color(0.64, 0.60, 0.48),
+		"bog_color": Color(0.42, 0.38, 0.30),
+		"grass_color": Color(0.28, 0.38, 0.22),
+		"grass_moss": Color(0.24, 0.34, 0.22),
+		"grass_yellow_green": Color(0.34, 0.40, 0.22),
+		"grass_straw": Color(0.44, 0.42, 0.28),
+		"grass_heather": Color(0.28, 0.32, 0.24),
+		"grass_bilberry": Color(0.22, 0.30, 0.24),
+		"rock_color": Color(0.36, 0.35, 0.33),
+		"rock_light": Color(0.46, 0.45, 0.43),
+		"rock_rust": Color(0.36, 0.28, 0.24),
+		"rock_moss": Color(0.28, 0.33, 0.26),
+		"forest_color": Color(0.18, 0.28, 0.16),
+		"snow_color": Color(0.90, 0.92, 0.94),
+		"snow_amount": 0.0,
+		"farmland_color": Color(0.34, 0.42, 0.24)
+	},
+	{  # autumn - golden/amber tones, not vivid orange (Norwegian birch autumn)
+		"beach_color": Color(0.55, 0.52, 0.45),
+		"bog_color": Color(0.40, 0.37, 0.30),
+		"grass_color": Color(0.46, 0.42, 0.28),
+		"grass_moss": Color(0.40, 0.38, 0.26),
+		"grass_yellow_green": Color(0.48, 0.44, 0.26),
+		"grass_straw": Color(0.50, 0.46, 0.30),
+		"grass_heather": Color(0.42, 0.38, 0.28),
+		"grass_bilberry": Color(0.38, 0.35, 0.28),
+		"rock_color": Color(0.38, 0.37, 0.35),
+		"rock_light": Color(0.48, 0.47, 0.45),
+		"rock_rust": Color(0.40, 0.32, 0.27),
+		"rock_moss": Color(0.34, 0.36, 0.32),
+		"forest_color": Color(0.44, 0.34, 0.18),
+		"snow_color": Color(0.86, 0.88, 0.90),
+		"snow_amount": 0.0,
+		"farmland_color": Color(0.55, 0.48, 0.26)
+	},
+]
 
 
-## Phase 0-7: lerp between seasons using SeasonPhase mapping.
+## Phase 0-7. Winter is held (no blend towards spring in late winter).
 static func get_terrain_colors_for_phase(phase: int) -> Dictionary:
-	var info := SeasonPhase.get_season_info(phase)
-	var blend: float = info.blend
-	# Force pure winter color, do not blend towards Spring in Late Winter
-	if info.season_a == 0:
-		blend = 0.0
-	return lerp_terrain_colors(get_terrain_season_colors(info.season_a), get_terrain_season_colors(info.season_b), blend)
-
-func _get_terrain_colors_for_phase(phase: int) -> Dictionary:
-	return get_terrain_colors_for_phase(phase)
-
-
-static func get_current_terrain_colors(mat: ShaderMaterial) -> Dictionary:
-	return {
-		"beach_color": mat.get_shader_parameter("beach_color"),
-		"bog_color": mat.get_shader_parameter("bog_color"),
-		"grass_color": mat.get_shader_parameter("grass_color"),
-		"grass_moss": mat.get_shader_parameter("grass_moss"),
-		"grass_yellow_green": mat.get_shader_parameter("grass_yellow_green"),
-		"grass_straw": mat.get_shader_parameter("grass_straw"),
-		"grass_heather": mat.get_shader_parameter("grass_heather"),
-		"grass_bilberry": mat.get_shader_parameter("grass_bilberry"),
-		"rock_color": mat.get_shader_parameter("rock_color"),
-		"rock_light": mat.get_shader_parameter("rock_light"),
-		"rock_rust": mat.get_shader_parameter("rock_rust"),
-		"rock_moss": mat.get_shader_parameter("rock_moss"),
-		"forest_color": mat.get_shader_parameter("forest_color"),
-		"snow_color": mat.get_shader_parameter("snow_color"),
-		"snow_amount": mat.get_shader_parameter("snow_amount"),
-		"farmland_color": mat.get_shader_parameter("farmland_color")
-	}
-
-
-## Shader parameters may come back as Color or Vector4; ensure we have Color for lerp.
-static func _param_to_color(v) -> Color:
-	if v is Color:
-		return v
-	if v is Vector4:
-		return Color(v.x, v.y, v.z, v.w)
-	return Color.WHITE
-
-
-static func lerp_terrain_colors(a: Dictionary, b: Dictionary, t: float) -> Dictionary:
-	var lerp_key := func(key: String) -> Color:
-		return _param_to_color(a.get(key, Color.WHITE)).lerp(_param_to_color(b.get(key, Color.WHITE)), t)
-	return {
-		"beach_color": lerp_key.call("beach_color"),
-		"bog_color": lerp_key.call("bog_color"),
-		"grass_color": lerp_key.call("grass_color"),
-		"grass_moss": lerp_key.call("grass_moss"),
-		"grass_yellow_green": lerp_key.call("grass_yellow_green"),
-		"grass_straw": lerp_key.call("grass_straw"),
-		"grass_heather": lerp_key.call("grass_heather"),
-		"grass_bilberry": lerp_key.call("grass_bilberry"),
-		"rock_color": lerp_key.call("rock_color"),
-		"rock_light": lerp_key.call("rock_light"),
-		"rock_rust": lerp_key.call("rock_rust"),
-		"rock_moss": lerp_key.call("rock_moss"),
-		"forest_color": lerp_key.call("forest_color"),
-		"snow_color": lerp_key.call("snow_color"),
-		"snow_amount": lerpf(a.get("snow_amount", 0.0), b.get("snow_amount", 0.0), t),
-		"farmland_color": lerp_key.call("farmland_color")
-	}
-
-
-static func set_terrain_colors(mat: ShaderMaterial, colors: Dictionary) -> void:
-	for key in colors:
-		mat.set_shader_parameter(key, colors[key])
+	return SeasonPalette.params_for_phase(TERRAIN_SEASON_COLORS, phase, true)
 
 
 ## Show or hide water mesh (e.g. for terrain-only dev view). No need to regenerate.
