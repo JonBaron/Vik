@@ -91,13 +91,13 @@ static func create_ship(length: float, beam: float, rib_count: int,
 	# - Wave crest foam
 	if not preview_only:
 		if enable_oar_wakes and rib_count >= 4:
-			var oar_wakes = ShipMeshGenerator.create_oar_wakes_for_ship_with_curves(design, cd)
+			var oar_wakes = ShipWakeGenerator.create_oar_wakes(design, cd)
 			ship.add_child(oar_wakes)
 		if enable_hull_waterline_wake:
-			var waterline_wake = ShipMeshGenerator.create_hull_waterline_wake(design, cd)
+			var waterline_wake = ShipWakeGenerator.create_hull_waterline_wake(design, cd)
 			ship.add_child(waterline_wake)
 		if enable_stern_wake:
-			var stern_wake = ShipMeshGenerator.create_stern_wake(design, cd)
+			var stern_wake = ShipWakeGenerator.create_stern_wake(design, cd)
 			ship.add_child(stern_wake)
 
 	if not preview_only:
