@@ -83,7 +83,8 @@ uniform float grid_line_width : hint_range(0.001, 0.2) = 0.015;  // As fraction 
 // Requires depth_texture and screen_texture (engine provides when available). Higher = that channel fades over longer distance.
 uniform bool use_depth_color_tint = false;  // Set true when depth/screen textures are provided (e.g. by engine or viewport)
 uniform vec3 depth_color_consumption = vec3(7.5, 22.0, 38.0);  // R, G, B: shallow→turquoise, deep→blue. Coastal: e.g. blue=18 for greener.
-uniform sampler2D depth_texture : hint_depth_texture, filter_linear;
+// Nearest: linear filtering blends depths across silhouette edges of thin objects (ropes, shrouds).
+uniform sampler2D depth_texture : hint_depth_texture, filter_nearest;
 uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;
 
 varying vec3 world_pos;
@@ -356,10 +357,14 @@ void fragment() {
     float shore_suppress = smoothstep(reflection_plane_y + 0.15, reflection_plane_y + 4.0, seabed_world_y);
     float above_water_mask = 1.0 - shore_suppress;
 
-    float foam_valid = not_far_plane * above_water_mask;
-
     float seabed_z = view_seabed.z;
     float surface_z = (VIEW_MATRIX * vec4(world_pos, 1.0)).z;
+
+    // Guard 3: depth hit is in front of the water surface (edge pixels of ropes, shrouds, oars).
+    // Without this the negative depth clamps to 0 and reads as maximally shallow = full foam.
+    float behind_surface = step(0.0, surface_z - seabed_z);
+
+    float foam_valid = not_far_plane * above_water_mask * behind_surface;
     float water_depth_m = max(0.0, surface_z - seabed_z);
 
     // Noisy threshold so the foam edge is organic, not a clean line
