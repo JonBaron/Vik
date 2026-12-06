@@ -38,3 +38,4 @@ dist/
 /GodotOceanWaves-main
 /ai-logg
 /prototype/game_rendering/world/assets/billboard_textures
+*.uid
