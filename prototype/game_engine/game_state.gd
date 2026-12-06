@@ -5,9 +5,6 @@ const Resources = preload("res://game_engine/economy/resources.gd")
 const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
 const Player = preload("res://game_engine/player/player.gd")
 const PlayerConstants = preload("res://game_engine/player/player_constants.gd")
-const AiShipController = preload("res://game_ai/ai_ship_controller.gd")
-const AiDecisionEngine = preload("res://game_ai/ai_decision_engine.gd")
-const OutsidePlayerController = preload("res://game_ai/outside_player_controller.gd")
 const Events = preload("res://game_engine/event/events.gd")
 const GameLog = preload("res://game_engine/event_log/game_log.gd")
 const BuildingConstants = preload("res://game_engine/buildings/building_constants.gd")
@@ -64,6 +61,9 @@ var ai_players: Array = []
 # Callback for when a ship reaches map edge (set by World): Callable(unit: Dictionary). Called from process_ai_turn.
 var on_ship_exit: Callable = Callable()
 
+# Act for non-human players each turn (registered from outside the engine, e.g. game_ai)
+var _turn_participants: Array[TurnParticipant] = []
+
 # Flow: set by start screen before switching to loading, read by World in _ready()
 # "new_game" | "load_game" | ""
 var pending_action: String = ""
@@ -102,6 +102,11 @@ func _init_players() -> void:
 	human.set_slot_active(PlayerConstants.LanghusSlot.FARMER2, true)
 	human.set_slot_active(PlayerConstants.LanghusSlot.LUMBER, true)
 	_players[HUMAN_ID] = human
+
+
+func register_turn_participant(participant: TurnParticipant) -> void:
+	if participant not in _turn_participants:
+		_turn_participants.append(participant)
 
 
 func get_player(player_id: String) -> Player:
@@ -162,7 +167,8 @@ func reset_for_new_game() -> void:
 			p.set_slot_active(Slot.WEAVER, true)
 			p.set_slot_active(Slot.SHIPBUILDER, true)
 			p.langhus_population = 6
-	OutsidePlayerController.reset()
+	for tp in _turn_participants:
+		tp.on_new_game()
 	langhus_slots_changed.emit()
 	if game_log:
 		game_log.open_session()
@@ -264,7 +270,7 @@ func perform_action(player_id: String, action: String, data: Dictionary = {}) ->
 				var target_id: String = unit.get("event", {}).get("target_player_id", HUMAN_ID)
 				var home_idx_r: int = unit.get("home_player_index", -1)
 				var resolver_name: String = _player_display_name(player_id)
-				var sender_name_r: String = _ai_player_name(home_idx_r)
+				var sender_name_r: String = get_ai_player_name(home_idx_r)
 				ObserverLog.log("  [Løser] '%s' svarte '%s' på '%s' fra '%s'" % [resolver_name, choice, ev_type, sender_name_r])
 				Events.apply_event_choice(unit, choice, target_id)
 				# Ship heads home after event is resolved (works for both AI and human paths)
@@ -386,18 +392,13 @@ func advance_turn() -> void:
 	
 	ObserverLog.log("─── Runde %d · %s, år %d ───" % [tick_count, get_season_display_name(), get_year()])
 	
-	# Ship building: each AI player may build a ship if they can afford one larger than their current largest
-	for idx in range(GameSession.players.size()):
-		var sp: Player = GameSession.players[idx]
-		if sp and sp.is_human:
-			continue  # Skip human player
-		_try_ai_ship_build(idx)
-
-	# Outside visitor: random chance each turn that a fremmed (homeless) ship spawns at map edge
-	OutsidePlayerController.maybe_spawn()
+	for tp in _turn_participants:
+		tp.on_turn_start()
 
 	var occupied = get_occupied_tile_positions()
-	var ships_moved = AiShipController.process_ai_turn(world_grid, ai_players, occupied, func(u, o, n): unit_moved.emit(u, o, n), on_ship_exit)
+	var ships_moved := 0
+	for tp in _turn_participants:
+		ships_moved += tp.move_units(occupied)
 	if ai_players.size() > 0:
 		ObserverLog.log("  Skip: %d/%d bevegde seg" % [ships_moved, ai_players.size()])
 	else:
@@ -428,7 +429,7 @@ func advance_turn() -> void:
 				var ev_type: String = ev.get("type", "?")
 				var np: Player = GameSession.players[near_idx] if near_idx < GameSession.players.size() else null
 				var target_name: String = np.display_name if np else target_player_id
-				var sender_name: String = _ai_player_name(home_idx)
+				var sender_name: String = get_ai_player_name(home_idx)
 				ObserverLog.log("  [Hendelse] '%s' sitt skip '%s' ankom '%s' sitt langhus → '%s'" % [sender_name, _unit_name(unit), target_name, ev_type])
 				if ev_type == "Trade":
 					var data: Dictionary = ev.get("data", {})
@@ -449,10 +450,10 @@ func advance_turn() -> void:
 			var ev_pending: bool = unit.get("event") != null and not unit.get("event_resolved", false)
 			var pos: Vector2i = unit.get("tile_pos", Vector2i(-1, -1))
 			var state := "returnerer" if returning else ("har hendelse" if ev_pending else "navigerer")
-			ObserverLog.log("  [Skip] '%s' (hjem: '%s') pos=(%d,%d) · %s" % [_unit_name(unit), _ai_player_name(home_idx), pos.x, pos.y, state])
+			ObserverLog.log("  [Skip] '%s' (hjem: '%s') pos=(%d,%d) · %s" % [_unit_name(unit), get_ai_player_name(home_idx), pos.x, pos.y, state])
 	
-	# AI event resolution: AI players resolve their own events (e.g. when ship arrives at AI base)
-	AiDecisionEngine.new().process_all_ai_decisions()
+	for tp in _turn_participants:
+		tp.on_events_generated()
 	
 	# Langhus production + food consumption for ALL players (not just the trigger player).
 	var active_player_id: String = get_turn_trigger_player_id()
@@ -595,7 +596,7 @@ func _load_outside_ship_cargo(unit: Dictionary, lasterom: int) -> void:
 
 ## Resources needed for AI's next ship (next must be larger than current max).
 func _get_shipbuilding_reserve(player_id: String) -> Dictionary:
-	var next_rom: int = maxi(2, _get_global_max_ai_ship_rom() + 1)
+	var next_rom: int = maxi(2, get_global_max_ai_ship_rom() + 1)
 	return BuildingConstants.get_ship_cost(next_rom, true)
 
 
@@ -699,19 +700,19 @@ func _load_ship_cargo(unit: Dictionary, player_idx: int) -> void:
 			best_value = v
 			best_rid = rid
 	if best_rid.is_empty():
-		ObserverLog.log("  [Last] '%s' sitt skip avgår uten last (kun overskudd sendes)" % _ai_player_name(player_idx))
+		ObserverLog.log("  [Last] '%s' sitt skip avgår uten last (kun overskudd sendes)" % get_ai_player_name(player_idx))
 		return
 	var have: int = get_player_resource(player_id, best_rid)
 	var reserved: int = reserve.get(best_rid, 0)
 	var excess: int = maxi(0, have - reserved)
 	if excess < 1:
-		ObserverLog.log("  [Last] '%s' sitt skip avgår uten last (reservert for skip)" % _ai_player_name(player_idx))
+		ObserverLog.log("  [Last] '%s' sitt skip avgår uten last (reservert for skip)" % get_ai_player_name(player_idx))
 		return
 	# Load half of excess, capped at capacity
 	var load_amount: int = mini(mini(maxi(1, excess / 2), capacity), excess)
 	remove_player_resource(player_id, best_rid, load_amount)
 	unit["cargo"][best_rid] = load_amount
-	ObserverLog.log("  [Last] '%s' sitt skip laster %d %s (overskudd, rom %d)" % [_ai_player_name(player_idx), load_amount, best_rid, capacity])
+	ObserverLog.log("  [Last] '%s' sitt skip laster %d %s (overskudd, rom %d)" % [get_ai_player_name(player_idx), load_amount, best_rid, capacity])
 
 
 func clear_ai_players() -> void:
@@ -770,7 +771,7 @@ func has_player_resources(player_id: String, cost: Dictionary) -> bool:
 
 ## Returns the largest rom (ship size) among ALL AI players' ships. 0 if none.
 ## Used so the next ship built by any AI must be larger than the current global max.
-func _get_global_max_ai_ship_rom() -> int:
+func get_global_max_ai_ship_rom() -> int:
 	var max_rom := 0
 	for ai in ai_players:
 		for unit in ai.units:
@@ -783,47 +784,9 @@ func _get_global_max_ai_ship_rom() -> int:
 	return max_rom
 
 
-## Attempt to build a ship for the AI player at player_idx.
-## Next ship (by any AI) must be LARGER than current global max across all AI fleets.
-## Deducts resources and emits request_ship_spawn(player_idx, rom) if affordable.
-func _try_ai_ship_build(player_idx: int) -> void:
-	if player_idx < 0 or player_idx >= GameSession.players.size():
-		return
-	var session_p: Player = GameSession.players[player_idx]
-	var player_id: String = session_p.id
-	var p := get_player(player_id)
-	var res: Dictionary = p.resources if p else {}
-	var max_affordable: int = BuildingConstants.max_affordable_rom(res, true)
-	var min_rom: int = _get_global_max_ai_ship_rom()
-	if max_affordable == 0:
-		var min_cost: Dictionary = BuildingConstants.get_ship_cost(2, true)
-		var missing: Array[String] = []
-		for rid in min_cost:
-			var have: int = res.get(rid, 0)
-			var need: int = min_cost[rid]
-			if have < need:
-				missing.append("%s: %d/%d" % [rid, have, need])
-		ObserverLog.log("  [VenterPåRessurser] '%s' – ikke råd til skip ennå (mangler: %s)" % [_ai_player_name(player_idx), ", ".join(missing)])
-		return
-	if max_affordable <= min_rom:
-		ObserverLog.log("  [Skip] '%s' venter på ressurser for større skip (neste må være rom %d+, kan bygge opp til %d)" % [_ai_player_name(player_idx), min_rom + 1, max_affordable])
-		return
-	var rom: int = max_affordable
-	var cost := BuildingConstants.get_ship_cost(rom, true)
-	for rid in cost:
-		remove_player_resource(player_id, rid, cost[rid])
-	var parts: Array[String] = []
-	for rid in cost:
-		parts.append("%d %s" % [cost[rid], rid])
-	ObserverLog.log("  [Bygg] '%s' bygger %s (rom %d) – %s" % [
-		_ai_player_name(player_idx), BuildingConstants.get_ship_type_name(rom), rom,
-		", ".join(parts)])
-	request_ship_spawn.emit(player_idx, rom, {})
-
-
 ## Get the Norse name of an AI player by home_player_index (matches GameSession.players index).
 ## Returns "Fremmed skip" for outside ships (home_player_index == -1).
-func _ai_player_name(home_player_index: int) -> String:
+func get_ai_player_name(home_player_index: int) -> String:
 	if home_player_index == -1:
 		return "Fremmed skip"
 	if home_player_index < 0 or home_player_index >= GameSession.players.size():

@@ -298,7 +298,7 @@ func _apply_first_person_mouse_cursor() -> void:
 		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND)
 	else:
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
-		Input.set_default_cursor_shape(Input.CURSOR_BLANK)
+		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
 
 func _input(event: InputEvent) -> void:
@@ -667,7 +667,7 @@ func _on_ship_exited(unit: Dictionary) -> void:
 					GameState.add_player_resource(player_id, rid, qty)
 					parts.append("%d %s" % [qty, rid])
 			if not parts.is_empty():
-				ObserverLog.log("  [Hjemkomst] '%s' losser last: %s" % [GameState._ai_player_name(home_idx), ", ".join(parts)])
+				ObserverLog.log("  [Hjemkomst] '%s' losser last: %s" % [GameState.get_ai_player_name(home_idx), ", ".join(parts)])
 	_ship_presenter.on_ship_exited_remove_node(unit)
 
 

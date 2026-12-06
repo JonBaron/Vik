@@ -58,7 +58,7 @@ func update_hover() -> void:
 	if not camera or not world_grid:
 		return
 	var fp_ship := _fp_cam != null and _fp_cam.camera.current
-	var fp_ground := _host.has_method("is_ground_first_person_active") and _host.is_ground_first_person_active()
+	var fp_ground: bool = _host.has_method("is_ground_first_person_active") and _host.is_ground_first_person_active()
 	if fp_ship or fp_ground:
 		if _modals_open():
 			_clear_hover_tracking_for_first_person()
@@ -300,7 +300,7 @@ func _get_ship_hover_text(ship: Node) -> String:
 	if not unit.is_empty():
 		var cargo: Dictionary = unit.get("cargo", {})
 		var home_idx: int = unit.get("home_player_index", -1)
-		var home_name: String = GameState._ai_player_name(home_idx) if home_idx >= 0 else "?"
+		var home_name: String = GameState.get_ai_player_name(home_idx) if home_idx >= 0 else "?"
 		lines.append("")
 		lines.append("Høvding:   '%s'" % home_name)
 		if not cargo.is_empty():

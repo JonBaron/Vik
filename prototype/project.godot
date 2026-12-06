@@ -18,13 +18,14 @@ config/name="Vik"
 config/description="Viking village simulator - Build Skuldelev 3"
 config/version="0.1"
 run/main_scene="res://start_screen/start_screen.tscn"
-config/features=PackedStringArray("4.6", "Forward Plus")
+config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
 
 [autoload]
 
 GameState="*res://game_engine/game_state.gd"
 GameSession="*res://game_engine/game_session.gd"
+GameAi="*res://game_ai/game_ai.gd"
 Screenshot="*res://system/screenshot.gd"
 ObserverLog="*res://system/observer_log.gd"
 
