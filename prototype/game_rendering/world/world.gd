@@ -298,7 +298,7 @@ func _apply_first_person_mouse_cursor() -> void:
 		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND)
 	else:
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
-		Input.set_default_cursor_shape(Input.CURSOR_BLANK)
+		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
 
 func _input(event: InputEvent) -> void:
