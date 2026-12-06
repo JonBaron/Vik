@@ -667,7 +667,7 @@ func _on_ship_exited(unit: Dictionary) -> void:
 					GameState.add_player_resource(player_id, rid, qty)
 					parts.append("%d %s" % [qty, rid])
 			if not parts.is_empty():
-				ObserverLog.log("  [Hjemkomst] '%s' losser last: %s" % [GameState._ai_player_name(home_idx), ", ".join(parts)])
+				ObserverLog.log("  [Hjemkomst] '%s' losser last: %s" % [GameState.get_ai_player_name(home_idx), ", ".join(parts)])
 	_ship_presenter.on_ship_exited_remove_node(unit)
 
 

@@ -114,8 +114,8 @@ func on_request_ship_spawn(home_idx: int, rom: int, color_overrides: Dictionary)
 	var target_idx: int = int(trade.get("target_idx", home_idx))
 	GameState.register_ai_player_with_unit(ship, tile_pos, home_idx, target_idx)
 	var prop_str: String = "seil" if use_sail else "årer"
-	var chieftain: String = GameState._ai_player_name(home_idx)
-	var target_name: String = GameState._ai_player_name(target_idx)
+	var chieftain: String = GameState.get_ai_player_name(home_idx)
+	var target_name: String = GameState.get_ai_player_name(target_idx)
 	var cargo_str: String = ""
 	if not cargo_rid.is_empty():
 		var rt = Resources.get_by_id(cargo_rid)

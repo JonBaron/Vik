@@ -300,7 +300,7 @@ func _get_ship_hover_text(ship: Node) -> String:
 	if not unit.is_empty():
 		var cargo: Dictionary = unit.get("cargo", {})
 		var home_idx: int = unit.get("home_player_index", -1)
-		var home_name: String = GameState._ai_player_name(home_idx) if home_idx >= 0 else "?"
+		var home_name: String = GameState.get_ai_player_name(home_idx) if home_idx >= 0 else "?"
 		lines.append("")
 		lines.append("Høvding:   '%s'" % home_name)
 		if not cargo.is_empty():
