@@ -41,15 +41,10 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, woo
 	var rib_width = beam * 0.04
 	var half_rt = rib_thickness * 0.5
 	var half_rw = rib_width * 0.5
-	var rib_segments = 16  # Curve sampling for strake placement (high res)
 	var rib_mesh_segments = 6  # Visible rib geometry (low res – mostly hidden behind strakes)
 	# Ribs start a rib-thickness above the keel so they stay inside the garboard, which closes onto the keel
 	var rib_lift: float = half_kh + rib_thickness
-	
-	# Collect rib outer points for strake placement
-	var rib_points_starboard: Array = []
-	var rib_points_port: Array = []
-	
+
 	for rib_i in range(rib_count):
 		# Distribute ribs evenly along the spine
 		var rib_t = lerp(cd.rib_start_t, cd.rib_end_t, float(rib_i) / float(max(1, rib_count - 1)))
@@ -67,8 +62,6 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, woo
 		
 		# Skip if rib would be too short or inverted
 		if rib_height < 0.1:
-			rib_points_starboard.append([])
-			rib_points_port.append([])
 			continue
 		
 		var section_s := _section_ctrl(cd, rib_t, 1.0, rib_bottom)
@@ -77,23 +70,8 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, woo
 		var rib_p2_s: Vector3 = section_s[2]
 		var rib_p1_p: Vector3 = section_p[1]
 		var rib_p2_p: Vector3 = section_p[2]
-		
-		# Pass 1: Sample curve at high resolution for strake placement
-		var this_rib_starboard: Array = []
-		var this_rib_port: Array = []
-		for seg_i in range(rib_segments + 1):
-			var seg_t = float(seg_i) / float(rib_segments)
-			var pt_s = BezierUtils.point(rib_bottom, rib_p1_s, rib_p2_s, rib_top_s, seg_t)
-			var pt_p = BezierUtils.point(rib_bottom, rib_p1_p, rib_p2_p, rib_top_p, seg_t)
-			if seg_i == 0:
-				pt_s = rib_bottom
-				pt_p = rib_bottom
-			this_rib_starboard.append(pt_s)
-			this_rib_port.append(pt_p)
-		rib_points_starboard.append(this_rib_starboard)
-		rib_points_port.append(this_rib_port)
-		
-		# Pass 2: Generate visible rib mesh at lower resolution
+
+		# Visible rib mesh
 		var rib_start_idx = vertices.size()
 		for seg_i in range(rib_mesh_segments + 1):
 			var seg_t = float(seg_i) / float(rib_mesh_segments)
@@ -168,7 +146,8 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, woo
 	hull_buf.indices = indices
 	var top_buf := MeshBuffer.new()
 	var strake_count: int = max(4, int(rib_count / 1.5))
-	_add_clinker_strakes(hull_buf, top_buf, cd, rib_count, strake_count, beam, stations)
+	var deck_y := _deck_y(cd, beam)
+	var deck_edges := _add_clinker_strakes(hull_buf, top_buf, cd, rib_count, strake_count, beam, stations, deck_y)
 	vertices = hull_buf.vertices
 	normals = hull_buf.normals
 	uvs = hull_buf.uvs
@@ -214,8 +193,7 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, woo
 	var norm_d = PackedVector3Array()
 	var uv_d = PackedVector2Array()
 	var idx_d = PackedInt32Array()
-	_add_deck_mesh(vert_d, norm_d, uv_d, idx_d,
-		rib_points_starboard, rib_points_port, strake_count, rib_segments, beam, cd)
+	_add_deck_mesh(vert_d, norm_d, uv_d, idx_d, deck_edges, deck_y, beam, cd, rib_count)
 	var arr_d = []
 	arr_d.resize(Mesh.ARRAY_MAX)
 	arr_d[Mesh.ARRAY_VERTEX] = vert_d
@@ -380,8 +358,11 @@ class HullSection:
 ## with a narrow underside face along the lap so every plank edge catches light and shadow.
 ## Sampled directly from the continuous hull surface (not only at the ribs) so planks bend smoothly to the stems.
 ## Strake 0 (at the gunwale) goes to `top`, the rest to `hull`.
+## Returns, per side (starboard, port), where the planking crosses `deck_y`:
+## [edge points per station (Vector3, or null when the hull there lies above the deck), keel corners per station].
 static func _add_clinker_strakes(hull: MeshBuffer, top: MeshBuffer, cd: ShipCurveData, rib_count: int,
-		strake_count: int, beam: float, ts: PackedFloat32Array) -> void:
+		strake_count: int, beam: float, ts: PackedFloat32Array, deck_y: float) -> Array:
+	var deck_edges: Array = []
 	var base_off := beam * 0.03  # keeps the ribs hidden behind the planking
 	var lap := beam * 0.02
 	var half_kt := beam * KEEL_HALF_THICKNESS
@@ -436,6 +417,23 @@ static func _add_clinker_strakes(hull: MeshBuffer, top: MeshBuffer, cd: ShipCurv
 					nrm[j][q] = nrm[src][q]
 					gir[j][q] = gir[src][q]
 
+		# Deck edge: first downward crossing of deck_y on the planking as meshed (outermost layer in a lap)
+		var edge: Array = []
+		var keel := PackedVector3Array()
+		for j in range(n_st):
+			var hit: Variant = null
+			var prev := Vector3.ZERO
+			for q in range(n_rows):
+				var lam := float(q % (rows + 1)) / float(rows)
+				var p: Vector3 = pos[j][q] + (nrm[j][q] as Vector3) * ((base_off + lap * lam) * _standoff(sigmas[q], ts[j], w))
+				if q > 0 and prev.y >= deck_y and p.y < deck_y:
+					hit = prev.lerp(p, (prev.y - deck_y) / (prev.y - p.y))
+					break
+				prev = p
+			edge.append(hit)
+			keel.append(pos[j][n_rows - 1])
+		deck_edges.append([edge, keel])
+
 		# Texture V runs along each row by arc length
 		var vcoord: Array = []
 		for j in range(n_st):
@@ -483,6 +481,7 @@ static func _add_clinker_strakes(hull: MeshBuffer, top: MeshBuffer, cd: ShipCurv
 				var a := edge_start + j
 				var c := edge_start + n_st + j
 				_push_quad(out, a, a + 1, c + 1, c, (gir[j][q_edge] as Vector3).normalized())
+	return deck_edges
 
 
 ## Scale for the planking's offset off the frames: 0 where it meets the keel (garboard edge) and at the stem ends.
@@ -732,116 +731,90 @@ static func _add_stem_point_mesh(
 ## Deck is placed this many meters below the gunwale (ripe) at midship.
 const DECK_OFFSET_BELOW_GUNWALE_M: float = 0.5
 
-## Add deck mesh. Flat deck at constant Y.
-## Deck is approximately DECK_OFFSET_BELOW_GUNWALE_M below the gunwale at midship.
+
+static func _deck_y(cd: ShipCurveData, beam: float) -> float:
+	var gunwale_y := cd.gunwale_y_center
+	# Keep the deck above the keel on very small ships where 0.5 m would be below the hull
+	var keel_top_y := cd.keel_center.y + beam * KEEL_HALF_HEIGHT
+	return clampf(gunwale_y - DECK_OFFSET_BELOW_GUNWALE_M, keel_top_y + 0.01, gunwale_y - 0.01)
+
+
+## Flat deck at deck_y reaching out to the inside of the planking, and fore and aft until it meets the keel/stems.
+## deck_edges comes from _add_clinker_strakes.
 static func _add_deck_mesh(
 	vertices: PackedVector3Array,
 	normals: PackedVector3Array,
 	uvs: PackedVector2Array,
 	indices: PackedInt32Array,
-	rib_points_starboard: Array,
-	rib_points_port: Array,
-	_strake_count: int,
-	_rib_segments: int,
-	_beam: float,
-	cd: ShipCurveData
+	deck_edges: Array,
+	deck_y: float,
+	beam: float,
+	cd: ShipCurveData,
+	rib_count: int
 ) -> void:
-	var rib_count = rib_points_starboard.size()
-	if rib_count < 2:
+	var edge_s: Array = deck_edges[0][0]
+	var edge_p: Array = deck_edges[1][0]
+	var keel_s: PackedVector3Array = deck_edges[0][1]
+	var keel_p: PackedVector3Array = deck_edges[1][1]
+	var n_st := edge_s.size()
+
+	# Longest run of stations where the planking crosses the deck on both sides
+	var best_a := -1
+	var best_b := -1
+	var j := 0
+	while j < n_st:
+		if edge_s[j] == null or edge_p[j] == null:
+			j += 1
+			continue
+		var a := j
+		while j < n_st and edge_s[j] != null and edge_p[j] != null:
+			j += 1
+		if j - a > best_b - best_a:
+			best_a = a
+			best_b = j
+	if best_a < 0:
 		return
-	
-	# Deck height: fixed distance below gunwale at midship (ripe)
-	var gunwale_y = cd.gunwale_y_center
-	var keel_y = cd.keel_center.y
-	var deck_y = gunwale_y - DECK_OFFSET_BELOW_GUNWALE_M
-	# Clamp so deck stays within rib range (avoids empty deck on very small ships where 0.5 m would be below hull)
-	var rib_bottom_y = keel_y + _beam * 0.08 * 0.5  # same as rib_bottom in hull build
-	deck_y = clampf(deck_y, rib_bottom_y + 0.01, gunwale_y - 0.01)
-	
-	# Build deck edge points at constant Y; only use ribs so deck never sticks out at stem/bow
-	var deck_starboard: Array = []
-	var deck_port: Array = []
 
-	for rib_i in range(rib_count):
-		var pt_s = _rib_point_at_y(rib_points_starboard[rib_i] as Array, deck_y)
-		var pt_p = _rib_point_at_y(rib_points_port[rib_i] as Array, deck_y)
-		if pt_s != null and pt_p != null:
-			deck_starboard.append(Vector3(pt_s.x, deck_y, pt_s.z))
-			deck_port.append(Vector3(pt_p.x, deck_y, pt_p.z))
+	var deck_s: Array = []
+	var deck_p: Array = []
+	# Close each end where the keel rises through the deck, so the deck runs into the stem
+	if best_a > 0:
+		deck_s.append(_keel_at_y(keel_s[best_a - 1], keel_s[best_a], deck_y))
+		deck_p.append(_keel_at_y(keel_p[best_a - 1], keel_p[best_a], deck_y))
+	for i in range(best_a, best_b):
+		deck_s.append(edge_s[i])
+		deck_p.append(edge_p[i])
+	if best_b < n_st:
+		deck_s.append(_keel_at_y(keel_s[best_b], keel_s[best_b - 1], deck_y))
+		deck_p.append(_keel_at_y(keel_p[best_b], keel_p[best_b - 1], deck_y))
 
-	var n_stations = deck_starboard.size()
-	if n_stations < 2:
-		# Fallback: minimal deck quad at center so surface is never empty (e.g. 1-rom with all ribs skipped)
-		var cy = deck_y
-		var half_z = _beam * 0.25
-		var half_x = 0.5  # 1 m total length at center
-		deck_starboard = [Vector3(-half_x, cy, half_z), Vector3(half_x, cy, half_z)]
-		deck_port = [Vector3(-half_x, cy, -half_z), Vector3(half_x, cy, -half_z)]
-		n_stations = 2
-	
-	var deck_normal_up = Vector3(0, 1, 0)
-	var deck_normal_down = Vector3(0, -1, 0)
-	
-	for i in range(n_stations - 1):
-		var s0_s = deck_starboard[i]
-		var s0_p = deck_port[i]
-		var s1_s = deck_starboard[i + 1]
-		var s1_p = deck_port[i + 1]
-		
-		var base = vertices.size()
-		# Top face (visible from above): starboard, port, port next, starboard next
-		vertices.append(s0_s)
-		vertices.append(s0_p)
-		vertices.append(s1_p)
-		vertices.append(s1_s)
-		for _j in range(4):
-			normals.append(deck_normal_up)
-		# UV by segment index so texture repeats per spant-length (same as hull) with uv1_scale (1,1,1)
-		var u0 = float(i)
-		var u1 = float(i + 1)
-		uvs.append(Vector2(u0, 0))
-		uvs.append(Vector2(u0, 1))
-		uvs.append(Vector2(u1, 1))
-		uvs.append(Vector2(u1, 0))
-		# Top tris
-		indices.append(base + 0)
-		indices.append(base + 1)
-		indices.append(base + 2)
-		indices.append(base + 0)
-		indices.append(base + 2)
-		indices.append(base + 3)
-		
-		# Bottom face (visible from inside hull)
-		base = vertices.size()
-		vertices.append(s0_s)
-		vertices.append(s0_p)
-		vertices.append(s1_p)
-		vertices.append(s1_s)
-		for _j in range(4):
-			normals.append(deck_normal_down)
-		uvs.append(Vector2(u0, 0))
-		uvs.append(Vector2(u0, 1))
-		uvs.append(Vector2(u1, 1))
-		uvs.append(Vector2(u1, 0))
-		indices.append(base + 0)
-		indices.append(base + 2)
-		indices.append(base + 1)
-		indices.append(base + 0)
-		indices.append(base + 3)
-		indices.append(base + 2)
+	# Planks run fore and aft: U along the ship, one repeat per rib spacing; V across by Z
+	var repeat_len := cd.length / float(rib_count + 1)
+	var x0: float = (deck_s[0] as Vector3).x
+	var v_scale := 1.0 / maxf(beam, 0.001)
+	var base := vertices.size()
+	for i in range(deck_s.size()):
+		for p in [deck_s[i], deck_p[i]]:
+			var v3 := Vector3((p as Vector3).x, deck_y, (p as Vector3).z)
+			vertices.append(v3)
+			normals.append(Vector3.UP)
+			uvs.append(Vector2((v3.x - x0) / repeat_len, 0.5 - v3.z * v_scale))
+	var n_top := vertices.size() - base
+	for i in range(n_top):
+		vertices.append(vertices[base + i])
+		normals.append(Vector3.DOWN)
+		uvs.append(uvs[base + i])
+	for i in range(deck_s.size() - 1):
+		var s0 := base + i * 2
+		var p0 := s0 + 1
+		var s1 := s0 + 2
+		var p1 := s0 + 3
+		indices.append_array([s0, p0, p1, s0, p1, s1])
+		indices.append_array([s0 + n_top, p1 + n_top, p0 + n_top, s0 + n_top, s1 + n_top, p1 + n_top])
 
 
-## Find point on rib curve (array of Vector3 from bottom to top) where Y equals target_y.
-## Returns Vector3 with (x, target_y, z) or null if rib doesn't cross that height.
-static func _rib_point_at_y(rib_segs: Array, target_y: float) -> Variant:
-	if rib_segs.size() < 2:
-		return null
-	for seg_i in range(rib_segs.size() - 1):
-		var p0 = rib_segs[seg_i] as Vector3
-		var p1 = rib_segs[seg_i + 1] as Vector3
-		if (target_y >= p0.y and target_y <= p1.y) or (target_y >= p1.y and target_y <= p0.y):
-			var t = (target_y - p0.y) / (p1.y - p0.y) if abs(p1.y - p0.y) > 0.0001 else 0.0
-			var x = lerp(p0.x, p1.x, t)
-			var z = lerp(p0.z, p1.z, t)
-			return Vector3(x, target_y, z)
-	return null
+## Point between two keel corners where it passes deck_y; `above` is the one higher than the deck.
+static func _keel_at_y(above: Vector3, below: Vector3, deck_y: float) -> Vector3:
+	var f := (above.y - deck_y) / (above.y - below.y) if above.y - below.y > 0.0001 else 1.0
+	return above.lerp(below, clampf(f, 0.0, 1.0))
+
