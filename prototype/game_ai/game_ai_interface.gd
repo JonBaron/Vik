@@ -52,15 +52,10 @@ func get_langhus_idle_count() -> int:
 	return maxi(0, total - active)
 
 
-## Get AI units (ships) for this player. Uses ai_players for now (legacy structure).
-func get_ai_units() -> Array:
-	var out: Array = []
-	for ai in GameState.ai_players:
-		if ai.get("id", "") == player_id:
-			return ai.get("units", [])
+## Ships whose home settlement belongs to this player.
+func get_ai_units() -> Array[ShipUnit]:
+	var out: Array[ShipUnit] = []
+	for unit in GameState.ships:
+		if GameState.get_player_id_at_index(unit.home_player_index) == player_id:
+			out.append(unit)
 	return out
-
-
-## Get all AI players for ship iteration (legacy).
-func get_all_ai_players() -> Array:
-	return GameState.ai_players

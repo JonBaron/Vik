@@ -10,6 +10,27 @@ var world_grid: WorldGrid
 var terrain_renderer: TerrainRenderer
 var movement: ShipWorldMovement
 var wake: WorldWaterWakeSync
+## ShipUnit.id -> Node3D
+var _ship_nodes: Dictionary = {}
+
+const SHIP_UNIT_ID_META := "ship_unit_id"
+
+
+## Logic unit for a ship node, or null.
+static func get_unit_for_node(ship: Node) -> ShipUnit:
+	if not ship or not ship.has_meta(SHIP_UNIT_ID_META):
+		return null
+	return GameState.get_ship(ship.get_meta(SHIP_UNIT_ID_META))
+
+
+func get_node_for_unit(unit: ShipUnit) -> Node3D:
+	var node = _ship_nodes.get(unit.id)
+	return node if is_instance_valid(node) else null
+
+
+func _bind_node(unit: ShipUnit, ship: Node3D) -> void:
+	ship.set_meta(SHIP_UNIT_ID_META, unit.id)
+	_ship_nodes[unit.id] = ship
 
 
 func _init() -> void:
@@ -34,7 +55,8 @@ func process_wake(delta: float) -> void:
 
 
 func clear_ships() -> void:
-	GameState.clear_ai_players()
+	GameState.clear_ships()
+	_ship_nodes.clear()
 	if world_root:
 		movement.clear_all_tweens_under_world(world_root)
 		for child in world_root.get_children():
@@ -112,7 +134,7 @@ func on_request_ship_spawn(home_idx: int, rom: int, color_overrides: Dictionary)
 	var trade: Dictionary = GameState.pick_ai_ship_trade_target(home_idx, capacity)
 	var cargo_rid: String = trade.get("cargo_rid", "")
 	var target_idx: int = int(trade.get("target_idx", home_idx))
-	GameState.register_ai_player_with_unit(ship, tile_pos, home_idx, target_idx)
+	_bind_node(GameState.register_ship(ship.name, rom, tile_pos, ship.rotation.y, home_idx, target_idx), ship)
 	var prop_str: String = "seil" if use_sail else "årer"
 	var chieftain: String = GameState.get_ai_player_name(home_idx)
 	var target_name: String = GameState.get_ai_player_name(target_idx)
@@ -156,15 +178,15 @@ func on_request_outside_ship_spawn(target_idx: int, rom: int) -> void:
 	ship_hint.position = Vector3(0, dims.beam * 1.2, 0)
 	ship_hint.visible = false
 	ship.add_child(ship_hint)
-	GameState.register_outside_ship(ship, spawn_tile, target_idx)
+	_bind_node(GameState.register_outside_ship(ship.name, rom, spawn_tile, ship.rotation.y, target_idx), ship)
 	var pl = GameSession.players[target_idx] if target_idx < GameSession.players.size() else null
 	var target_name: String = pl.display_name if pl else "?"
 	ObserverLog.log("  -> Fremmed skip '%s' spawnet ved kanten (%d,%d) → mål '%s'" % [ship.name, spawn_tile.x, spawn_tile.y, target_name])
 
 
-func on_unit_moved(unit: Dictionary, old_tile_pos: Vector2i, new_tile_pos: Vector2i) -> void:
-	var node = unit.get("node")
-	if not node or not is_instance_valid(node):
+func on_unit_moved(unit: ShipUnit, old_tile_pos: Vector2i, new_tile_pos: Vector2i) -> void:
+	var node := get_node_for_unit(unit)
+	if not node:
 		return
 	var from_pos = tile_to_world_position(old_tile_pos)
 	var to_pos = tile_to_world_position(new_tile_pos)
@@ -194,25 +216,22 @@ func get_goal_water_tiles() -> Array:
 
 func update_ships_arrival_visibility() -> void:
 	var goal_tiles = get_goal_water_tiles()
-	for ai in GameState.ai_players:
-		for unit in ai.units:
-			var node = unit.get("node")
-			if not node or not is_instance_valid(node):
-				continue
-			var at_goal: bool = (unit.tile_pos in goal_tiles) and not unit.get("returning", false)
-			_set_ship_oars_sail_visible(node as Node3D, at_goal)
+	for unit in GameState.ships:
+		var node := get_node_for_unit(unit)
+		if not node:
+			continue
+		var at_goal: bool = (unit.tile_pos in goal_tiles) and not unit.returning
+		_set_ship_oars_sail_visible(node, at_goal)
 
 
 func ship_event_choose_exit(ship: Node) -> void:
-	var unit: Dictionary = GameState.get_unit_for_ship_node(ship)
-	if unit.is_empty():
+	var unit := get_unit_for_node(ship)
+	if not unit:
 		return
-	unit["returning"] = true
-	unit.erase("exit_tile")
 	var ship_node := ship as Node3D
 	if not ship_node or not world_grid:
 		return
-	var home_idx: int = unit.get("home_player_index", -1)
+	var home_idx: int = unit.home_player_index
 	var home_tile: Vector2i = world_grid.get_settlement_tile(home_idx) if home_idx >= 0 else Vector2i(-1, -1)
 	var target_pos := tile_to_world_position(home_tile) if home_tile.x >= 0 else tile_to_world_position(unit.tile_pos)
 	var from_pos := tile_to_world_position(unit.tile_pos)
@@ -225,11 +244,11 @@ func ship_event_choose_exit(ship: Node) -> void:
 	_set_ship_oars_sail_visible(ship_node, false)
 
 
-func on_ship_exited_remove_node(unit: Dictionary) -> void:
-	var node = unit.get("node")
-	if node and is_instance_valid(node):
+func on_ship_removed(unit: ShipUnit) -> void:
+	var node := get_node_for_unit(unit)
+	_ship_nodes.erase(unit.id)
+	if node:
 		movement.kill_tween_for_ship(node)
-		GameState.remove_ai_unit(unit)
 		node.queue_free()
 
 

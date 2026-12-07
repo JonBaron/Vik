@@ -11,9 +11,9 @@ func _init() -> void:
 
 
 ## Resolve the event for the given unit. Returns the choice made.
-func resolve_event(unit: Dictionary, target_player_id: String) -> String:
-	var ev = unit.get("event")
-	if not ev or not (ev is Dictionary) or ev.is_empty():
+func resolve_event(unit: ShipUnit, target_player_id: String) -> String:
+	var ev: Dictionary = unit.event
+	if ev.is_empty():
 		return "no"
 	var ev_type: String = ev.get("type", "")
 	var choice: String
@@ -30,8 +30,8 @@ func resolve_event(unit: Dictionary, target_player_id: String) -> String:
 	return choice
 
 
-func _resolve_trade(unit: Dictionary, target_player_id: String) -> String:
-	var ev = unit.get("event", {})
+func _resolve_trade(unit: ShipUnit, target_player_id: String) -> String:
+	var ev: Dictionary = unit.event
 	var data = ev.get("data", {})
 	var want_res: String = data.get("want_resource", data.get("resource_from", ""))
 	var want_amt: int = int(data.get("want_amount", data.get("amount", 0)))

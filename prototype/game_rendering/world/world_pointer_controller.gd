@@ -296,10 +296,10 @@ func _get_ship_hover_text(ship: Node) -> String:
 		"Lasterom:  %d      Årepar: %d" % [lasterom, oar_pairs],
 		"Mannskap:  %d      Mast:   %.1f m" % [total_crew, mast_height_m],
 	]
-	var unit := GameState.get_unit_for_ship_node(ship)
-	if not unit.is_empty():
-		var cargo: Dictionary = unit.get("cargo", {})
-		var home_idx: int = unit.get("home_player_index", -1)
+	var unit := WorldShipPresenter.get_unit_for_node(ship)
+	if unit:
+		var cargo: Dictionary = unit.cargo
+		var home_idx: int = unit.home_player_index
 		var home_name: String = GameState.get_ai_player_name(home_idx) if home_idx >= 0 else "?"
 		lines.append("")
 		lines.append("Høvding:   '%s'" % home_name)
@@ -310,9 +310,9 @@ func _get_ship_hover_text(ship: Node) -> String:
 			lines.append("Last:      %s" % ", ".join(cargo_parts))
 		else:
 			lines.append("Last:      (tom)")
-		if unit.get("returning", false):
+		if unit.returning:
 			lines.append("Status:    → returnerer hjem")
-		elif unit.has("event"):
+		elif unit.has_event():
 			lines.append("Status:    ⚓ venter på hendelse")
 	return "\n".join(lines)
 

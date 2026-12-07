@@ -18,7 +18,9 @@ signal resources_changed(resource_id: String, amount: int)
 signal request_ship_spawn(home_player_index: int, rom: int, color_overrides: Dictionary)
 ## Emitted when an outside (homeless) ship should spawn at the map edge heading for a settlement.
 signal request_outside_ship_spawn(target_idx: int, rom: int)
-signal unit_moved(unit: Dictionary, old_tile_pos: Vector2i, new_tile_pos: Vector2i)
+signal unit_moved(unit: ShipUnit, old_tile_pos: Vector2i, new_tile_pos: Vector2i)
+## Emitted after a ship docked at home / left the map and was removed from ships.
+signal ship_removed(unit: ShipUnit)
 signal langhus_slots_changed
 ## Emitted when crops were insufficient; event dict has type "GameOverNoFood", title, body. Show event modal.
 signal event_no_food(event_dict: Dictionary)
@@ -56,10 +58,9 @@ const LANGHUS_RESOURCES_PER_SLOT_PER_TURN := 3
 # World reference (set by WorldGrid)
 var world_grid = null
 
-# AI players: one per spawned ship; each has id and units list. Unit: { "node": Node3D, "tile_pos": Vector2i }
-var ai_players: Array = []
-# Callback for when a ship reaches map edge (set by World): Callable(unit: Dictionary). Called from process_ai_turn.
-var on_ship_exit: Callable = Callable()
+# Ships at sea (AI chieftains' and outside visitors'). The view maps ShipUnit.id -> Node3D.
+var ships: Array[ShipUnit] = []
+var _next_ship_id: int = 1
 
 # Act for non-human players each turn (registered from outside the engine, e.g. game_ai)
 var _turn_participants: Array[TurnParticipant] = []
@@ -263,24 +264,23 @@ func perform_action(player_id: String, action: String, data: Dictionary = {}) ->
 			if game_log:
 				game_log.log_move(player_id, action, {})
 		"resolve_event":
-			var unit = data.get("unit", {})
+			var unit: ShipUnit = data.get("unit")
 			var choice: String = data.get("choice", "")
-			if not unit.is_empty() and choice != "":
-				var ev_type: String = unit.get("event", {}).get("type", "unknown")
-				var target_id: String = unit.get("event", {}).get("target_player_id", HUMAN_ID)
-				var home_idx_r: int = unit.get("home_player_index", -1)
+			if unit and choice != "":
+				var ev_type: String = unit.event.get("type", "unknown")
+				var target_id: String = unit.event.get("target_player_id", HUMAN_ID)
+				var home_idx_r: int = unit.home_player_index
 				var resolver_name: String = _player_display_name(player_id)
 				var sender_name_r: String = get_ai_player_name(home_idx_r)
 				ObserverLog.log("  [Løser] '%s' svarte '%s' på '%s' fra '%s'" % [resolver_name, choice, ev_type, sender_name_r])
 				Events.apply_event_choice(unit, choice, target_id)
 				# Ship heads home after event is resolved (works for both AI and human paths)
-				unit["returning"] = true
+				unit.returning = true
+				if world_grid and home_idx_r >= 0:
+					unit.set_heading_toward(world_grid.get_settlement_tile(home_idx_r))
 				ok = true
 				if game_log:
-					var unit_id: String = "?"
-					if unit.get("node") and is_instance_valid(unit.node):
-						unit_id = str(unit.node.name)
-					game_log.log_move(player_id, action, {"event_type": ev_type, "choice": choice, "unit_id": unit_id})
+					game_log.log_move(player_id, action, {"event_type": ev_type, "choice": choice, "unit_id": unit.name})
 	return ok
 
 
@@ -399,58 +399,52 @@ func advance_turn() -> void:
 	var ships_moved := 0
 	for tp in _turn_participants:
 		ships_moved += tp.move_units(occupied)
-	if ai_players.size() > 0:
-		ObserverLog.log("  Skip: %d/%d bevegde seg" % [ships_moved, ai_players.size()])
+	if ships.size() > 0:
+		ObserverLog.log("  Skip: %d/%d bevegde seg" % [ships_moved, ships.size()])
 	else:
 		ObserverLog.log("  Skip: ingen i spill")
 	
 	# Ship-arrived events: detect which settlement each ship is near and trigger an event for that owner.
-	for ai in ai_players:
-		for unit in ai.units:
-			if unit.get("event") or unit.get("event_resolved", false) or unit.get("returning", false):
-				continue
-			var home_idx: int = unit.get("home_player_index", -1)
-			var near_idx: int = -1
-			if world_grid and world_grid.has_method("get_settlement_player_at_tile"):
-				near_idx = world_grid.get_settlement_player_at_tile(unit.tile_pos, 5.0)
-			# Only trigger if the ship is near a settlement it didn't come from
-			if near_idx < 0 or near_idx == home_idx:
-				continue
-			var target_player_id: String = ""
-			if near_idx >= 0 and near_idx < GameSession.players.size():
-				var np: Player = GameSession.players[near_idx]
-				target_player_id = np.id if np else ""
-			if target_player_id.is_empty():
-				continue
-			var ev = Events.generate_ship_arrived_event(unit, target_player_id)
-			if not ev.is_empty():
-				unit["event"] = ev
-				unit["event_resolved"] = false
-				var ev_type: String = ev.get("type", "?")
-				var np: Player = GameSession.players[near_idx] if near_idx < GameSession.players.size() else null
-				var target_name: String = np.display_name if np else target_player_id
-				var sender_name: String = get_ai_player_name(home_idx)
-				ObserverLog.log("  [Hendelse] '%s' sitt skip '%s' ankom '%s' sitt langhus → '%s'" % [sender_name, _unit_name(unit), target_name, ev_type])
-				if ev_type == "Trade":
-					var data: Dictionary = ev.get("data", {})
-					var cargo_res: String = data.get("cargo_resource", "?")
-					var cargo_amt: int = int(data.get("cargo_amount", 0))
-					var want_res: String = data.get("want_resource", "?")
-					var want_amt: int = int(data.get("want_amount", 0))
-					var ship_owner_id: String = ai.get("id", "") if ai else ""
-					var val_rec: float = PlayerValueModel.get_buy_value(ship_owner_id, want_res) * want_amt if not ship_owner_id.is_empty() else 0.0
-					var val_giv: float = PlayerValueModel.get_sell_value(ship_owner_id, cargo_res) * cargo_amt if not ship_owner_id.is_empty() else 0.0
-					ObserverLog.log("  [Handel] Skip tilbyr %d %s, vil ha %d %s fra '%s' (skip-eier: mottatt=%.1fæ gitt=%.1fæ)" % [cargo_amt, cargo_res, want_amt, want_res, target_name, val_rec, val_giv])
+	for unit in ships:
+		if unit.has_event() or unit.returning:
+			continue
+		var home_idx: int = unit.home_player_index
+		var near_idx: int = -1
+		if world_grid and world_grid.has_method("get_settlement_player_at_tile"):
+			near_idx = world_grid.get_settlement_player_at_tile(unit.tile_pos, 5.0)
+		# Only trigger if the ship is near a settlement it didn't come from
+		if near_idx < 0 or near_idx == home_idx:
+			continue
+		var target_player_id: String = ""
+		if near_idx < GameSession.players.size():
+			var np: Player = GameSession.players[near_idx]
+			target_player_id = np.id if np else ""
+		if target_player_id.is_empty():
+			continue
+		var ev = Events.generate_ship_arrived_event(unit, target_player_id)
+		if not ev.is_empty():
+			unit.event = ev
+			unit.event_resolved = false
+			var ev_type: String = ev.get("type", "?")
+			var np: Player = GameSession.players[near_idx]
+			var target_name: String = np.display_name if np else target_player_id
+			var sender_name: String = get_ai_player_name(home_idx)
+			ObserverLog.log("  [Hendelse] '%s' sitt skip '%s' ankom '%s' sitt langhus → '%s'" % [sender_name, unit.name, target_name, ev_type])
+			if ev_type == "Trade":
+				var data: Dictionary = ev.get("data", {})
+				var cargo_res: String = data.get("cargo_resource", "?")
+				var cargo_amt: int = int(data.get("cargo_amount", 0))
+				var want_res: String = data.get("want_resource", "?")
+				var want_amt: int = int(data.get("want_amount", 0))
+				var ship_owner_id: String = get_player_id_at_index(home_idx)
+				var val_rec: float = PlayerValueModel.get_buy_value(ship_owner_id, want_res) * want_amt if not ship_owner_id.is_empty() else 0.0
+				var val_giv: float = PlayerValueModel.get_sell_value(ship_owner_id, cargo_res) * cargo_amt if not ship_owner_id.is_empty() else 0.0
+				ObserverLog.log("  [Handel] Skip tilbyr %d %s, vil ha %d %s fra '%s' (skip-eier: mottatt=%.1fæ gitt=%.1fæ)" % [cargo_amt, cargo_res, want_amt, want_res, target_name, val_rec, val_giv])
 	
 	# Log current ship states
-	for ai in ai_players:
-		for unit in ai.units:
-			var home_idx: int = unit.get("home_player_index", -1)
-			var returning: bool = unit.get("returning", false)
-			var ev_pending: bool = unit.get("event") != null and not unit.get("event_resolved", false)
-			var pos: Vector2i = unit.get("tile_pos", Vector2i(-1, -1))
-			var state := "returnerer" if returning else ("har hendelse" if ev_pending else "navigerer")
-			ObserverLog.log("  [Skip] '%s' (hjem: '%s') pos=(%d,%d) · %s" % [_unit_name(unit), get_ai_player_name(home_idx), pos.x, pos.y, state])
+	for unit in ships:
+		var state := "returnerer" if unit.returning else ("har hendelse" if unit.has_pending_event() else "navigerer")
+		ObserverLog.log("  [Skip] '%s' (hjem: '%s') pos=(%d,%d) · %s" % [unit.name, get_ai_player_name(unit.home_player_index), unit.tile_pos.x, unit.tile_pos.y, state])
 	
 	for tp in _turn_participants:
 		tp.on_events_generated()
@@ -547,50 +541,72 @@ func advance_turn() -> void:
 
 
 ## home_player_index: index into GameSession.players for the AI settlement this ship belongs to (-1 = unknown).
-## Cargo max: 10 × rom per ship.
-func register_ai_player_with_unit(unit_node: Node, tile_pos: Vector2i, home_player_index: int = -1, target_player_index: int = -1) -> void:
-	var rom: int = unit_node.get_meta("rom", unit_node.get_meta("lasterom", 4)) if is_instance_valid(unit_node) else 4
-	var cargo_capacity: int = maxi(1, rom * 10)
-	var unit = {
-		"node": unit_node,
-		"name": unit_node.name,
-		"tile_pos": tile_pos,
-		"home_player_index": home_player_index,
-		"target_player_index": target_player_index,
-		"cargo": {},           # Resources carried by the ship
-		"cargo_capacity": cargo_capacity,
-	}
+## heading_y: initial heading (Node3D.rotation.y convention). Cargo max: 10 × rom per ship.
+func register_ship(ship_name: String, rom: int, tile_pos: Vector2i, heading_y: float, home_player_index: int = -1, target_player_index: int = -1) -> ShipUnit:
+	var unit := _new_ship(ship_name, rom, tile_pos, heading_y, target_player_index)
+	unit.home_player_index = home_player_index
 	_load_ship_cargo(unit, home_player_index)
-	var ai_id = "ai_ship_%d" % ai_players.size()
-	ai_players.append({"id": ai_id, "units": [unit]})
+	return _add_ship(unit)
 
 
 ## Register an outside (homeless) ship that spawned at the map edge.
-## home_player_index is always -1; is_outside flag marks it for edge-exit logic.
 ## Outside ships carry honor (sølv) to buy goods from settlements.
-## Cargo max: 10 × rom per ship.
-func register_outside_ship(unit_node: Node, tile_pos: Vector2i, target_player_index: int) -> void:
-	var rom: int = unit_node.get_meta("rom", unit_node.get_meta("lasterom", 4)) if is_instance_valid(unit_node) else 4
-	var cargo_capacity: int = maxi(1, rom * 10)
-	var unit := {
-		"node": unit_node,
-		"name": unit_node.name,
-		"tile_pos": tile_pos,
-		"home_player_index": -1,
-		"target_player_index": target_player_index,
-		"cargo": {},
-		"cargo_capacity": cargo_capacity,
-		"is_outside": true,
-	}
+func register_outside_ship(ship_name: String, rom: int, tile_pos: Vector2i, heading_y: float, target_player_index: int) -> ShipUnit:
+	var unit := _new_ship(ship_name, rom, tile_pos, heading_y, target_player_index)
+	unit.is_outside = true
 	_load_outside_ship_cargo(unit, rom)
-	var ai_id := "outside_ship_%d" % ai_players.size()
-	ai_players.append({"id": ai_id, "units": [unit]})
+	return _add_ship(unit)
+
+
+func _new_ship(ship_name: String, rom: int, tile_pos: Vector2i, heading_y: float, target_player_index: int) -> ShipUnit:
+	var unit := ShipUnit.new(_next_ship_id, ship_name, rom)
+	_next_ship_id += 1
+	unit.tile_pos = tile_pos
+	unit.heading_y = heading_y
+	unit.target_player_index = target_player_index
+	return unit
+
+
+func _add_ship(unit: ShipUnit) -> ShipUnit:
+	ships.append(unit)
+	return unit
+
+
+func get_ship(ship_id: int) -> ShipUnit:
+	for unit in ships:
+		if unit.id == ship_id:
+			return unit
+	return null
+
+
+## Ship docked at home or reached the map edge: unload cargo to the home settlement and remove it.
+func dock_ship(unit: ShipUnit) -> void:
+	var home_idx: int = unit.home_player_index
+	var player_id: String = get_player_id_at_index(home_idx)
+	if not unit.cargo.is_empty() and not player_id.is_empty():
+		var parts: Array[String] = []
+		for rid in unit.cargo:
+			var qty: int = unit.cargo[rid]
+			if qty > 0:
+				add_player_resource(player_id, rid, qty)
+				parts.append("%d %s" % [qty, rid])
+		if not parts.is_empty():
+			ObserverLog.log("  [Hjemkomst] '%s' losser last: %s" % [get_ai_player_name(home_idx), ", ".join(parts)])
+	remove_ship(unit)
+
+
+func remove_ship(unit: ShipUnit) -> void:
+	var idx := ships.find(unit)
+	if idx < 0:
+		return
+	ships.remove_at(idx)
+	ship_removed.emit(unit)
 
 
 ## Give outside ship honor (sølv) as cargo — they buy goods from settlements.
-func _load_outside_ship_cargo(unit: Dictionary, lasterom: int) -> void:
+func _load_outside_ship_cargo(unit: ShipUnit, lasterom: int) -> void:
 	var honor_amount: int = randi_range(10, 10 + lasterom * 2)
-	unit["cargo"][ResourceConstants.Id.HONOR] = honor_amount
+	unit.cargo[ResourceConstants.Id.HONOR] = honor_amount
 	ObserverLog.log("  [Last] Fremmed skip har %d ære (sølv) for handel" % honor_amount)
 
 
@@ -658,11 +674,10 @@ func pick_ai_ship_trade_target(home_idx: int, capacity: int) -> Dictionary:
 ## AI settlement indices with no ship currently at sea (home_player_index on units).
 func get_ai_player_indices_without_active_ships() -> Array[int]:
 	var active_home_indices: Array[int] = []
-	for ai in ai_players:
-		for unit in ai.units:
-			var idx: int = unit.get("home_player_index", -1)
-			if idx >= 0 and idx not in active_home_indices:
-				active_home_indices.append(idx)
+	for unit in ships:
+		var idx: int = unit.home_player_index
+		if idx >= 0 and idx not in active_home_indices:
+			active_home_indices.append(idx)
 	var result: Array[int] = []
 	for i in range(GameSession.players.size()):
 		var pl = GameSession.players[i]
@@ -675,14 +690,14 @@ func get_ai_player_indices_without_active_ships() -> Array[int]:
 
 ## Load the ship's cargo from the home player's most sellable resource (lowest subjective value).
 ## Only loads EXCESS — reserves resources needed for next ship. Never sends planks/iron/ship_parts/cloth they need.
-func _load_ship_cargo(unit: Dictionary, player_idx: int) -> void:
+func _load_ship_cargo(unit: ShipUnit, player_idx: int) -> void:
 	if player_idx < 0 or player_idx >= GameSession.players.size():
 		return
 	var session_p: Player = GameSession.players[player_idx]
 	var player_id: String = session_p.id if session_p else ""
 	if player_id.is_empty():
 		return
-	var capacity: int = unit.get("cargo_capacity", 1)
+	var capacity: int = unit.cargo_capacity
 	var reserve: Dictionary = _get_shipbuilding_reserve(player_id)
 	var tradeable: Array = ResourceValues.get_tradeable_resources()
 	var best_rid: String = ""
@@ -711,45 +726,12 @@ func _load_ship_cargo(unit: Dictionary, player_idx: int) -> void:
 	# Load half of excess, capped at capacity
 	var load_amount: int = mini(mini(maxi(1, excess / 2), capacity), excess)
 	remove_player_resource(player_id, best_rid, load_amount)
-	unit["cargo"][best_rid] = load_amount
+	unit.cargo[best_rid] = load_amount
 	ObserverLog.log("  [Last] '%s' sitt skip laster %d %s (overskudd, rom %d)" % [get_ai_player_name(player_idx), load_amount, best_rid, capacity])
 
 
-func clear_ai_players() -> void:
-	ai_players.clear()
-
-
-## Returns total cargo count (sum of all resource amounts). Used to enforce 10×rom cap.
-static func get_unit_cargo_total(unit: Dictionary) -> int:
-	var total := 0
-	for rid in unit.get("cargo", {}):
-		total += unit.cargo[rid]
-	return total
-
-
-## Add resource to ship cargo. Clamps to cargo_capacity (10×rom). Returns amount actually added.
-static func add_unit_cargo(unit: Dictionary, resource_id: String, amount: int) -> int:
-	var cargo: Dictionary = unit.get("cargo", {})
-	unit["cargo"] = cargo
-	var cap: int = unit.get("cargo_capacity", 10)
-	var current: int = get_unit_cargo_total(unit)
-	var space: int = maxi(0, cap - current)
-	var add: int = mini(amount, space)
-	if add <= 0:
-		return 0
-	cargo[resource_id] = cargo.get(resource_id, 0) + add
-	return add
-
-
-## Get ship display name from unit dict, falling back to the node's name property.
-func _unit_name(unit: Dictionary) -> String:
-	var n: String = unit.get("name", "")
-	if not n.is_empty():
-		return n
-	var node = unit.get("node")
-	if node and is_instance_valid(node):
-		return node.name
-	return "?"
+func clear_ships() -> void:
+	ships.clear()
 
 
 ## Display name for any player_id — looks up Norse name from GameSession, falls back to player_id.
@@ -773,15 +755,18 @@ func has_player_resources(player_id: String, cost: Dictionary) -> bool:
 ## Used so the next ship built by any AI must be larger than the current global max.
 func get_global_max_ai_ship_rom() -> int:
 	var max_rom := 0
-	for ai in ai_players:
-		for unit in ai.units:
-			if unit.get("home_player_index", -1) < 0:
-				continue  # Skip outside ships
-			var node = unit.get("node")
-			if node and is_instance_valid(node):
-				var r: int = node.get_meta("rom", 0)
-				max_rom = maxi(max_rom, r)
+	for unit in ships:
+		if not unit.is_outside:
+			max_rom = maxi(max_rom, unit.rom)
 	return max_rom
+
+
+## Player id at GameSession.players index, or "" if out of range.
+func get_player_id_at_index(player_index: int) -> String:
+	if player_index < 0 or player_index >= GameSession.players.size():
+		return ""
+	var pl: Player = GameSession.players[player_index]
+	return pl.id if pl else ""
 
 
 ## Get the Norse name of an AI player by home_player_index (matches GameSession.players index).
@@ -795,33 +780,10 @@ func get_ai_player_name(home_player_index: int) -> String:
 	return pl.display_name if pl else ("ai_%d" % home_player_index)
 
 
-## Unit dict for a ship node in ai_players, or empty if not found.
-func get_unit_for_ship_node(ship_node: Node) -> Dictionary:
-	for ai in ai_players:
-		for unit in ai.units:
-			if unit.get("node") == ship_node:
-				return unit
-	return {}
-
-
-## Remove a unit from ai_players (e.g. when ship reaches map edge and despawns). Finds the ai that contains this unit.
-func remove_ai_unit(unit: Dictionary) -> void:
-	for i in range(ai_players.size() - 1, -1, -1):
-		var ai = ai_players[i]
-		var idx = ai.units.find(unit)
-		if idx >= 0:
-			ai.units.remove_at(idx)
-			if ai.units.is_empty():
-				ai_players.remove_at(i)
-			return
-
-
 func get_occupied_tile_positions() -> Array:
 	var out: Array = []
-	for ai in ai_players:
-		for unit in ai.units:
-			if unit.get("node") and is_instance_valid(unit.node):
-				out.append(unit.tile_pos)
+	for unit in ships:
+		out.append(unit.tile_pos)
 	return out
 
 

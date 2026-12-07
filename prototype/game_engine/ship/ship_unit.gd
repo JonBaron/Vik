@@ -1,0 +1,86 @@
+class_name ShipUnit
+extends RefCounted
+## A ship at sea, as seen by the game logic. Holds no scene nodes; the view maps id -> Node3D.
+
+var id: int = 0
+var name: String = ""
+var rom: int = 4
+var tile_pos: Vector2i = Vector2i(-1, -1)
+## Same convention as Node3D.rotation.y: tile-space forward = (cos, -sin).
+var heading_y: float = 0.0
+## Index into GameSession.players; -1 for outside (homeless) ships.
+var home_player_index: int = -1
+var target_player_index: int = -1
+var is_outside: bool = false
+var cargo: Dictionary = {}
+var cargo_capacity: int = 10
+var returning: bool = false
+## Ship-arrived event; empty when none has been generated.
+var event: Dictionary = {}
+var event_resolved: bool = false
+var stuck_turns: int = 0
+
+
+func _init(p_id: int = 0, p_name: String = "", p_rom: int = 4) -> void:
+	id = p_id
+	name = p_name
+	rom = p_rom
+	cargo_capacity = maxi(1, rom * 10)
+
+
+func has_event() -> bool:
+	return not event.is_empty()
+
+
+func has_pending_event() -> bool:
+	return has_event() and not event_resolved
+
+
+func cargo_total() -> int:
+	var total := 0
+	for rid in cargo:
+		total += cargo[rid]
+	return total
+
+
+## Add to cargo, clamped to cargo_capacity. Returns amount actually added.
+func add_cargo(resource_id: String, amount: int) -> int:
+	var add: int = mini(amount, maxi(0, cargo_capacity - cargo_total()))
+	if add <= 0:
+		return 0
+	cargo[resource_id] = cargo.get(resource_id, 0) + add
+	return add
+
+
+func set_heading_toward(to_tile: Vector2i) -> void:
+	var d := to_tile - tile_pos
+	if d != Vector2i.ZERO:
+		heading_y = atan2(-d.y, d.x)
+
+
+func to_dict() -> Dictionary:
+	return {
+		"id": id, "name": name, "rom": rom,
+		"tile_pos": [tile_pos.x, tile_pos.y], "heading_y": heading_y,
+		"home_player_index": home_player_index, "target_player_index": target_player_index,
+		"is_outside": is_outside, "cargo": cargo.duplicate(), "cargo_capacity": cargo_capacity,
+		"returning": returning, "event": event.duplicate(true), "event_resolved": event_resolved,
+		"stuck_turns": stuck_turns,
+	}
+
+
+static func from_dict(d: Dictionary) -> ShipUnit:
+	var u := ShipUnit.new(int(d.get("id", 0)), d.get("name", ""), int(d.get("rom", 4)))
+	var tp: Array = d.get("tile_pos", [-1, -1])
+	u.tile_pos = Vector2i(int(tp[0]), int(tp[1]))
+	u.heading_y = float(d.get("heading_y", 0.0))
+	u.home_player_index = int(d.get("home_player_index", -1))
+	u.target_player_index = int(d.get("target_player_index", -1))
+	u.is_outside = d.get("is_outside", false)
+	u.cargo = d.get("cargo", {}).duplicate()
+	u.cargo_capacity = int(d.get("cargo_capacity", u.cargo_capacity))
+	u.returning = d.get("returning", false)
+	u.event = d.get("event", {}).duplicate(true)
+	u.event_resolved = d.get("event_resolved", false)
+	u.stuck_turns = int(d.get("stuck_turns", 0))
+	return u

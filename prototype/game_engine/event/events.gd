@@ -11,9 +11,9 @@ const Player = preload("res://game_engine/player/player.gd")
 ## Generate a ship_arrived event for a unit that is at goal. Call from GameState.advance_turn for units at goal without event.
 ## target_player_id: the player whose base the ship arrived at (receives the event).
 ## Returns event dict: { type, title, body, data, target_player_id }.
-static func generate_ship_arrived_event(unit: Dictionary, target_player_id: String = "human") -> Dictionary:
+static func generate_ship_arrived_event(unit: ShipUnit, target_player_id: String = "human") -> Dictionary:
 	var ev: Dictionary
-	var is_outside: bool = unit.get("is_outside", false)
+	var is_outside: bool = unit.is_outside
 	if is_outside:
 		# Fremmed skip: prefer trade (handel) when possible
 		ev = _generate_trade_event(unit, target_player_id)
@@ -38,11 +38,11 @@ static func generate_ship_arrived_event(unit: Dictionary, target_player_id: Stri
 
 
 ## Trade event: ship offers its cargo; target settlement gives their most sellable resource in return.
-## cargo_resource / cargo_amount come from the ship (unit["cargo"]).
+## cargo_resource / cargo_amount come from the ship (unit.cargo).
 ## want_resource is what the ship wants from the target (target's lowest subjective value, different from cargo).
-static func _generate_trade_event(unit: Dictionary, target_player_id: String) -> Dictionary:
+static func _generate_trade_event(unit: ShipUnit, target_player_id: String) -> Dictionary:
 	# What does the ship carry?
-	var cargo: Dictionary = unit.get("cargo", {})
+	var cargo: Dictionary = unit.cargo
 	var cargo_resource: String = ""
 	var cargo_amount: int = 0
 	for rid in cargo:
@@ -58,7 +58,7 @@ static func _generate_trade_event(unit: Dictionary, target_player_id: String) ->
 		return {}
 	var target_has: int = GameState.get_player_resource(target_player_id, want_resource)
 	var want_amount: int
-	if unit.get("is_outside", false) and cargo_resource == ResourceConstants.Id.HONOR:
+	if unit.is_outside and cargo_resource == ResourceConstants.Id.HONOR:
 		# Outside ship buys lots (50–80%) to create market dynamics
 		var pct: float = randf_range(0.5, 0.8)
 		want_amount = mini(cargo_amount, maxi(1, int(target_has * pct)))
@@ -138,12 +138,12 @@ static func _resource_name(resource_id: String) -> String:
 	return resource_id
 
 
-## Apply the player's choice (yes/no) for the unit's event. Sets unit["event_resolved"] = true.
+## Apply the player's choice (yes/no) for the unit's event. Sets unit.event_resolved = true.
 ## target_player_id: the player whose base the ship arrived at (from event.target_player_id).
-static func apply_event_choice(unit: Dictionary, choice: String, target_player_id: String = "human") -> void:
-	unit["event_resolved"] = true
-	var ev = unit.get("event")
-	if not ev or not (ev is Dictionary) or ev.is_empty():
+static func apply_event_choice(unit: ShipUnit, choice: String, target_player_id: String = "human") -> void:
+	unit.event_resolved = true
+	var ev: Dictionary = unit.event
+	if ev.is_empty():
 		return
 	var tid: String = ev.get("target_player_id", target_player_id)
 	if tid.is_empty():
@@ -171,23 +171,21 @@ static func apply_event_choice(unit: Dictionary, choice: String, target_player_i
 	GameState.remove_player_resource(tid, want_res, want_amt)
 	GameState.add_player_resource(tid, cargo_res, cargo_amt)
 	# Ship cargo: remove cargo_res, add want_res (capped at 10×rom)
-	var cargo: Dictionary = unit.get("cargo", {})
-	cargo.erase(cargo_res)
-	unit["cargo"] = cargo
-	var added: int = GameState.add_unit_cargo(unit, want_res, want_amt)
+	unit.cargo.erase(cargo_res)
+	var added: int = unit.add_cargo(want_res, want_amt)
 	if added < want_amt:
 		GameState.add_player_resource(tid, want_res, want_amt - added)  # Return excess to target
 	ObserverLog.log("    [Handel] skip gir %d %s, tar %d %s" % [cargo_amt, cargo_res, added, want_res])
 
 
 ## Raid: steal all resources from target, add them to the ship's cargo. Capped at 10×rom.
-static func _apply_raid(unit: Dictionary, target_player_id: String) -> void:
+static func _apply_raid(unit: ShipUnit, target_player_id: String) -> void:
 	var all_resources: Array = Resources.get_all()
 	var loot_parts: Array[String] = []
 	for rt in all_resources:
 		var amount: int = GameState.get_player_resource(target_player_id, rt.id)
 		if amount > 0:
-			var taken: int = GameState.add_unit_cargo(unit, rt.id, amount)
+			var taken: int = unit.add_cargo(rt.id, amount)
 			if taken > 0:
 				GameState.remove_player_resource(target_player_id, rt.id, taken)
 				loot_parts.append("%d %s" % [taken, rt.name])

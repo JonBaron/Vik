@@ -15,9 +15,9 @@ func on_turn_start() -> void:
 
 func move_units(occupied: Array) -> int:
 	return AiShipController.process_ai_turn(
-		GameState.world_grid, GameState.ai_players, occupied,
+		GameState.world_grid, GameState.ships, occupied,
 		func(u, o, n): GameState.unit_moved.emit(u, o, n),
-		GameState.on_ship_exit)
+		GameState.dock_ship)
 
 
 func on_events_generated() -> void:

@@ -18,7 +18,7 @@ func _ready() -> void:
 		GameState.turn_advanced.connect(_on_turn_advanced)
 
 
-func _on_unit_moved(_unit: Dictionary, _old: Vector2i, _new: Vector2i) -> void:
+func _on_unit_moved(_unit: ShipUnit, _old: Vector2i, _new: Vector2i) -> void:
 	queue_redraw()
 
 
@@ -101,14 +101,13 @@ func _draw() -> void:
 	# Bright white dot for each ship
 	var ship_r = maxf(4.0, minf(cell_w, cell_h) * 0.55)
 	if GameState:
-		for ai in GameState.ai_players:
-			for unit in ai.get("units", []):
-				var pos: Vector2i = unit.get("tile_pos", Vector2i(-1, -1))
-				if pos.x >= 0 and pos.x < gs and pos.y >= 0 and pos.y < gs:
-					var cx = (pos.x + 0.5) * cell_w
-					var cy = (pos.y + 0.5) * cell_h
-					draw_circle(Vector2(cx, cy), ship_r, Color.WHITE)
-					draw_arc(Vector2(cx, cy), ship_r, 0.0, TAU, 24, Color(0.1, 0.1, 0.2), 1.5)
+		for unit in GameState.ships:
+			var pos: Vector2i = unit.tile_pos
+			if pos.x >= 0 and pos.x < gs and pos.y >= 0 and pos.y < gs:
+				var cx = (pos.x + 0.5) * cell_w
+				var cy = (pos.y + 0.5) * cell_h
+				draw_circle(Vector2(cx, cy), ship_r, Color.WHITE)
+				draw_arc(Vector2(cx, cy), ship_r, 0.0, TAU, 24, Color(0.1, 0.1, 0.2), 1.5)
 	# V marker: camera focus position and look direction
 	_draw_camera_marker(gs, cell_w, cell_h)
 

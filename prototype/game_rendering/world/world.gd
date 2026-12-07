@@ -86,7 +86,7 @@ func _ready() -> void:
 	GameState.request_ship_spawn.connect(_ship_presenter.on_request_ship_spawn)
 	GameState.request_outside_ship_spawn.connect(_ship_presenter.on_request_outside_ship_spawn)
 	GameState.unit_moved.connect(_ship_presenter.on_unit_moved)
-	GameState.on_ship_exit = _on_ship_exited
+	GameState.ship_removed.connect(_ship_presenter.on_ship_removed)
 	GameState.event_no_food.connect(_on_event_no_food)
 	GameState.game_over.connect(_on_game_over)
 	world_grid.terrain_generated.connect(_on_terrain_generated)
@@ -537,20 +537,17 @@ func _auto_open_pending_event() -> void:
 	if event_modal_instance and is_instance_valid(event_modal_instance):
 		return
 	var goal_tiles := _ship_presenter.get_goal_water_tiles()
-	for ai in GameState.ai_players:
-		for unit in ai.units:
-			if unit.get("event") == null or unit.get("event_resolved", false) or unit.get("returning", false):
-				continue
-			if unit.tile_pos not in goal_tiles:
-				continue
-			var ev: Dictionary = unit.get("event", {})
-			var target_id: String = ev.get("target_player_id", "")
-			if target_id != GameState.get_current_human_player_id():
-				continue
-			var node = unit.get("node")
-			if node and is_instance_valid(node):
-				open_ship_event_modal(node)
-				return
+	for unit in GameState.ships:
+		if not unit.has_pending_event() or unit.returning:
+			continue
+		if unit.tile_pos not in goal_tiles:
+			continue
+		if unit.event.get("target_player_id", "") != GameState.get_current_human_player_id():
+			continue
+		var node := _ship_presenter.get_node_for_unit(unit)
+		if node:
+			open_ship_event_modal(node)
+			return
 
 
 func open_ship_event_modal(ship: Node) -> void:
@@ -558,10 +555,10 @@ func open_ship_event_modal(ship: Node) -> void:
 		return
 	if event_modal_instance and is_instance_valid(event_modal_instance):
 		return
-	var unit = GameState.get_unit_for_ship_node(ship)
-	var ev = unit.get("event")
-	if not ev or not (ev is Dictionary) or ev.is_empty():
+	var unit := WorldShipPresenter.get_unit_for_node(ship)
+	if not unit or not unit.has_event():
 		return
+	var ev: Dictionary = unit.event
 	ship.set_meta("event_modal_opened_once", true)
 	_pointer.update_clickable_hint_visibility(_langhus_opened_once, get_tree())
 	_event_modal_is_no_food = false
@@ -600,8 +597,8 @@ func _set_event_pause(paused: bool) -> void:
 
 
 func _on_ship_event_yes(ship: Node) -> void:
-	var unit = GameState.get_unit_for_ship_node(ship)
-	if not unit.is_empty():
+	var unit := WorldShipPresenter.get_unit_for_node(ship)
+	if unit:
 		var player_id: String = GameState.get_current_human_player_id()
 		GameState.perform_action(player_id, "resolve_event", {"unit": unit, "choice": "yes"})
 	close_ship_event_modal()
@@ -609,8 +606,8 @@ func _on_ship_event_yes(ship: Node) -> void:
 
 
 func _on_ship_event_no(ship: Node) -> void:
-	var unit = GameState.get_unit_for_ship_node(ship)
-	if not unit.is_empty():
+	var unit := WorldShipPresenter.get_unit_for_node(ship)
+	if unit:
 		var player_id: String = GameState.get_current_human_player_id()
 		GameState.perform_action(player_id, "resolve_event", {"unit": unit, "choice": "no"})
 	close_ship_event_modal()
@@ -651,24 +648,6 @@ func _show_game_over_dialog(reason: String) -> void:
 	else:
 		add_child(dialog)
 	dialog.popup_centered()
-
-
-func _on_ship_exited(unit: Dictionary) -> void:
-	var cargo: Dictionary = unit.get("cargo", {})
-	var home_idx: int = unit.get("home_player_index", -1)
-	if not cargo.is_empty() and home_idx >= 0 and home_idx < GameSession.players.size():
-		var pl = GameSession.players[home_idx]
-		var player_id: String = pl.id if pl else ""
-		if not player_id.is_empty():
-			var parts: Array[String] = []
-			for rid in cargo:
-				var qty: int = cargo[rid]
-				if qty > 0:
-					GameState.add_player_resource(player_id, rid, qty)
-					parts.append("%d %s" % [qty, rid])
-			if not parts.is_empty():
-				ObserverLog.log("  [Hjemkomst] '%s' losser last: %s" % [GameState.get_ai_player_name(home_idx), ", ".join(parts)])
-	_ship_presenter.on_ship_exited_remove_node(unit)
 
 
 func new_game() -> void:

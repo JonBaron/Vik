@@ -7,91 +7,81 @@ class_name AiShipController
 ## world_grid: Node with get_water_tiles_in_radius, get_adjacent_water_tiles, is_path_clear, grid_size.
 ## occupied: Array of Vector2i (modified in place as units move).
 ## on_unit_moved: Callable(unit, old_pos, new_pos) — e.g. GameState.unit_moved.emit.
-## on_ship_exit: Optional Callable(unit) — called when a ship docks at home or reaches the map edge (caller despawns).
+## on_ship_exit: Optional Callable(unit) — called when a ship docks at home or reaches the map edge (caller removes it).
 ## Returns number of ships that moved.
-static func process_ai_turn(world_grid: Node, ai_players: Array, occupied: Array, on_unit_moved: Callable, on_ship_exit: Callable = Callable()) -> int:
+static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: Array, on_unit_moved: Callable, on_ship_exit: Callable = Callable()) -> int:
 	if not world_grid:
 		print("  Advarsel: world_grid mangler, skip kan ikke velge destinasjon.")
 		return 0
 	var moved_count := 0
 
 	# First pass: ships that have reached their dock destination → notify caller to despawn.
-	var to_exit: Array[Dictionary] = []
-	for ai in ai_players:
-		for unit in ai.units:
-			if not unit.get("node") or not is_instance_valid(unit.node):
-				continue
-			if unit.get("returning", false):
-				var home_idx: int = unit.get("home_player_index", -1)
-				if unit.get("is_outside", false):
-					# Outside ships have no home settlement: exit when they reach the map edge
-					if _is_at_map_edge(unit.tile_pos, world_grid):
-						to_exit.append(unit)
-						continue
-				elif home_idx >= 0 and world_grid.has_method("get_water_tiles_near_settlement"):
-					var home_tiles: Array = world_grid.get_water_tiles_near_settlement(home_idx, 0.0, 4.0, [])
-					if unit.tile_pos in home_tiles:
-						to_exit.append(unit)
-						continue
-			elif _is_at_map_edge(unit.tile_pos, world_grid) and unit.get("exit_tile"):
+	var to_exit: Array[ShipUnit] = []
+	for unit in ships:
+		if not unit.returning:
+			continue
+		var home_idx: int = unit.home_player_index
+		if unit.is_outside:
+			# Outside ships have no home settlement: exit when they reach the map edge
+			if _is_at_map_edge(unit.tile_pos, world_grid):
+				to_exit.append(unit)
+		elif home_idx >= 0 and world_grid.has_method("get_water_tiles_near_settlement"):
+			var home_tiles: Array = world_grid.get_water_tiles_near_settlement(home_idx, 0.0, 4.0, [])
+			if unit.tile_pos in home_tiles:
 				to_exit.append(unit)
 	for unit in to_exit:
 		if on_ship_exit.is_valid():
 			on_ship_exit.call(unit)
 
 	# Second pass: move remaining ships.
-	for ai in ai_players:
-		for unit in ai.units:
-			if not unit.get("node") or not is_instance_valid(unit.node):
-				continue
-			# Skip ships that are waiting for an event to be resolved
-			if unit.get("event") and not unit.get("event_resolved", false):
-				continue
-			var old_pos: Vector2i = unit.tile_pos
-			var returning: bool = unit.get("returning", false)
-			var home_idx: int = unit.get("home_player_index", -1)
+	for unit in ships:
+		if unit in to_exit:
+			continue
+		# Skip ships that are waiting for an event to be resolved
+		if unit.has_pending_event():
+			continue
+		var old_pos: Vector2i = unit.tile_pos
+		var returning: bool = unit.returning
+		var home_idx: int = unit.home_player_index
 
-			# Determine goal tiles based on ship state
-			var goals: Array
-			if returning and unit.get("is_outside", false):
-				# Outside ships return to the nearest map edge to disappear
-				goals = _get_edge_goals_for_outside_ship(world_grid, old_pos)
-				if _is_at_map_edge(old_pos, world_grid):
-					continue  # Already at edge (handled in to_exit above)
-			elif returning and home_idx >= 0 and world_grid.has_method("get_water_tiles_near_settlement"):
-				goals = world_grid.get_water_tiles_near_settlement(home_idx, 0.0, 4.0, [])
-				if old_pos in goals:
-					continue  # Already docked (handled in to_exit above)
-			if goals.is_empty():
-				# Navigate toward the assigned target settlement
-				goals = _get_goal_water_tiles_for_unit(world_grid, unit)
-				if old_pos in goals:
-					continue  # Already at target, waiting for event to be generated
+		# Determine goal tiles based on ship state
+		var goals: Array
+		if returning and unit.is_outside:
+			# Outside ships return to the nearest map edge to disappear
+			goals = _get_edge_goals_for_outside_ship(world_grid, old_pos)
+			if _is_at_map_edge(old_pos, world_grid):
+				continue  # Already at edge (handled in to_exit above)
+		elif returning and home_idx >= 0 and world_grid.has_method("get_water_tiles_near_settlement"):
+			goals = world_grid.get_water_tiles_near_settlement(home_idx, 0.0, 4.0, [])
+			if old_pos in goals:
+				continue  # Already docked (handled in to_exit above)
+		if goals.is_empty():
+			# Navigate toward the assigned target settlement
+			goals = _get_goal_water_tiles_for_unit(world_grid, unit)
+			if old_pos in goals:
+				continue  # Already at target, waiting for event to be generated
 
-			var ship_node := unit.node as Node3D
-			var heading_y: float = ship_node.rotation.y if ship_node else 0.0
-			var new_pos := _find_ship_destination(world_grid, old_pos, occupied, heading_y, goals)
-			var ship_name: String = unit.node.name if unit.get("node") else "?"
-			if new_pos.x < 0 or new_pos.y < 0:
-				# Stuck: reassign target after 2 turns without moving
-				unit["stuck_turns"] = unit.get("stuck_turns", 0) + 1
-				if unit["stuck_turns"] >= 2:
-					unit["stuck_turns"] = 0
-					var new_target := _pick_new_target(unit)
-					if new_target >= 0:
-						unit["target_player_index"] = new_target
-						var pl = GameSession.players[new_target] if new_target < GameSession.players.size() else null
-						var new_target_name: String = pl.display_name if pl else ("ai_%d" % new_target)
-						ObserverLog.log("  [Skip] '%s' sitter fast — ny destinasjon: '%s'" % [ship_name, new_target_name])
-				continue
-			unit["stuck_turns"] = 0
+		var new_pos := _find_ship_destination(world_grid, old_pos, occupied, unit.heading_y, goals)
+		if new_pos.x < 0 or new_pos.y < 0:
+			# Stuck: reassign target after 2 turns without moving
+			unit.stuck_turns += 1
+			if unit.stuck_turns >= 2:
+				unit.stuck_turns = 0
+				var new_target := _pick_new_target(unit)
+				if new_target >= 0:
+					unit.target_player_index = new_target
+					var pl = GameSession.players[new_target] if new_target < GameSession.players.size() else null
+					var new_target_name: String = pl.display_name if pl else ("ai_%d" % new_target)
+					ObserverLog.log("  [Skip] '%s' sitter fast — ny destinasjon: '%s'" % [unit.name, new_target_name])
+			continue
+		unit.stuck_turns = 0
 
-#			ObserverLog.log("  %s: destinasjon (%d, %d) -> (%d, %d)%s" % [ship_name, old_pos.x, old_pos.y, new_pos.x, new_pos.y, " [returning]" if returning else ""])
-			occupied.erase(old_pos)
-			unit.tile_pos = new_pos
-			occupied.append(new_pos)
-			on_unit_moved.call(unit, old_pos, new_pos)
-			moved_count += 1
+		occupied.erase(old_pos)
+		unit.set_heading_toward(new_pos)
+		unit.tile_pos = new_pos
+		occupied.append(new_pos)
+		on_unit_moved.call(unit, old_pos, new_pos)
+		moved_count += 1
 	return moved_count
 
 
@@ -103,8 +93,8 @@ static func _is_at_map_edge(tile_pos: Vector2i, world_grid: Node) -> bool:
 
 
 ## Water tiles near this unit's target settlement. Falls back to human settlement if no target assigned.
-static func _get_goal_water_tiles_for_unit(world_grid: Node, unit: Dictionary) -> Array:
-	var target_idx: int = unit.get("target_player_index", -1)
+static func _get_goal_water_tiles_for_unit(world_grid: Node, unit: ShipUnit) -> Array:
+	var target_idx: int = unit.target_player_index
 	if target_idx >= 0 and world_grid.has_method("get_water_tiles_near_settlement"):
 		var tiles: Array = world_grid.get_water_tiles_near_settlement(target_idx, 1.0, 5.0, [])
 		if not tiles.is_empty():
@@ -247,9 +237,9 @@ static func _get_edge_goals_for_outside_ship(world_grid: Node, from_pos: Vector2
 
 
 ## Pick a new random target settlement index different from the ship's current home and current target.
-static func _pick_new_target(unit: Dictionary) -> int:
-	var home_idx: int = unit.get("home_player_index", -1)
-	var current_target: int = unit.get("target_player_index", -1)
+static func _pick_new_target(unit: ShipUnit) -> int:
+	var home_idx: int = unit.home_player_index
+	var current_target: int = unit.target_player_index
 	var player_count: int = GameSession.players.size()
 	if player_count <= 1:
 		return -1

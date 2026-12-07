@@ -246,23 +246,22 @@ func process_ai_decisions(player_id: String) -> void:
 	if player_id.is_empty():
 		return
 	# Find units with events targeting this AI player (ship arrived at this AI's base)
-	for ai in GameState.ai_players:
-		for unit in ai.get("units", []):
-			var ev = unit.get("event")
-			if not ev or not (ev is Dictionary) or unit.get("event_resolved", false):
-				continue
-			var target_id: String = ev.get("target_player_id", "")
-			if target_id != player_id:
-				continue
-			var ev_type: String = ev.get("type", "?")
-			var ship_name: String = GameState._unit_name(unit)
-			var home_idx: int = unit.get("home_player_index", -1)
-			var chieftain: String = GameState.get_ai_player_name(home_idx)
-			var choice = _resolver.resolve_event(unit, target_id)
-			var host_name: String = GameState._player_display_name(target_id)
-			ObserverLog.log("  [AI] '%s' sitt skip '%s' besøkte '%s' · hendelse='%s' → '%s'" % [chieftain, ship_name, host_name, ev_type, choice])
-			GameState.perform_action(player_id, "resolve_event", {"unit": unit, "choice": choice})
-			return  # One event per AI per turn
+	for unit in GameState.ships:
+		if not unit.has_pending_event():
+			continue
+		var ev: Dictionary = unit.event
+		var target_id: String = ev.get("target_player_id", "")
+		if target_id != player_id:
+			continue
+		var ev_type: String = ev.get("type", "?")
+		var ship_name: String = unit.name
+		var home_idx: int = unit.home_player_index
+		var chieftain: String = GameState.get_ai_player_name(home_idx)
+		var choice = _resolver.resolve_event(unit, target_id)
+		var host_name: String = GameState._player_display_name(target_id)
+		ObserverLog.log("  [AI] '%s' sitt skip '%s' besøkte '%s' · hendelse='%s' → '%s'" % [chieftain, ship_name, host_name, ev_type, choice])
+		GameState.perform_action(player_id, "resolve_event", {"unit": unit, "choice": choice})
+		return  # One event per AI per turn
 
 
 ## Process decisions for all AI players.
