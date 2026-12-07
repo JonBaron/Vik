@@ -12,6 +12,8 @@ extends Node3D
 var world_grid: WorldGrid
 var water_mesh_instance: MeshInstance3D
 var ocean_expanse_mesh_instance: MeshInstance3D
+## Wave parameters shared with the ocean shader; calm until the ocean is generated. Stable instance, safe to hold.
+var waves := WaveModel.new()
 
 ## Shared seamless noise for crest foam (Fase 2); recreated after clear_water.
 var _foam_noise_texture: NoiseTexture2D = null
@@ -21,10 +23,14 @@ var _reflection_viewport: SubViewport
 var _reflection_camera: Camera3D
 var _reflection_frame_skip: int = 0
 
-const WATER_LEVEL: float = 0.0
+const WATER_LEVEL: float = WaveModel.WATER_LEVEL
 const SEASON_TRANSITION_DURATION: float = 2.0
 const REFLECTION_LAYER: int = 2  # Visibility layer bit for ship reflections (1-indexed)
 const REFLECTION_VIEWPORT_SCALE: float = 0.35  # Fraction of screen resolution
+
+
+func _init() -> void:
+	waves.set_calm()
 
 
 func _ready() -> void:
@@ -157,6 +163,7 @@ func clear_water() -> void:
 		ocean_expanse_mesh_instance.queue_free()
 		ocean_expanse_mesh_instance = null
 	_foam_noise_texture = null
+	waves.set_calm()
 
 
 func generate_water(p_world_grid: WorldGrid) -> void:
@@ -256,96 +263,17 @@ func _get_active_water_material() -> ShaderMaterial:
 	return null
 
 
-# --- Wave simulation ---
+# --- Wave queries ---
 
 
-## Wave formula (must match water.gdshader): spectrum-inspired sum of 10 sinusoids.
-func _wave_sum(uv: Vector2, time: float, wind_angle: float) -> float:
-	var h := 0.0
-	for i in range(10):
-		var fi := float(i)
-		var angle := wind_angle + (fi - 4.5) * 0.12
-		var freq := 0.8 + fi * 0.25
-		var amp := 1.0 / (1.0 + fi * 0.4)
-		var phase := fi * 0.7 + fi * fi * 0.1
-		var k := Vector2(cos(angle), sin(angle)) * freq
-		var omega := sqrt(freq) * 1.4
-		h += amp * sin(uv.dot(k) - omega * time + phase)
-	return h
-
-
-## Gradient of wave_sum (for ship pitch/roll from wave slope).
-func _wave_sum_derivatives(uv: Vector2, time: float, wind_angle: float) -> Vector2:
-	var grad := Vector2.ZERO
-	for i in range(10):
-		var fi := float(i)
-		var angle := wind_angle + (fi - 4.5) * 0.12
-		var freq := 0.8 + fi * 0.25
-		var amp := 1.0 / (1.0 + fi * 0.4)
-		var phase := fi * 0.7 + fi * fi * 0.1
-		var k := Vector2(cos(angle), sin(angle)) * freq
-		var omega := sqrt(freq) * 1.4
-		var phi := uv.dot(k) - omega * time + phase
-		grad += Vector2(amp * cos(phi) * k.x, amp * cos(phi) * k.y)
-	return grad
-
-
-func _read_wave_params() -> Dictionary:
-	var wave_speed: float = 0.3
-	var wave_height: float = 1.5
-	var wave_frequency: float = 0.026
-	var wind_direction: float = 0.2
-	if not ocean_expanse_mesh_instance:
-		return {"speed": wave_speed, "height": wave_height, "frequency": wave_frequency, "wind": wind_direction}
-	var mat := ocean_expanse_mesh_instance.material_override as ShaderMaterial
-	if mat and mat.shader:
-		var p: Variant = mat.get_shader_parameter("wave_speed")
-		if p != null: wave_speed = float(p)
-		p = mat.get_shader_parameter("wave_height")
-		if p != null: wave_height = float(p)
-		p = mat.get_shader_parameter("wave_frequency")
-		if p != null: wave_frequency = float(p)
-		p = mat.get_shader_parameter("wind_direction")
-		if p != null: wind_direction = float(p)
-	return {"speed": wave_speed, "height": wave_height, "frequency": wave_frequency, "wind": wind_direction}
-
-
-## Returns world-space water surface height at (world_x, world_z). Used by ships for buoyancy.
+## World-space water surface height at (world_x, world_z). Used by ships for buoyancy.
 func get_water_height_at(world_x: float, world_z: float) -> float:
-	if not ocean_expanse_mesh_instance:
-		return WATER_LEVEL - 0.3
-	var wp = _read_wave_params()
-	var time: float = Time.get_ticks_msec() / 1000.0 * float(wp.speed)
-	var uv_large: Vector2 = Vector2(world_x, world_z) * (float(wp.frequency) * 2.5)
-	var uv_medium: Vector2 = Vector2(world_x, world_z) * (float(wp.frequency) * 6.0)
-	var uv_small: Vector2 = Vector2(world_x, world_z) * (float(wp.frequency) * 18.0)
-	var h_large := _wave_sum(uv_large, time, float(wp.wind))
-	var h_medium := _wave_sum(uv_medium, time * 1.1, float(wp.wind) + 0.3)
-	var h_small := _wave_sum(uv_small, time * 1.2, float(wp.wind) - 0.2)
-	const WAVE_SUM_RANGE := 2.8
-	var total_raw := 1.0 * h_large + 0.5 * h_medium + 0.2 * h_small
-	var displacement := total_raw * (float(wp.height) / WAVE_SUM_RANGE)
-	return (WATER_LEVEL - 0.3) + displacement
+	return waves.height_at(world_x, world_z)
 
 
-## Returns wave slope (dx, dz) at (world_x, world_z) for ship pitch/roll.
+## Wave slope (dx, dz) at (world_x, world_z) for ship pitch/roll.
 func get_water_gradient_at(world_x: float, world_z: float) -> Vector2:
-	if not ocean_expanse_mesh_instance:
-		return Vector2.ZERO
-	var wp = _read_wave_params()
-	var time: float = Time.get_ticks_msec() / 1000.0 * float(wp.speed)
-	var scale_large: float = float(wp.frequency) * 2.5
-	var scale_medium: float = float(wp.frequency) * 6.0
-	var scale_small: float = float(wp.frequency) * 18.0
-	var uv_large := Vector2(world_x, world_z) * scale_large
-	var uv_medium := Vector2(world_x, world_z) * scale_medium
-	var uv_small := Vector2(world_x, world_z) * scale_small
-	var wind: float = float(wp.wind)
-	var g_large := _wave_sum_derivatives(uv_large, time, wind) * (1.0 * scale_large)
-	var g_medium := _wave_sum_derivatives(uv_medium, time * 1.1, wind + 0.3) * (0.5 * scale_medium)
-	var g_small := _wave_sum_derivatives(uv_small, time * 1.2, wind - 0.2) * (0.2 * scale_small)
-	const WAVE_SUM_RANGE := 2.8
-	return (g_large + g_medium + g_small) * (float(wp.height) / WAVE_SUM_RANGE)
+	return waves.gradient_at(world_x, world_z)
 
 
 # --- Mesh creation ---
@@ -460,8 +388,9 @@ func _create_ocean_expanse_mesh() -> MeshInstance3D:
 	var inner_subdiv := 120
 	var ocean_mesh := _create_ocean_variable_lod_mesh(world_size, ocean_half, inner_subdiv)
 	mesh_instance.mesh = ocean_mesh
-	mesh_instance.position = Vector3(world_size / 2, WATER_LEVEL - 0.3, world_size / 2)
+	mesh_instance.position = Vector3(world_size / 2, WATER_LEVEL + WaveModel.SURFACE_OFFSET, world_size / 2)
 
+	waves.reset_defaults()
 	var shader = load("res://game_rendering/shaders/water.gdshader")
 	if shader:
 		var shader_mat = ShaderMaterial.new()
@@ -471,9 +400,7 @@ func _create_ocean_expanse_mesh() -> MeshInstance3D:
 		shader_mat.set_shader_parameter("mid_color", Color(0.04, 0.08, 0.16, 0.92))
 		shader_mat.set_shader_parameter("shallow_color", Color(0.06, 0.14, 0.22, 0.88))
 		shader_mat.set_shader_parameter("foam_color", Color(1.0, 1.0, 1.0, 1.0))
-		shader_mat.set_shader_parameter("wave_speed", 0.3)
-		shader_mat.set_shader_parameter("wave_height", 1.5)
-		shader_mat.set_shader_parameter("wave_frequency", 0.026)
+		waves.apply_to(shader_mat)
 		shader_mat.set_shader_parameter("ripple_speed", 0.6)
 		shader_mat.set_shader_parameter("ripple_scale", 0.04)
 		shader_mat.set_shader_parameter("ripple_frequency", 0.05)
@@ -506,64 +433,5 @@ func _create_ocean_expanse_mesh() -> MeshInstance3D:
 		mat.roughness = 0.3
 		mat.metallic = 0.2
 		mesh_instance.material_override = mat
-
-	return mesh_instance
-
-
-func _create_water_mesh() -> MeshInstance3D:
-	var mesh_instance = MeshInstance3D.new()
-	mesh_instance.name = "WaterMesh"
-
-	var grid_size = world_grid.grid_size
-	var tile_size = world_grid.TILE_SIZE
-	var world_size = grid_size * tile_size
-
-	var plane_mesh = PlaneMesh.new()
-	plane_mesh.size = Vector2(world_size, world_size)
-	plane_mesh.subdivide_width = 200
-	plane_mesh.subdivide_depth = 200
-
-	mesh_instance.mesh = plane_mesh
-	mesh_instance.position = Vector3(world_size / 2, WATER_LEVEL - 0.3, world_size / 2)
-
-	var shader = load("res://game_rendering/shaders/water.gdshader")
-	if shader:
-		var shader_mat = ShaderMaterial.new()
-		shader_mat.shader = shader
-		shader_mat.set_shader_parameter("deep_color", Color(0.05, 0.12, 0.22, 0.88))
-		shader_mat.set_shader_parameter("mid_color", Color(0.10, 0.22, 0.34, 0.82))
-		shader_mat.set_shader_parameter("shallow_color", Color(0.16, 0.32, 0.42, 0.76))
-		shader_mat.set_shader_parameter("foam_color", Color(1.0, 1.0, 1.0, 1.0))
-		shader_mat.set_shader_parameter("wave_speed", 0.3)
-		shader_mat.set_shader_parameter("wave_height", 0.2)
-		shader_mat.set_shader_parameter("wave_frequency", 0.012)
-		shader_mat.set_shader_parameter("ripple_speed", 1.0)
-		shader_mat.set_shader_parameter("ripple_scale", 0.06)
-		shader_mat.set_shader_parameter("ripple_frequency", 0.08)
-		shader_mat.set_shader_parameter("foam_amount", 0.1)
-		shader_mat.set_shader_parameter("foam_sharpness", 6.0)
-		shader_mat.set_shader_parameter("metallic", 0.2)
-		shader_mat.set_shader_parameter("roughness", 0.15)
-		shader_mat.set_shader_parameter("sun_direction", Vector3(0.5, 0.707, 0.5))
-		shader_mat.set_shader_parameter("sun_intensity", 0.2)
-		shader_mat.set_shader_parameter("reflection_plane_y", WATER_LEVEL)
-		shader_mat.set_shader_parameter("show_grid", false)
-		shader_mat.set_shader_parameter("tile_size", tile_size)
-		shader_mat.set_shader_parameter("grid_line_color", Color(0.08, 0.12, 0.18, 0.7))
-		shader_mat.set_shader_parameter("grid_line_width", 0.015)
-		_bind_foam_noise_to_material(shader_mat)
-		_apply_foam_toggles(shader_mat)
-		mesh_instance.material_override = shader_mat
-		print("WaterRenderer: Using advanced water shader with foam")
-	else:
-		var mat = StandardMaterial3D.new()
-		mat.albedo_color = Color(0.08, 0.18, 0.28, 1.0)
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-		mat.roughness = 0.05
-		mat.metallic = 0.6
-		mat.rim_enabled = true
-		mat.rim = 0.3
-		mesh_instance.material_override = mat
-		print("WaterRenderer: Using fallback water material")
 
 	return mesh_instance

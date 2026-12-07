@@ -198,11 +198,9 @@ func update_debug_timer_label() -> void:
 		return
 	var time_left: float = _auto_tick_timer.time_left if _auto_tick_timer.is_stopped() == false else 0.0
 	var phase: int = GameState.get_phase()
-	var tween_active: bool = false
-	var tween_progress: float = 0.0
-	if terrain_renderer and terrain_renderer._season_tween and terrain_renderer._season_tween.is_valid():
-		tween_active = true
-		tween_progress = terrain_renderer._season_tween.get_total_elapsed_time() / terrain_renderer.SEASON_TRANSITION_DURATION
+	var tween_progress: float = terrain_renderer.season.transition_progress() if terrain_renderer else -1.0
+	var tween_active: bool = tween_progress >= 0.0
+	tween_progress = maxf(tween_progress, 0.0)
 	var info := SeasonPhase.get_season_info(phase)
 	_debug_timer_label.text = "Phase: %d (%s)\nSeason: %s (blend=%.1f)\nNext turn: %.1fs\nTween: %s (%.0f%%)" % [
 		phase,

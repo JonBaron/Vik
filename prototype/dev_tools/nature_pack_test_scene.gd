@@ -5,7 +5,6 @@ extends Node3D
 const QuaterniusScale = preload("res://game_rendering/terrain/quaternius_scale.gd")
 const QuaterniusBillboard = preload("res://game_rendering/terrain/quaternius_billboard.gd")
 const QuaterniusSeasonColors = preload("res://game_rendering/terrain/quaternius_season_colors.gd")
-const TerrainRenderer = preload("res://game_rendering/terrain/terrain_renderer.gd")
 
 @onready var _camera_controller: CameraController = $CameraController
 
@@ -107,7 +106,7 @@ func _create_ground() -> void:
 	var shader = load("res://game_rendering/shaders/terrain.gdshader")
 	ground_material = ShaderMaterial.new()
 	ground_material.shader = shader
-	var initial_colors = TerrainRenderer.get_terrain_colors_for_phase(0)
+	var initial_colors = TerrainSeason.get_terrain_colors_for_phase(0)
 	SeasonPalette.apply_params(ground_material, initial_colors)
 	
 	# Pass some basic uniforms so the shader works stand-alone
@@ -313,7 +312,7 @@ func _apply_season(phase: int) -> void:
 		else:
 			billboard_materials[i].set_shader_parameter("use_texture", false)
 			billboard_materials[i].set_shader_parameter("fallback_color", QuaterniusSeasonColors.get_foliage_color_for_phase(phase, 0, is_deciduous))
-	var terrain_colors = TerrainRenderer.get_terrain_colors_for_phase(phase)
+	var terrain_colors = TerrainSeason.get_terrain_colors_for_phase(phase)
 	SeasonPalette.apply_params(ground_material, terrain_colors)
 
 
@@ -335,7 +334,7 @@ func _apply_season_animated(phase: int) -> void:
 		var is_deciduous: bool = QuaterniusBillboard.is_deciduous_tree(variant + ".fbx")
 		target_fallbacks.append(QuaterniusSeasonColors.get_foliage_color_for_phase(phase, 0, is_deciduous))
 		
-	var target_terrain = TerrainRenderer.get_terrain_colors_for_phase(phase)
+	var target_terrain = TerrainSeason.get_terrain_colors_for_phase(phase)
 	var start_terrain = SeasonPalette.read_params(ground_material, target_terrain.keys())
 
 	var tween = create_tween()

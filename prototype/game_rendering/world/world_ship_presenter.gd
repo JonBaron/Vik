@@ -198,7 +198,7 @@ func tile_to_world_position(tile_pos: Vector2i) -> Vector3:
 	var center_x = (tile_pos.x + 0.5) * tile_size
 	var center_z = (tile_pos.y + 0.5) * tile_size
 	var y := 0.0
-	if terrain_renderer and terrain_renderer.has_method("get_water_height_at"):
+	if terrain_renderer:
 		y = terrain_renderer.get_water_height_at(center_x, center_z)
 	return Vector3(center_x, y, center_z)
 
