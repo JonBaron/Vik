@@ -146,20 +146,20 @@ func _ready() -> void:
 	altitude_wind.name = "AltitudeWindAudio"
 	add_child(altitude_wind)
 
-	if GameState.pending_action == "load_game":
+	if GameSession.pending_action == "load_game":
 		_update_loading(20, "Laster lagret spill...")
 		print("World: Loading saved game...")
 		await get_tree().process_frame
-		GameState.pending_action = ""
+		GameSession.pending_action = ""
 		_load_saved_game()
-	elif GameState.pending_action == "ai_only_game":
-		GameState.pending_action = ""
+	elif GameSession.pending_action == "ai_only_game":
+		GameSession.pending_action = ""
 		_update_loading(20, "Genererer verden (AI-kun)...")
 		print("World: Starting AI-only game...")
 		await get_tree().process_frame
 		GameSession.create_ai_only_session(world_grid)
 	else:
-		GameState.pending_action = ""
+		GameSession.pending_action = ""
 		_update_loading(20, "Genererer verden...")
 		print("World: Starting world generation...")
 		await get_tree().process_frame
@@ -682,8 +682,8 @@ func _on_save_and_exit() -> void:
 
 func _load_saved_game() -> void:
 	_spawn_initial_ship = false
-	var save_path: String = GameState.pending_save_file
-	GameState.pending_save_file = ""
+	var save_path: String = GameSession.pending_save_file
+	GameSession.pending_save_file = ""
 	var save_data = SaveSystem.load_game(save_path)
 	if save_data.is_empty():
 		push_warning("World: No save data, generating new world")
@@ -692,7 +692,7 @@ func _load_saved_game() -> void:
 	_update_loading(30, "Gjenoppretter verden...")
 	await get_tree().process_frame
 	SaveSystem.apply_world_data(world_grid, save_data)
-	GameState.pending_load_ai_observation = false
+	GameSession.pending_load_ai_observation = false
 	_update_loading(50, "Gjenoppretter spilltilstand...")
 	await get_tree().process_frame
 	SaveSystem.apply_game_state(save_data)

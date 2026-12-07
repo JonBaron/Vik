@@ -16,7 +16,7 @@ func _ready() -> void:
 
 
 func _setup_minimal_session() -> void:
-	# GameState._init_players() runs in _ready() and creates human. Ensure GameSession has the human.
+	# GameState.players.init_default() runs in _ready() and creates human. Ensure GameSession has the human.
 	if GameSession.players.is_empty():
 		var human = GameState.get_player(GameState.get_current_human_player_id())
 		if human:

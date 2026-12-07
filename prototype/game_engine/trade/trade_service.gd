@@ -1,0 +1,179 @@
+class_name TradeService
+extends RefCounted
+## Ship cargo, trade destinations, arrival events and their resolution.
+
+const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
+const BuildingConstants = preload("res://game_engine/buildings/building_constants.gd")
+const PlayerValueModel = preload("res://game_engine/economy/player_value_model.gd")
+const ResourceValues = preload("res://game_engine/economy/resource_values.gd")
+const Events = preload("res://game_engine/event/events.gd")
+
+var _players: PlayerRegistry
+var _fleet: ShipFleet
+
+
+func _init(players: PlayerRegistry, fleet: ShipFleet) -> void:
+	_players = players
+	_fleet = fleet
+
+
+# --- Cargo ---
+
+
+## Resources needed for AI's next ship (next must be larger than current max).
+func _shipbuilding_reserve() -> Dictionary:
+	var next_rom: int = maxi(2, _fleet.max_ai_rom() + 1)
+	return BuildingConstants.get_ship_cost(next_rom, true)
+
+
+## Tradeable resource with the lowest subjective value that the player has in excess of the
+## shipbuilding reserve. Empty if nothing to trade.
+func _surplus_resource(player_id: String, reserve: Dictionary) -> String:
+	var best_rid: String = ""
+	var best_value: float = INF
+	for rid in ResourceValues.get_tradeable_resources():
+		if rid == ResourceConstants.Id.CROPS or rid == ResourceConstants.Id.HONOR:
+			continue
+		var excess: int = maxi(0, _players.get_resource(player_id, rid) - reserve.get(rid, 0))
+		if excess < 1:
+			continue
+		var v: float = PlayerValueModel.get_sell_value(player_id, rid)
+		if v < best_value:
+			best_value = v
+			best_rid = rid
+	return best_rid
+
+
+## Resource the ship from player_idx would load. Used to pick destination.
+func cargo_resource_for_trade(player_idx: int) -> String:
+	var player_id: String = _players.id_at_index(player_idx)
+	if player_id.is_empty():
+		return ""
+	return _surplus_resource(player_id, _shipbuilding_reserve())
+
+
+## Pick trade destination for an AI ship: { "cargo_rid": String, "target_idx": int }.
+## cargo_rid may be empty if nothing to trade; target_idx falls back to home_idx when no other players.
+## Destination: whoever values the cargo highest (random if no cargo).
+func pick_ai_ship_trade_target(home_idx: int) -> Dictionary:
+	var cargo_rid: String = cargo_resource_for_trade(home_idx)
+	var all_indices: Array[int] = []
+	for i in GameSession.players.size():
+		if i != home_idx:
+			all_indices.append(i)
+	var target_idx: int = home_idx
+	if all_indices.is_empty():
+		pass
+	elif cargo_rid.is_empty():
+		target_idx = all_indices[randi() % all_indices.size()]
+	else:
+		var best_value: float = -INF
+		for i in all_indices:
+			var pid: String = _players.id_at_index(i)
+			if pid.is_empty():
+				continue
+			var v: float = PlayerValueModel.get_buy_value(pid, cargo_rid)
+			if v > best_value:
+				best_value = v
+				target_idx = i
+	return {"cargo_rid": cargo_rid, "target_idx": target_idx}
+
+
+## Load half of the home player's excess of their most sellable resource, capped at capacity.
+## Never sends what the next ship build needs.
+func load_ship_cargo(unit: ShipUnit) -> void:
+	var player_idx: int = unit.home_player_index
+	var player_id: String = _players.id_at_index(player_idx)
+	if player_id.is_empty():
+		return
+	var owner_name: String = _players.name_at_index(player_idx)
+	var reserve: Dictionary = _shipbuilding_reserve()
+	var best_rid: String = _surplus_resource(player_id, reserve)
+	if best_rid.is_empty():
+		ObserverLog.log("  [Last] '%s' sitt skip avgår uten last (kun overskudd sendes)" % owner_name)
+		return
+	var excess: int = maxi(0, _players.get_resource(player_id, best_rid) - reserve.get(best_rid, 0))
+	var load_amount: int = mini(mini(maxi(1, excess / 2), unit.cargo_capacity), excess)
+	_players.remove_resource(player_id, best_rid, load_amount)
+	unit.cargo[best_rid] = load_amount
+	ObserverLog.log("  [Last] '%s' sitt skip laster %d %s (overskudd, rom %d)" % [owner_name, load_amount, best_rid, unit.cargo_capacity])
+
+
+## Outside ships carry honor (sølv) to buy goods from settlements.
+func load_outside_ship_cargo(unit: ShipUnit) -> void:
+	var honor_amount: int = randi_range(10, 10 + unit.rom * 2)
+	unit.cargo[ResourceConstants.Id.HONOR] = honor_amount
+	ObserverLog.log("  [Last] Fremmed skip har %d ære (sølv) for handel" % honor_amount)
+
+
+## Ship is back home: move its cargo into the home settlement.
+func unload_cargo(unit: ShipUnit) -> void:
+	var player_id: String = _players.id_at_index(unit.home_player_index)
+	if unit.cargo.is_empty() or player_id.is_empty():
+		return
+	var parts: Array[String] = []
+	for rid in unit.cargo:
+		var qty: int = unit.cargo[rid]
+		if qty > 0:
+			_players.add_resource(player_id, rid, qty)
+			parts.append("%d %s" % [qty, rid])
+	unit.cargo.clear()
+	if not parts.is_empty():
+		ObserverLog.log("  [Hjemkomst] '%s' losser last: %s" % [_players.name_at_index(unit.home_player_index), ", ".join(parts)])
+
+
+# --- Events ---
+
+
+## Give each ship that is near a settlement it didn't come from an arrival event for that settlement's owner.
+func generate_arrival_events(world_grid) -> void:
+	if not world_grid or not world_grid.has_method("get_settlement_player_at_tile"):
+		return
+	for unit in _fleet.ships:
+		if unit.has_event() or unit.returning:
+			continue
+		var near_idx: int = world_grid.get_settlement_player_at_tile(unit.tile_pos, 5.0)
+		if near_idx < 0 or near_idx == unit.home_player_index:
+			continue
+		var target_player_id: String = _players.id_at_index(near_idx)
+		if target_player_id.is_empty():
+			continue
+		var ev = Events.generate_ship_arrived_event(unit, target_player_id)
+		if ev.is_empty():
+			continue
+		unit.event = ev
+		unit.event_resolved = false
+		var ev_type: String = ev.get("type", "?")
+		var target_name: String = _players.name_at_index(near_idx)
+		ObserverLog.log("  [Hendelse] '%s' sitt skip '%s' ankom '%s' sitt langhus → '%s'" % [_players.name_at_index(unit.home_player_index), unit.name, target_name, ev_type])
+		if ev_type == "Trade":
+			_log_trade_offer(unit, ev.get("data", {}), target_name)
+
+
+func _log_trade_offer(unit: ShipUnit, data: Dictionary, target_name: String) -> void:
+	var cargo_res: String = data.get("cargo_resource", "?")
+	var cargo_amt: int = int(data.get("cargo_amount", 0))
+	var want_res: String = data.get("want_resource", "?")
+	var want_amt: int = int(data.get("want_amount", 0))
+	var owner_id: String = _players.id_at_index(unit.home_player_index)
+	var val_rec: float = PlayerValueModel.get_buy_value(owner_id, want_res) * want_amt if not owner_id.is_empty() else 0.0
+	var val_giv: float = PlayerValueModel.get_sell_value(owner_id, cargo_res) * cargo_amt if not owner_id.is_empty() else 0.0
+	ObserverLog.log("  [Handel] Skip tilbyr %d %s, vil ha %d %s fra '%s' (skip-eier: mottatt=%.1fæ gitt=%.1fæ)" % [cargo_amt, cargo_res, want_amt, want_res, target_name, val_rec, val_giv])
+
+
+## Apply player_id's choice to the ship's event; the ship then heads home.
+func resolve_event(player_id: String, unit: ShipUnit, choice: String, world_grid) -> void:
+	var ev_type: String = unit.event.get("type", "unknown")
+	var target_id: String = unit.event.get("target_player_id", PlayerRegistry.HUMAN_ID)
+	var home_idx: int = unit.home_player_index
+	ObserverLog.log("  [Løser] '%s' svarte '%s' på '%s' fra '%s'" % [_players.display_name(player_id), choice, ev_type, _players.name_at_index(home_idx)])
+	Events.apply_event_choice(unit, choice, target_id)
+	unit.returning = true
+	if world_grid and home_idx >= 0:
+		unit.set_heading_toward(world_grid.get_settlement_tile(home_idx))
+
+
+func log_ship_states() -> void:
+	for unit in _fleet.ships:
+		var state := "returnerer" if unit.returning else ("har hendelse" if unit.has_pending_event() else "navigerer")
+		ObserverLog.log("  [Skip] '%s' (hjem: '%s') pos=(%d,%d) · %s" % [unit.name, _players.name_at_index(unit.home_player_index), unit.tile_pos.x, unit.tile_pos.y, state])

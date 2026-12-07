@@ -118,7 +118,7 @@ func _generate_billboard_textures() -> void:
 func _on_new_game() -> void:
 	# Use default grid size from WorldGrid (no hardcoded 24)
 	GameSession.pending_new_game_grid_size = WorldGrid.DEFAULT_GRID_SIZE
-	GameState.pending_action = "new_game"
+	GameSession.pending_action = "new_game"
 	_set_loading_visible(true)
 	await get_tree().process_frame
 	get_tree().change_scene_to_file("res://game_rendering/world/world.tscn")
@@ -129,7 +129,7 @@ func _on_load_game() -> void:
 
 
 func _on_ai_only() -> void:
-	GameState.pending_action = "ai_only_game"
+	GameSession.pending_action = "ai_only_game"
 	_set_loading_visible(true)
 	await get_tree().process_frame
 	get_tree().change_scene_to_file("res://game_rendering/world/world.tscn")
@@ -358,9 +358,9 @@ func _format_timestamp(ts: String) -> String:
 
 
 func _on_save_selected(save_path: String) -> void:
-	GameState.pending_action = "load_game"
-	GameState.pending_save_file = save_path
-	GameState.pending_load_ai_observation = _load_ai_observation_check.button_pressed if _load_ai_observation_check else false
+	GameSession.pending_action = "load_game"
+	GameSession.pending_save_file = save_path
+	GameSession.pending_load_ai_observation = _load_ai_observation_check.button_pressed if _load_ai_observation_check else false
 	_hide_load_panel()
 	_set_loading_visible(true)
 	await get_tree().process_frame

@@ -1,0 +1,203 @@
+class_name SettlementEconomy
+extends RefCounted
+## Langhus: worker slots, production chains, food consumption and starvation for all players.
+
+const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
+const PlayerConstants = preload("res://game_engine/player/player_constants.gd")
+const PlayerValueModel = preload("res://game_engine/economy/player_value_model.gd")
+
+## Resources produced per active slot per turn (single source of truth for UI and production)
+const RESOURCES_PER_SLOT_PER_TURN := 3
+
+signal slots_changed
+## Crops were insufficient for the local player; event dict has type "GameOverNoFood", title, body.
+signal no_food(event_dict: Dictionary)
+## The human player's population reached 0.
+signal all_starved(reason: String)
+
+var _players: PlayerRegistry
+
+
+func _init(players: PlayerRegistry) -> void:
+	_players = players
+
+
+## Human: 3 pop + two farmers + lumber (two on crops for enough food).
+## AI: 6 pop + slots covering all ship-building materials.
+func setup_new_game_slots() -> void:
+	var Slot = PlayerConstants.LanghusSlot
+	for pid in _players.ids():
+		var p: Player = _players.get_player(pid)
+		p.active_langhus_slots.clear()
+		if p.is_human:
+			for sid in [Slot.FARMER, Slot.FARMER2, Slot.LUMBER]:
+				p.set_slot_active(sid, true)
+			p.langhus_population = 3
+		else:
+			for sid in [Slot.FARMER, Slot.FARMER2, Slot.CARPENTER, Slot.SMITH, Slot.WEAVER, Slot.SHIPBUILDER]:
+				p.set_slot_active(sid, true)
+			p.langhus_population = 6
+	slots_changed.emit()
+
+
+## Click active → deactivate. Click empty → activate (or swap a random active slot if at capacity).
+func click_slot(player_id: String, slot_id: String) -> void:
+	if slot_id not in ResourceConstants.SLOT_TO_RESOURCE_ID:
+		return
+	var p := _players.get_player(player_id)
+	if not p:
+		return
+	if p.is_slot_active(slot_id):
+		p.set_slot_active(slot_id, false)
+	elif p.active_langhus_slots.size() < p.langhus_population:
+		p.set_slot_active(slot_id, true)
+	else:
+		var candidates: Array = p.active_langhus_slots.keys()
+		if not candidates.is_empty():
+			p.set_slot_active(candidates[randi() % candidates.size()], false)
+			p.set_slot_active(slot_id, true)
+	slots_changed.emit()
+
+
+## Returns false if activating would exceed population.
+func set_slot_active(player_id: String, slot_id: String, active: bool) -> bool:
+	var p := _players.get_player(player_id)
+	if not p:
+		return false
+	if active:
+		if p.active_langhus_slots.size() >= p.langhus_population and not p.is_slot_active(slot_id):
+			return false
+		p.set_slot_active(slot_id, true)
+	else:
+		p.set_slot_active(slot_id, false)
+	if player_id == _players.get_human_id():
+		slots_changed.emit()
+	return true
+
+
+func get_population(player_id: String) -> int:
+	var p := _players.get_player(player_id)
+	return p.langhus_population if p else 0
+
+
+func set_population(player_id: String, value: int) -> void:
+	var p := _players.get_player(player_id)
+	if p:
+		p.langhus_population = value
+
+
+## True if player has enough inputs for the slot's production chain.
+func has_slot_inputs(player_id: String, slot_id: String) -> bool:
+	var inputs: Dictionary = ResourceConstants.SLOT_INPUT.get(slot_id, {})
+	for input_rid in inputs:
+		if _players.get_resource(player_id, input_rid) < inputs[input_rid]:
+			return false
+	return true
+
+
+# --- Local player queries (UI) ---
+
+
+func is_local_slot_active(slot_id: String) -> bool:
+	var p := _players.get_local_player()
+	return p.is_slot_active(slot_id) if p else false
+
+
+## How much of the slot's resource the local player produces next turn (0 if inactive or missing inputs).
+func local_slot_production(slot_id: String) -> int:
+	var p := _players.get_local_player()
+	if not p or not p.is_slot_active(slot_id) or not has_slot_inputs(p.id, slot_id):
+		return 0
+	return RESOURCES_PER_SLOT_PER_TURN
+
+
+func local_resource_production(resource_id: String) -> int:
+	var total: int = 0
+	for slot_id in ResourceConstants.SLOT_TO_RESOURCE_ID:
+		if ResourceConstants.SLOT_TO_RESOURCE_ID[slot_id] == resource_id:
+			total += local_slot_production(slot_id)
+	return total
+
+
+func local_idle_count() -> int:
+	var p := _players.get_local_player()
+	return maxi(0, p.langhus_population - p.active_langhus_slots.size()) if p else 0
+
+
+# --- Turn ---
+
+
+## Production + food consumption for ALL players, then game-over check for the human.
+func process_turn() -> void:
+	var local_id: String = _players.get_turn_trigger_id()
+	for pid in _players.ids():
+		_produce(pid)
+		_feed(pid, pid == local_id)
+	if GameSession.has_human_player() and get_population(_players.get_human_id()) <= 0:
+		all_starved.emit("Alle er døde av sult")
+
+
+## Consume inputs and produce only when all inputs are available.
+func _produce(pid: String) -> void:
+	var p := _players.get_player(pid)
+	for slot_id in p.active_langhus_slots:
+		var resource_id: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(slot_id, "")
+		if resource_id == "":
+			continue
+		if not has_slot_inputs(pid, slot_id):
+			continue
+		var inputs: Dictionary = ResourceConstants.SLOT_INPUT.get(slot_id, {})
+		for input_rid in inputs:
+			_players.remove_resource(pid, input_rid, inputs[input_rid])
+		_players.add_resource(pid, resource_id, RESOURCES_PER_SLOT_PER_TURN)
+
+
+func _feed(pid: String, is_local: bool) -> void:
+	var p := _players.get_player(pid)
+	var crops_id: String = ResourceConstants.Id.CROPS
+	var slots: Dictionary = p.active_langhus_slots
+	var pop: int = p.langhus_population
+	var food_needed: int = pop
+	var food_consumed: int = mini(food_needed, _players.get_resource(pid, crops_id))
+	if food_consumed > 0:
+		_players.remove_resource(pid, crops_id, food_consumed)
+	if food_consumed >= food_needed or pop <= 0:
+		return
+	p.langhus_population = pop - 1
+	ObserverLog.log("    [Sult] '%s': ikke nok mat (hadde %d, trengte %d) – 1 døde, folk %d → %d" % [
+		_players.display_name(pid), food_consumed, food_needed, pop, pop - 1])
+	# Drop slots if over population. Prefer dropping non-crop slots to preserve food production.
+	while slots.size() > maxi(0, pop - 1):
+		var crop_slots: Array[String] = []
+		var non_crop_slots: Array[String] = []
+		for sid in slots.keys():
+			if ResourceConstants.SLOT_TO_RESOURCE_ID.get(sid, "") == crops_id:
+				crop_slots.append(sid)
+			else:
+				non_crop_slots.append(sid)
+		var pool: Array[String] = non_crop_slots if not non_crop_slots.is_empty() else crop_slots
+		slots.erase(pool[randi() % pool.size()])
+	if is_local:
+		slots_changed.emit()
+		no_food.emit({
+			"type": "GameOverNoFood",
+			"title": "Mangler mat",
+			"body": "Det var ikke nok mat. En i langhuset sultet ihjel.",
+			"data": {}
+		})
+
+
+## Resource snapshot and subjective market values for every player.
+func log_snapshot() -> void:
+	for pid in _players.ids():
+		var p: Player = _players.get_player(pid)
+		var non_zero: Array[String] = []
+		for rid in p.resources:
+			if p.resources[rid] > 0:
+				non_zero.append("%s:%d" % [rid, p.resources[rid]])
+		var res_str: String = ", ".join(non_zero) if not non_zero.is_empty() else "tomt"
+		ObserverLog.log("  [Ressurser] '%s' · folk=%d slots=%d · %s" % [_players.display_name(pid), p.langhus_population, p.active_langhus_slots.size(), res_str])
+	# Ære = relativ verdi, brukes ikke i handel.
+	ObserverLog.log("  [Marked] (ære/stk = relativ verdi, endres hver runde)")
+	for pid in _players.ids():
+		ObserverLog.log("  [Marked] '%s': %s" % [_players.display_name(pid), PlayerValueModel.format_market_values(pid)])

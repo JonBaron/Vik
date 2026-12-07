@@ -15,6 +15,13 @@ var players: Array = []
 
 # Set by start screen when user clicks New Game. Default from WorldGrid; set once in start_new_game.
 var pending_new_game_grid_size: int = WorldGrid.DEFAULT_GRID_SIZE
+# Screen flow: set by start screen before switching to loading, read by World in _ready().
+# "new_game" | "ai_only_game" | "load_game" | ""
+var pending_action: String = ""
+# Path to save file to load (set by load game panel, read by World)
+var pending_save_file: String = ""
+# When loading: start in AI observation mode (all players AI, no human control)
+var pending_load_ai_observation: bool = false
 
 var _name_generator: PlayerNameGenerator = PlayerNameGenerator.new()
 
