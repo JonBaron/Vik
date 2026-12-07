@@ -72,6 +72,16 @@ uniform float horizon_fade_extent : hint_range(0.0, 3000.0) = 1200.0; // Fade zo
 uniform int ship_count : hint_range(0, 8) = 0;
 uniform vec4 ship_data[8];
 uniform float ship_speeds[8];
+// ship_plane[i] = (hull up vector xyz, world Y of the ship origin): the waterline plane of the hull
+// ship_extent[i] = (length, beam) in meters
+uniform vec4 ship_plane[8];
+uniform vec2 ship_extent[8];
+// Around each hull the waves settle onto its waterline plane, so the sea never cuts through the planking.
+// Fully on the plane within calm_inner of the hull (covers the mesh cell that touches it), back to open sea at calm_outer.
+uniform float calm_inner : hint_range(0.0, 20.0) = 4.0;
+uniform float calm_outer : hint_range(0.0, 40.0) = 14.0;
+// Shore foam is depth-based and would trace submerged hulls and oar blades; keep it away from ships.
+uniform float ship_shore_foam_clear : hint_range(0.0, 20.0) = 8.0;
 
 // Tile grid: line exactly at tile boundaries (toggle with T; default off)
 uniform bool show_grid = false;
@@ -154,44 +164,41 @@ vec2 wave_sum_derivatives(vec2 uv, float time, float wind_angle) {
     return grad;
 }
 
-// Subtle ship wake for slow Viking ships (reference: Draken Harald Hårfagre).
-// Returns low intensity - these are oar/sail-powered, not motorboats.
-float ship_foam_contribution(vec4 ship, vec2 pos, float time, float speed) {
-    vec2 ship_xz = ship.xy;
-    vec2 fwd     = ship.zw;
-    vec2 side    = vec2(-fwd.y, fwd.x);
+// Distance (m) from pos to ship i's hull outline, approximated by a capsule of its length and beam; negative inside.
+float ship_hull_distance(int i, vec2 pos) {
+    vec2 rel = pos - ship_data[i].xy;
+    vec2 fwd = ship_data[i].zw;
+    float along = dot(rel, fwd);
+    float across = dot(rel, vec2(-fwd.y, fwd.x));
+    float half_beam = ship_extent[i].y * 0.5;
+    float half_core = max(ship_extent[i].x * 0.5 - half_beam, 0.0);
+    return length(vec2(max(abs(along) - half_core, 0.0), across)) - half_beam;
+}
 
-    vec2  to_pixel = pos - ship_xz;
-    float dist     = length(to_pixel);
-    if (dist > 40.0) return 0.0;
-
-    float fwd_dot  = dot(to_pixel, fwd);
-    float side_dot = abs(dot(to_pixel, side));
+// Faint, broken-up wake for slow Viking ships (reference: Draken Harald Hårfagre); oar/sail-powered, not motorboats.
+// A widening band of disturbed water from the stern plus two soft Kelvin arms (~19°). Returns opacity 0..1.
+float ship_foam_contribution(int i, vec2 pos, float speed) {
+    vec2 fwd  = ship_data[i].zw;
+    vec2 side = vec2(-fwd.y, fwd.x);
+    vec2 rel  = pos - ship_data[i].xy;
+    float half_len  = ship_extent[i].x * 0.5;
+    float half_beam = ship_extent[i].y * 0.5;
+    float behind = -dot(rel, fwd) - half_len * 0.85;  // meters aft of the stern
+    if (behind < -2.0 || behind > 70.0) return 0.0;
+    float across = abs(dot(rel, side));
 
     // Speed factor: nothing at rest, gentle ramp (Viking ships top ~5-6 knots ≈ 2.5-3 m/s)
     float spd = smoothstep(0.3, 3.0, speed);
+    float fade = smoothstep(-2.0, 3.0, behind) * (1.0 - smoothstep(10.0, 45.0, behind));
 
-    // Hull disturbance: very faint turbulence right at the waterline
-    float hull_r = 4.0;
-    float hull = (1.0 - smoothstep(hull_r * 0.6, hull_r, dist)) * 0.12 * spd;
+    float trail_w = half_beam * (0.5 + behind * 0.05);
+    float trail = (1.0 - smoothstep(trail_w * 0.4, trail_w, across)) * fade;
 
-    // Stern wake: thin faint line directly behind, fades quickly
-    float wake_dist = max(0.0, -fwd_dot);
-    float center_line = (1.0 - smoothstep(0.3, 0.8, side_dot))
-                      * smoothstep(3.0, 6.0, wake_dist)
-                      * (1.0 - smoothstep(15.0, 28.0, wake_dist))
-                      * 0.15 * spd;
+    float arm_w = 0.8 + behind * 0.06;
+    float arm = (1.0 - smoothstep(0.0, arm_w, abs(across - half_beam * 0.7 - behind * 0.34)))
+              * (1.0 - smoothstep(8.0, 30.0, behind)) * smoothstep(-2.0, 3.0, behind);
 
-    // Single subtle V-line (~19°), very faint
-    float v_at = max(0.0, wake_dist - 6.0);
-    float arm_pos = v_at * 0.34;
-    float on_line = 1.0 - smoothstep(0.15, 0.5, abs(side_dot - arm_pos));
-    float v_foam = on_line
-                 * smoothstep(0.0, 2.0, v_at)
-                 * (1.0 - smoothstep(12.0, 22.0, v_at))
-                 * 0.10 * spd;
-
-    return clamp(hull + center_line + v_foam, 0.0, 1.0);
+    return clamp(max(trail * 0.35, arm * 0.2) * spd, 0.0, 1.0);
 }
 
 
@@ -222,19 +229,33 @@ void vertex() {
     // Normalize so displacement is in [-wave_height, +wave_height] (e.g. wave_height=3 -> -3 to +3)
     const float WAVE_SUM_RANGE = 2.8;  // approximate max of |total_height_raw|
     float total_height = total_height_raw * (wave_height / WAVE_SUM_RANGE);
-    VERTEX.y += total_height;
-    
+
     // Normals from analytical derivatives (same normalization)
     vec2 grad_large = wave_sum_derivatives(uv_large, time, wind) * (A_large * scale_large);
     vec2 grad_medium = wave_sum_derivatives(uv_medium, time * 1.1, wind + 0.3) * (A_medium * scale_medium);
     vec2 grad_small = wave_sum_derivatives(uv_small, time * 1.2, wind - 0.2) * (A_small * scale_small);
     vec2 grad = (grad_large + grad_medium + grad_small) * (wave_height / WAVE_SUM_RANGE);
+
+    // Settle onto each nearby hull's waterline plane (height and slope of the plane through the ship origin)
+    float calm = 0.0;
+    for (int i = 0; i < ship_count; i++) {
+        float w = 1.0 - smoothstep(calm_inner, calm_outer, ship_hull_distance(i, world_pos.xz));
+        if (w <= 0.0) continue;
+        vec4 pl = ship_plane[i];
+        vec2 plane_grad = -pl.xz / max(pl.y, 0.2);
+        vec2 rel = world_pos.xz - ship_data[i].xy;
+        float plane_h = pl.w + dot(plane_grad, rel) - world_pos.y;
+        total_height = mix(total_height, plane_h, w);
+        grad = mix(grad, plane_grad, w);
+        calm = max(calm, w);
+    }
+    VERTEX.y += total_height;
     NORMAL = normalize(vec3(-grad.x, 1.0, -grad.y));
-    
+
     // Foam on steep crests (gradient magnitude + height above baseline)
     float gradient_strength = length(grad);
     float crest_height = smoothstep(-0.3, 0.5, total_height_raw);
-    wave_crest = clamp(smoothstep(0.05, 0.25, gradient_strength) * (0.6 + 0.4 * crest_height), 0.0, 1.0);
+    wave_crest = clamp(smoothstep(0.05, 0.25, gradient_strength) * (0.6 + 0.4 * crest_height), 0.0, 1.0) * (1.0 - calm);
 }
 
 void fragment() {
@@ -373,6 +394,9 @@ void fragment() {
     float shore_foam_t = 1.0 - smoothstep(0.0, foam_threshold, water_depth_m);
     shore_foam_t = pow(shore_foam_t, 1.5);  // sharpen toward shore edge
     shore_foam_t *= foam_valid;             // suppress foam on ships, rigging, trees
+    for (int i = 0; i < ship_count; i++) {
+        shore_foam_t *= smoothstep(ship_shore_foam_clear * 0.5, ship_shore_foam_clear, ship_hull_distance(i, world_pos.xz));
+    }
     if (!enable_shore_foam) {
         shore_foam_t = 0.0;
     }
@@ -380,15 +404,15 @@ void fragment() {
     float shore_foam_hard = smoothstep(0.3, 0.45, shore_foam_t * shore_foam_strength);
     final_color = mix(final_color, foam_color.rgb, shore_foam_hard);
 
-    // --- Ship wake: subtle disturbance, crisp when visible ---
+    // --- Ship wake: soft and broken up by noise, never a solid white stripe ---
     float ship_foam_total = 0.0;
-    float t = TIME * wave_speed;
     if (enable_ship_foam) {
         for (int i = 0; i < ship_count; i++) {
-            ship_foam_total = max(ship_foam_total, ship_foam_contribution(ship_data[i], world_pos.xz, t, ship_speeds[i]));
+            ship_foam_total = max(ship_foam_total, ship_foam_contribution(i, world_pos.xz, ship_speeds[i]));
         }
     }
-    float ship_foam_hard = smoothstep(0.06, 0.12, ship_foam_total);
+    float wake_n = texture(foam_noise, world_pos.xz * 0.04 + vec2(TIME * 0.01, TIME * 0.007)).r;
+    float ship_foam_hard = ship_foam_total * mix(0.35, 1.0, smoothstep(0.3, 0.7, wake_n));
     final_color = mix(final_color, foam_color.rgb, ship_foam_hard);
 
     ALBEDO = final_color;

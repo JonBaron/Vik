@@ -305,10 +305,9 @@ func _bind_foam_noise_to_material(shader_mat: ShaderMaterial) -> void:
 
 ## Builds a 1D list of positions from 0 to extent with variable step: inner_step from 0 to inner_radius,
 ## then mid_step to mid_radius, then outer_step to extent.
-func _ocean_grid_axis_positions(inner_radius: float, mid_radius: float, extent: float, inner_step: float) -> PackedFloat32Array:
+func _ocean_grid_axis_positions(inner_radius: float, mid_radius: float, extent: float, inner_step: float,
+		mid_step: float, outer_step: float) -> PackedFloat32Array:
 	var positions: PackedFloat32Array = []
-	var mid_step := inner_step * 2.0
-	var outer_step := inner_step * 4.0
 	var x: float = 0.0
 	positions.append(0.0)
 	while x < inner_radius:
@@ -331,12 +330,15 @@ func _ocean_grid_axis_positions(inner_radius: float, mid_radius: float, extent: 
 
 
 ## Variable LOD ocean mesh: high detail over tile world, coarser toward horizon.
-func _create_ocean_variable_lod_mesh(world_size: float, ocean_half_extent: float, inner_subdiv: int) -> ArrayMesh:
+## The inner step must stay well under a ship's beam so the water can settle onto the hull (water.gdshader calm zone).
+func _create_ocean_variable_lod_mesh(world_size: float, ocean_half_extent: float, inner_subdiv: int, outer_subdiv: int) -> ArrayMesh:
 	var inner_radius := world_size * 0.5
 	var mid_radius := inner_radius + (ocean_half_extent - inner_radius) * 0.35
 	var inner_step := world_size / float(inner_subdiv)
-	var x_positions := _ocean_grid_axis_positions(inner_radius, mid_radius, ocean_half_extent, inner_step)
-	var z_positions := _ocean_grid_axis_positions(inner_radius, mid_radius, ocean_half_extent, inner_step)
+	var mid_step := world_size / float(outer_subdiv) * 2.0
+	var outer_step := mid_step * 2.0
+	var x_positions := _ocean_grid_axis_positions(inner_radius, mid_radius, ocean_half_extent, inner_step, mid_step, outer_step)
+	var z_positions := x_positions
 	var x_list: PackedFloat32Array = []
 	for i in range(x_positions.size() - 1, -1, -1):
 		if x_positions[i] > 0.0:
@@ -385,8 +387,7 @@ func _create_ocean_expanse_mesh() -> MeshInstance3D:
 	mesh_instance.name = "OceanExpanse"
 
 	var ocean_half := OCEAN_EXPANSE_SIZE * 0.5
-	var inner_subdiv := 120
-	var ocean_mesh := _create_ocean_variable_lod_mesh(world_size, ocean_half, inner_subdiv)
+	var ocean_mesh := _create_ocean_variable_lod_mesh(world_size, ocean_half, 256, 120)
 	mesh_instance.mesh = ocean_mesh
 	mesh_instance.position = Vector3(world_size / 2, WATER_LEVEL + WaveModel.SURFACE_OFFSET, world_size / 2)
 

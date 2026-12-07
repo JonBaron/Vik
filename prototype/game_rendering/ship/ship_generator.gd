@@ -31,6 +31,8 @@ static func create_ship(length: float, beam: float, rib_count: int,
 						enable_stern_wake: bool = false) -> Node3D:
 	var ship = Node3D.new()
 	ship.name = "Ship"
+	# Read by buoyancy (ShipMotion) and the ocean shader's calm zone around the hull
+	ship.set_meta("hull_extent", Vector2(length, beam))
 
 	# Calculate strake count based on ship size
 	var strake_count = ShipDesignParams.calculate_strake_count(rib_count)

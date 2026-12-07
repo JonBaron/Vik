@@ -50,9 +50,8 @@ var _world_grid: Node
 var _path_container: Node3D
 var _path_visible: bool = true
 
-# Water shader wake uniforms (matches world.gd pattern)
-var _water_material: ShaderMaterial
-var _prev_ship_positions: Dictionary = {}  # instance_id -> Vector2(x, z)
+# Water shader wake uniforms (same sync as in-game)
+var _wake_sync := WorldWaterWakeSync.new()
 
 # Debug labels (like ship_test)
 const LABEL_3D_SCALE: float = 0.15
@@ -197,35 +196,9 @@ func _input(event: InputEvent) -> void:
 			_go_to_start_screen()
 
 
-## Push ship positions/headings/speeds into the water shader for hull foam + wake (matches world.gd).
+## Push ship positions, waterline planes and speeds into the water shader (same as in-game).
 func _update_ship_wake_uniforms(delta: float) -> void:
-	if not _water_material:
-		return
-	var ships := get_tree().get_nodes_in_group("world_ships")
-	var count := mini(ships.size(), 8)
-	var data := PackedVector4Array()
-	data.resize(8)
-	var speeds: Array[float] = []
-	speeds.resize(8)
-	for i in 8:
-		data[i] = Vector4(0.0, 0.0, 1.0, 0.0)
-		speeds[i] = 0.0
-	var inv_delta := 1.0 / maxf(delta, 0.001)
-	for i in count:
-		var ship := ships[i] as Node3D
-		if not is_instance_valid(ship):
-			count -= 1
-			continue
-		var ry: float = ship.rotation.y
-		data[i] = Vector4(ship.position.x, ship.position.z, cos(ry), -sin(ry))
-		var sid := ship.get_instance_id()
-		var cur_pos := Vector2(ship.position.x, ship.position.z)
-		if _prev_ship_positions.has(sid):
-			speeds[i] = cur_pos.distance_to(_prev_ship_positions[sid]) * inv_delta
-		_prev_ship_positions[sid] = cur_pos
-	_water_material.set_shader_parameter("ship_count", count)
-	_water_material.set_shader_parameter("ship_data", data)
-	_water_material.set_shader_parameter("ship_speeds", speeds)
+	_wake_sync.update(delta, get_tree())
 
 
 func _setup_lighting() -> void:
@@ -252,7 +225,7 @@ func _create_water() -> void:
 	if _water_renderer and _water_renderer.ocean_expanse_mesh_instance:
 		var mi := _water_renderer.ocean_expanse_mesh_instance as MeshInstance3D
 		if mi and mi.material_override is ShaderMaterial:
-			_water_material = mi.material_override as ShaderMaterial
+			_wake_sync.set_water_material(mi.material_override as ShaderMaterial)
 
 
 func _setup_camera() -> void:
@@ -302,7 +275,6 @@ func _create_and_animate_ships() -> void:
 func _restart_test() -> void:
 	# Preserve UI toggle state (water toggles live on _water_renderer; helper lines tracked by _path_visible).
 	_ship_movement_tweens.clear()
-	_prev_ship_positions.clear()
 
 	if is_instance_valid(_ships_container):
 		_ships_container.queue_free()

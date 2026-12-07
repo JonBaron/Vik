@@ -1,7 +1,9 @@
 class_name WorldWaterWakeSync
 extends RefCounted
-## Pushes ship positions into the ocean shader for hull foam / wake.
+## Pushes ship positions into the ocean shader for hull foam / wake, and each hull's waterline plane
+## so the shader can lay the water onto it around the hull instead of cutting through the planking.
 
+const MAX_SHIPS: int = 8
 
 var _water_material: ShaderMaterial = null
 var _prev_ship_positions: Dictionary = {}
@@ -19,31 +21,45 @@ func setup_from_terrain(terrain_renderer: TerrainRenderer) -> void:
 			_water_material = mi.material_override as ShaderMaterial
 
 
+func set_water_material(mat: ShaderMaterial) -> void:
+	_water_material = mat
+
+
 func update(delta: float, scene_tree: SceneTree) -> void:
 	if not _water_material or scene_tree == null:
 		return
-	var ships := scene_tree.get_nodes_in_group("world_ships")
-	var count := mini(ships.size(), 8)
 	var data := PackedVector4Array()
-	data.resize(8)
+	var planes := PackedVector4Array()
+	var extents := PackedVector2Array()
 	var speeds: Array[float] = []
-	speeds.resize(8)
-	for i in 8:
+	data.resize(MAX_SHIPS)
+	planes.resize(MAX_SHIPS)
+	extents.resize(MAX_SHIPS)
+	speeds.resize(MAX_SHIPS)
+	for i in MAX_SHIPS:
 		data[i] = Vector4(0.0, 0.0, 1.0, 0.0)
+		planes[i] = Vector4(0.0, 1.0, 0.0, 0.0)
 		speeds[i] = 0.0
 	var inv_delta := 1.0 / maxf(delta, 0.001)
-	for i in count:
-		var ship := ships[i] as Node3D
-		if not is_instance_valid(ship):
-			count -= 1
+	var count := 0
+	for node in scene_tree.get_nodes_in_group("world_ships"):
+		var ship := node as Node3D
+		if count >= MAX_SHIPS or not is_instance_valid(ship) or not ship.is_inside_tree():
 			continue
 		var ry: float = ship.rotation.y
-		data[i] = Vector4(ship.position.x, ship.position.z, cos(ry), -sin(ry))
+		var pos := ship.global_position
+		data[count] = Vector4(pos.x, pos.z, cos(ry), -sin(ry))
+		var up := ship.global_basis.y.normalized()
+		planes[count] = Vector4(up.x, up.y, up.z, pos.y)
+		extents[count] = ShipMotion.hull_extent(ship)
 		var sid := ship.get_instance_id()
-		var cur_pos := Vector2(ship.position.x, ship.position.z)
+		var cur_pos := Vector2(pos.x, pos.z)
 		if _prev_ship_positions.has(sid):
-			speeds[i] = cur_pos.distance_to(_prev_ship_positions[sid]) * inv_delta
+			speeds[count] = cur_pos.distance_to(_prev_ship_positions[sid]) * inv_delta
 		_prev_ship_positions[sid] = cur_pos
+		count += 1
 	_water_material.set_shader_parameter("ship_count", count)
 	_water_material.set_shader_parameter("ship_data", data)
+	_water_material.set_shader_parameter("ship_plane", planes)
+	_water_material.set_shader_parameter("ship_extent", extents)
 	_water_material.set_shader_parameter("ship_speeds", speeds)
