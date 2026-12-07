@@ -68,12 +68,12 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, woo
 			rib_points_port.append([])
 			continue
 		
-		# Bezier control points for rib curve (creates nice hull shape)
-		var bulge = 0.5  # How much the rib bulges outward
-		var rib_p1_s = rib_bottom + Vector3(0, rib_height * 0.4, top_z * bulge)
-		var rib_p2_s = rib_top_s + Vector3(0, -rib_height * 0.2, top_z * 0.1)
-		var rib_p1_p = rib_bottom + Vector3(0, rib_height * 0.4, -top_z * bulge)
-		var rib_p2_p = rib_top_p + Vector3(0, -rib_height * 0.2, -top_z * 0.1)
+		var section_s := _section_ctrl(cd, rib_t, 1.0, half_kh)
+		var section_p := _section_ctrl(cd, rib_t, -1.0, half_kh)
+		var rib_p1_s: Vector3 = section_s[1]
+		var rib_p2_s: Vector3 = section_s[2]
+		var rib_p1_p: Vector3 = section_p[1]
+		var rib_p2_p: Vector3 = section_p[2]
 		
 		# Pass 1: Sample curve at high resolution for strake placement
 		var this_rib_starboard: Array = []
@@ -151,20 +151,26 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, woo
 				indices.append(next_p + f0)
 				indices.append(next_p + f1)
 	
-	# ============================================
-	# PART 3: BORDGANGER (STRAKES) - planking using rib points
-	# Strakes extend from stern stem to bow stem
-	# Top strake (level 0) is also copied to a separate surface for paint override
-	# ============================================
-	
-	var vert_ts = PackedVector3Array()
-	var norm_ts = PackedVector3Array()
-	var uv_ts = PackedVector2Array()
-	var idx_ts = PackedInt32Array()
-	var strake_count: int = max(4, int(rib_count / 1.5))  # Doubled from rib_count/3 for more bordgang rows/faces
-	_add_strake_mesh_from_ribs(vertices, normals, uvs, indices,
-		vert_ts, norm_ts, uv_ts, idx_ts,
-		rib_points_starboard, rib_points_port, strake_count, rib_segments, beam, cd)
+	# Ribs carry no tangent data; strakes below need tangents for the normal/height maps
+	var tangents = PackedFloat32Array()
+	for _i in range(vertices.size()):
+		tangents.append_array([1.0, 0.0, 0.0, 1.0])
+
+	# Strakes (bordganger), clinker-built; the top strake goes to its own surface for paint override
+	var hull_buf := MeshBuffer.new()
+	hull_buf.vertices = vertices
+	hull_buf.normals = normals
+	hull_buf.uvs = uvs
+	hull_buf.tangents = tangents
+	hull_buf.indices = indices
+	var top_buf := MeshBuffer.new()
+	var strake_count: int = max(4, int(rib_count / 1.5))
+	_add_clinker_strakes(hull_buf, top_buf, cd, rib_count, strake_count, beam, half_kh)
+	vertices = hull_buf.vertices
+	normals = hull_buf.normals
+	uvs = hull_buf.uvs
+	tangents = hull_buf.tangents
+	indices = hull_buf.indices
 	
 	# ============================================
 	# PART 5: RIPA (gunwale) - solid rail on top of top strake
@@ -186,16 +192,18 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, woo
 	arr_h[Mesh.ARRAY_VERTEX] = vertices
 	arr_h[Mesh.ARRAY_NORMAL] = normals
 	arr_h[Mesh.ARRAY_TEX_UV] = uvs
+	arr_h[Mesh.ARRAY_TANGENT] = tangents
 	arr_h[Mesh.ARRAY_INDEX] = indices
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr_h)
 	
 	# -------- SURFACE 2: TOP STRAKE ONLY (for paint color override) --------
 	var arr_ts = []
 	arr_ts.resize(Mesh.ARRAY_MAX)
-	arr_ts[Mesh.ARRAY_VERTEX] = vert_ts
-	arr_ts[Mesh.ARRAY_NORMAL] = norm_ts
-	arr_ts[Mesh.ARRAY_TEX_UV] = uv_ts
-	arr_ts[Mesh.ARRAY_INDEX] = idx_ts
+	arr_ts[Mesh.ARRAY_VERTEX] = top_buf.vertices
+	arr_ts[Mesh.ARRAY_NORMAL] = top_buf.normals
+	arr_ts[Mesh.ARRAY_TEX_UV] = top_buf.uvs
+	arr_ts[Mesh.ARRAY_TANGENT] = top_buf.tangents
+	arr_ts[Mesh.ARRAY_INDEX] = top_buf.indices
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr_ts)
 	
 	# -------- SURFACE 3: DECK --------
@@ -310,225 +318,215 @@ static func _build_spine_mesh(
 		indices.append(base + 3); indices.append(next_base + 0); indices.append(next_base + 3)
 
 
-## Extra lengthwise segments along bordgangen near stavn (stern/bow): was 1 quad end-cap, now `subdiv` quads.
-const STRAKE_END_LENGTH_SUBDIV: int = 3
+## Lower Bezier control point pushes this fraction of the half-beam outward (fullness of the bilge).
+const SECTION_BULGE: float = 0.5
+## Stations along the hull per rib for the strakes, clamped to a range; spaced denser toward the stems.
+const STRAKE_STATIONS_PER_RIB: int = 4
+const STRAKE_MIN_STATIONS: int = 40
+const STRAKE_MAX_STATIONS: int = 100
+## Narrow strakes (many of them) need only one vertex row across; wide ones get two to follow the bilge curve.
+const STRAKE_ROWS_WIDE: int = 2
+const STRAKE_COUNT_NARROW: int = 12
+## Each strake laps over the next one below by this fraction of a strake width (klinkbygging).
+const STRAKE_LAP_OVERLAP: float = 0.25
+## Within this fraction of t at each stem the planks pinch into the stem post (hood ends).
+const STEM_HOOD_T: float = 0.03
 
 
-## Insert (subdiv - 1) interpolated stations between row[0]-row[1] and row[n-2]-row[n-1] (3× faces in each end run).
-static func _expand_strake_row_end_subdivisions(
-	pts: Array, nrms: Array, us: Array, subdiv: int
-) -> Dictionary:
-	var n: int = pts.size()
-	if n < 2 or subdiv < 2:
-		return {"pts": pts.duplicate(), "nrms": nrms.duplicate(), "us": us.duplicate()}
-	var out_p: Array = []
-	var out_n: Array = []
-	var out_u: Array = []
-	if n == 2:
-		out_p.append(pts[0])
-		out_n.append(nrms[0])
-		out_u.append(us[0])
-		for k in range(1, subdiv):
-			var a2: float = float(k) / float(subdiv)
-			out_p.append((pts[0] as Vector3).lerp(pts[1] as Vector3, a2))
-			out_n.append(((nrms[0] as Vector3).lerp(nrms[1] as Vector3, a2)).normalized())
-			out_u.append(lerpf(float(us[0]), float(us[1]), a2))
-		out_p.append(pts[1])
-		out_n.append(nrms[1])
-		out_u.append(us[1])
-		return {"pts": out_p, "nrms": out_n, "us": out_u}
-	# Stern → første indre stasjon
-	out_p.append(pts[0])
-	out_n.append(nrms[0])
-	out_u.append(us[0])
-	for k in range(1, subdiv):
-		var a0: float = float(k) / float(subdiv)
-		out_p.append((pts[0] as Vector3).lerp(pts[1] as Vector3, a0))
-		out_n.append(((nrms[0] as Vector3).lerp(nrms[1] as Vector3, a0)).normalized())
-		out_u.append(lerpf(float(us[0]), float(us[1]), a0))
-	for i in range(1, n - 1):
-		out_p.append(pts[i])
-		out_n.append(nrms[i])
-		out_u.append(us[i])
-	for k in range(1, subdiv):
-		var a1: float = float(k) / float(subdiv)
-		out_p.append((pts[n - 2] as Vector3).lerp(pts[n - 1] as Vector3, a1))
-		out_n.append(((nrms[n - 2] as Vector3).lerp(nrms[n - 1] as Vector3, a1)).normalized())
-		out_u.append(lerpf(float(us[n - 2]), float(us[n - 1]), a1))
-	out_p.append(pts[n - 1])
-	out_n.append(nrms[n - 1])
-	out_u.append(us[n - 1])
-	return {"pts": out_p, "nrms": out_n, "us": out_u}
+## Bezier control points (bottom → top) of the hull cross-section at spine parameter t, on one side.
+## Shared by ribs and strakes so the planking lies exactly on the frames.
+static func _section_ctrl(cd: ShipCurveData, t: float, side_sign: float, half_kh: float) -> Array:
+	var spine := cd.get_spine_point(t)
+	var top_y := cd.get_gunwale_point(t).y
+	var half_w := cd.get_width_at_t(t)
+	var bottom := spine + Vector3(0, half_kh, 0)
+	var top := Vector3(spine.x, top_y, side_sign * half_w)
+	var h := top_y - bottom.y
+	return [
+		bottom,
+		bottom + Vector3(0, h * 0.4, side_sign * half_w * SECTION_BULGE),
+		top + Vector3(0, -h * 0.2, side_sign * half_w * 0.1),
+		top,
+	]
 
 
-## Add strake (bordgang) mesh - planking with SHARED vertices between strakes (edge-to-edge, no gaps).
-## Grid: (strake_count+1) rows (ripe to keel) x n_stations cols (stern, each rib, bow; optional stavn subdiv). Adjacent strakes share the same row.
-## When level==strake_count-1 (top strake, highest Y, nearest gunwale/ripa), vertices are also copied into vert_ts for paint surface.
-static func _add_strake_mesh_from_ribs(
-	vertices: PackedVector3Array,
-	normals: PackedVector3Array,
-	uvs: PackedVector2Array,
-	indices: PackedInt32Array,
-	vert_ts: PackedVector3Array,
-	norm_ts: PackedVector3Array,
-	uv_ts: PackedVector2Array,
-	idx_ts: PackedInt32Array,
-	rib_points_starboard: Array,  # Array of Arrays: rib_points_starboard[rib_i][seg_i] = Vector3
-	rib_points_port: Array,
-	strake_count: int,
-	rib_segments: int,
-	beam: float,
-	cd: ShipCurveData
-) -> void:
-	var plank_offset_base = beam * 0.03  # Offset outward so ribs stay hidden
-	var plank_thickness = beam * 0.015
-	
-	var rib_count = rib_points_starboard.size()
-	if rib_count < 2:
-		return
-	
-	var n_levels = strake_count + 1  # 0 = ripe, strake_count = keel
-	# Base stations: stern + one per rib + bow (no extra vertices between ribs)
-	var n_stations_old: int = 2 + rib_count
-	var subdiv_end: int = STRAKE_END_LENGTH_SUBDIV
-	var n_stations: int
-	if n_stations_old == 2:
-		n_stations = subdiv_end + 1
+## Growable surface arrays (packed arrays inside an Array are copied on write, so they can't be shared that way).
+class MeshBuffer:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var tangents := PackedFloat32Array()
+	var indices := PackedInt32Array()
+
+
+## One hull cross-section, looked up by girth fraction (0 = gunwale, 1 = keel) at equal arc length,
+## so strakes get equal widths regardless of how the Bezier parameter is distributed.
+class HullSection:
+	const SAMPLES: int = 32
+	var ctrl: Array
+	var girth: float = 0.0
+	var _u := PackedFloat32Array()
+	var _len := PackedFloat32Array()
+
+	func _init(p_ctrl: Array) -> void:
+		ctrl = p_ctrl
+		var prev: Vector3 = ctrl[3]
+		_u.append(1.0)
+		_len.append(0.0)
+		for i in range(1, SAMPLES + 1):
+			var u := 1.0 - float(i) / float(SAMPLES)
+			var p := BezierUtils.point(ctrl[0], ctrl[1], ctrl[2], ctrl[3], u)
+			girth += p.distance_to(prev)
+			prev = p
+			_u.append(u)
+			_len.append(girth)
+		for i in range(_len.size()):
+			_len[i] = _len[i] / girth if girth > 0.0001 else float(i) / float(SAMPLES)
+
+	func point(sigma: float) -> Vector3:
+		sigma = clampf(sigma, 0.0, 1.0)
+		var i := 1
+		while i < SAMPLES and _len[i] < sigma:
+			i += 1
+		var a := _len[i - 1]
+		var f := (sigma - a) / (_len[i] - a) if _len[i] > a else 0.0
+		return BezierUtils.point(ctrl[0], ctrl[1], ctrl[2], ctrl[3], lerpf(_u[i - 1], _u[i], f))
+
+
+## Clinker planking: each strake is its own band whose lower edge stands proud of the strake below by `lap`,
+## with a narrow underside face along the lap so every plank edge catches light and shadow.
+## Sampled directly from the continuous hull surface (not only at the ribs) so planks bend smoothly to the stems.
+## Strake 0 (at the gunwale) goes to `top`, the rest to `hull`.
+static func _add_clinker_strakes(hull: MeshBuffer, top: MeshBuffer, cd: ShipCurveData, rib_count: int,
+		strake_count: int, beam: float, half_kh: float) -> void:
+	var base_off := beam * 0.03  # keeps the ribs hidden behind the planking
+	var lap := beam * 0.02
+	var half_kt := beam * 0.02  # stem post half-thickness (matches keel)
+	var w := 1.0 / float(strake_count)
+	var span := w * (1.0 + STRAKE_LAP_OVERLAP)
+	var repeat_len := cd.length / float(rib_count + 1)  # one texture repeat per rib spacing, as before
+
+	var n_st := clampi(rib_count * STRAKE_STATIONS_PER_RIB, STRAKE_MIN_STATIONS, STRAKE_MAX_STATIONS) + 1
+	var rows := 1 if strake_count >= STRAKE_COUNT_NARROW else STRAKE_ROWS_WIDE
+	var ts := PackedFloat32Array()
+	for j in range(n_st):
+		ts.append(0.5 - 0.5 * cos(PI * float(j) / float(n_st - 1)))
+
+	# Girth fractions of every vertex row, shared by all stations
+	var sigmas := PackedFloat32Array()
+	for k in range(strake_count):
+		for r in range(rows + 1):
+			sigmas.append(minf(1.0, k * w + span * float(r) / float(rows)))
+	var n_rows := sigmas.size()
+
+	for side_sign in [1.0, -1.0]:
+		# Base surface samples [station][row]: position, girth direction (toward keel), girth length
+		var pos: Array = []
+		var gir: Array = []
+		var girth_len := PackedFloat32Array()
+		for j in range(n_st):
+			var section := HullSection.new(_section_ctrl(cd, ts[j], side_sign, half_kh))
+			girth_len.append(section.girth)
+			var prow := PackedVector3Array()
+			var grow := PackedVector3Array()
+			for q in range(n_rows):
+				prow.append(section.point(sigmas[q]))
+				grow.append(section.point(sigmas[q] + 0.01) - section.point(sigmas[q] - 0.01))
+			pos.append(prow)
+			gir.append(grow)
+
+		# Outward normals; the degenerate stem-top stations borrow from their neighbour
+		var nrm: Array = []
+		for j in range(n_st):
+			var nrow := PackedVector3Array()
+			var j0 := maxi(j - 1, 0)
+			var j1 := mini(j + 1, n_st - 1)
+			for q in range(n_rows):
+				var along: Vector3 = pos[j1][q] - pos[j0][q]
+				var n: Vector3 = along.cross(gir[j][q]) * -side_sign
+				nrow.append(n.normalized() if n.length_squared() > 1e-12 else Vector3.ZERO)
+			nrm.append(nrow)
+		for q in range(n_rows):
+			for j in [0, n_st - 1]:
+				var src := 1 if j == 0 else n_st - 2
+				if (nrm[j][q] as Vector3) == Vector3.ZERO or (gir[j][q] as Vector3).length_squared() < 1e-10:
+					nrm[j][q] = nrm[src][q]
+					gir[j][q] = gir[src][q]
+
+		# Texture V runs along each row by arc length
+		var vcoord: Array = []
+		for j in range(n_st):
+			var vrow := PackedFloat32Array()
+			for q in range(n_rows):
+				var v: float = 0.0 if j == 0 else (vcoord[j - 1][q] + (pos[j][q] as Vector3).distance_to(pos[j - 1][q]) / repeat_len)
+				vrow.append(v)
+			vcoord.append(vrow)
+
+		for k in range(strake_count):
+			var out: MeshBuffer = top if k == 0 else hull
+			var q0 := k * (rows + 1)
+			var band_start := out.vertices.size()
+			for r in range(rows + 1):
+				var q := q0 + r
+				var lam := float(r) / float(rows)
+				for j in range(n_st):
+					var n: Vector3 = nrm[j][q]
+					var g: Vector3 = (gir[j][q] as Vector3).normalized()
+					var tilt := clampf(lap / maxf(girth_len[j] * span, 0.001), 0.0, 0.5)
+					var shade_n := (n - g * tilt).normalized()
+					var p := _pinch_to_stem(pos[j][q] + n * (base_off + lap * lam), ts[j], side_sign, half_kt)
+					var u := k + (sigmas[q] - k * w) / w
+					_push_vertex(out, p, shade_n, Vector2(u, vcoord[j][q]), g, pos[mini(j + 1, n_st - 1)][q] - pos[maxi(j - 1, 0)][q])
+			for r in range(rows):
+				for j in range(n_st - 1):
+					var a := band_start + r * n_st + j
+					var c := band_start + (r + 1) * n_st + j
+					_push_quad(out, a, a + 1, c + 1, c, nrm[j][q0 + r])
+
+			# Underside of the lap: from this plank's lower edge in to the plank below
+			if k == strake_count - 1:
+				continue
+			var q_edge := q0 + rows
+			var inner_off := base_off + lap * (STRAKE_LAP_OVERLAP / (1.0 + STRAKE_LAP_OVERLAP))
+			var edge_start := out.vertices.size()
+			for depth in [base_off + lap, inner_off]:
+				for j in range(n_st):
+					var n: Vector3 = nrm[j][q_edge]
+					var g: Vector3 = (gir[j][q_edge] as Vector3).normalized()
+					var p := _pinch_to_stem(pos[j][q_edge] + n * depth, ts[j], side_sign, half_kt)
+					var u := k + 1.0 + STRAKE_LAP_OVERLAP + (0.0 if depth == inner_off else 0.02)
+					_push_vertex(out, p, g, Vector2(u, vcoord[j][q_edge]), n, pos[mini(j + 1, n_st - 1)][q_edge] - pos[maxi(j - 1, 0)][q_edge])
+			for j in range(n_st - 1):
+				var a := edge_start + j
+				var c := edge_start + n_st + j
+				_push_quad(out, a, a + 1, c + 1, c, (gir[j][q_edge] as Vector3).normalized())
+
+
+## Near the stems the planks close onto the stem post instead of leaving a gap between port and starboard.
+static func _pinch_to_stem(p: Vector3, t: float, side_sign: float, half_kt: float) -> Vector3:
+	var e := smoothstep(0.0, STEM_HOOD_T, minf(t, 1.0 - t))
+	p.z = lerpf(side_sign * half_kt, p.z, e)
+	return p
+
+
+## along_v: direction of increasing V, used to pick the bitangent sign.
+static func _push_vertex(out: MeshBuffer, p: Vector3, n: Vector3, uv: Vector2, tangent_dir: Vector3, along_v: Vector3) -> void:
+	out.vertices.append(p)
+	out.normals.append(n)
+	out.uvs.append(uv)
+	var tg := tangent_dir - n * tangent_dir.dot(n)
+	tg = tg.normalized() if tg.length_squared() > 1e-12 else Vector3.RIGHT
+	var bw := 1.0 if n.cross(tg).dot(along_v) >= 0.0 else -1.0
+	out.tangents.append_array([tg.x, tg.y, tg.z, bw])
+
+
+## Quad a-b-c-d as two triangles, wound so the front face points along `facing` (Godot: clockwise = front).
+static func _push_quad(out: MeshBuffer, a: int, b: int, c: int, d: int, facing: Vector3) -> void:
+	var face_n := (out.vertices[b] - out.vertices[a]).cross(out.vertices[c] - out.vertices[a])
+	if face_n.dot(facing) > 0.0:
+		out.indices.append_array([a, c, b, a, d, c])
 	else:
-		n_stations = n_stations_old + 2 * (subdiv_end - 1)
-	
-	for side_idx in range(2):  # 0 = starboard (+Z), 1 = port (-Z)
-		var rib_points = rib_points_starboard if side_idx == 0 else rib_points_port
-		var side_sign = 1.0 if side_idx == 0 else -1.0
-		var side_start = vertices.size()
-		
-		# Build vertex grid: level 0..strake_count, station 0..n_stations-1
-		for level in range(n_levels):
-			var seg_idx = int(float(level) / float(strake_count) * float(rib_segments))
-			seg_idx = clamp(seg_idx, 0, rib_segments)
-			var extra_offset = beam * 0.025 if level == 0 else 0.0
-			var plank_offset = plank_offset_base + extra_offset
-			
-			var row_pts: Array = []
-			var row_nrms: Array = []
-			var row_us: Array = []
-			for station in range(n_stations_old):
-				var pt: Vector3
-				var normal: Vector3
-				var u: float
-				
-				if station == 0:
-					# Stern
-					var stern_spine = cd.get_spine_point(0.0)
-					var stern_gunwale = cd.get_gunwale_point(0.0)
-					var y = lerp(stern_gunwale.y, stern_spine.y, float(level) / float(strake_count))
-					pt = Vector3(stern_spine.x, y, 0)
-					normal = Vector3(-1, 0, side_sign * 0.3).normalized()
-					u = 0.0
-				elif station == n_stations_old - 1:
-					# Bow
-					var bow_spine = cd.get_spine_point(1.0)
-					var bow_gunwale = cd.get_gunwale_point(1.0)
-					var y = lerp(bow_gunwale.y, bow_spine.y, float(level) / float(strake_count))
-					pt = Vector3(bow_spine.x, y, 0)
-					normal = Vector3(1, 0, side_sign * 0.3).normalized()
-					u = float(n_stations_old - 1)
-				else:
-					# Layout: stern(0), rib0(1)..rib_{n-1}(rib_count), bow(rib_count+1)
-					var rib_i: int = clampi(station - 1, 0, rib_count - 1)
-					var rib_segs = rib_points[rib_i] as Array
-					if rib_segs.size() <= seg_idx:
-						pt = (rib_points[rib_i - 1] as Array)[clamp(seg_idx, 0, rib_segs.size() - 1)] as Vector3 if rib_i > 0 else Vector3.ZERO
-					else:
-						pt = rib_segs[seg_idx] as Vector3
-					normal = _strake_rib_normal(rib_points, rib_i, seg_idx, rib_count, side_sign)
-					u = float(station)
-				
-				row_pts.append(pt)
-				row_nrms.append(normal)
-				row_us.append(u)
-			
-			var expanded: Dictionary = _expand_strake_row_end_subdivisions(row_pts, row_nrms, row_us, subdiv_end)
-			var exp_pts: Array = expanded["pts"] as Array
-			var exp_nrms: Array = expanded["nrms"] as Array
-			var exp_us: Array = expanded["us"] as Array
-			for si in range(exp_pts.size()):
-				var pt_e: Vector3 = exp_pts[si] as Vector3
-				var normal_e: Vector3 = exp_nrms[si] as Vector3
-				var u_e: float = float(exp_us[si])
-				# v = level, u = station. Swap to Vector2(v, u) so plank grain runs along bordgangen (ship length), not across
-				var v = float(level)
-				var pos = pt_e + normal_e * (plank_offset + plank_thickness * 0.5)
-				vertices.append(pos)
-				normals.append(normal_e)
-				uvs.append(Vector2(v, u_e))
-		
-		# Indices: for each strake band (level k to k+1), each station segment (i to i+1), one quad
-		# Top strake (level strake_count-1) goes only to surface 2 – exclude from surface 1 to avoid z-fighting
-		for level in range(strake_count):
-			for station in range(n_stations - 1):
-				var a = side_start + level * n_stations + station
-				var b = side_start + level * n_stations + (station + 1)
-				var c = side_start + (level + 1) * n_stations + (station + 1)
-				var d = side_start + (level + 1) * n_stations + station
-				var is_top_strake = (level == strake_count - 1)
-				# Surface 1: all strakes except top (top is surface 2 only)
-				if not is_top_strake:
-					if side_idx == 0:  # Starboard
-						indices.append(a)
-						indices.append(c)
-						indices.append(b)
-						indices.append(a)
-						indices.append(d)
-						indices.append(c)
-					else:  # Port
-						indices.append(a)
-						indices.append(c)
-						indices.append(d)
-						indices.append(a)
-						indices.append(b)
-						indices.append(c)
-				# Surface 2: top strake only (bordgang paint)
-				if is_top_strake:
-					var base_ts = vert_ts.size()
-					if side_idx == 0:  # Starboard: quad a,b,c,d -> triangles (0,2,1),(0,3,2) = face outward
-						vert_ts.append(vertices[a])
-						vert_ts.append(vertices[b])
-						vert_ts.append(vertices[c])
-						vert_ts.append(vertices[d])
-						norm_ts.append(normals[a])
-						norm_ts.append(normals[b])
-						norm_ts.append(normals[c])
-						norm_ts.append(normals[d])
-						uv_ts.append(uvs[a])
-						uv_ts.append(uvs[b])
-						uv_ts.append(uvs[c])
-						uv_ts.append(uvs[d])
-						idx_ts.append(base_ts + 0)
-						idx_ts.append(base_ts + 2)
-						idx_ts.append(base_ts + 1)
-						idx_ts.append(base_ts + 0)
-						idx_ts.append(base_ts + 3)
-						idx_ts.append(base_ts + 2)
-					else:  # Port: quad a,d,c,b -> reversed winding for outward face
-						vert_ts.append(vertices[a])
-						vert_ts.append(vertices[d])
-						vert_ts.append(vertices[c])
-						vert_ts.append(vertices[b])
-						norm_ts.append(normals[a])
-						norm_ts.append(normals[d])
-						norm_ts.append(normals[c])
-						norm_ts.append(normals[b])
-						uv_ts.append(uvs[a])
-						uv_ts.append(uvs[d])
-						uv_ts.append(uvs[c])
-						uv_ts.append(uvs[b])
-						idx_ts.append(base_ts + 0)
-						idx_ts.append(base_ts + 2)
-						idx_ts.append(base_ts + 1)
-						idx_ts.append(base_ts + 0)
-						idx_ts.append(base_ts + 3)
-						idx_ts.append(base_ts + 2)
+		out.indices.append_array([a, b, c, a, c, d])
 
 
 ## Add gunwale (ripa) mesh - solid rail along top of top strake on both sides.
@@ -865,56 +863,3 @@ static func _rib_point_at_y(rib_segs: Array, target_y: float) -> Variant:
 			var z = lerp(p0.z, p1.z, t)
 			return Vector3(x, target_y, z)
 	return null
-
-
-## Compute outward-facing normal for a rib at a given segment index.
-static func _strake_rib_normal(rib_points: Array, rib_i: int, seg_idx: int, rib_count: int, side_sign: float) -> Vector3:
-	var rib_segs = rib_points[rib_i] as Array
-	var pt: Vector3
-	if rib_segs.size() <= seg_idx:
-		pt = rib_segs[clamp(seg_idx, 0, rib_segs.size() - 1)] as Vector3 if rib_segs.size() > 0 else Vector3.ZERO
-	else:
-		pt = rib_segs[seg_idx] as Vector3
-	var pt_below: Vector3
-	if rib_segs.size() > seg_idx + 1:
-		pt_below = rib_segs[seg_idx + 1] as Vector3
-	else:
-		pt_below = pt
-	var tangent_rib = (pt - pt_below).normalized()
-	var tangent_length = Vector3(1, 0, 0)
-	if rib_i > 0 and rib_i < rib_count - 1:
-		var prev_rib = rib_points[rib_i - 1] as Array
-		var next_rib = rib_points[rib_i + 1] as Array
-		if prev_rib.size() > seg_idx and next_rib.size() > seg_idx:
-			tangent_length = ((next_rib[seg_idx] as Vector3) - (prev_rib[seg_idx] as Vector3)).normalized()
-	var normal = tangent_rib.cross(tangent_length).normalized()
-	if normal.z * side_sign < 0:
-		normal = -normal
-	return normal
-
-
-## Helper: add 2 vertices per strake point (single layer, double-sided via CULL_DISABLED)
-static func _add_strake_vertex_single(
-	vertices: PackedVector3Array,
-	normals: PackedVector3Array,
-	uvs: PackedVector2Array,
-	pt_top: Vector3,
-	pt_bottom: Vector3,
-	normal: Vector3,
-	plank_offset: float,
-	plank_thickness: float,
-	u: float,
-	strake_i: int,
-	strake_count: int
-) -> void:
-	var top_outer = pt_top + normal * (plank_offset + plank_thickness * 0.5)
-	var bottom_outer = pt_bottom + normal * (plank_offset + plank_thickness * 0.5)
-	
-	vertices.append(top_outer)
-	vertices.append(bottom_outer)
-	normals.append(normal)
-	normals.append(normal)
-	var v_top = float(strake_i) / float(strake_count)
-	var v_bottom = float(strake_i + 1) / float(strake_count)
-	uvs.append(Vector2(u, v_top))
-	uvs.append(Vector2(u, v_bottom))
