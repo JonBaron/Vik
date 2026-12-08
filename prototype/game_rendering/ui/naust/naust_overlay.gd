@@ -295,9 +295,8 @@ func _apply_preview_colors() -> void:
 			(sail_node as MeshInstance3D).set_surface_override_material(2, mat1)
 			(sail_node as MeshInstance3D).set_surface_override_material(3, mat2)
 		var flag_node = mast_rigging.find_child("Flag", true, false)
-		if flag_node is MeshInstance3D:
-			var flag_color: Color = ShipMaterials.TOP_STRAKE_COLORS[_stem_ornament_color_index]
-			(flag_node as MeshInstance3D).material_override = ShipMaterials.sail_colored(flag_color)
+		if flag_node is Pennant:
+			(flag_node as Pennant).set_color(ShipMaterials.TOP_STRAKE_COLORS[_stem_ornament_color_index])
 
 
 func _update_display(_resource_id: String = "", _amount: int = 0) -> void:

@@ -1,14 +1,14 @@
 class_name ShipSailingController
 extends RefCounted
 ## Controls yard/sail angle and oar/sail visibility based on ship heading relative to wind.
-## Wind is always from west (negative world X). Ship bow is +X in local space.
+## Wind is fixed: it comes from world +X (east) and blows toward -X. Ship bow is +X in local space.
 ##
 ## Usage from ShipWorldMovement / world ship flow:
 ##   ShipSailingController.update_sailing_state(ship, ship.rotation.y)
 ##   ShipSailingController.set_idle(ship)  # when ship is at goal / not moving
 
-## Wind blows FROM west → ship heading 0 (bow +X = east) is directly into the wind.
-## Ship sailing west (rotation.y = PI) is running downwind (platt lens).
+## Heading (rotation.y) that points the bow into the wind: heading 0 (bow +X) is dead upwind,
+## heading PI (bow -X) is running downwind (platt lens).
 const WIND_FROM_ANGLE := 0.0
 
 ## Thresholds (absolute angle from downwind in radians)
@@ -19,7 +19,13 @@ const NO_SAIL_ANGLE := deg_to_rad(120.0)
 const MAX_YARD_ROTATION := deg_to_rad(60.0)
 
 
-## Update yard/sail/oar/flag state for a ship in motion.
+## Horizontal world direction the wind blows toward (what pennants and smoke stream along).
+static func downwind_direction() -> Vector3:
+	var h := WIND_FROM_ANGLE + PI
+	return Vector3(cos(h), 0.0, -sin(h))
+
+
+## Update yard/sail/oar state for a ship in motion.
 ## heading_y: the ship's current rotation.y (world space).
 static func update_sailing_state(ship: Node3D, heading_y: float) -> void:
 	var yard_and_sail: Node3D = _get_yard_and_sail(ship)
@@ -52,10 +58,8 @@ static func update_sailing_state(ship: Node3D, heading_y: float) -> void:
 		if sail_node:
 			sail_node.scale.x = 1.0
 
-	_orient_flag_to_wind(ship, heading_y)
 
-
-## Set ship to idle state: sail down, oars hidden, yard straight, flag still in wind.
+## Set ship to idle state: sail down, oars hidden, yard straight.
 static func set_idle(ship: Node3D) -> void:
 	var yard_and_sail: Node3D = _get_yard_and_sail(ship)
 	var sail_node: Node3D = _get_sail(ship)
@@ -68,21 +72,6 @@ static func set_idle(ship: Node3D) -> void:
 		sail_node.scale.x = 1.0
 	if oars_node:
 		oars_node.visible = false
-
-	_orient_flag_to_wind(ship, ship.rotation.y)
-
-
-## Rotate flag so it always streams with the wind (eastward in world space).
-## The flag mesh extends in local +Z from the mast. We counter-rotate it
-## against the ship's heading so it stays fixed in wind direction.
-static func _orient_flag_to_wind(ship: Node3D, heading_y: float) -> void:
-	var flag_node := ship.find_child("Flag", true, false) as Node3D
-	if not flag_node:
-		return
-	# Wind blows west→east = +X world. Flag mesh extends in local +Z.
-	# To point +Z toward world +X: local rotation.y = -PI/2 cancels the
-	# +Z→+X conversion, then subtract the ship's heading to stay world-fixed.
-	flag_node.rotation.y = -heading_y - PI / 2.0
 
 
 static func _get_yard_and_sail(ship: Node3D) -> Node3D:

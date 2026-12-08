@@ -516,12 +516,11 @@ func _update_sail_visibility() -> void:
 
 func _apply_flag_color_to_ships() -> void:
 	var flag_color: Color = ShipMats.TOP_STRAKE_COLORS[current_flag_color_index % ShipMats.TOP_STRAKE_COLORS.size()]
-	var flag_mat = ShipMaterials.sail_colored(flag_color)
 	for ship in [ship_final, ship_wireframe]:
 		if ship:
 			var flag_node = ship.find_child("Flag", true, false)
-			if flag_node is MeshInstance3D:
-				(flag_node as MeshInstance3D).material_override = flag_mat
+			if flag_node is Pennant:
+				(flag_node as Pennant).set_color(flag_color)
 
 
 func _apply_random_sail_colors() -> void:

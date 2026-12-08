@@ -47,6 +47,5 @@ static func apply_color_overrides(ship: Node3D, overrides: Dictionary) -> void:
 				(sail_node as MeshInstance3D).set_surface_override_material(3, mat2)
 		if overrides.has("flag"):
 			var flag_node = mast_rigging.find_child("Flag", true, false)
-			if flag_node is MeshInstance3D:
-				var flag_color: Color = ShipMaterials.TOP_STRAKE_COLORS[int(overrides["flag"]) % ShipMaterials.TOP_STRAKE_COLORS.size()]
-				(flag_node as MeshInstance3D).material_override = ShipMaterials.sail_colored(flag_color)
+			if flag_node is Pennant:
+				(flag_node as Pennant).set_color(ShipMaterials.TOP_STRAKE_COLORS[int(overrides["flag"]) % ShipMaterials.TOP_STRAKE_COLORS.size()])
