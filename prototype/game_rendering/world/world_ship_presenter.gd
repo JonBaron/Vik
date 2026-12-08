@@ -98,7 +98,7 @@ func on_request_ship_spawn(home_idx: int, rom: int, color_overrides: Dictionary)
 	else:
 		var pl = GameSession.players[home_idx]
 		flag_color = ShipMaterials.TOP_STRAKE_COLORS[pl.color_index % 12] if pl else ShipMaterials.get_random_top_strake_color()
-	var ship = ShipGenerator.create_ship_from_rom(rom, false, use_sail, not use_sail, 7, flag_color)
+	var ship = ShipGenerator.create_ship_from_rom(rom, false, use_sail, not use_sail, 7, flag_color, false, _stem_ornament_seed())
 	var custom_name: String = str(color_overrides.get("ship_name", "")).strip_edges()
 	if not custom_name.is_empty():
 		ship.name = custom_name
@@ -154,7 +154,7 @@ func on_request_outside_ship_spawn(target_idx: int, rom: int) -> void:
 		ObserverLog.log("  [Fremmed] Ingen ledig kant-flise — fremmed skip avlyst")
 		return
 	var flag_color: Color = ShipMaterials.get_random_top_strake_color()
-	var ship := ShipGenerator.create_ship_from_rom(rom, false, true, false, 7, flag_color)
+	var ship := ShipGenerator.create_ship_from_rom(rom, false, true, false, 7, flag_color, false, _stem_ornament_seed())
 	ShipAppearance.apply_player_hull_colors(ship, -1)
 	ship.name = ShipNameGenerator.get_unique_name()
 	ship.set_meta("rib_count", rom * 2)
@@ -191,6 +191,11 @@ func on_unit_moved(unit: ShipUnit, old_tile_pos: Vector2i, new_tile_pos: Vector2
 	var from_pos = tile_to_world_position(old_tile_pos)
 	var to_pos = tile_to_world_position(new_tile_pos)
 	movement.animate_ship_movement(node as Node3D, from_pos, to_pos)
+
+
+## AI-only games: every ship gets its own random bow/stern ornament. -1 = standard shape by ship size.
+func _stem_ornament_seed() -> int:
+	return -1 if GameSession.has_human_player() else randi() & 0x7fffffff
 
 
 func tile_to_world_position(tile_pos: Vector2i) -> Vector3:

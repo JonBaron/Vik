@@ -8,6 +8,10 @@ extends RefCounted
 ## grows steadily along it, so the lower part is a gently bending neck and the end winds into a spiral that
 ## tightens toward its centre. The curl rolls back over the ship.
 ##
+## With ShipDesignParams.stem_ornament_seed set, each stem instead gets a random Style (curl, length,
+## tightness, neck width, now and then rolling outward), so every ship is unique; the stern usually echoes
+## the bow. Without a seed the shape follows ShipDesignParams.get_stem_curl.
+##
 ## The piece starts exactly on the keel's end face with the keel's cross-section, so it reads as one
 ## timber with the stem, while staying its own mesh surface (paintable separately).
 
@@ -29,25 +33,77 @@ const TIP_THICKNESS: float = 0.6
 const MAX_DEPTH_PER_RADIUS: float = 0.3
 
 
+## Shape of one ornament. from_curl() gives the plain curl series; random() a unique variant.
+class Style:
+	var curl: float = 0.0
+	var length_scale: float = 1.0  # times the curl-based length
+	var turn_scale: float = 1.0    # times the curl-based total turning
+	var power: float = CURL_POWER  # higher = straighter neck, tighter spiral at the end
+	var swell: float = NECK_SWELL
+	var outward: bool = false      # roll away from the ship instead of over it
+
+	static func from_curl(p_curl: float) -> Style:
+		var st := Style.new()
+		st.curl = p_curl
+		return st
+
+	static func random(rng: RandomNumberGenerator) -> Style:
+		var st := Style.new()
+		st.curl = rng.randf_range(0.05, 1.0)
+		st.length_scale = rng.randf_range(0.8, 1.3)
+		st.turn_scale = rng.randf_range(0.8, 1.15)
+		st.power = rng.randf_range(1.4, 3.2)
+		st.swell = rng.randf_range(0.3, 1.3)
+		st.outward = rng.randf() < 0.2
+		return st
+
+	## The other stem of the same ship: mostly a close echo of this one, sometimes its own design.
+	func echo(rng: RandomNumberGenerator) -> Style:
+		if rng.randf() < 0.25:
+			return Style.random(rng)
+		var st := Style.new()
+		st.curl = clampf(curl + rng.randf_range(-0.15, 0.15), 0.0, 1.0)
+		st.length_scale = length_scale * rng.randf_range(0.9, 1.05)
+		st.turn_scale = turn_scale
+		st.power = power
+		st.swell = swell
+		st.outward = outward
+		return st
+
+
+## Bow and stern styles for a design: random from its seed, else the curl series.
+static func styles_for(design: ShipDesignParams) -> Array[Style]:
+	if design.stem_ornament_seed < 0:
+		return [Style.from_curl(design.get_stem_curl(false)), Style.from_curl(design.get_stem_curl(true))]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = design.stem_ornament_seed
+	var bow := Style.random(rng)
+	return [bow.echo(rng), bow]
+
+
 ## Append the bow and stern ornaments to `out`.
 static func build(out: HullMeshGenerator.MeshBuffer, design: ShipDesignParams, cd: ShipCurveData) -> void:
 	var beam := design.beam
 	var half_kt := beam * HullMeshGenerator.KEEL_HALF_THICKNESS
 	var half_kh := beam * HullMeshGenerator.KEEL_HALF_HEIGHT
+	var styles := styles_for(design)
 	for is_bow in [false, true]:
 		var t_end := 1.0 if is_bow else 0.0
 		# Spine direction leaving the stem top upward (t increases toward the bow)
 		var dir := cd.get_spine_tangent(t_end) * (1.0 if is_bow else -1.0)
 		var base := cd.get_spine_point(t_end)
 		# Turning toward the ship's interior: counter-clockwise (seen from +Z) at the bow, clockwise at the stern
-		var turn_sign := 1.0 if is_bow else -1.0
-		_build_one(out, base, dir, turn_sign, design.get_stem_curl(is_bow), beam, half_kt, half_kh)
+		var style: Style = styles[1 if is_bow else 0]
+		var turn_sign := (1.0 if is_bow else -1.0) * (-1.0 if style.outward else 1.0)
+		_build_one(out, base, dir, turn_sign, style, beam, half_kt, half_kh)
 
 
 static func _build_one(out: HullMeshGenerator.MeshBuffer, base: Vector3, dir: Vector3, turn_sign: float,
-		curl: float, beam: float, half_kt: float, half_kh: float) -> void:
-	var length := beam * (LENGTH_SPIKE + LENGTH_EXTRA * curl)
-	var turn := MAX_TURN * curl
+		style: Style, beam: float, half_kt: float, half_kh: float) -> void:
+	var curl := style.curl
+	var power := style.power
+	var length := beam * (LENGTH_SPIKE + LENGTH_EXTRA * curl) * style.length_scale
+	var turn := MAX_TURN * curl * style.turn_scale
 	var theta0 := atan2(dir.y, dir.x)
 	var n_seg := 6 + int(ceil(turn / (PI / 20.0)))
 	var sub := 4  # integration substeps per segment
@@ -62,9 +118,9 @@ static func _build_one(out: HullMeshGenerator.MeshBuffer, base: Vector3, dir: Ve
 	for i in range(n_seg + 1):
 		var u := float(i) / float(n_seg)
 		pts.append(p)
-		heads.append(_heading(theta0, turn_sign, turn, u))
-		var kappa := turn * (CURL_POWER + 1.0) * pow(u, CURL_POWER) / length
-		var swell := NECK_SWELL * curl * sin(PI * minf(u / NECK_END, 1.0))
+		heads.append(_heading(theta0, turn_sign, turn, power, u))
+		var kappa := turn * (power + 1.0) * pow(u, power) / length
+		var swell := style.swell * curl * sin(PI * minf(u / NECK_END, 1.0))
 		var depth := half_kh * (lerpf(1.0, TIP_DEPTH, pow(u, 0.8)) + swell)
 		if kappa > 1e-5:
 			depth = minf(depth, MAX_DEPTH_PER_RADIUS / kappa)
@@ -74,7 +130,7 @@ static func _build_one(out: HullMeshGenerator.MeshBuffer, base: Vector3, dir: Ve
 			break
 		for k in range(sub):
 			var um := (float(i * sub + k) + 0.5) / float(n_seg * sub)
-			var h := _heading(theta0, turn_sign, turn, um)
+			var h := _heading(theta0, turn_sign, turn, power, um)
 			p += Vector3(cos(h), sin(h), 0.0) * ds
 
 	# Rectangular section swept along the centreline: right = +Z (sideways), up = in-plane normal
@@ -114,5 +170,5 @@ static func _build_one(out: HullMeshGenerator.MeshBuffer, base: Vector3, dir: Ve
 	HullMeshGenerator._push_quad(out, cap, cap + 1, cap + 2, cap + 3, tip_t)
 
 
-static func _heading(theta0: float, turn_sign: float, turn: float, u: float) -> float:
-	return theta0 + turn_sign * turn * pow(u, CURL_POWER + 1.0)
+static func _heading(theta0: float, turn_sign: float, turn: float, power: float, u: float) -> float:
+	return theta0 + turn_sign * turn * pow(u, power + 1.0)

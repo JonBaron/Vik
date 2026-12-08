@@ -23,6 +23,7 @@ extends RefCounted
 ##   enable_hull_waterline_wake: If true, add animated foam band mesh at hull waterline.
 ##   enable_stern_wake: If true, add a simple stern wake mesh (visibility is up to gameplay/runtime).
 ##   stem_curl: Stem ornament shape, 0 = spike … 1 = full spiral; negative = by ship size (see StemOrnamentGenerator).
+##   stem_ornament_seed: Non-negative = random, unique bow/stern ornaments from this seed (overrides stem_curl).
 static func create_ship(length: float, beam: float, rib_count: int,
 						show_debug_curves: bool = false, curves_only: bool = false,
 						_include_mast: bool = true, _include_oars: bool = true, wood_id: int = 0,
@@ -30,11 +31,14 @@ static func create_ship(length: float, beam: float, rib_count: int,
 						enable_oar_wakes: bool = false,
 						enable_hull_waterline_wake: bool = false,
 						enable_stern_wake: bool = false,
-						stem_curl: float = -1.0) -> Node3D:
+						stem_curl: float = -1.0,
+						stem_ornament_seed: int = -1) -> Node3D:
 	var ship = Node3D.new()
 	ship.name = "Ship"
 	# Read by buoyancy (ShipMotion) and the ocean shader's calm zone around the hull
 	ship.set_meta("hull_extent", Vector2(length, beam))
+	if stem_ornament_seed >= 0:
+		ship.set_meta("stem_ornament_seed", stem_ornament_seed)
 
 	# Calculate strake count based on ship size
 	var strake_count = ShipDesignParams.calculate_strake_count(rib_count)
@@ -47,6 +51,7 @@ static func create_ship(length: float, beam: float, rib_count: int,
 		"depth": beam * 0.45,
 		"strake_count": strake_count,
 		"stem_curl": stem_curl,
+		"stem_ornament_seed": stem_ornament_seed,
 	}
 	
 	var design = ShipDesignParams.new(params)
@@ -123,17 +128,20 @@ static func create_ship(length: float, beam: float, rib_count: int,
 ## Create a ship from rib count only (auto-calculates dimensions)
 static func create_ship_from_rib_count(rib_count: int, show_debug_curves: bool = false,
 		include_mast: bool = true, include_oars: bool = true, wood_id: int = 0,
-		flag_color: Color = Color(0.8, 0.1, 0.1), preview_only: bool = false) -> Node3D:
+		flag_color: Color = Color(0.8, 0.1, 0.1), preview_only: bool = false,
+		stem_ornament_seed: int = -1) -> Node3D:
 	var dims = ShipDesignParams.calculate_dimensions(rib_count)
-	return create_ship(dims.length, dims.beam, rib_count, show_debug_curves, false, include_mast, include_oars, wood_id, flag_color, preview_only)
+	return create_ship(dims.length, dims.beam, rib_count, show_debug_curves, false, include_mast, include_oars, wood_id, flag_color, preview_only,
+		false, false, false, -1.0, stem_ornament_seed)
 
 
 ## Create a ship from number of rom (rooms). 1 rom = 2 spant = 1 lasterom. Minimum 1 rom.
 ## include_mast / include_oars: set one true for propulsion (e.g. random sail vs oars).
 static func create_ship_from_rom(rom: int, show_debug_curves: bool = false,
 		include_mast: bool = true, include_oars: bool = true, wood_id: int = 0,
-		flag_color: Color = Color(0.8, 0.1, 0.1), preview_only: bool = false) -> Node3D:
-	return create_ship_from_rib_count(rom * 2, show_debug_curves, include_mast, include_oars, wood_id, flag_color, preview_only)
+		flag_color: Color = Color(0.8, 0.1, 0.1), preview_only: bool = false,
+		stem_ornament_seed: int = -1) -> Node3D:
+	return create_ship_from_rib_count(rom * 2, show_debug_curves, include_mast, include_oars, wood_id, flag_color, preview_only, stem_ornament_seed)
 
 
 ## Get ship dimensions from rib count (for UI/planning)

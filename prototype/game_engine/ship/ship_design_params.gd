@@ -44,6 +44,8 @@ var stem_height_max: float = 6.9      # Max stem height (larger boats) - +15% fr
 # 1 = tight spiral of almost two turns (Oseberg). Negative = pick from ship size (stem_curl_auto).
 var stem_curl_bow: float = -1.0
 var stem_curl_stern: float = -1.0
+## Non-negative: bow and stern ornaments are random variants drawn from this seed (overrides stem_curl_*).
+var stem_ornament_seed: int = -1
 
 # Rib distribution
 var rib_spread: float = 0.5           # How far onto stems ribs extend (0=keel only, 1=full stem)
@@ -72,6 +74,7 @@ func _init(params: Dictionary = {}):
 		stem_curl_stern = params.stem_curl
 	if params.has("stem_curl_bow"): stem_curl_bow = params.stem_curl_bow
 	if params.has("stem_curl_stern"): stem_curl_stern = params.stem_curl_stern
+	if params.has("stem_ornament_seed"): stem_ornament_seed = params.stem_ornament_seed
 
 
 ## Ornament curl for one stem: the explicit value, or by size (small boats a spike, large ships a full spiral).
