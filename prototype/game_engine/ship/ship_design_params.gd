@@ -40,6 +40,11 @@ var stem_height_min: float = 2.3      # Min stem height (small boats) - +15% fro
 var stem_height_max: float = 6.9      # Max stem height (larger boats) - +15% from 6.0
 # Reference: Gokstad stems rise ~3m above gunwale
 
+# Stem ornaments (stavnpynt) on top of each stem: 0 = short straight spike, ~0.3 = hook,
+# 1 = tight spiral of almost two turns (Oseberg). Negative = pick from ship size (stem_curl_auto).
+var stem_curl_bow: float = -1.0
+var stem_curl_stern: float = -1.0
+
 # Rib distribution
 var rib_spread: float = 0.5           # How far onto stems ribs extend (0=keel only, 1=full stem)
 
@@ -62,6 +67,19 @@ func _init(params: Dictionary = {}):
 	if params.has("keel_depth_ratio"): keel_depth_ratio = params.keel_depth_ratio
 	if params.has("stem_curve_outward"): stem_curve_outward = params.stem_curve_outward
 	if params.has("rib_spread"): rib_spread = params.rib_spread
+	if params.has("stem_curl"):
+		stem_curl_bow = params.stem_curl
+		stem_curl_stern = params.stem_curl
+	if params.has("stem_curl_bow"): stem_curl_bow = params.stem_curl_bow
+	if params.has("stem_curl_stern"): stem_curl_stern = params.stem_curl_stern
+
+
+## Ornament curl for one stem: the explicit value, or by size (small boats a spike, large ships a full spiral).
+func get_stem_curl(is_bow: bool) -> float:
+	var curl := stem_curl_bow if is_bow else stem_curl_stern
+	if curl >= 0.0:
+		return clampf(curl, 0.0, 1.0)
+	return clampf((float(rib_count) - 6.0) / 30.0, 0.0, 1.0)
 
 
 ## Calculate historically accurate length and beam from rib count (spant).

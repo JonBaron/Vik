@@ -36,6 +36,9 @@ var current_top_strake_color_index: int = 0  # 0..11
 var current_stem_ornament_color_index: int = 0  # 0..11
 # Flag at mast top - same 12-color palette
 var current_flag_color_index: int = 0  # 0..11
+# Stem ornament shape (StemOrnamentGenerator curl): -1 = by ship size, else 0 (spike) .. 1 (full spiral)
+const STEM_CURL_STEPS: Array[float] = [-1.0, 0.0, 0.25, 0.5, 0.75, 1.0]
+var current_stem_curl_index: int = 0
 
 # UI elements
 var ui_container: Control
@@ -53,6 +56,7 @@ var keel_btn: Button
 var deck_btn: Button
 var top_strake_btn: Button
 var stem_ornament_btn: Button
+var stem_curl_btn: Button
 var flag_btn: Button
 
 # Ship generator - uses the new modular ship system
@@ -298,7 +302,16 @@ func _create_ui() -> void:
 	stem_ornament_btn.focus_mode = Control.FOCUS_NONE
 	stem_ornament_btn.pressed.connect(_on_stem_ornament_color_cycle)
 	top_panel.add_child(stem_ornament_btn)
-	
+
+	# Stem ornament shape: spike → hook → spiral
+	stem_curl_btn = Button.new()
+	stem_curl_btn.name = "StemCurlBtn"
+	stem_curl_btn.text = _stem_curl_label()
+	stem_curl_btn.custom_minimum_size = Vector2(110, 50)
+	stem_curl_btn.focus_mode = Control.FOCUS_NONE
+	stem_curl_btn.pressed.connect(_on_stem_curl_cycle)
+	top_panel.add_child(stem_curl_btn)
+
 	# Flag (flagg i mastetopp) color cycle
 	flag_btn = Button.new()
 	flag_btn.name = "FlagBtn"
@@ -431,6 +444,17 @@ func _on_stem_ornament_color_cycle() -> void:
 	current_stem_ornament_color_index = (current_stem_ornament_color_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
 	stem_ornament_btn.text = "Stavn: %d" % (current_stem_ornament_color_index + 1)
 	_apply_hull_wood_materials()
+
+
+func _on_stem_curl_cycle() -> void:
+	current_stem_curl_index = (current_stem_curl_index + 1) % STEM_CURL_STEPS.size()
+	stem_curl_btn.text = _stem_curl_label()
+	_create_ships()
+
+
+func _stem_curl_label() -> String:
+	var curl: float = STEM_CURL_STEPS[current_stem_curl_index]
+	return "Pynt: auto" if curl < 0.0 else "Pynt: %.2f" % curl
 
 
 func _on_flag_color_cycle() -> void:
@@ -630,7 +654,9 @@ Mast: %s""" % [
 	
 	# === VIEW 1: Final Mesh (center) ===
 	var flag_color: Color = ShipMats.TOP_STRAKE_COLORS[current_flag_color_index % ShipMats.TOP_STRAKE_COLORS.size()]
-	ship_final = ShipGen.create_ship(length, beam, rib_count, false, false, true, true, 0, flag_color)
+	var stem_curl: float = STEM_CURL_STEPS[current_stem_curl_index]
+	ship_final = ShipGen.create_ship(length, beam, rib_count, false, false, true, true, 0, flag_color,
+		false, false, false, false, stem_curl)
 	ship_final.name = ship_name + "_Final"
 	ship_final.position = Vector3(0, 0, 0)
 	ships_container.add_child(ship_final)
@@ -680,7 +706,8 @@ Mast: %s""" % [
 	_add_bezier_parameter_labels(ship_bezier, design, cd)
 	
 	# === VIEW 3: Wireframe Mesh (back) ===
-	ship_wireframe = ShipGen.create_ship(length, beam, rib_count, false, false, true, true, 0, flag_color)
+	ship_wireframe = ShipGen.create_ship(length, beam, rib_count, false, false, true, true, 0, flag_color,
+		false, false, false, false, stem_curl)
 	ship_wireframe.name = ship_name + "_Wireframe"
 	ship_wireframe.position = Vector3(0, 0, spacing_z)
 	ship_wireframe.visible = show_wireframe

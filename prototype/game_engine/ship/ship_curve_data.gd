@@ -48,16 +48,6 @@ var stern_stem_ctrl2: Vector3  # Controls curve arriving at stern_stem_point
 var bow_stem_ctrl1: Vector3    # Controls curve leaving bow_top
 var bow_stem_ctrl2: Vector3    # Controls curve arriving at bow_stem_point
 
-# === STAVN PYNT (stem tip) - curve from base UP to decorative tip ===
-var stern_pynt_base: Vector3   # Base (slightly below stern_top, meets bordgang)
-var bow_pynt_base: Vector3     # Base (slightly below bow_top, meets bordgang)
-var stern_pynt_tip: Vector3    # Tip of stern stem (above base)
-var bow_pynt_tip: Vector3      # Tip of bow stem (above base)
-var stern_pynt_ctrl1: Vector3
-var stern_pynt_ctrl2: Vector3
-var bow_pynt_ctrl1: Vector3
-var bow_pynt_ctrl2: Vector3
-
 var half_beam_max: float    # Half of max beam width
 
 # === Z-WIDTH CURVE (beam width along the ship) ===
@@ -270,19 +260,6 @@ static func calculate(design: ShipDesignParams) -> ShipCurveData:
 		data.bow_stem_point.y + bow_stem_height * 0.2,  # 20% up from bottom
 		0
 	)
-	
-	# === STAVN PYNT (curve from base UP to tip) - base slightly below stem top, meets bordgang ===
-	var pynt_drop = data.beam * 0.025
-	data.stern_pynt_base = Vector3(data.stern_top.x, data.stern_top.y - pynt_drop, 0)
-	data.bow_pynt_base = Vector3(data.bow_top.x, data.bow_top.y - pynt_drop, 0)
-	var pynt_height = data.beam * 0.35
-	data.stern_pynt_tip = Vector3(data.stern_top.x, data.stern_pynt_base.y + pynt_height, 0)
-	data.bow_pynt_tip = Vector3(data.bow_top.x, data.bow_pynt_base.y + pynt_height, 0)
-	var pynt_rise = pynt_height * 0.35
-	data.stern_pynt_ctrl1 = Vector3(data.stern_top.x * 0.99, data.stern_pynt_base.y + pynt_rise, 0)
-	data.stern_pynt_ctrl2 = Vector3(data.stern_pynt_tip.x * 0.99, data.stern_pynt_tip.y - pynt_rise * 0.4, 0)
-	data.bow_pynt_ctrl1 = Vector3(data.bow_top.x * 0.99, data.bow_pynt_base.y + pynt_rise, 0)
-	data.bow_pynt_ctrl2 = Vector3(data.bow_pynt_tip.x * 0.99, data.bow_pynt_tip.y - pynt_rise * 0.4, 0)
 	
 	return data
 

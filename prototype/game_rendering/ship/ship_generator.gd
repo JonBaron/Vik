@@ -22,13 +22,15 @@ extends RefCounted
 ##   enable_oar_wakes: If true, add small wake splash meshes at oar tips.
 ##   enable_hull_waterline_wake: If true, add animated foam band mesh at hull waterline.
 ##   enable_stern_wake: If true, add a simple stern wake mesh (visibility is up to gameplay/runtime).
+##   stem_curl: Stem ornament shape, 0 = spike … 1 = full spiral; negative = by ship size (see StemOrnamentGenerator).
 static func create_ship(length: float, beam: float, rib_count: int,
 						show_debug_curves: bool = false, curves_only: bool = false,
 						_include_mast: bool = true, _include_oars: bool = true, wood_id: int = 0,
 						flag_color: Color = Color(0.8, 0.1, 0.1), preview_only: bool = false,
 						enable_oar_wakes: bool = false,
 						enable_hull_waterline_wake: bool = false,
-						enable_stern_wake: bool = false) -> Node3D:
+						enable_stern_wake: bool = false,
+						stem_curl: float = -1.0) -> Node3D:
 	var ship = Node3D.new()
 	ship.name = "Ship"
 	# Read by buoyancy (ShipMotion) and the ocean shader's calm zone around the hull
@@ -44,6 +46,7 @@ static func create_ship(length: float, beam: float, rib_count: int,
 		"rib_count": rib_count,
 		"depth": beam * 0.45,
 		"strake_count": strake_count,
+		"stem_curl": stem_curl,
 	}
 	
 	var design = ShipDesignParams.new(params)

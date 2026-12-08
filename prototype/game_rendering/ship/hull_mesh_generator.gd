@@ -162,11 +162,8 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, woo
 	# ============================================
 	# PART 6: STAVN PYNT (stem point ornaments) - separate surface for paint override (bow + stern same color)
 	# ============================================
-	var vert_sp = PackedVector3Array()
-	var norm_sp = PackedVector3Array()
-	var uv_sp = PackedVector2Array()
-	var idx_sp = PackedInt32Array()
-	_add_stem_point_mesh(vert_sp, norm_sp, uv_sp, idx_sp, beam, cd)
+	var ornament_buf := MeshBuffer.new()
+	StemOrnamentGenerator.build(ornament_buf, design, cd)
 	
 	# Add surface 1 (hull, without stem ornaments)
 	var arr_h = []
@@ -205,10 +202,11 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, woo
 	# -------- SURFACE 4: STAVN PYNT (stem ornaments, bow + stern) for paint override --------
 	var arr_sp = []
 	arr_sp.resize(Mesh.ARRAY_MAX)
-	arr_sp[Mesh.ARRAY_VERTEX] = vert_sp
-	arr_sp[Mesh.ARRAY_NORMAL] = norm_sp
-	arr_sp[Mesh.ARRAY_TEX_UV] = uv_sp
-	arr_sp[Mesh.ARRAY_INDEX] = idx_sp
+	arr_sp[Mesh.ARRAY_VERTEX] = ornament_buf.vertices
+	arr_sp[Mesh.ARRAY_NORMAL] = ornament_buf.normals
+	arr_sp[Mesh.ARRAY_TEX_UV] = ornament_buf.uvs
+	arr_sp[Mesh.ARRAY_TANGENT] = ornament_buf.tangents
+	arr_sp[Mesh.ARRAY_INDEX] = ornament_buf.indices
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr_sp)
 	
 	mesh_instance.mesh = mesh
@@ -597,135 +595,6 @@ static func _add_gunwale_mesh(
 			indices.append(a + 3)
 			indices.append(b + 3)
 			indices.append(b + 0)
-
-
-## Add stavn pynt (stem tip) - curve from stem top UP to decorative tip (+Y)
-## Base at stern_top/bow_top (gunwale), tip at stern_pynt_tip/bow_pynt_tip
-## Mesh: rectangular cross-sections along curve, tapered (thick base, thin tip)
-static func _add_stem_point_mesh(
-	vertices: PackedVector3Array,
-	normals: PackedVector3Array,
-	uvs: PackedVector2Array,
-	indices: PackedInt32Array,
-	beam: float,
-	cd: ShipCurveData
-) -> void:
-	# Cross-section dimensions - match keel dimensions at start
-	var keel_thickness = beam * 0.04
-	var keel_height = beam * 0.08
-	var half_kt = keel_thickness * 0.5
-	var half_kh = keel_height * 0.5
-	
-	# Number of segments along the curve (~1/4 of original for lighter mesh)
-	var curve_segments = 4
-	
-	for end in range(2):  # 0 = stern, 1 = bow
-		var is_bow = (end == 1)
-		# Stavn pynt: curve from base (just below gunwale, meets bordgang) UP to tip
-		var start_point: Vector3
-		var end_point: Vector3
-		var ctrl1: Vector3
-		var ctrl2: Vector3
-		
-		if is_bow:
-			start_point = cd.bow_pynt_base
-			end_point = cd.bow_pynt_tip
-			ctrl1 = cd.bow_pynt_ctrl1
-			ctrl2 = cd.bow_pynt_ctrl2
-		else:
-			start_point = cd.stern_pynt_base
-			end_point = cd.stern_pynt_tip
-			ctrl1 = cd.stern_pynt_ctrl1
-			ctrl2 = cd.stern_pynt_ctrl2
-		
-		# Generate points along the Bezier curve (base t=0 → tip t=1, upward in Y)
-		var curve_points: Array[Vector3] = []
-		for i in range(curve_segments + 1):
-			var t = float(i) / float(curve_segments)
-			var pt = BezierUtils.point(start_point, ctrl1, ctrl2, end_point, t)
-			curve_points.append(pt)
-		
-		# Offset: base at stem (no gap), tip slightly forward so pynt matches stavn and sits right
-		var offset_dir = Vector3(1.0, 0.0, 0.0) if is_bow else Vector3(-1.0, 0.0, 0.0)
-		var stem_offset_max = beam * 0.04  # Tip offset; base = 0 so pynt meets stem seamlessly
-		var outward = offset_dir
-		
-		# Build mesh with rectangular cross-sections; tangent points UP (tip in +Y)
-		var base_idx = vertices.size()
-		var prev_right = Vector3.ZERO
-		
-		for i in range(curve_points.size()):
-			var t_along = float(i) / float(max(1, curve_points.size() - 1))
-			# Ramp offset 0 at base (match stem) → max at tip (slight forward)
-			var offset_amount = stem_offset_max * t_along
-			var p = curve_points[i] + offset_dir * offset_amount
-			
-			var t = float(i) / float(max(1, curve_points.size() - 1))
-			var tangent = BezierUtils.tangent(start_point, ctrl1, ctrl2, end_point, t).normalized()
-			
-			if tangent.length_squared() < 0.0001:
-				tangent = Vector3(0, 1, 0)
-			# Cross-section: "up" = outward (face of stem); "right" = width (Z)
-			var up = outward - tangent * outward.dot(tangent)
-			if up.length_squared() < 0.0001:
-				up = Vector3(0, 1, 0) - tangent * Vector3(0, 1, 0).dot(tangent)
-			up = up.normalized()
-			if up.dot(outward) < 0:
-				up = -up
-			var right = tangent.cross(up).normalized()
-			if right.length_squared() < 0.0001:
-				right = Vector3(0, 0, 1)
-			if prev_right != Vector3.ZERO and right.dot(prev_right) < 0:
-				right = -right
-				up = -up
-			if up.dot(outward) < 0:
-				up = -up
-				right = -right
-			prev_right = right
-			
-			# Taper: thick at base (t=0), thin at tip (t=1)
-			var taper = 1.0 - t * 0.6
-			var local_kt = half_kt * taper
-			var local_kh = half_kh * taper
-			
-			# Rectangular cross-section: bottom = toward hull (-up), top = outward (+up)
-			vertices.append(p - right * local_kt - up * local_kh)  # Bottom-left
-			vertices.append(p + right * local_kt - up * local_kh)  # Bottom-right
-			vertices.append(p + right * local_kt + up * local_kh)  # Top-right
-			vertices.append(p - right * local_kt + up * local_kh)  # Top-left
-			
-			normals.append(-up)
-			normals.append(-up)
-			normals.append(up)
-			normals.append(up)
-			
-			# UVs
-			var u_val = t
-			uvs.append(Vector2(u_val, 0.0))
-			uvs.append(Vector2(u_val, 0.33))
-			uvs.append(Vector2(u_val, 0.66))
-			uvs.append(Vector2(u_val, 1.0))
-		
-		# Generate triangle indices (same structure as keel)
-		for i in range(curve_points.size() - 1):
-			var base = base_idx + i * 4
-			var next_base = base_idx + (i + 1) * 4
-			
-			# Bottom face (-up)
-			indices.append(base + 0); indices.append(base + 1); indices.append(next_base + 1)
-			indices.append(base + 0); indices.append(next_base + 1); indices.append(next_base + 0)
-			
-			# Right face (+right)
-			indices.append(base + 1); indices.append(base + 2); indices.append(next_base + 2)
-			indices.append(base + 1); indices.append(next_base + 2); indices.append(next_base + 1)
-			
-			# Top face (+up)
-			indices.append(base + 2); indices.append(base + 3); indices.append(next_base + 3)
-			indices.append(base + 2); indices.append(next_base + 3); indices.append(next_base + 2)
-			
-			# Left face (-right)
-			indices.append(base + 3); indices.append(base + 0); indices.append(next_base + 0)
-			indices.append(base + 3); indices.append(next_base + 0); indices.append(next_base + 3)
 
 
 ## Deck is placed this many meters below the gunwale (ripe) at midship.
