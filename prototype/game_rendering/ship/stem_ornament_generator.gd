@@ -27,6 +27,8 @@ const TIP_DEPTH: float = 0.45
 ## The neck widens like a carved board (extra in-plane depth, relative to the keel's) before narrowing into the curl,
 ## over this fraction of the length.
 const NECK_SWELL: float = 0.9
+## Seen from the side, the ornament rises at most this fraction of the stem top's height above the keel bottom.
+const MAX_RISE_FRACTION: float = 0.5
 const NECK_END: float = 0.55
 const TIP_THICKNESS: float = 0.6
 ## In-plane depth never exceeds this fraction of the local bend radius, so the turns of the spiral stay apart.
@@ -87,6 +89,10 @@ static func build(out: HullMeshGenerator.MeshBuffer, design: ShipDesignParams, c
 	var half_kt := beam * HullMeshGenerator.KEEL_HALF_THICKNESS
 	var half_kh := beam * HullMeshGenerator.KEEL_HALF_HEIGHT
 	var styles := styles_for(design)
+	var keel_bottom := INF
+	for i in range(41):
+		keel_bottom = minf(keel_bottom, cd.get_spine_point(float(i) / 40.0).y)
+	keel_bottom -= half_kh
 	for is_bow in [false, true]:
 		var t_end := 1.0 if is_bow else 0.0
 		# Spine direction leaving the stem top upward (t increases toward the bow)
@@ -95,11 +101,11 @@ static func build(out: HullMeshGenerator.MeshBuffer, design: ShipDesignParams, c
 		# Turning toward the ship's interior: counter-clockwise (seen from +Z) at the bow, clockwise at the stern
 		var style: Style = styles[1 if is_bow else 0]
 		var turn_sign := (1.0 if is_bow else -1.0) * (-1.0 if style.outward else 1.0)
-		_build_one(out, base, dir, turn_sign, style, beam, half_kt, half_kh)
+		_build_one(out, base, dir, turn_sign, style, beam, half_kt, half_kh, (base.y - keel_bottom) * MAX_RISE_FRACTION)
 
 
 static func _build_one(out: HullMeshGenerator.MeshBuffer, base: Vector3, dir: Vector3, turn_sign: float,
-		style: Style, beam: float, half_kt: float, half_kh: float) -> void:
+		style: Style, beam: float, half_kt: float, half_kh: float, max_rise: float) -> void:
 	var curl := style.curl
 	var power := style.power
 	var length := beam * (LENGTH_SPIKE + LENGTH_EXTRA * curl) * style.length_scale
@@ -107,6 +113,16 @@ static func _build_one(out: HullMeshGenerator.MeshBuffer, base: Vector3, dir: Ve
 	var theta0 := atan2(dir.y, dir.x)
 	var n_seg := 6 + int(ceil(turn / (PI / 20.0)))
 	var sub := 4  # integration substeps per segment
+
+	# The centreline scales with length, so shrink the whole curl to fit under max_rise.
+	var rise_per_length := 0.0
+	var y := 0.0
+	for j in range(n_seg * sub):
+		y += sin(_heading(theta0, turn_sign, turn, power, (float(j) + 0.5) / float(n_seg * sub))) / float(n_seg * sub)
+		rise_per_length = maxf(rise_per_length, y)
+	var allowed := max_rise - half_kh * (1.0 + style.swell * curl)
+	if rise_per_length > 1e-4 and allowed > 0.0:
+		length = minf(length, allowed / rise_per_length)
 
 	# Centreline samples: position, heading, in-plane depth and sideways thickness
 	var pts := PackedVector3Array()
