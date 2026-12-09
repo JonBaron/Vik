@@ -8,8 +8,8 @@ const QuaterniusSeasonColors = preload("res://game_rendering/terrain/quaternius_
 const BILLBOARD_SIZE: Vector2 = Vector2(9.6, 18.0)  # World units, 20% narrower than original 12×18
 ## Billboard uses scale 1 (BILLBOARD_SIZE is final size). Trees use ASSET_SCALE.
 const BILLBOARD_SCALE: float = 1.0
-const DECIDUOUS_COLOR: Color = Color(0.32, 0.48, 0.28)
-const CONIFEROUS_COLOR: Color = Color(0.18, 0.32, 0.20)
+const DECIDUOUS_COLOR: Color = Color(0.20, 0.26, 0.14)
+const CONIFEROUS_COLOR: Color = Color(0.10, 0.16, 0.11)
 
 const TEXTURE_BASE_PATH: String = "res://game_rendering/world/assets/billboard_textures/"
 const BILLBOARD_SHADER_PATH: String = "res://game_rendering/shaders/billboard_tree.gdshader"

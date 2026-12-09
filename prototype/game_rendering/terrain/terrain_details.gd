@@ -16,6 +16,7 @@ extends Node
 const QuaterniusBillboard = preload("res://game_rendering/terrain/quaternius_billboard.gd")
 const QuaterniusScale = preload("res://game_rendering/terrain/quaternius_scale.gd")
 const QuaterniusSeasonColors = preload("res://game_rendering/terrain/quaternius_season_colors.gd")
+const QuaterniusNaturalColors = preload("res://game_rendering/terrain/quaternius_natural_colors.gd")
 const _WILLOW_FOLIAGE_SHADER: Shader = preload("res://game_rendering/shaders/willow_foliage.gdshader")
 
 # Quaternius Ultimate Nature Pack (FBX) - two tree types: deciduous (løv) and coniferous (bartre)
@@ -787,6 +788,7 @@ func _instantiate_quaternius_decoration(scene_name: String, pos: Vector3, size_s
 	instance.rotation.y = randf() * TAU
 	var total_scale: float = size_scale * QuaterniusScale.ASSET_SCALE
 	instance.scale = Vector3(total_scale, total_scale, total_scale)
+	QuaterniusNaturalColors.apply(instance, true)
 	return instance
 
 
@@ -802,6 +804,7 @@ func _create_quaternius_tree(scene_name: String, pos: Vector3, size_scale: float
 	var total_scale: float = size_scale * QuaterniusScale.ASSET_SCALE
 	instance.scale = Vector3(total_scale, total_scale, total_scale)
 	var materials_out: Array = coniferous_foliage_materials if not is_deciduous else deciduous_foliage_materials
+	QuaterniusNaturalColors.apply(instance, false)
 	_apply_foliage_season_to_instance(instance, is_deciduous, materials_out, scene_name.get_basename())
 	return instance
 
