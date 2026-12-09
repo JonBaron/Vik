@@ -57,10 +57,12 @@ uniform mat4 reflection_vp_matrix;
 // World Y of the mirror plane (must match WaterRenderer WATER_LEVEL); UVs use flat XZ on this plane — not wave-displaced Y
 uniform float reflection_plane_y = 0.0;
 
-// Map edge: blend to fully opaque outside the play area
+// Opacity follows the water the view ray passes through (depth buffer): shallow coast shows its bed at
+// water_alpha, deep water is opaque. The same everywhere, so the open sea inside the map and the ocean
+// outside it read as one surface.
+uniform float opaque_depth_start : hint_range(0.0, 50.0) = 2.0;  // metres of water before opacity starts rising
+uniform float opaque_depth_end : hint_range(0.0, 100.0) = 14.0;  // fully opaque from here
 uniform vec2 fade_center = vec2(0.0, 0.0);
-uniform float map_radius : hint_range(0.0, 10000.0) = 512.0;     // Half of play area; water goes opaque outside this
-uniform float map_edge_blend : hint_range(0.0, 500.0) = 150.0;   // Blend zone in world units at map boundary
 
 // Horizon fade: outer edge of ocean fades to transparent, blending with skybox
 uniform float horizon_fade_start : hint_range(0.0, 5000.0) = 800.0;   // Distance from fade_center where full alpha ends
@@ -98,7 +100,6 @@ uniform sampler2D depth_texture : hint_depth_texture, filter_nearest;
 uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;
 
 varying vec3 world_pos;
-varying float wave_crest;
 
 // Simplex noise (kept for foam detail in fragment)
 vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -202,63 +203,115 @@ float ship_foam_contribution(int i, vec2 pos, float speed) {
 }
 
 
-void vertex() {
-    world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-    
-    float time = TIME * wave_speed;
-    float wind = wind_direction;
-    
-    // Cascade scales: more cycles = clearer, more distinct waves (not higher)
-    float scale_large = wave_frequency * 2.5;
-    float scale_medium = wave_frequency * 6.0;
-    float scale_small = wave_frequency * 18.0;
-    
-    vec2 uv_large = world_pos.xz * scale_large;
-    vec2 uv_medium = world_pos.xz * scale_medium;
-    vec2 uv_small = world_pos.xz * scale_small;
-    
-    // Wave cascades: large swells + medium chop + small detail
-    float h_large = wave_sum(uv_large, time, wind);
-    float h_medium = wave_sum(uv_medium, time * 1.1, wind + 0.3);
-    float h_small = wave_sum(uv_small, time * 1.2, wind - 0.2);
-    
-    float A_large = 1.0;
-    float A_medium = 0.5;
-    float A_small = 0.2;
-    float total_height_raw = A_large * h_large + A_medium * h_medium + A_small * h_small;
-    // Normalize so displacement is in [-wave_height, +wave_height] (e.g. wave_height=3 -> -3 to +3)
-    const float WAVE_SUM_RANGE = 2.8;  // approximate max of |total_height_raw|
-    float total_height = total_height_raw * (wave_height / WAVE_SUM_RANGE);
+// Wave cascades shared by vertex (displacement) and fragment (normals, crest foam).
+const float WAVE_SUM_RANGE = 2.8;  // approximate max of |raw height|; maps it to ±wave_height
+const vec3 CASCADE_SCALE = vec3(2.5, 6.0, 18.0);   // × wave_frequency
+const vec3 CASCADE_AMP = vec3(1.0, 0.5, 0.2);
+const vec3 CASCADE_TIME = vec3(1.0, 1.1, 1.2);
+const vec3 CASCADE_WIND = vec3(0.0, 0.3, -0.2);
+const float WAVE_MAX_FREQ = 3.05;  // highest wave_sum frequency
 
-    // Normals from analytical derivatives (same normalization)
-    vec2 grad_large = wave_sum_derivatives(uv_large, time, wind) * (A_large * scale_large);
-    vec2 grad_medium = wave_sum_derivatives(uv_medium, time * 1.1, wind + 0.3) * (A_medium * scale_medium);
-    vec2 grad_small = wave_sum_derivatives(uv_small, time * 1.2, wind - 0.2) * (A_small * scale_small);
-    vec2 grad = (grad_large + grad_medium + grad_small) * (wave_height / WAVE_SUM_RANGE);
-
-    // Settle onto each nearby hull's waterline plane (height and slope of the plane through the ship origin)
-    float calm = 0.0;
-    for (int i = 0; i < ship_count; i++) {
-        float w = 1.0 - smoothstep(calm_inner, calm_outer, ship_hull_distance(i, world_pos.xz));
-        if (w <= 0.0) continue;
-        vec4 pl = ship_plane[i];
-        vec2 plane_grad = -pl.xz / max(pl.y, 0.2);
-        vec2 rel = world_pos.xz - ship_data[i].xy;
-        float plane_h = pl.w + dot(plane_grad, rel) - world_pos.y;
-        total_height = mix(total_height, plane_h, w);
-        grad = mix(grad, plane_grad, w);
-        calm = max(calm, w);
-    }
-    VERTEX.y += total_height;
-    NORMAL = normalize(vec3(-grad.x, 1.0, -grad.y));
-
-    // Foam on steep crests (gradient magnitude + height above baseline)
-    float gradient_strength = length(grad);
-    float crest_height = smoothstep(-0.3, 0.5, total_height_raw);
-    wave_crest = clamp(smoothstep(0.05, 0.25, gradient_strength) * (0.6 + 0.4 * crest_height), 0.0, 1.0) * (1.0 - calm);
+// Per-cascade weight 0..1: cascades whose shortest wave is under ~4 samples of `footprint` metres fade
+// out, so the sea looks the same on fine and coarse mesh and far away does not shimmer.
+vec3 cascade_weights(float footprint) {
+    vec3 shortest = 6.28318 / (CASCADE_SCALE * wave_frequency * WAVE_MAX_FREQ);
+    return vec3(1.0) - smoothstep(shortest * 0.12, shortest * 0.3, vec3(footprint));
 }
 
+float waves_raw_height(vec2 xz, float time, vec3 w) {
+    float h = 0.0;
+    for (int c = 0; c < 3; c++) {
+        if (w[c] <= 0.0) continue;
+        h += w[c] * CASCADE_AMP[c] * wave_sum(xz * wave_frequency * CASCADE_SCALE[c], time * CASCADE_TIME[c], wind_direction + CASCADE_WIND[c]);
+    }
+    return h;
+}
+
+vec2 waves_gradient(vec2 xz, float time, vec3 w) {
+    vec2 g = vec2(0.0);
+    for (int c = 0; c < 3; c++) {
+        if (w[c] <= 0.0) continue;
+        float sc = wave_frequency * CASCADE_SCALE[c];
+        g += w[c] * CASCADE_AMP[c] * sc * wave_sum_derivatives(xz * sc, time * CASCADE_TIME[c], wind_direction + CASCADE_WIND[c]);
+    }
+    return g * (wave_height / WAVE_SUM_RANGE);
+}
+
+// Waterline plane of the nearest hulls: weight 0..1 (1 = on the plane), its height and slope at xz.
+vec4 ship_calm(vec2 xz, float surface_y) {
+    float calm = 0.0;
+    float plane_h = 0.0;
+    vec2 plane_g = vec2(0.0);
+    for (int i = 0; i < ship_count; i++) {
+        float w = 1.0 - smoothstep(calm_inner, calm_outer, ship_hull_distance(i, xz));
+        if (w <= calm) continue;
+        vec4 pl = ship_plane[i];
+        plane_g = -pl.xz / max(pl.y, 0.2);
+        plane_h = pl.w + dot(plane_g, xz - ship_data[i].xy) - surface_y;
+        calm = w;
+    }
+    return vec4(calm, plane_h, plane_g);
+}
+
+void vertex() {
+    world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    float time = TIME * wave_speed;
+    float total_height = waves_raw_height(world_pos.xz, time, vec3(1.0)) * (wave_height / WAVE_SUM_RANGE);
+    // Settle onto each nearby hull's waterline plane, so the sea never cuts through the planking
+    vec4 sc = ship_calm(world_pos.xz, world_pos.y);
+    VERTEX.y += mix(total_height, sc.y, sc.x);
+}
+
+
 void fragment() {
+    // Normals and crest foam per pixel, independent of the mesh resolution (fine in the play area, coarse outside)
+    float time = TIME * wave_speed;
+    vec3 cw = cascade_weights(length(fwidth(world_pos.xz)));
+    vec2 grad = waves_gradient(world_pos.xz, time, cw);
+    float total_height_raw = waves_raw_height(world_pos.xz, time, cw);
+    vec4 sc = ship_calm(world_pos.xz, world_pos.y);
+    float calm = sc.x;
+    grad = mix(grad, sc.zw, calm);
+    NORMAL = normalize((VIEW_MATRIX * vec4(-grad.x, 1.0, -grad.y, 0.0)).xyz);
+    float gradient_strength = length(grad);
+    float crest_height = smoothstep(-0.3, 0.5, total_height_raw);
+    float wave_crest = clamp(smoothstep(0.05, 0.25, gradient_strength) * (0.6 + 0.4 * crest_height), 0.0, 1.0) * (1.0 - calm);
+
+    // --- What lies behind the water (depth texture): terrain was rendered opaque before water ---
+    // Used for opacity, for shore foam, and to keep the seabed (and where it ends) out of the reflection.
+    float depth_raw = texture(depth_texture, SCREEN_UV).r;
+
+    // Reconstruct view-space position of whatever is behind the water surface
+    vec4 ndc_shore = vec4(SCREEN_UV * 2.0 - 1.0, depth_raw, 1.0);
+    vec4 view_seabed = INV_PROJECTION_MATRIX * ndc_shore;
+    view_seabed /= view_seabed.w;
+
+    // Reconstruct world-space Y of the depth-buffer object (terrain, ship, tree, etc.)
+    vec4 world_seabed_pos = INV_VIEW_MATRIX * view_seabed;
+    float seabed_world_y = world_seabed_pos.y;
+
+    // Guard 1: far plane / no geometry (water mesh edge, open sky) — depth_raw near 1.0
+    float not_far_plane = 1.0 - smoothstep(0.98, 1.0, depth_raw);
+
+    // Guard 2: suppress shore foam only where the depth hit is clearly above the water plane
+    // (masts, sails, upper hull, dry land). Shallow coast often has seabed world Y between
+    // -1 and +0.5; the old hard band (-2 .. -0.5) killed almost all real shoreline foam after
+    // ship-foam work tightened this path. Anchor to reflection_plane_y (same as WATER_LEVEL).
+    float shore_suppress = smoothstep(reflection_plane_y + 0.15, reflection_plane_y + 4.0, seabed_world_y);
+    float above_water_mask = 1.0 - shore_suppress;
+
+    float seabed_z = view_seabed.z;
+    float surface_z = (VIEW_MATRIX * vec4(world_pos, 1.0)).z;
+
+    // Guard 3: depth hit is in front of the water surface (edge pixels of ropes, shrouds, oars).
+    // Without this the negative depth clamps to 0 and reads as maximally shallow = full foam.
+    float behind_surface = step(0.0, surface_z - seabed_z);
+
+    float foam_valid = not_far_plane * above_water_mask * behind_surface;
+    float water_depth_m = max(0.0, surface_z - seabed_z);
+    // Shallow water is see-through, deep water (or nothing behind it) opaque
+    float depth_opacity = max(smoothstep(opaque_depth_start, opaque_depth_end, water_depth_m), 1.0 - not_far_plane);
+
     // Fresnel effect - stronger reflections at grazing angles
     float fresnel = pow(1.0 - max(dot(NORMAL, VIEW), 0.0), 4.0);
     fresnel = clamp(fresnel, 0.1, 0.9);
@@ -319,7 +372,8 @@ void fragment() {
     reflect_uv = clamp(reflect_uv, vec2(0.001), vec2(0.999));
     vec3 reflected_scene = texture(screen_texture, reflect_uv).rgb;
     vec3 sky_tint = vec3(0.45, 0.52, 0.62);
-    vec3 reflection = mix(sky_tint, reflected_scene, 0.7);
+    // The screen sample is what lies behind the water; over deep water keep it out, or the seabed's outline shows
+    vec3 reflection = mix(sky_tint, reflected_scene, 0.7 * (1.0 - depth_opacity));
     final_color = mix(final_color, reflection, fresnel * reflection_strength);
     
     // Planar reflection: project XZ at the mirror plane (flat water), not wave-displaced Y — avoids bogus UVs / upright ship ghosts in sky.
@@ -357,36 +411,6 @@ void fragment() {
     // --- Shoreline foam: depth texture tells us how shallow the water is ---
     // terrain was rendered opaque before water, so depth_texture holds terrain/object depth here.
     // Hull at waterline gets foam; rigging (mast, sail) above water is excluded by Guard 2.
-    float depth_raw = texture(depth_texture, SCREEN_UV).r;
-
-    // Reconstruct view-space position of whatever is behind the water surface
-    vec4 ndc_shore = vec4(SCREEN_UV * 2.0 - 1.0, depth_raw, 1.0);
-    vec4 view_seabed = INV_PROJECTION_MATRIX * ndc_shore;
-    view_seabed /= view_seabed.w;
-
-    // Reconstruct world-space Y of the depth-buffer object (terrain, ship, tree, etc.)
-    vec4 world_seabed_pos = INV_VIEW_MATRIX * view_seabed;
-    float seabed_world_y = world_seabed_pos.y;
-
-    // Guard 1: far plane / no geometry (water mesh edge, open sky) — depth_raw near 1.0
-    float not_far_plane = 1.0 - smoothstep(0.98, 1.0, depth_raw);
-
-    // Guard 2: suppress shore foam only where the depth hit is clearly above the water plane
-    // (masts, sails, upper hull, dry land). Shallow coast often has seabed world Y between
-    // -1 and +0.5; the old hard band (-2 .. -0.5) killed almost all real shoreline foam after
-    // ship-foam work tightened this path. Anchor to reflection_plane_y (same as WATER_LEVEL).
-    float shore_suppress = smoothstep(reflection_plane_y + 0.15, reflection_plane_y + 4.0, seabed_world_y);
-    float above_water_mask = 1.0 - shore_suppress;
-
-    float seabed_z = view_seabed.z;
-    float surface_z = (VIEW_MATRIX * vec4(world_pos, 1.0)).z;
-
-    // Guard 3: depth hit is in front of the water surface (edge pixels of ropes, shrouds, oars).
-    // Without this the negative depth clamps to 0 and reads as maximally shallow = full foam.
-    float behind_surface = step(0.0, surface_z - seabed_z);
-
-    float foam_valid = not_far_plane * above_water_mask * behind_surface;
-    float water_depth_m = max(0.0, surface_z - seabed_z);
 
     // Noisy threshold so the foam edge is organic, not a clean line
     float shore_noise = snoise(world_pos.xz * shore_foam_noise_scale + vec2(TIME * 0.18, 0.0)) * 0.5 + 0.5;
@@ -421,11 +445,10 @@ void fragment() {
     ROUGHNESS = mix(roughness, 0.9, all_foam);
     SPECULAR = 0.3;
 
-    // Uniform transparency inside play area; foam is always opaque
-    float dist_from_center = length(world_pos.xz - fade_center);
-    float edge_t = smoothstep(map_radius - map_edge_blend, map_radius, dist_from_center);
-    float base_alpha = mix(water_alpha, 1.0, edge_t);
+    // Foam is always opaque
+    float base_alpha = mix(water_alpha, 1.0, depth_opacity);
     ALPHA = mix(base_alpha, 1.0, all_foam);
+    float dist_from_center = length(world_pos.xz - fade_center);
 
     // Horizon fade: outer edge fades to transparent, blending with skybox
     float horizon_alpha = smoothstep(horizon_fade_start + horizon_fade_extent, horizon_fade_start, dist_from_center);
