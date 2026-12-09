@@ -164,21 +164,8 @@ func _terrain_material(shader: Shader, world_size: float, tile_size: float) -> S
 	var half_world := world_size * 0.5
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
-	# Norwegian summer palette; TerrainSeason overrides the season-dependent colors.
-	mat.set_shader_parameter("beach_color", Color(0.64, 0.60, 0.48))
-	mat.set_shader_parameter("bog_color", Color(0.42, 0.38, 0.30))
-	mat.set_shader_parameter("grass_color", Color(0.28, 0.38, 0.22))
-	mat.set_shader_parameter("grass_moss", Color(0.24, 0.34, 0.22))
-	mat.set_shader_parameter("grass_yellow_green", Color(0.34, 0.40, 0.22))
-	mat.set_shader_parameter("grass_straw", Color(0.44, 0.42, 0.28))
-	mat.set_shader_parameter("grass_heather", Color(0.28, 0.32, 0.24))
-	mat.set_shader_parameter("grass_bilberry", Color(0.22, 0.30, 0.24))
-	mat.set_shader_parameter("rock_color", Color(0.30, 0.29, 0.27))
-	mat.set_shader_parameter("rock_light", Color(0.46, 0.45, 0.43))
-	mat.set_shader_parameter("rock_rust", Color(0.36, 0.28, 0.24))
-	mat.set_shader_parameter("rock_moss", Color(0.28, 0.33, 0.26))
-	mat.set_shader_parameter("forest_color", Color(0.18, 0.28, 0.16))
-	mat.set_shader_parameter("farmland_color", Color(0.42, 0.36, 0.26))
+	# Summer palette until TerrainSeason applies the current phase.
+	SeasonPalette.apply_params(mat, TerrainSeason.TERRAIN_SEASON_COLORS[2])
 	mat.set_shader_parameter("grass_variation_scale", 0.02)
 	mat.set_shader_parameter("rock_variation_scale", 0.03)
 

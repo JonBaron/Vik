@@ -33,6 +33,11 @@ uniform float shore_high : hint_range(0.0, 40.0) = 14.0;    // Above this → pu
 uniform float slope_rock_low : hint_range(0.0, 0.8) = 0.20;   // Slope below this → no rock
 uniform float slope_rock_high : hint_range(0.1, 1.0) = 0.55;  // Slope above this → full rock
 
+// Bare rock outcrops on gentle ground (Vestland coast: thin soil over granite/gneiss)
+uniform float outcrop_scale : hint_range(0.005, 0.2) = 0.04;
+uniform float outcrop_threshold : hint_range(0.3, 0.8) = 0.56;  // fbm level above which rock shows through
+uniform float outcrop_strength : hint_range(0.0, 1.0) = 0.85;
+
 // Sand gate: sand only appears on surfaces flatter than this slope (~10°)
 // Non-flat low areas use rock color instead of sand
 uniform float sand_flat_max : hint_range(0.0, 0.4) = 0.17;    // Slope above this → no sand (rock replaces it)
@@ -180,6 +185,10 @@ void fragment() {
 
 	float rock_t = smoothstep(slope_rock_low, slope_rock_high, scattered_slope);
 
+	float outcrop = fbm(warped_xz * outcrop_scale + vec2(400.0, 211.0));
+	outcrop += (fbm(world_pos.xz * outcrop_scale * 4.0 + vec2(19.0, 7.0)) - 0.5) * 0.25;
+	rock_t = max(rock_t, smoothstep(outcrop_threshold, outcrop_threshold + 0.06, outcrop) * outcrop_strength);
+
 	// Rocks tile gets a moderate extra rock bias – but NOT a hard floor, so scatter still works.
 	if (is_rocks_tile > 0.5) {
 		rock_t = clamp(rock_t + 0.45, 0.0, 1.0);
@@ -193,7 +202,13 @@ void fragment() {
 	vec3 flat_color  = mix(beach_color.rgb, grass_region, beach_t);
 	vec3 rocky_color = mix(rock_region,     grass_region, beach_t);
 	vec3 base_color  = mix(rocky_color, flat_color, flatness);
-	vec3 terrain_color = mix(base_color, rock_region, rock_t);
+	// Bare rock: blotchy lichen/weathering, dark joints and a mossy rim where it meets the turf
+	float rock_blotch = fbm(warped_xz * 0.3 + vec2(31.0, 17.0));
+	float joints = 1.0 - smoothstep(0.0, 0.03, abs(fbm(world_pos.xz * 0.11 + vec2(5.0, 9.0)) - 0.5));
+	vec3 rock_surface = rock_region * (0.8 + rock_blotch * 0.4) * (1.0 - joints * 0.22);
+	float rock_rim = clamp(rock_t * (1.0 - rock_t) * 4.0, 0.0, 1.0);
+	rock_surface = mix(rock_surface, rock_moss.rgb * 0.85, rock_rim * 0.5);
+	vec3 terrain_color = mix(base_color, rock_surface, rock_t);
 
 	// --- Snow Cover ---
 	// Apply snow before underwater, so underwater isn't affected.
