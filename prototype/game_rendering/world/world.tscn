@@ -41,6 +41,10 @@ transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.6
 shadow_enabled = true
 shadow_opacity = 0.7
 directional_shadow_fade_start = 0.9
+directional_shadow_split_1 = 0.02
+directional_shadow_split_2 = 0.08
+directional_shadow_split_3 = 0.3
+directional_shadow_blend_splits = true
 directional_shadow_max_distance = 2200.0
 
 [node name="TerrainRenderer" type="Node3D" parent="." unique_id=204520450]
