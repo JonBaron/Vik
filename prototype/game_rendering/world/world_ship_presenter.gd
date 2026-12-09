@@ -147,7 +147,7 @@ func restore_ships() -> void:
 
 
 ## Look for a new ship: wood near the owner's preferred finish; colors from the naust overrides or else
-## the owner's color (home_idx -1 = outside visitor, random colors).
+## the owner's color (home_idx -1 = outside visitor, random colors), with random stripes on the top strake.
 func _new_look(home_idx: int, overrides: Dictionary) -> ShipLook:
 	var owner: Player = GameState.get_player(GameState.get_player_id_at_index(home_idx))
 	var look := ShipLook.create_random(owner.preferred_wood_type if owner else -1)
@@ -159,12 +159,15 @@ func _new_look(home_idx: int, overrides: Dictionary) -> ShipLook:
 		look.flag_color = int(overrides.get("flag", overrides.get("stem_ornament", randi() % n)))
 		look.sail_color_1 = int(overrides.get("sail_1", -1))
 		look.sail_color_2 = int(overrides.get("sail_2", -1))
+		if look.top_strake_color >= 0:
+			look.top_strake_stripes = ShipLook.random_stripes(look.top_strake_color)
 		return look
 	var session_pl: Player = GameSession.players[home_idx] if home_idx >= 0 and home_idx < GameSession.players.size() else null
 	var color: int = session_pl.color_index % n if session_pl else randi() % n
 	look.top_strake_color = color
 	look.stem_ornament_color = color
 	look.flag_color = color if session_pl else randi() % n
+	look.top_strake_stripes = ShipLook.random_stripes(color)
 	return look
 
 

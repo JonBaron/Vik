@@ -8,6 +8,8 @@ static func look_overrides(look: ShipLook) -> Dictionary:
 	var overrides := {}
 	if look.top_strake_color >= 0:
 		overrides["top_strake"] = look.top_strake_color
+	if not look.top_strake_stripes.is_empty():
+		overrides["top_strake_stripes"] = look.top_strake_stripes
 	if look.stem_ornament_color >= 0:
 		overrides["stem_ornament"] = look.stem_ornament_color
 	if look.sail_color_1 >= 0 and look.sail_color_2 >= 0:
@@ -18,12 +20,16 @@ static func look_overrides(look: ShipLook) -> Dictionary:
 	return overrides
 
 
-## Naust UI overrides: top_strake, stem_ornament, sail_1, sail_2, flag (int indices).
+## Naust UI overrides: top_strake, stem_ornament, sail_1, sail_2, flag (int indices);
+## top_strake_stripes (ShipLook bands) paints the top strake in stripes instead of top_strake.
 static func apply_color_overrides(ship: Node3D, overrides: Dictionary) -> void:
 	var hull_node = ship.get_node_or_null("Hull")
 	var hull = hull_node.get_node_or_null("UnifiedHull") as MeshInstance3D if hull_node else null
 	if hull:
-		if overrides.has("top_strake"):
+		var stripes: Array = overrides.get("top_strake_stripes", [])
+		if not stripes.is_empty():
+			hull.set_surface_override_material(2, ShipMaterials.top_strake_striped(stripes))
+		elif overrides.has("top_strake"):
 			var c: Color = ShipMaterials.TOP_STRAKE_COLORS[int(overrides["top_strake"]) % ShipMaterials.TOP_STRAKE_COLORS.size()]
 			hull.set_surface_override_material(2, ShipMaterials.top_strake_paint(c))
 		if overrides.has("stem_ornament"):

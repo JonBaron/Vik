@@ -29,6 +29,8 @@ var current_wood_seed: int = randi() & 0x7fffffff
 
 # Top strake (øverste bordgang) paint - use palette from ShipMaterials (same as ships in landscape)
 var current_top_strake_color_index: int = 0  # 0..11
+## Top strake bands (ShipLook.top_strake_stripes); empty = plain paint
+var current_stripes: Array = []
 # Stem ornament (stavn-pynt) paint - same palette, bow and stern same color
 var current_stem_ornament_color_index: int = 0  # 0..11
 # Flag at mast top - same 12-color palette
@@ -50,6 +52,7 @@ var crew_btn: Button
 var sail_btn: Button
 var wood_btn: Button
 var planks_btn: Button
+var stripes_btn: Button
 var top_strake_btn: Button
 var stem_ornament_btn: Button
 var stem_curl_btn: Button
@@ -271,6 +274,14 @@ func _create_ui() -> void:
 	planks_btn.focus_mode = Control.FOCUS_NONE
 	planks_btn.pressed.connect(_on_new_planks)
 	top_panel.add_child(planks_btn)
+
+	stripes_btn = Button.new()
+	stripes_btn.name = "StripesBtn"
+	stripes_btn.text = "Nye striper"
+	stripes_btn.custom_minimum_size = Vector2(110, 50)
+	stripes_btn.focus_mode = Control.FOCUS_NONE
+	stripes_btn.pressed.connect(_on_new_stripes)
+	top_panel.add_child(stripes_btn)
 	
 	# Top strake (øverste bordgang) paint color cycle
 	top_strake_btn = Button.new()
@@ -369,13 +380,21 @@ func _apply_hull_paint() -> void:
 	if not hull_mesh_instance:
 		return
 	# Surface 2 = top strake (paint), 4 = stem ornaments (stavn-pynt); wood comes from the ship's seed and type
-	hull_mesh_instance.set_surface_override_material(2, ShipMaterials.top_strake_paint(ShipMaterials.TOP_STRAKE_COLORS[current_top_strake_color_index]))
+	if current_stripes.is_empty():
+		hull_mesh_instance.set_surface_override_material(2, ShipMaterials.top_strake_paint(ShipMaterials.TOP_STRAKE_COLORS[current_top_strake_color_index]))
+	else:
+		hull_mesh_instance.set_surface_override_material(2, ShipMaterials.top_strake_striped(current_stripes))
 	hull_mesh_instance.set_surface_override_material(4, ShipMaterials.top_strake_paint(ShipMaterials.TOP_STRAKE_COLORS[current_stem_ornament_color_index]))
 
 
 func _on_wood_cycle() -> void:
 	current_wood_type = (current_wood_type + 1) % ShipLook.WOOD_TYPE_COUNT
 	_create_ships()
+
+
+func _on_new_stripes() -> void:
+	current_stripes = ShipLook.random_stripes(current_top_strake_color_index)
+	_apply_hull_paint()
 
 
 func _on_new_planks() -> void:
@@ -390,6 +409,8 @@ func _wood_label() -> String:
 func _on_top_strake_color_cycle() -> void:
 	current_top_strake_color_index = (current_top_strake_color_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
 	top_strake_btn.text = "Bordgang: %d" % (current_top_strake_color_index + 1)
+	if not current_stripes.is_empty():
+		current_stripes = ShipLook.random_stripes(current_top_strake_color_index)
 	_apply_hull_paint()
 
 

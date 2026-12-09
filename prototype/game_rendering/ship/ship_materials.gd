@@ -15,6 +15,36 @@ static func get_random_top_strake_color() -> Color:
 	return TOP_STRAKE_COLORS[randi() % TOP_STRAKE_COLORS.size()]
 
 
+## Top strake painted in bands (ShipLook.top_strake_stripes: [color index, width], sheer first).
+## Strake U runs 0 at the sheer to 1 at its lower edge; beyond that (lap underside) the last band continues.
+static func top_strake_striped(stripes: Array) -> StandardMaterial3D:
+	const W := 256
+	var img := Image.create(W, 4, false, Image.FORMAT_RGB8)
+	var edges: Array[float] = []
+	var acc := 0.0
+	for band in stripes:
+		acc += float(band[1])
+		edges.append(acc)
+	for x in W:
+		var u := (float(x) + 0.5) / float(W) * acc
+		var i := 0
+		while i < edges.size() - 1 and u > edges[i]:
+			i += 1
+		var c := _muted_paint(TOP_STRAKE_COLORS[int(stripes[i][0]) % TOP_STRAKE_COLORS.size()])
+		for y in 4:
+			img.set_pixel(x, y, c)
+	img.generate_mipmaps()
+	var mat := top_strake_paint(Color.WHITE)
+	mat.albedo_color = Color.WHITE
+	mat.albedo_texture = ImageTexture.create_from_image(img)
+	mat.texture_repeat = false
+	return mat
+
+
+static func _muted_paint(color: Color) -> Color:
+	return color.darkened(0.12).lerp(Color(0.45, 0.45, 0.45), 0.15)
+
+
 ## Create a simple wood material with the given color
 static func wood(color: Color) -> StandardMaterial3D:
 	var mat = StandardMaterial3D.new()
@@ -28,8 +58,7 @@ static func wood(color: Color) -> StandardMaterial3D:
 ## Double-sided so bordgang is visible from inside hull too.
 static func top_strake_paint(color: Color) -> StandardMaterial3D:
 	var mat = StandardMaterial3D.new()
-	var muted = color.darkened(0.12).lerp(Color(0.45, 0.45, 0.45), 0.15)  # Slightly darker and desaturated
-	mat.albedo_color = muted
+	mat.albedo_color = _muted_paint(color)  # Slightly darker and desaturated
 	mat.roughness = 0.95   # Very matte, minimal specular
 	mat.metallic = 0.0
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED  # 2-faced: render from both sides
