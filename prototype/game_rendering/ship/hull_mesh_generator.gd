@@ -286,6 +286,13 @@ const STRAKE_ROWS_WIDE: int = 2
 const STRAKE_COUNT_NARROW: int = 12
 ## Each strake laps over the next one below by this fraction of a strake width (klinkbygging).
 const STRAKE_LAP_OVERLAP: float = 0.25
+## Planks stand this far off the frames (× beam), keeping the ribs inside the planking.
+const STRAKE_BASE_OFFSET: float = 0.03
+## Visible step between overlapping strakes (× beam).
+const STRAKE_LAP: float = 0.02
+## Plank thickness as a fraction of the lap; must stay below 1 / (1 + STRAKE_LAP_OVERLAP)
+## so a plank's inside never cuts into the outside of the plank below.
+const PLANK_THICKNESS_OF_LAP: float = 0.5
 ## Planking stands off the frames except where it closes onto the keel and stem: across the garboard toward
 ## the keel, and within this fraction of t at each stem (hood ends lie flush against the stem post).
 const STEM_HOOD_T: float = 0.06
@@ -361,8 +368,9 @@ class HullSection:
 static func _add_clinker_strakes(hull: MeshBuffer, top: MeshBuffer, cd: ShipCurveData, rib_count: int,
 		strake_count: int, beam: float, ts: PackedFloat32Array, deck_y: float) -> Array:
 	var deck_edges: Array = []
-	var base_off := beam * 0.03  # keeps the ribs hidden behind the planking
-	var lap := beam * 0.02
+	var base_off := beam * STRAKE_BASE_OFFSET
+	var lap := beam * STRAKE_LAP
+	var thick := lap * PLANK_THICKNESS_OF_LAP
 	var half_kt := beam * KEEL_HALF_THICKNESS
 	var half_kh := beam * KEEL_HALF_HEIGHT
 	var w := 1.0 / float(strake_count)
@@ -462,6 +470,38 @@ static func _add_clinker_strakes(hull: MeshBuffer, top: MeshBuffer, cd: ShipCurv
 					var c := band_start + (r + 1) * n_st + j
 					_push_quad(out, a, a + 1, c + 1, c, nrm[j][q0 + r])
 
+			# Inside of the plank, one plank thickness in (thinning to nothing where the planking closes
+			# onto keel and stems), so each strake is a solid board
+			var inner_start := out.vertices.size()
+			for r in range(rows + 1):
+				var q := q0 + r
+				var lam := float(r) / float(rows)
+				for j in range(n_st):
+					var n: Vector3 = nrm[j][q]
+					var g: Vector3 = (gir[j][q] as Vector3).normalized()
+					var p: Vector3 = pos[j][q] + n * ((base_off + lap * lam - thick) * _standoff(sigmas[q], ts[j], w))
+					var u := k + (sigmas[q] - k * w) / w
+					_push_vertex(out, p, -n, Vector2(u, vcoord[j][q]), g, pos[mini(j + 1, n_st - 1)][q] - pos[maxi(j - 1, 0)][q])
+			for r in range(rows):
+				for j in range(n_st - 1):
+					var a := inner_start + r * n_st + j
+					var c := inner_start + (r + 1) * n_st + j
+					_push_quad(out, a, a + 1, c + 1, c, -(nrm[j][q0 + r] as Vector3))
+
+			# Top edge of the sheer strake (the gunwale) between its outside and inside
+			if k == 0:
+				var cap_start := out.vertices.size()
+				for depth in [0.0, thick]:
+					for j in range(n_st):
+						var n: Vector3 = nrm[j][0]
+						var g: Vector3 = (gir[j][0] as Vector3).normalized()
+						var p: Vector3 = pos[j][0] + n * ((base_off - depth) * _standoff(0.0, ts[j], w))
+						_push_vertex(out, p, -g, Vector2(0.02 if depth > 0.0 else 0.0, vcoord[j][0]), n, pos[mini(j + 1, n_st - 1)][0] - pos[maxi(j - 1, 0)][0])
+				for j in range(n_st - 1):
+					var a := cap_start + j
+					var c := cap_start + n_st + j
+					_push_quad(out, a, a + 1, c + 1, c, -(gir[j][0] as Vector3).normalized())
+
 			# Underside of the lap: from this plank's lower edge in to the plank below
 			if k == strake_count - 1:
 				continue
@@ -480,6 +520,27 @@ static func _add_clinker_strakes(hull: MeshBuffer, top: MeshBuffer, cd: ShipCurv
 				var c := edge_start + n_st + j
 				_push_quad(out, a, a + 1, c + 1, c, (gir[j][q_edge] as Vector3).normalized())
 	return deck_edges
+
+
+## Top edge of the sheer strake at spine parameter t on one side (side_sign +1 = starboard):
+## { "outer", "inner" } points of the plank's top face and the planking's outward "normal".
+static func gunwale_top(cd: ShipCurveData, beam: float, t: float, side_sign: float) -> Dictionary:
+	var dt := 0.002
+	var tops: Array[Vector3] = []
+	for tt in [t - dt, t, t + dt]:
+		tt = clampf(tt, 0.0, 1.0)
+		var spine := cd.get_spine_point(tt)
+		tops.append(Vector3(spine.x, cd.get_gunwale_point(tt).y, side_sign * cd.get_width_at_t(tt)))
+	var frame := _keel_frame(cd, t)
+	var keel_corner: Vector3 = frame[0] + Vector3(0, 0, side_sign * beam * KEEL_HALF_THICKNESS) \
+		+ (frame[1] as Vector3) * beam * KEEL_HALF_HEIGHT
+	var section := HullSection.new(_section_ctrl(cd, t, side_sign, keel_corner))
+	var gir := section.point(0.01) - section.point(0.0)
+	var n := ((tops[2] - tops[0]).cross(gir) * -side_sign).normalized()
+	var hood := _standoff(0.0, t, 1.0)
+	var outer := tops[1] + n * beam * STRAKE_BASE_OFFSET * hood
+	var inner := outer - n * beam * STRAKE_LAP * PLANK_THICKNESS_OF_LAP * hood
+	return {"outer": outer, "inner": inner, "normal": n}
 
 
 ## Scale for the planking's offset off the frames: 0 where it meets the keel (garboard edge) and at the stem ends.

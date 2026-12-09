@@ -33,7 +33,7 @@ const OAR_RADIUS_AT_LOCK: float = 0.03
 const OAR_TILT_DEG: float = 25.0
 
 
-## Top-strake rest point (x, top edge y, half-width z) on the starboard side for each oar pair.
+## Middle of the sheer strake's top edge (starboard) for each oar pair, where the oarlock sits.
 static func oar_rest_points(design: ShipDesignParams, cd: ShipCurveData) -> Array[Vector3]:
 	var dims = ShipDesignParams.calculate_dimensions(design.rib_count)
 	var oar_pairs: int = dims["oar_pairs"]
@@ -41,8 +41,8 @@ static func oar_rest_points(design: ShipDesignParams, cd: ShipCurveData) -> Arra
 	for i in range(oar_pairs):
 		# Oar t along ship: 0.15..0.85 (compressed 10% toward center from 0.1..0.9)
 		var ship_t: float = lerp(0.15, 0.85, float(i + 0.5) / float(oar_pairs))
-		var gp := cd.get_gunwale_point(ship_t)
-		points.append(Vector3(gp.x, gp.y, cd.get_width_at_t(ship_t)))
+		var top := HullMeshGenerator.gunwale_top(cd, design.beam, ship_t, 1.0)
+		points.append((top["outer"] + top["inner"]) * 0.5)
 	return points
 
 
