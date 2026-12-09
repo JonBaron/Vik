@@ -146,7 +146,7 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, _wo
 	hull_buf.indices = indices
 	var top_buf := MeshBuffer.new()
 	var strake_count: int = max(4, int(rib_count / 1.5))
-	var deck_y := _deck_y(cd, beam)
+	var deck_y := deck_surface_y(cd, beam)
 	var deck_edges := _add_clinker_strakes(hull_buf, top_buf, cd, rib_count, strake_count, beam, stations, deck_y)
 	vertices = hull_buf.vertices
 	normals = hull_buf.normals
@@ -601,7 +601,7 @@ static func _add_gunwale_mesh(
 const DECK_OFFSET_BELOW_GUNWALE_M: float = 0.5
 
 
-static func _deck_y(cd: ShipCurveData, beam: float) -> float:
+static func deck_surface_y(cd: ShipCurveData, beam: float) -> float:
 	var gunwale_y := cd.gunwale_y_center
 	# Keep the deck above the keel on very small ships where 0.5 m would be below the hull
 	var keel_top_y := cd.keel_center.y + beam * KEEL_HALF_HEIGHT

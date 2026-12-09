@@ -43,6 +43,7 @@ static func update_sailing_state(ship: Node3D, heading_y: float) -> void:
 		sail_node.visible = use_sail
 	if oars_node:
 		oars_node.visible = not use_sail
+	ShipCrewPlacer.set_rowing(ship, oars_node != null and not use_sail)
 
 	if use_sail:
 		var t := clampf(angle_from_downwind / NO_SAIL_ANGLE, 0.0, 1.0)
@@ -72,6 +73,7 @@ static func set_idle(ship: Node3D) -> void:
 		sail_node.scale.x = 1.0
 	if oars_node:
 		oars_node.visible = false
+	ShipCrewPlacer.set_rowing(ship, false)
 
 
 static func _get_yard_and_sail(ship: Node3D) -> Node3D:

@@ -1,24 +1,24 @@
 class_name ShipCrewPlacer
 extends RefCounted
-## Places crew figures on an already-generated ship. Uses ship design/curve data
-## for positions; figures are created by FigureGenerator (game-wide people system).
+## Places crew on an already-generated ship. Uses ship design/curve data for positions;
+## people are created by HumanGenerator (game-wide people system). Rowers sit on sea
+## chests facing the stern and switch between resting and rowing with set_rowing().
+
+const ROWER_REACH: float = 0.35  ## Rower sits this far toward the bow from his oar pivot.
+const DECK_POSES: Array[String] = ["stand", "stand", "hands_on_hips"]
 
 
-## Place crew on ship: creates a "Crew" node and adds figures at computed positions.
-static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipCurveData) -> void:
+## Place crew on ship: creates a "Crew" node and adds people at computed positions.
+static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipCurveData,
+		chest_mat: Material = null) -> void:
 	var crew = Node3D.new()
 	crew.name = "Crew"
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
 
-	var figure_height = 1.72
-	var figure_width = 0.4
-
-	var keel_y = cd.keel_center.y
-	var gunwale_y = cd.gunwale_y_center
-	var deck_height_ratio = 0.60
-	var deck_y = keel_y + (gunwale_y - keel_y) * deck_height_ratio
+	var deck_y := HullMeshGenerator.deck_surface_y(cd, design.beam)
 
 	var dims = ShipDesignParams.calculate_dimensions(design.rib_count)
-	var oar_pairs: int = dims["oar_pairs"]
 	var deck_crew: int = dims["deck_crew"]
 
 	var stern_x = cd.stern_top.x
@@ -33,44 +33,41 @@ static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipC
 	# Styrmann and jarl 10% toward mast from previous positions
 	var styrmann_x = lerp(stern_x + ship_length * 0.09, rower_center_x, 0.1)
 	var jarl_x = lerp(bow_x - ship_length * 0.09, rower_center_x, 0.1)
-	# Raise stern/bow figures 15% up toward gunwale (stand more visible at ends)
-	var raise_y = (gunwale_y - deck_y) * 0.15
-	var deck_y_raised = deck_y + raise_y
 
-	# Styrmann (captain) at stern
-	var styrmann = FigureGenerator.create_figure(figure_height, figure_width, _pick_random_outfit_color())
+	# Styrmann (captain) at stern, hand on the steering oar (starboard)
+	var styrmann := HumanGenerator.random_person(rng, "man", "steer")
 	styrmann.name = "Styrmann"
-	styrmann.position = Vector3(styrmann_x, deck_y_raised, 0)
+	styrmann.position = Vector3(styrmann_x, deck_y, 0)
 	styrmann.rotation.y = deg_to_rad(90.0)
 	crew.add_child(styrmann)
 
-	# Jarl (chieftain) at bow
-	var jarl = FigureGenerator.create_figure(figure_height * 1.05, figure_width * 1.1, _pick_random_outfit_color())
+	# Jarl (chieftain) at bow, pointing ahead
+	var jarl_params := HumanBodyParams.random(rng, "man")
+	jarl_params.height *= 1.04
+	var jarl := HumanGenerator.create_person(jarl_params, "point")
 	jarl.name = "Jarl"
-	jarl.position = Vector3(jarl_x, deck_y_raised, 0)
+	jarl.position = Vector3(jarl_x, deck_y, 0)
 	jarl.rotation.y = deg_to_rad(90.0)
 	crew.add_child(jarl)
 
-	# Rowers (t range compressed 10% more toward mast: 0.19..0.81)
-	for i in range(oar_pairs):
-		var t = lerp(0.19, 0.81, float(i + 0.5) / float(oar_pairs))
-		var spine_pt = cd.get_spine_point(t)
-		var gunwale = cd.get_gunwale_at_t(t)
-		var x = spine_pt.x
-		var inboard_z = gunwale.z * 0.6
-		var rower_y = deck_y_raised if (i == 0 or i == oar_pairs - 1) else deck_y  # End positions raised 15%
+	if chest_mat == null:
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color("#6b4a30")
+		mat.roughness = 0.9
+		chest_mat = mat
 
-		var starboard_rower = FigureGenerator.create_figure(figure_height, figure_width, _pick_random_outfit_color())
-		starboard_rower.name = "Rower_S_%d" % i
-		starboard_rower.position = Vector3(x, rower_y, inboard_z)   # styrbord = +Z
-		starboard_rower.rotation.y = deg_to_rad(90.0)
-		crew.add_child(starboard_rower)
-
-		var port_rower = FigureGenerator.create_figure(figure_height, figure_width, _pick_random_outfit_color())
-		port_rower.name = "Rower_P_%d" % i
-		port_rower.position = Vector3(x, rower_y, -inboard_z)  # babord = -Z
-		port_rower.rotation.y = deg_to_rad(90.0)
-		crew.add_child(port_rower)
+	# Rowers on sea chests, one pair per oar station, facing the stern
+	var stations := ShipAccessoryGenerator.oar_stations(design, cd)
+	for i in stations.size():
+		var st: Vector3 = stations[i]
+		for side in [1.0, -1.0]:
+			var rower := HumanGenerator.random_person(rng, "crew", "sit")
+			rower.name = "Rower_%s_%d" % ["S" if side > 0.0 else "P", i]  # styrbord = +Z, babord = -Z
+			rower.position = Vector3(st.x + ROWER_REACH, deck_y, side * st.z * 0.55)
+			rower.rotation.y = deg_to_rad(-90.0)
+			rower.set_meta("rower", true)
+			crew.add_child(rower)
+			crew.add_child(_sea_chest(rower, chest_mat))
 
 	# Deck crew (center, uses compressed rower range)
 	if deck_crew > 0:
@@ -83,23 +80,41 @@ static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipC
 		for row_i in range(int(rows)):
 			var row_t = float(row_i + 0.5) / float(rows) if rows > 1 else 0.5
 			var row_x = lerp(crew_start_x, crew_end_x, row_t)
-			var at_end = (row_i == 0 or row_i == rows - 1)  # Furthest from mast
-			var deck_fig_y = deck_y_raised if at_end else deck_y
 
 			for col_i in range(per_row):
 				if crew_idx >= deck_crew:
 					break
 				var z_offset = (col_i - 0.5) * 0.6
-
-				var deck_fig = FigureGenerator.create_figure(figure_height, figure_width, _pick_random_outfit_color())
+				var pose: String = DECK_POSES[rng.randi() % DECK_POSES.size()]
+				var deck_fig := HumanGenerator.random_person(rng, "crew", pose)
 				deck_fig.name = "DeckCrew_%d" % crew_idx
-				deck_fig.position = Vector3(row_x, deck_fig_y, z_offset)
-				deck_fig.rotation.y = deg_to_rad(90.0)
+				deck_fig.position = Vector3(row_x, deck_y, z_offset)
+				deck_fig.rotation.y = deg_to_rad(90.0 + rng.randf_range(-35.0, 35.0))
 				crew.add_child(deck_fig)
 				crew_idx += 1
 
 	ship.add_child(crew)
 
 
-static func _pick_random_outfit_color() -> Color:
-	return ShipMaterials.TOP_STRAKE_COLORS[randi() % ShipMaterials.TOP_STRAKE_COLORS.size()]
+## Rowers pull the oars when they are out, otherwise rest with hands on their knees.
+static func set_rowing(ship: Node3D, rowing: bool) -> void:
+	var crew := ship.get_node_or_null("Crew")
+	if crew == null or crew.get_meta("rowing", false) == rowing:
+		return
+	crew.set_meta("rowing", rowing)
+	for person in crew.get_children():
+		if person.has_meta("rower"):
+			HumanPoses.apply(person, "row" if rowing else "sit")
+
+
+static func _sea_chest(rower: Node3D, mat: Material) -> MeshInstance3D:
+	var h: float = rower.get_meta("seat_height")
+	var chest := MeshInstance3D.new()
+	chest.name = rower.name + "_Chest"
+	var box := BoxMesh.new()
+	box.size = Vector3(0.38, h, 0.5)
+	chest.mesh = box
+	chest.material_override = mat
+	# Behind the seated rower's hips (rower faces -X, so behind is +X)
+	chest.position = rower.position + Vector3(0.06, h * 0.5, 0.0)
+	return chest

@@ -1,30 +1,29 @@
 extends Node3D
-## Test scene showing all 12 figure outfit colors (ShipMaterials.TOP_STRAKE_COLORS).
-## Each figure is created with FigureGenerator.create_figure() and placed in a 4x3 grid.
+## Test scene for procedurally modelled people (HumanGenerator): a line-up of men, women,
+## elders and children. Buttons generate new people and cycle through the poses.
 
 @onready var _camera_controller: CameraController = $CameraController
 @onready var figures_container: Node3D = $Figures
 
-# Figure layout: 4 columns x 3 rows, spacing in meters
-const GRID_COLS: int = 4
-const GRID_ROWS: int = 3
-const GRID_SPACING: float = 1.8
-
-# Same proportions as ship_crew_placer
-const FIGURE_HEIGHT: float = 1.72
-const FIGURE_WIDTH: float = 0.4
-
+const LINEUP: Array[String] = [
+	"man", "woman", "elder_man", "boy", "girl", "toddler", "woman", "elder_woman", "man",
+]
+const SPACING: float = 0.9
 const LABEL_FONT_SIZE_UI: int = 18
+
+var _seed: int = 1
+var _pose_index: int = 0
+var _pose_btn: Button
 
 
 func _ready() -> void:
 	print("=== Figure Test Scene ===")
 	_setup_environment()
 	_setup_lighting()
+	_create_ground()
 	_create_figures()
 	_create_ui()
 	_setup_orbital_camera()
-	print("Controls: Same as world camera (WASD pan, Q/E, R/F, Z/X, wheel, MMB/RMB). ESC back.")
 
 
 func _setup_environment() -> void:
@@ -41,14 +40,12 @@ func _setup_environment() -> void:
 	env.sky = sky
 
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.48, 0.45, 0.42)
-	env.ambient_light_energy = 0.45
+	env.ambient_light_color = Color(0.6, 0.6, 0.62)
+	env.ambient_light_energy = 0.6
 
 	env.ssao_enabled = true
-	env.ssao_radius = 1.0
-	env.ssao_intensity = 2.0
-	env.ssao_power = 1.5
-	env.ssao_light_affect = 0.3
+	env.ssao_radius = 0.5
+	env.ssao_intensity = 1.5
 	env.glow_enabled = false
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.0
@@ -63,32 +60,48 @@ func _setup_lighting() -> void:
 	sun.shadow_enabled = true
 	sun.shadow_blur = 1.0
 	sun.light_angular_distance = 1.0
-	sun.rotation_degrees = Vector3(-35, 30, 0)
+	sun.rotation_degrees = Vector3(-40, 25, 0)
 
 	var fill_light = DirectionalLight3D.new()
 	fill_light.name = "FillLight"
 	fill_light.light_color = Color(0.7, 0.8, 1.0)
-	fill_light.light_energy = 0.3
+	fill_light.light_energy = 0.35
 	fill_light.shadow_enabled = false
-	fill_light.rotation_degrees = Vector3(-20, -120, 0)
+	fill_light.rotation_degrees = Vector3(-20, -140, 0)
 	add_child(fill_light)
 
 
-func _create_figures() -> void:
-	var colors: Array[Color] = ShipMaterials.TOP_STRAKE_COLORS
-	for i in range(colors.size()):
-		var fig = FigureGenerator.create_figure(FIGURE_HEIGHT, FIGURE_WIDTH, colors[i])
-		fig.name = "Figure_%d" % (i + 1)
-		var col = i % GRID_COLS
-		var row = i / GRID_COLS
-		# Center grid at origin: col 0..3 -> x negative to positive, row 0..2 -> z positive to negative
-		fig.position = Vector3(
-			(col - (GRID_COLS - 1) * 0.5) * GRID_SPACING,
-			0.0,
-			((GRID_ROWS - 1) * 0.5 - row) * GRID_SPACING
-		)
-		figures_container.add_child(fig)
+func _create_ground() -> void:
+	var ground := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(30, 30)
+	ground.mesh = plane
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.55, 0.56, 0.55)
+	mat.roughness = 1.0
+	ground.material_override = mat
+	add_child(ground)
 
+
+func _create_figures() -> void:
+	for child in figures_container.get_children():
+		child.queue_free()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = _seed
+	var pose: String = HumanPoses.names()[_pose_index]
+	var seated := pose in HumanPoses.SEATED
+	for i in LINEUP.size():
+		var person := HumanGenerator.random_person(rng, LINEUP[i], pose)
+		person.position = Vector3((i - (LINEUP.size() - 1) * 0.5) * SPACING, 0.0, 0.0)
+		figures_container.add_child(person)
+		if seated:
+			var seat := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			var h: float = person.get_meta("seat_height")
+			box.size = Vector3(0.5, h, 0.38)
+			seat.mesh = box
+			seat.position = person.position + Vector3(0.0, h * 0.5, -0.06)
+			figures_container.add_child(seat)
 
 
 func _create_ui() -> void:
@@ -102,10 +115,26 @@ func _create_ui() -> void:
 
 	var title = Label.new()
 	title.name = "TitleLabel"
-	title.text = "Figure test – 12 draktfarger (TOP_STRAKE_COLORS)"
+	title.text = "Figurtest – prosedyrisk modellerte folk"
 	title.position = Vector2(20, 20)
 	title.add_theme_font_size_override("font_size", LABEL_FONT_SIZE_UI)
 	container.add_child(title)
+
+	var buttons := HBoxContainer.new()
+	buttons.position = Vector2(20, 56)
+	container.add_child(buttons)
+	var new_btn := Button.new()
+	new_btn.text = "Nye figurer"
+	new_btn.focus_mode = Control.FOCUS_NONE
+	new_btn.pressed.connect(func():
+		_seed += 1
+		_create_figures())
+	buttons.add_child(new_btn)
+	_pose_btn = Button.new()
+	_pose_btn.focus_mode = Control.FOCUS_NONE
+	_pose_btn.pressed.connect(_on_next_pose)
+	buttons.add_child(_pose_btn)
+	_update_pose_label()
 
 	var help_label = Label.new()
 	help_label.name = "HelpLabel"
@@ -129,15 +158,26 @@ func _create_ui() -> void:
 	container.add_child(close_btn)
 
 
+func _on_next_pose() -> void:
+	_pose_index = (_pose_index + 1) % HumanPoses.names().size()
+	_update_pose_label()
+	_create_figures()
+
+
+func _update_pose_label() -> void:
+	_pose_btn.text = "Positur: %s" % HumanPoses.names()[_pose_index]
+
+
 func _setup_orbital_camera() -> void:
 	if not _camera_controller:
 		return
-	var extent: float = maxf((GRID_COLS - 1) * GRID_SPACING * 0.5, 8.0) + 4.0
+	var extent: float = LINEUP.size() * SPACING * 0.5 + 4.0
 	_camera_controller.set_pan_bounds(-extent, extent, -extent, extent)
-	_camera_controller.focus_on(Vector3(0.0, FIGURE_HEIGHT * 0.5, 0.0))
-	_camera_controller.distance = 14.0
-	_camera_controller.pitch = 45.0
-	_camera_controller.yaw = 35.0
+	_camera_controller.min_distance = 1.5
+	_camera_controller.focus_on(Vector3(0.0, 0.9, 0.0))
+	_camera_controller.distance = 8.0
+	_camera_controller.pitch = 12.0
+	_camera_controller.yaw = 0.0
 
 
 func _go_to_start_screen() -> void:
@@ -148,4 +188,3 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
 		if event.keycode == KEY_ESCAPE or event.keycode == KEY_F5:
 			_go_to_start_screen()
-

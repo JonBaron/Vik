@@ -2,7 +2,7 @@ class_name ShipAccessoryGenerator
 extends RefCounted
 ## Generates ship accessories: oars, shields, steering oar.
 ## Mast and rigging: see MastRiggingGenerator.
-## Crew/figures: see scripts/people/ (FigureGenerator, ShipCrewPlacer).
+## Crew/figures: see game_rendering/people/ (HumanGenerator, ShipCrewPlacer).
 
 
 ## Create oars for the ship
@@ -11,37 +11,38 @@ static func create_oars(design: ShipDesignParams, cd: ShipCurveData, oar_mat: St
 	var oars = Node3D.new()
 	oars.name = "Oars"
 	
-	var dims = ShipDesignParams.calculate_dimensions(design.rib_count)
-	var oar_pairs: int = dims["oar_pairs"]
-	
 	var oar_length = design.beam * 1.5
 	var oar_inboard = oar_length * 0.3
 	
+	for station: Vector3 in oar_stations(design, cd):
+		var s_oar = _create_single_oar(oar_length, oar_inboard, oar_mat, true)
+		s_oar.position = station   # styrbord = +Z
+		oars.add_child(s_oar)
+		
+		var p_oar = _create_single_oar(oar_length, oar_inboard, oar_mat, false)
+		p_oar.position = Vector3(station.x, station.y, -station.z)  # babord = -Z
+		oars.add_child(p_oar)
+	
+	return oars
+
+
+## Starboard oar pivot (x along ship, gunwale y, gunwale half-width z) for each oar pair.
+static func oar_stations(design: ShipDesignParams, cd: ShipCurveData) -> Array[Vector3]:
+	var dims = ShipDesignParams.calculate_dimensions(design.rib_count)
+	var oar_pairs: int = dims["oar_pairs"]
 	# Use spine points for positioning; compress 10% toward mast (center)
 	var stern_x = cd.stern_top.x
 	var bow_x = cd.bow_top.x
 	var center_x = (stern_x + bow_x) * 0.5
 	var oar_start_x = lerp(stern_x * 0.85, center_x, 0.1)
 	var oar_end_x = lerp(bow_x * 0.85, center_x, 0.1)
-	
+	var stations: Array[Vector3] = []
 	for i in range(oar_pairs):
 		var t = float(i + 0.5) / float(oar_pairs)
-		var x = lerp(oar_start_x, oar_end_x, t)
 		# Oar t along ship: 0.15..0.85 (compressed 10% toward center from 0.1..0.9)
-		var ship_t = lerp(0.15, 0.85, t)
-		var gunwale = cd.get_gunwale_at_t(ship_t)
-		var gunwale_y = gunwale.y
-		var half_width = gunwale.z
-		
-		var s_oar = _create_single_oar(oar_length, oar_inboard, oar_mat, true)
-		s_oar.position = Vector3(x, gunwale_y, half_width)   # styrbord = +Z
-		oars.add_child(s_oar)
-		
-		var p_oar = _create_single_oar(oar_length, oar_inboard, oar_mat, false)
-		p_oar.position = Vector3(x, gunwale_y, -half_width)  # babord = -Z
-		oars.add_child(p_oar)
-	
-	return oars
+		var gunwale = cd.get_gunwale_at_t(lerp(0.15, 0.85, t))
+		stations.append(Vector3(lerp(oar_start_x, oar_end_x, t), gunwale.y, gunwale.z))
+	return stations
 
 
 static func _create_single_oar(total_length: float, inboard: float, mat: StandardMaterial3D, is_starboard: bool) -> Node3D:

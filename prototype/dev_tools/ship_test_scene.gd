@@ -528,6 +528,7 @@ func _update_oars_visibility() -> void:
 			var oars_node = ship.find_child("Oars", true, false)
 			if oars_node:
 				oars_node.visible = show_oars
+			ShipCrewPlacer.set_rowing(ship, show_oars)
 
 
 func _update_rigging_visibility() -> void:
