@@ -38,6 +38,9 @@ uniform float outcrop_scale : hint_range(0.005, 0.2) = 0.04;
 uniform float outcrop_threshold : hint_range(0.3, 0.8) = 0.56;  // fbm level above which rock shows through
 uniform float outcrop_strength : hint_range(0.0, 1.0) = 0.85;
 
+// Wet band just above the waterline (spray and swell run-up), darker and smoother
+uniform float wet_band_height : hint_range(0.0, 3.0) = 0.9;
+
 // Sand gate: sand only appears on surfaces flatter than this slope (~10°)
 // Non-flat low areas use rock color instead of sand
 uniform float sand_flat_max : hint_range(0.0, 0.4) = 0.17;    // Slope above this → no sand (rock replaces it)
@@ -220,6 +223,9 @@ void fragment() {
 	vec3 underwater_base = mix(underwater_rock.rgb, underwater_region, flatness);
 	float underwater_t = smoothstep(water_level, water_level - 2.5, height);
 	terrain_color = mix(terrain_color, underwater_base, underwater_t);
+	float wet_t = (1.0 - smoothstep(water_level, water_level + wet_band_height * (0.6 + 0.8 * fbm(world_pos.xz * 0.15)), height))
+		* (1.0 - underwater_t) * (1.0 - snow_amount * 0.5);
+	terrain_color *= mix(1.0, 0.75, wet_t);
 
 	// --- Farmland (skip when underwater) ---
 	if (is_farmland > 0.5 && underwater_t < 0.5) {
@@ -269,7 +275,7 @@ void fragment() {
 	} else {
 		roughness_value = base_roughness - slope * 0.2;
 	}
-	ROUGHNESS = roughness_value;
+	ROUGHNESS = mix(roughness_value, 0.5, wet_t);
 	METALLIC = 0.0;
 
 	float nx = fbm(world_pos.xz * detail_scale * 10.0 + vec2(0.1, 0.0)) - 0.5;

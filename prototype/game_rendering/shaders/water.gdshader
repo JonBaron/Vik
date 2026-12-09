@@ -101,6 +101,8 @@ uniform sampler2D depth_texture : hint_depth_texture, filter_nearest;
 uniform sampler2D screen_texture : hint_screen_texture, filter_linear_mipmap;
 
 varying vec3 world_pos;
+// World Y of the wave-displaced surface (world_pos stays on the still-water plane)
+varying float wave_surface_y;
 
 // Simplex noise (kept for foam detail in fragment)
 vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -261,6 +263,7 @@ void vertex() {
     // Settle onto each nearby hull's waterline plane, so the sea never cuts through the planking
     vec4 sc = ship_calm(world_pos.xz, world_pos.y);
     VERTEX.y += mix(total_height, sc.y, sc.x);
+    wave_surface_y = world_pos.y + mix(total_height, sc.y, sc.x);
 }
 
 
@@ -298,11 +301,14 @@ void fragment() {
     // (masts, sails, upper hull, dry land). Shallow coast often has seabed world Y between
     // -1 and +0.5; the old hard band (-2 .. -0.5) killed almost all real shoreline foam after
     // ship-foam work tightened this path. Anchor to reflection_plane_y (same as WATER_LEVEL).
-    float shore_suppress = smoothstep(reflection_plane_y + 0.15, reflection_plane_y + 4.0, seabed_world_y);
+    // Measured against the wave-displaced surface: a swell running up the beach covers land above the
+    // still-water plane, and that land must still get foam right up to where the water ends.
+    float shore_suppress = smoothstep(max(wave_surface_y, reflection_plane_y) + 0.3, max(wave_surface_y, reflection_plane_y) + 4.0, seabed_world_y);
     float above_water_mask = 1.0 - shore_suppress;
 
     float seabed_z = view_seabed.z;
-    float surface_z = (VIEW_MATRIX * vec4(world_pos, 1.0)).z;
+    // The fragment lies on the wave-displaced surface; world_pos is still on the flat plane
+    float surface_z = VERTEX.z;
 
     // Guard 3: depth hit is in front of the water surface (edge pixels of ropes, shrouds, oars).
     // Without this the negative depth clamps to 0 and reads as maximally shallow = full foam.
@@ -416,7 +422,9 @@ void fragment() {
     // Noisy threshold so the foam edge is organic, not a clean line
     float shore_noise = snoise(world_pos.xz * shore_foam_noise_scale + vec2(TIME * 0.18, 0.0)) * 0.5 + 0.5;
     float foam_threshold = shore_foam_depth * (0.6 + 0.4 * shore_noise);
-    float shore_foam_t = 1.0 - smoothstep(0.0, foam_threshold, water_depth_m);
+    // Vertical depth, so the foam band keeps its width at grazing camera angles
+    float vertical_depth_m = max(0.0, wave_surface_y - seabed_world_y);
+    float shore_foam_t = 1.0 - smoothstep(0.0, foam_threshold, vertical_depth_m);
     shore_foam_t = pow(shore_foam_t, 1.5);  // sharpen toward shore edge
     shore_foam_t *= foam_valid;             // suppress foam on ships, rigging, trees
     for (int i = 0; i < ship_count; i++) {
