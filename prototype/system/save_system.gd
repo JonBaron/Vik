@@ -158,6 +158,9 @@ static func _serialize_game_state() -> Dictionary:
 		data.resources = player.resources.duplicate()
 		data.langhus_population = player.langhus_population
 		data.active_langhus_slots = player.active_langhus_slots.keys()
+		player.sync_families()
+		data.families = player.families_to_array()
+		data.family_serial = player.family_serial
 		data.ship_colors = {
 			"sail_1": player.sail_color_1,
 			"sail_2": player.sail_color_2,

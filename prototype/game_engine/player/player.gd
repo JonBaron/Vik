@@ -13,6 +13,10 @@ var color_index: int = 0
 var resources: Dictionary = {}
 var langhus_population: int = 0
 var active_langhus_slots: Dictionary = {}
+## Households making up langhus_population (one Family per unit); kept in step by sync_families().
+var families: Array[Family] = []
+## Families ever founded here; seeds the looks of the next one.
+var family_serial: int = 0
 var bases: Array = []
 ## Ids of this player's ShipUnits (GameState.fleet); kept by GameState.register_ship / restore_fleet.
 var ships: Array = []
@@ -94,6 +98,64 @@ func set_slot_active(slot_id: String, active: bool) -> void:
 		active_langhus_slots.erase(slot_id)
 
 
+## Families after bringing them in step with langhus_population and the active slots.
+func get_families() -> Array[Family]:
+	sync_families()
+	return families
+
+
+## One family per unit of population: new families are founded or the idle ones leave first;
+## each active slot is held by one family.
+func sync_families() -> void:
+	while families.size() < langhus_population:
+		families.append(Family.generate(("%s#%d" % [id, family_serial]).hash()))
+		family_serial += 1
+	while families.size() > maxi(langhus_population, 0):
+		var leaving := families.size() - 1
+		for i in range(families.size() - 1, -1, -1):
+			if families[i].slot_id.is_empty():
+				leaving = i
+				break
+		families.remove_at(leaving)
+	var held := {}
+	for f in families:
+		if not f.slot_id.is_empty() and (not is_slot_active(f.slot_id) or held.has(f.slot_id)):
+			f.slot_id = ""
+		if not f.slot_id.is_empty():
+			held[f.slot_id] = true
+	for slot_id in active_langhus_slots:
+		if held.has(slot_id):
+			continue
+		for f in families:
+			if f.slot_id.is_empty():
+				f.slot_id = slot_id
+				break
+
+
+## Family working `slot_id`, or null.
+func family_for_slot(slot_id: String) -> Family:
+	for f in get_families():
+		if f.slot_id == slot_id:
+			return f
+	return null
+
+
+func families_to_array() -> Array:
+	var out: Array = []
+	for f in families:
+		out.append(f.to_dict())
+	return out
+
+
+func families_from_array(arr: Array, serial: int) -> void:
+	families.clear()
+	for d in arr:
+		if d is Dictionary:
+			families.append(Family.from_dict(d))
+	family_serial = maxi(serial, families.size())
+	sync_families()
+
+
 ## Serialize for save/load. Returns dict compatible with apply_from_dict.
 func to_dict() -> Dictionary:
 	return {
@@ -110,6 +172,8 @@ func to_dict() -> Dictionary:
 		"resources": resources.duplicate(),
 		"langhus_population": langhus_population,
 		"active_langhus_slots": active_langhus_slots.duplicate(),
+		"families": families_to_array(),
+		"family_serial": family_serial,
 		"bases": bases.duplicate(),
 		"ships": ships.duplicate(),
 		"land_units": land_units.duplicate()

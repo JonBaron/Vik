@@ -30,7 +30,7 @@ Du ankommer fra det store havet med din lille knarr til kysten av et ubebodd lan
 [b]Kjerneprinsipper[/b]
 
 [b]1. Tur-basert spill[/b]
-• Spilleren setter arbeidere til oppgaver; de fortsetter til nye ordre gis.
+• Spilleren setter familier til oppgaver; hver arbeidsplass drives av en hel familie, og de fortsetter til nye ordre gis.
 
 [b]2. Historisk forankring[/b]
 • Basert på arkeologi og historiske kilder

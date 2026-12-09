@@ -22,8 +22,9 @@ func _init(players: PlayerRegistry) -> void:
 	_players = players
 
 
-## Human: 3 pop + two farmers + lumber (two on crops for enough food).
-## AI: 6 pop + slots covering all ship-building materials.
+## Population counts families; each active slot is worked by one whole family (Player.sync_families).
+## Human: 3 families + two farmers + lumber (two on crops for enough food).
+## AI: 6 families + slots covering all ship-building materials.
 func setup_new_game_slots() -> void:
 	var Slot = PlayerConstants.LanghusSlot
 	for pid in _players.ids():
@@ -164,7 +165,7 @@ func _feed(pid: String, is_local: bool) -> void:
 	if food_consumed >= food_needed or pop <= 0:
 		return
 	p.langhus_population = pop - 1
-	ObserverLog.log("    [Sult] '%s': ikke nok mat (hadde %d, trengte %d) – 1 døde, folk %d → %d" % [
+	ObserverLog.log("    [Sult] '%s': ikke nok mat (hadde %d, trengte %d) – 1 familie døde, familier %d → %d" % [
 		_players.display_name(pid), food_consumed, food_needed, pop, pop - 1])
 	# Drop slots if over population. Prefer dropping non-crop slots to preserve food production.
 	while slots.size() > maxi(0, pop - 1):
@@ -182,7 +183,7 @@ func _feed(pid: String, is_local: bool) -> void:
 		no_food.emit({
 			"type": "GameOverNoFood",
 			"title": "Mangler mat",
-			"body": "Det var ikke nok mat. En i langhuset sultet ihjel.",
+			"body": "Det var ikke nok mat. En familie i langhuset sultet ihjel.",
 			"data": {}
 		})
 

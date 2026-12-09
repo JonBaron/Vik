@@ -187,6 +187,7 @@ func apply_loaded_human_state(gs: Dictionary) -> void:
 	human.active_langhus_slots.clear()
 	for slot_id in gs.get("active_langhus_slots", []):
 		human.set_slot_active(slot_id, true)
+	human.families_from_array(gs.get("families", []), int(gs.get("family_serial", 0)))
 	var sc: Dictionary = gs.get("ship_colors", {})
 	if not sc.is_empty():
 		human.sail_color_1 = sc.get("sail_1", 0)
