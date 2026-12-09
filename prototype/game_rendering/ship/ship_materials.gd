@@ -154,13 +154,6 @@ static func hull_planks_variant(wood_id: int, base_folder: String = "ships") -> 
 	return mat
 
 
-## Same as hull_planks_variant but with lighter tint for deck (avoids very dark look e.g. Wood5).
-static func hull_planks_variant_deck(wood_id: int, base_folder: String = "ships") -> StandardMaterial3D:
-	var mat = hull_planks_variant(wood_id, base_folder)
-	mat.albedo_color = Color(1.0, 1.0, 0.95)  # Lighter so deck is not too dark
-	return mat
-
-
 ## Darker wood for ribs and internal structure
 static func rib_wood() -> StandardMaterial3D:
 	var mat = hull_planks()
@@ -171,83 +164,6 @@ static func rib_wood() -> StandardMaterial3D:
 ## Lighter wood for oars and accessories
 static func oar_wood() -> StandardMaterial3D:
 	return wood(Color(0.6, 0.48, 0.32))
-
-
-static func keel_wood() -> StandardMaterial3D:
-	var mat = StandardMaterial3D.new()
-	var base_path = "res://game_rendering/ship/assets/textures/ships/"
-
-	var color_tex = load(base_path + "T_Wood_Color.png") as Texture2D
-	if color_tex:
-		mat.albedo_texture = color_tex
-		mat.albedo_color = Color(0.85, 0.75, 0.65)  # Slight darkening
-	else:
-		mat.albedo_color = Color(0.35, 0.25, 0.15)  # Fallback color
-	
-	var normal_tex = load(base_path + "T_Wood_Normal.png") as Texture2D
-	if normal_tex:
-		mat.normal_enabled = true
-		mat.normal_texture = normal_tex
-		mat.normal_scale = 1.0
-	
-	var height_tex = load(base_path + "T_Wood_Height.png") as Texture2D
-	if height_tex:
-		mat.heightmap_enabled = true
-		mat.heightmap_texture = height_tex
-		mat.heightmap_scale = 0.015
-	
-	var ao_tex = load(base_path + "T_Wood_AO.png") as Texture2D
-	if ao_tex:
-		mat.ao_enabled = true
-		mat.ao_texture = ao_tex
-		mat.ao_light_affect = 0.5
-	
-	mat.roughness = 0.8
-	mat.metallic = 0.0
-	
-	# UV scaling - grain runs along keel length
-	mat.uv1_scale = Vector3(8.0, 2.0, 1.0)
-	
-	return mat
-
-
-## Keel wood with a specific wood texture. ships/ has T_Wood_*; wip_graphics has Wood1Textures, etc.
-static func keel_wood_variant(wood_id: int, base_folder: String = "ships") -> StandardMaterial3D:
-	var base_path: String
-	var prefix: String
-	if base_folder == "ships":
-		base_path = "res://game_rendering/ship/assets/textures/ships/"
-		prefix = "T_Wood_"
-	else:
-		var wood_name = "Wood" + str(wood_id)
-		base_path = "res://game_rendering/ship/assets/textures/%s/%sTextures/" % [base_folder, wood_name]
-		prefix = "T_" + wood_name + "_"
-	var mat = StandardMaterial3D.new()
-	var color_tex = load(base_path + prefix + "Color.png") as Texture2D
-	if color_tex:
-		mat.albedo_texture = color_tex
-		mat.albedo_color = Color(0.85, 0.75, 0.65)
-	else:
-		mat.albedo_color = Color(0.35, 0.25, 0.15)
-	var normal_tex = load(base_path + prefix + "Normal.png") as Texture2D
-	if normal_tex:
-		mat.normal_enabled = true
-		mat.normal_texture = normal_tex
-		mat.normal_scale = 1.0
-	var height_tex = load(base_path + prefix + "Height.png") as Texture2D
-	if height_tex:
-		mat.heightmap_enabled = true
-		mat.heightmap_texture = height_tex
-		mat.heightmap_scale = 0.015
-	var ao_tex = load(base_path + prefix + "AO.png") as Texture2D
-	if ao_tex:
-		mat.ao_enabled = true
-		mat.ao_texture = ao_tex
-		mat.ao_light_affect = 0.5
-	mat.roughness = 0.8
-	mat.metallic = 0.0
-	mat.uv1_scale = Vector3(8.0, 2.0, 1.0)
-	return mat
 
 
 ## Rope material (black)

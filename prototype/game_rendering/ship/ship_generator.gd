@@ -24,6 +24,8 @@ extends RefCounted
 ##   enable_stern_wake: If true, add a simple stern wake mesh (visibility is up to gameplay/runtime).
 ##   stem_curl: Stem ornament shape, 0 = spike … 1 = full spiral; negative = by ship size (see StemOrnamentGenerator).
 ##   stem_ornament_seed: Non-negative = random, unique bow/stern ornaments from this seed (overrides stem_curl).
+##   wood_seed: Seed for the generated planking texture; negative = random (every ship unique).
+##   wood_finish: 0 = light varnished pine … 1 = black tar; negative = drawn from the seed.
 static func create_ship(length: float, beam: float, rib_count: int,
 						show_debug_curves: bool = false, curves_only: bool = false,
 						_include_mast: bool = true, _include_oars: bool = true, wood_id: int = 0,
@@ -32,13 +34,18 @@ static func create_ship(length: float, beam: float, rib_count: int,
 						enable_hull_waterline_wake: bool = false,
 						enable_stern_wake: bool = false,
 						stem_curl: float = -1.0,
-						stem_ornament_seed: int = -1) -> Node3D:
+						stem_ornament_seed: int = -1,
+						wood_seed: int = -1,
+						wood_finish: float = -1.0) -> Node3D:
 	var ship = Node3D.new()
 	ship.name = "Ship"
 	# Read by buoyancy (ShipMotion) and the ocean shader's calm zone around the hull
 	ship.set_meta("hull_extent", Vector2(length, beam))
 	if stem_ornament_seed >= 0:
 		ship.set_meta("stem_ornament_seed", stem_ornament_seed)
+	if wood_seed < 0:
+		wood_seed = randi() & 0x7fffffff
+	ship.set_meta("wood_seed", wood_seed)
 
 	# Calculate strake count based on ship size
 	var strake_count = ShipDesignParams.calculate_strake_count(rib_count)
@@ -52,6 +59,8 @@ static func create_ship(length: float, beam: float, rib_count: int,
 		"strake_count": strake_count,
 		"stem_curl": stem_curl,
 		"stem_ornament_seed": stem_ornament_seed,
+		"wood_seed": wood_seed,
+		"wood_finish": wood_finish,
 	}
 	
 	var design = ShipDesignParams.new(params)

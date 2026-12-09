@@ -23,12 +23,10 @@ var ship_wireframe: Node3D = null
 var shadow_test_box: MeshInstance3D = null  # Box in front of ship to verify shadows/light
 var hull_mesh_instance: MeshInstance3D = null  # Main ship hull for texture switching
 
-# Wood texture. "ships" = built-in Wood7 only (works without setup). "wip_graphics/YogeTexturesVol182Wood" = Wood1-15 via junction (see DEV_SETUP).
-const WOOD_BASE_FOLDER: String = "ships"
-var current_wood_index: int = 7   # Default skrog Wood7
-var current_keel_wood_index: int = 7
-var current_deck_wood_index: int = 7
-const WOOD_COUNT: int = 15  # Only Wood7 exists in ships/; use wip_graphics junction for 1-15
+# Generated planking (ShipWoodTextureGenerator): finish -1 = from the seed, else 0 (light varnish) .. 1 (black tar)
+const WOOD_FINISH_STEPS: Array[float] = [-1.0, 0.0, 0.25, 0.5, 0.75, 1.0]
+var current_wood_index: int = 0
+var current_wood_seed: int = randi() & 0x7fffffff
 
 # Top strake (øverste bordgang) paint - use palette from ShipMaterials (same as ships in landscape)
 var current_top_strake_color_index: int = 0  # 0..11
@@ -52,8 +50,7 @@ var rigging_btn: Button
 var crew_btn: Button
 var sail_btn: Button
 var wood_btn: Button
-var keel_btn: Button
-var deck_btn: Button
+var planks_btn: Button
 var top_strake_btn: Button
 var stem_ornament_btn: Button
 var stem_curl_btn: Button
@@ -261,29 +258,20 @@ func _create_ui() -> void:
 	# Wood texture cycle button (Vol187 Wood1..Wood15) - skrog
 	wood_btn = Button.new()
 	wood_btn.name = "WoodBtn"
-	wood_btn.text = "Tre: Wood1"
+	wood_btn.text = _wood_label()
 	wood_btn.custom_minimum_size = Vector2(110, 50)
 	wood_btn.focus_mode = Control.FOCUS_NONE
 	wood_btn.pressed.connect(_on_wood_cycle)
 	top_panel.add_child(wood_btn)
 	
-	# Kjøl texture cycle
-	keel_btn = Button.new()
-	keel_btn.name = "KeelBtn"
-	keel_btn.text = "Kjøl: Wood1"
-	keel_btn.custom_minimum_size = Vector2(110, 50)
-	keel_btn.focus_mode = Control.FOCUS_NONE
-	keel_btn.pressed.connect(_on_keel_cycle)
-	top_panel.add_child(keel_btn)
-	
-	# Dekk texture cycle
-	deck_btn = Button.new()
-	deck_btn.name = "DeckBtn"
-	deck_btn.text = "Dekk: Wood1"
-	deck_btn.custom_minimum_size = Vector2(110, 50)
-	deck_btn.focus_mode = Control.FOCUS_NONE
-	deck_btn.pressed.connect(_on_deck_cycle)
-	top_panel.add_child(deck_btn)
+	# New random planks (texture seed)
+	planks_btn = Button.new()
+	planks_btn.name = "PlanksBtn"
+	planks_btn.text = "Nye planker"
+	planks_btn.custom_minimum_size = Vector2(110, 50)
+	planks_btn.focus_mode = Control.FOCUS_NONE
+	planks_btn.pressed.connect(_on_new_planks)
+	top_panel.add_child(planks_btn)
 	
 	# Top strake (øverste bordgang) paint color cycle
 	top_strake_btn = Button.new()
@@ -382,12 +370,12 @@ func _apply_hull_wood_materials() -> void:
 	if not hull_mesh_instance:
 		return
 	# Surface 0 = keel, 1 = hull (skrog), 2 = top strake (paint), 3 = deck, 4 = stem ornaments (stavn-pynt)
-	# WOOD_BASE_FOLDER points at wip_graphics via junction (dev only; fallback color if missing at export)
-	var hull_mat = ShipMaterials.hull_planks_variant(current_wood_index, WOOD_BASE_FOLDER)
-	hull_mesh_instance.set_surface_override_material(0, ShipMaterials.keel_wood_variant(current_keel_wood_index, WOOD_BASE_FOLDER))
+	var wood := ShipWoodTextureGenerator.hull_materials(current_wood_seed, WOOD_FINISH_STEPS[current_wood_index])
+	var hull_mat: Material = wood.hull
+	hull_mesh_instance.set_surface_override_material(0, wood.keel)
 	hull_mesh_instance.set_surface_override_material(1, hull_mat)
 	hull_mesh_instance.set_surface_override_material(2, ShipMaterials.top_strake_paint(ShipMaterials.TOP_STRAKE_COLORS[current_top_strake_color_index]))
-	hull_mesh_instance.set_surface_override_material(3, ShipMaterials.hull_planks_variant_deck(current_deck_wood_index, WOOD_BASE_FOLDER))
+	hull_mesh_instance.set_surface_override_material(3, wood.deck)
 	hull_mesh_instance.set_surface_override_material(4, ShipMaterials.top_strake_paint(ShipMaterials.TOP_STRAKE_COLORS[current_stem_ornament_color_index]))
 	# Mast, yard, oars, steering oar use same texture as hull (skroget)
 	var ship_root = hull_mesh_instance.get_parent().get_parent()
@@ -417,21 +405,19 @@ func _apply_hull_wood_to_accessories(ship_root: Node, hull_mat: Material) -> voi
 
 
 func _on_wood_cycle() -> void:
-	current_wood_index = (current_wood_index % WOOD_COUNT) + 1
-	wood_btn.text = "Tre: Wood%d" % current_wood_index
+	current_wood_index = (current_wood_index + 1) % WOOD_FINISH_STEPS.size()
+	wood_btn.text = _wood_label()
 	_apply_hull_wood_materials()
 
 
-func _on_keel_cycle() -> void:
-	current_keel_wood_index = (current_keel_wood_index % WOOD_COUNT) + 1
-	keel_btn.text = "Kjøl: Wood%d" % current_keel_wood_index
+func _on_new_planks() -> void:
+	current_wood_seed = randi() & 0x7fffffff
 	_apply_hull_wood_materials()
 
 
-func _on_deck_cycle() -> void:
-	current_deck_wood_index = (current_deck_wood_index % WOOD_COUNT) + 1
-	deck_btn.text = "Dekk: Wood%d" % current_deck_wood_index
-	_apply_hull_wood_materials()
+func _wood_label() -> String:
+	var f := WOOD_FINISH_STEPS[current_wood_index]
+	return "Tre: tilfeldig" if f < 0.0 else "Tre: %.2f" % f
 
 
 func _on_top_strake_color_cycle() -> void:
@@ -666,9 +652,7 @@ Mast: %s""" % [
 		_apply_hull_wood_materials()
 	else:
 		hull_mesh_instance = null
-	wood_btn.text = "Tre: Wood%d" % current_wood_index
-	keel_btn.text = "Kjøl: Wood%d" % current_keel_wood_index
-	deck_btn.text = "Dekk: Wood%d" % current_deck_wood_index
+	wood_btn.text = _wood_label()
 	top_strake_btn.text = "Bordgang: %d" % (current_top_strake_color_index + 1)
 	stem_ornament_btn.text = "Stavn: %d" % (current_stem_ornament_color_index + 1)
 	flag_btn.text = "Flagg: %d" % (current_flag_color_index + 1)
