@@ -88,6 +88,8 @@ static func create_ship(length: float, beam: float, rib_count: int,
 		ship.add_child(curves)
 	
 	var oar_mat := ShipWoodTextureGenerator.oar_material(wood_seed, wood_type)
+	if rib_count >= 4:
+		hull.add_child(ShipAccessoryGenerator.create_oarlocks(design, cd, unified_mesh.mesh.surface_get_material(1)))
 	# Always generate oars (for rowing when sailing into the wind)
 	if rib_count >= 4 and not preview_only:
 		var oars = ShipAccessoryGenerator.create_oars(design, cd, oar_mat)

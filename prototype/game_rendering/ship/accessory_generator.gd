@@ -26,23 +26,59 @@ static func create_oars(design: ShipDesignParams, cd: ShipCurveData, oar_mat: St
 	return oars
 
 
-## Starboard oar pivot (x along ship, gunwale y, gunwale half-width z) for each oar pair.
-static func oar_stations(design: ShipDesignParams, cd: ShipCurveData) -> Array[Vector3]:
+## Oarlock (åregaffel) on the top strake: a base block with two prongs either side of the oar.
+const OARLOCK_BASE := Vector3(0.12, 0.025, 0.07)
+const OARLOCK_PRONG := Vector3(0.025, 0.09, 0.03)
+const OAR_RADIUS_AT_LOCK: float = 0.03
+const OAR_TILT_DEG: float = 25.0
+
+
+## Top-strake rest point (x, top edge y, half-width z) on the starboard side for each oar pair.
+static func oar_rest_points(design: ShipDesignParams, cd: ShipCurveData) -> Array[Vector3]:
 	var dims = ShipDesignParams.calculate_dimensions(design.rib_count)
 	var oar_pairs: int = dims["oar_pairs"]
-	# Use spine points for positioning; compress 10% toward mast (center)
-	var stern_x = cd.stern_top.x
-	var bow_x = cd.bow_top.x
-	var center_x = (stern_x + bow_x) * 0.5
-	var oar_start_x = lerp(stern_x * 0.85, center_x, 0.1)
-	var oar_end_x = lerp(bow_x * 0.85, center_x, 0.1)
-	var stations: Array[Vector3] = []
+	var points: Array[Vector3] = []
 	for i in range(oar_pairs):
-		var t = float(i + 0.5) / float(oar_pairs)
 		# Oar t along ship: 0.15..0.85 (compressed 10% toward center from 0.1..0.9)
-		var gunwale = cd.get_gunwale_at_t(lerp(0.15, 0.85, t))
-		stations.append(Vector3(lerp(oar_start_x, oar_end_x, t), gunwale.y, gunwale.z))
+		var ship_t: float = lerp(0.15, 0.85, float(i + 0.5) / float(oar_pairs))
+		var gp := cd.get_gunwale_point(ship_t)
+		points.append(Vector3(gp.x, gp.y, cd.get_width_at_t(ship_t)))
+	return points
+
+
+## Starboard oar pivot for each oar pair: the shaft rests in the oarlock on the top strake,
+## lifted so the outboard part (tilting down) clears the oarlock base.
+static func oar_stations(design: ShipDesignParams, cd: ShipCurveData) -> Array[Vector3]:
+	var lift := OARLOCK_BASE.y + OAR_RADIUS_AT_LOCK \
+		+ OARLOCK_BASE.z * 0.5 * tan(deg_to_rad(OAR_TILT_DEG))
+	var stations: Array[Vector3] = []
+	for p in oar_rest_points(design, cd):
+		stations.append(p + Vector3(0, lift, 0))
 	return stations
+
+
+## One mesh with an oarlock at every oar position on both sides; uses the hull material.
+static func create_oarlocks(design: ShipDesignParams, cd: ShipCurveData, hull_mat: Material) -> MeshInstance3D:
+	var base := BoxMesh.new()
+	base.size = OARLOCK_BASE
+	var prong := BoxMesh.new()
+	prong.size = OARLOCK_PRONG
+	var prong_x := OAR_RADIUS_AT_LOCK + OARLOCK_PRONG.x * 0.5 + 0.004
+	var st := SurfaceTool.new()
+	for p in oar_rest_points(design, cd):
+		for side in [1.0, -1.0]:
+			var at := Vector3(p.x, p.y, side * p.z)
+			st.append_from(base, 0, Transform3D(Basis(), at + Vector3(0, OARLOCK_BASE.y * 0.5, 0)))
+			for fx in [-1.0, 1.0]:
+				# Prongs lean slightly outward along the ship, like a fork
+				var basis := Basis(Vector3.BACK, deg_to_rad(-10.0 * fx))
+				var c := at + Vector3(fx * prong_x, OARLOCK_BASE.y + OARLOCK_PRONG.y * 0.5, 0)
+				st.append_from(prong, 0, Transform3D(basis, c))
+	var mi := MeshInstance3D.new()
+	mi.name = "Oarlocks"
+	mi.mesh = st.commit()
+	mi.material_override = hull_mat
+	return mi
 
 
 static func _create_single_oar(total_length: float, inboard: float, mat: StandardMaterial3D, is_starboard: bool) -> Node3D:
@@ -51,7 +87,7 @@ static func _create_single_oar(total_length: float, inboard: float, mat: Standar
 	
 	var outboard = total_length - inboard
 	var z_dir = 1.0 if is_starboard else -1.0  # styrbord +Z, babord -Z
-	var tilt_angle = deg_to_rad(25)
+	var tilt_angle = deg_to_rad(OAR_TILT_DEG)
 	
 	var shaft = MeshInstance3D.new()
 	var shaft_mesh = CylinderMesh.new()
