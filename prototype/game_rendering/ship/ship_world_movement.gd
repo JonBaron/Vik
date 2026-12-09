@@ -35,7 +35,7 @@ func animate_ship_movement(ship: Node3D, from_pos: Vector3, to_pos: Vector3) -> 
 	var target_rotation_y = atan2(-direction.z, direction.x)
 	ship.position = from_pos
 	var current_rotation = ship.rotation.y
-	var rotation_diff = fmod(target_rotation_y - current_rotation + PI, TAU) - PI
+	var rotation_diff = angle_difference(current_rotation, target_rotation_y)
 	var final_rotation_y = current_rotation + rotation_diff
 	var tween = _tween_owner.create_tween()
 	_ship_movement_tweens[ship] = tween
@@ -57,7 +57,7 @@ func animate_turn_to_heading(ship: Node3D, target_rotation_y: float, on_finished
 		return
 	kill_tween_for_ship(ship)
 	var current_rotation := ship.rotation.y
-	var rotation_diff := fmod(target_rotation_y - current_rotation + PI, TAU) - PI
+	var rotation_diff := angle_difference(current_rotation, target_rotation_y)
 	var tween := _tween_owner.create_tween()
 	_ship_movement_tweens[ship] = tween
 	tween.tween_property(ship, "rotation:y", current_rotation + rotation_diff, SHIP_TURN_DURATION)

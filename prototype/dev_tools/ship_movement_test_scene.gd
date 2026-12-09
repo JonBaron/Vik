@@ -424,7 +424,7 @@ func _animate_ship_movement(ship: Node3D, from_pos: Vector3, to_pos: Vector3) ->
 	ship.rotation = Vector3.ZERO
 
 	var current_rotation := 0.0
-	var rotation_diff = fmod(target_rotation_y - current_rotation + PI, TAU) - PI
+	var rotation_diff = angle_difference(current_rotation, target_rotation_y)
 	var final_rotation_y = current_rotation + rotation_diff
 
 	var tween = create_tween()
