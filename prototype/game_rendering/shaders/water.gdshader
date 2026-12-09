@@ -40,6 +40,7 @@ uniform bool enable_ship_foam = true;   // hull foam + short wake (per-ship)
 uniform float shore_foam_depth : hint_range(0.0, 10.0) = 2.5;   // Water depth (m) at which foam begins
 uniform float shore_foam_strength : hint_range(0.0, 1.0) = 0.85; // Max foam opacity at shore edge
 uniform float shore_foam_noise_scale : hint_range(0.005, 0.2) = 0.06; // Noise scale for jagged foam edge
+uniform float shore_foam_opacity : hint_range(0.0, 1.0) = 0.6;  // Shore foam is broken lace, never a solid band
 
 // Sun/sky reflection (toned down to avoid harsh flashes)
 uniform vec3 sun_direction = vec3(0.3, 0.8, 0.3);
@@ -425,7 +426,9 @@ void fragment() {
         shore_foam_t = 0.0;
     }
 
-    float shore_foam_hard = smoothstep(0.3, 0.45, shore_foam_t * shore_foam_strength);
+    float shore_lace = snoise(world_pos.xz * 0.4 + vec2(TIME * 0.12, -TIME * 0.2)) * 0.5 + 0.5;
+    float shore_foam_hard = smoothstep(0.25, 0.6, shore_foam_t * shore_foam_strength)
+        * mix(0.3, 1.0, shore_lace) * shore_foam_opacity;
     final_color = mix(final_color, foam_color.rgb, shore_foam_hard);
 
     // --- Ship wake: soft and broken up by noise, never a solid white stripe ---

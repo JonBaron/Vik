@@ -217,25 +217,25 @@ const SEASON_COLORS: Array = [
 		"deep_color": Color(0.03, 0.05, 0.10, 0.92),
 		"mid_color": Color(0.05, 0.08, 0.14, 0.90),
 		"shallow_color": Color(0.08, 0.12, 0.20, 0.85),
-		"foam_color": Color(0.92, 0.92, 0.92, 1.0)
+		"foam_color": Color(0.84, 0.86, 0.87, 1.0)
 	},
 	{  # spring - cool gray-blue, ice melt
 		"deep_color": Color(0.04, 0.10, 0.20, 0.88),
 		"mid_color": Color(0.08, 0.18, 0.30, 0.84),
 		"shallow_color": Color(0.14, 0.26, 0.36, 0.78),
-		"foam_color": Color(0.96, 0.96, 0.96, 1.0)
+		"foam_color": Color(0.86, 0.88, 0.88, 1.0)
 	},
 	{  # summer - Norwegian fjord: deep teal-gray, not tropical blue
 		"deep_color": Color(0.05, 0.12, 0.22, 0.88),
 		"mid_color": Color(0.10, 0.22, 0.34, 0.82),
 		"shallow_color": Color(0.16, 0.32, 0.42, 0.76),
-		"foam_color": Color(1.0, 1.0, 1.0, 1.0)
+		"foam_color": Color(0.88, 0.90, 0.90, 1.0)
 	},
 	{  # autumn - darker, moodier waters
 		"deep_color": Color(0.04, 0.10, 0.20, 0.90),
 		"mid_color": Color(0.08, 0.18, 0.28, 0.84),
 		"shallow_color": Color(0.14, 0.26, 0.36, 0.78),
-		"foam_color": Color(0.95, 0.95, 0.95, 1.0)
+		"foam_color": Color(0.85, 0.87, 0.87, 1.0)
 	},
 ]
 
