@@ -206,6 +206,12 @@ func get_water_level() -> float:
 	return WaveModel.WATER_LEVEL
 
 
+## Keep the ground along `a`–`b` (world XZ, radius in m) free of trees and scatter, e.g. a beach where ships lie.
+func clear_foliage_zone(a: Vector2, b: Vector2, radius: float) -> void:
+	if terrain_details:
+		terrain_details.add_clear_zone(a, b, radius, foliage_container)
+
+
 ## Terrain surface height at (world_x, world_z). Use for placing buildings (e.g. longhouse) on the mesh.
 ## Raycasts onto terrain; if no hit, falls back to the height field so the value is always valid.
 func get_terrain_surface_height_at(world_x: float, world_z: float) -> float:

@@ -128,6 +128,9 @@ var _billboard_gradual_phase: int = 0
 var _billboard_gradual_index: int = 0
 var _billboard_gradual_batch_size: int = 1
 var _billboard_gradual_interval: float = 0.3
+## Cleared ground (e.g. where ships are drawn up on the beach): capsules { "a": Vector2, "b": Vector2, "r": float }
+## in world XZ. No foliage is placed there, also when chunks are reloaded.
+var _clear_zones: Array[Dictionary] = []
 
 
 ## Clear material/crop lists and chunk state (call before regenerating foliage).
@@ -138,6 +141,7 @@ func clear_foliage_tracking() -> void:
 	billboard_foliage_variants.clear()
 	willow_leaf_season_materials.clear()
 	farmland_crops.clear()
+	_clear_zones.clear()
 	_chunk_mode = false
 	set_process(false)
 	_chunks.clear()
@@ -347,6 +351,8 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 					var local_z: float = sample_xz.y
 					var world_x: float = x * tile_size + local_x
 					var world_z: float = y * tile_size + local_z
+					if is_cleared(world_x, world_z):
+						continue
 
 					var surface: Dictionary = _get_terrain_surface_via_renderer(terrain_renderer, world_x, world_z)
 					var pos: Vector3
@@ -389,6 +395,8 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 						var local_z: float = crop_sample.y
 						var world_x: float = x * tile_size + local_x
 						var world_z: float = y * tile_size + local_z
+						if is_cleared(world_x, world_z):
+							continue
 						var surface: Dictionary = _get_terrain_surface_via_renderer(terrain_renderer, world_x, world_z)
 						var pos: Vector3
 						if surface.is_empty():
@@ -423,6 +431,8 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 					var local_z: float = sc_sample.y
 					var world_x: float = x * tile_size + local_x
 					var world_z: float = y * tile_size + local_z
+					if is_cleared(world_x, world_z):
+						continue
 					var surface: Dictionary = _get_terrain_surface_via_renderer(terrain_renderer, world_x, world_z)
 					var pos: Vector3
 					if surface.is_empty():
@@ -471,6 +481,42 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 
 
 ## True if tile (tx, ty) has any adjacent (4-neighbor) water tile (Coast or DeepSea).
+## Keep the capsule from `a` to `b` (world XZ) with radius `radius` free of foliage: removes what stands
+## there now and skips it whenever foliage is placed later.
+func add_clear_zone(a: Vector2, b: Vector2, radius: float, foliage_root: Node3D) -> void:
+	_clear_zones.append({"a": a, "b": b, "r": radius})
+	if not foliage_root:
+		return
+	# Foliage objects are direct children of the root or of its chunk containers
+	for child in foliage_root.get_children():
+		var n := child as Node3D
+		if not n:
+			continue
+		if n.name.begins_with("Chunk_"):
+			for obj in n.get_children():
+				_free_if_cleared(obj as Node3D)
+		else:
+			_free_if_cleared(n)
+
+
+func is_cleared(world_x: float, world_z: float) -> bool:
+	var p := Vector2(world_x, world_z)
+	for z in _clear_zones:
+		var a: Vector2 = z.a
+		var ab: Vector2 = z.b - a
+		var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+		if p.distance_to(a + ab * t) < z.r:
+			return true
+	return false
+
+
+func _free_if_cleared(n: Node3D) -> void:
+	if n and n.is_inside_tree() and not n is MultiMeshInstance3D and is_cleared(n.global_position.x, n.global_position.z):
+		for mi in _find_mesh_instances(n):
+			farmland_crops.erase(mi)
+		n.queue_free()
+
+
 func _has_adjacent_water(world_grid: WorldGrid, tx: int, ty: int) -> bool:
 	var grid_size: int = world_grid.grid_size
 	for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:

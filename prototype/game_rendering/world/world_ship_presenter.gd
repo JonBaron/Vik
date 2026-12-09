@@ -274,6 +274,8 @@ func _beach(node: Node3D, unit_id: int) -> void:
 		node.set_meta(BEACH_FAILED_META, true)
 		_set_ship_oars_sail_visible(node, true)
 		return
+	var zone := ShipBeaching.clear_zone(node, pose)
+	terrain_renderer.clear_foliage_zone(zone.a, zone.b, zone.r)
 	movement.animate_beach(node, pose)
 
 
