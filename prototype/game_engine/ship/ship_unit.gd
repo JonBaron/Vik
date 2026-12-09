@@ -1,6 +1,12 @@
 class_name ShipUnit
 extends RefCounted
-## A ship at sea, as seen by the game logic. Holds no scene nodes; the view maps id -> Node3D.
+## A ship as seen by the game logic. Holds no scene nodes; the view maps id -> Node3D.
+## A player's ships persist: back home they lie docked on land by the longhouse until the next voyage.
+
+## Turns a ship stays in port at its destination after the arrival event is resolved.
+const PORT_TURNS: int = 2
+## Turns a ship rests on land at home before the next voyage.
+const HOME_REST_TURNS: int = 3
 
 var id: int = 0
 var name: String = ""
@@ -19,6 +25,10 @@ var returning: bool = false
 var event: Dictionary = {}
 var event_resolved: bool = false
 var stuck_turns: int = 0
+## Lying on land at home (not at sea, occupies no water tile).
+var docked: bool = false
+## Turns left to stay put: in port at the destination, or resting at home while docked.
+var port_turns: int = 0
 
 
 func _init(p_id: int = 0, p_name: String = "", p_rom: int = 4) -> void:
@@ -65,7 +75,7 @@ func to_dict() -> Dictionary:
 		"home_player_index": home_player_index, "target_player_index": target_player_index,
 		"is_outside": is_outside, "cargo": cargo.duplicate(), "cargo_capacity": cargo_capacity,
 		"returning": returning, "event": event.duplicate(true), "event_resolved": event_resolved,
-		"stuck_turns": stuck_turns,
+		"stuck_turns": stuck_turns, "docked": docked, "port_turns": port_turns,
 	}
 
 
@@ -83,4 +93,6 @@ static func from_dict(d: Dictionary) -> ShipUnit:
 	u.event = d.get("event", {}).duplicate(true)
 	u.event_resolved = d.get("event_resolved", false)
 	u.stuck_turns = int(d.get("stuck_turns", 0))
+	u.docked = d.get("docked", false)
+	u.port_turns = int(d.get("port_turns", 0))
 	return u

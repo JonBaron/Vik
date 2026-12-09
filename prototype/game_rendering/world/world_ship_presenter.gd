@@ -1,6 +1,7 @@
 class_name WorldShipPresenter
 extends RefCounted
-## Spawns world ships, syncs movement tweens and arrival sail/oar state.
+## Spawns world ships, syncs movement tweens and sail/oar state, and draws ships up on land while they are
+## in port at their destination or docked at home (ShipBeaching).
 
 
 const Resources = preload("res://game_engine/economy/resources.gd")
@@ -14,6 +15,9 @@ var wake: WorldWaterWakeSync
 var _ship_nodes: Dictionary = {}
 
 const SHIP_UNIT_ID_META := "ship_unit_id"
+const BEACH_PENDING_META := "beach_pending"
+## No beach spot found here; the ship waits on the water until it moves on.
+const BEACH_FAILED_META := "beach_failed"
 
 
 ## Logic unit for a ship node, or null.
@@ -190,6 +194,8 @@ func on_unit_moved(unit: ShipUnit, old_tile_pos: Vector2i, new_tile_pos: Vector2
 		return
 	var from_pos = tile_to_world_position(old_tile_pos)
 	var to_pos = tile_to_world_position(new_tile_pos)
+	node.remove_meta(BEACH_FAILED_META)
+	node.remove_meta(BEACH_PENDING_META)
 	movement.animate_ship_movement(node as Node3D, from_pos, to_pos)
 
 
@@ -220,13 +226,55 @@ func get_goal_water_tiles() -> Array:
 
 
 func update_ships_arrival_visibility() -> void:
-	var goal_tiles = get_goal_water_tiles()
 	for unit in GameState.ships:
 		var node := get_node_for_unit(unit)
-		if not node:
+		if not node or ShipBeaching.is_beached(node):
 			continue
-		var at_goal: bool = (unit.tile_pos in goal_tiles) and not unit.returning
-		_set_ship_oars_sail_visible(node, at_goal)
+		if _wants_beach(unit):
+			_request_beach(node, unit)
+		else:
+			_set_ship_oars_sail_visible(node, false)
+
+
+func on_ship_docked(unit: ShipUnit) -> void:
+	var node := get_node_for_unit(unit)
+	if node:
+		node.remove_meta(BEACH_FAILED_META)
+		_request_beach(node, unit)
+
+
+## In port at the destination (event pending, or resolved and still loading) or docked at home.
+static func _wants_beach(unit: ShipUnit) -> bool:
+	return unit.docked or unit.has_pending_event() or (unit.has_event() and unit.returning and unit.port_turns > 0)
+
+
+## Draw the ship up on land once its current sailing tween has finished.
+func _request_beach(node: Node3D, unit: ShipUnit) -> void:
+	if ShipBeaching.is_beached(node) or node.has_meta(BEACH_PENDING_META):
+		return
+	if node.has_meta(BEACH_FAILED_META):
+		_set_ship_oars_sail_visible(node, true)
+		return
+	node.set_meta(BEACH_PENDING_META, true)
+	movement.run_after_current(node, _beach.bind(node, unit.id))
+
+
+func _beach(node: Node3D, unit_id: int) -> void:
+	if not is_instance_valid(node) or not node.has_meta(BEACH_PENDING_META):
+		return
+	node.remove_meta(BEACH_PENDING_META)
+	var unit := GameState.get_ship(unit_id)
+	if not unit or not _wants_beach(unit) or ShipBeaching.is_beached(node):
+		return
+	var settlement_idx: int = unit.home_player_index if unit.docked else world_grid.get_settlement_player_at_tile(unit.tile_pos, 5.0)
+	var settlement_tile: Vector2i = world_grid.get_settlement_tile(settlement_idx) if settlement_idx >= 0 else Vector2i(-1, -1)
+	var toward: Vector3 = tile_to_world_position(settlement_tile) if settlement_tile.x >= 0 else node.position
+	var pose := ShipBeaching.find_spot(terrain_renderer, node, node.position, toward, ShipBeaching.taken_spots(world_root, node))
+	if pose.is_empty():
+		node.set_meta(BEACH_FAILED_META, true)
+		_set_ship_oars_sail_visible(node, true)
+		return
+	movement.animate_beach(node, pose)
 
 
 func ship_event_choose_exit(ship: Node) -> void:
@@ -235,6 +283,9 @@ func ship_event_choose_exit(ship: Node) -> void:
 		return
 	var ship_node := ship as Node3D
 	if not ship_node or not world_grid:
+		return
+	# Drawn up on the beach: it stays ashore until it sails, then pushes off toward home
+	if ShipBeaching.is_beached(ship_node) or ship_node.has_meta(BEACH_PENDING_META):
 		return
 	var home_idx: int = unit.home_player_index
 	var home_tile: Vector2i = world_grid.get_settlement_tile(home_idx) if home_idx >= 0 else Vector2i(-1, -1)

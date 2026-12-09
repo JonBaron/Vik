@@ -130,7 +130,7 @@ func generate_arrival_events(world_grid) -> void:
 	if not world_grid or not world_grid.has_method("get_settlement_player_at_tile"):
 		return
 	for unit in _fleet.ships:
-		if unit.has_event() or unit.returning:
+		if unit.has_event() or unit.returning or unit.docked:
 			continue
 		var near_idx: int = world_grid.get_settlement_player_at_tile(unit.tile_pos, 5.0)
 		if near_idx < 0 or near_idx == unit.home_player_index:
@@ -169,11 +169,12 @@ func resolve_event(player_id: String, unit: ShipUnit, choice: String, world_grid
 	ObserverLog.log("  [Løser] '%s' svarte '%s' på '%s' fra '%s'" % [_players.display_name(player_id), choice, ev_type, _players.name_at_index(home_idx)])
 	Events.apply_event_choice(unit, choice, target_id)
 	unit.returning = true
+	unit.port_turns = ShipUnit.PORT_TURNS
 	if world_grid and home_idx >= 0:
 		unit.set_heading_toward(world_grid.get_settlement_tile(home_idx))
 
 
 func log_ship_states() -> void:
 	for unit in _fleet.ships:
-		var state := "returnerer" if unit.returning else ("har hendelse" if unit.has_pending_event() else "navigerer")
+		var state := "hjemme på land" if unit.docked else ("returnerer" if unit.returning else ("har hendelse" if unit.has_pending_event() else "navigerer"))
 		ObserverLog.log("  [Skip] '%s' (hjem: '%s') pos=(%d,%d) · %s" % [unit.name, _players.name_at_index(unit.home_player_index), unit.tile_pos.x, unit.tile_pos.y, state])

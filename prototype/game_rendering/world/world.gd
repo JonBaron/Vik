@@ -87,6 +87,7 @@ func _ready() -> void:
 	GameState.request_outside_ship_spawn.connect(_ship_presenter.on_request_outside_ship_spawn)
 	GameState.unit_moved.connect(_ship_presenter.on_unit_moved)
 	GameState.ship_removed.connect(_ship_presenter.on_ship_removed)
+	GameState.ship_docked.connect(_ship_presenter.on_ship_docked)
 	GameState.event_no_food.connect(_on_event_no_food)
 	GameState.game_over.connect(_on_game_over)
 	world_grid.terrain_generated.connect(_on_terrain_generated)

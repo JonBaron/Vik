@@ -7,6 +7,10 @@ const SHIP_TURN_DURATION := 2.0
 const SHIP_MOVE_DURATION := 5.0
 ## Full `animate_ship_movement` (sving + seil + forflytning). Auto-tick bruker samme varighet.
 const SHIP_MOVE_CYCLE_DURATION_SEC: float = SHIP_TURN_DURATION + SHIP_MOVE_DURATION
+## Hauling a ship up the beach or pushing it off: speed in m/s, clamped to these durations.
+const BEACH_SPEED: float = 10.0
+const BEACH_MIN_DURATION := 2.0
+const BEACH_MAX_DURATION := 4.5
 
 var _tween_owner: Node = null
 var _ship_movement_tweens: Dictionary = {}
@@ -33,17 +37,32 @@ func animate_ship_movement(ship: Node3D, from_pos: Vector3, to_pos: Vector3) -> 
 	kill_tween_for_ship(ship)
 	direction = direction.normalized()
 	var target_rotation_y = atan2(-direction.z, direction.x)
-	ship.position = from_pos
 	var current_rotation = ship.rotation.y
 	var rotation_diff = angle_difference(current_rotation, target_rotation_y)
 	var final_rotation_y = current_rotation + rotation_diff
 	var tween = _tween_owner.create_tween()
 	_ship_movement_tweens[ship] = tween
-	tween.tween_property(ship, "rotation:y", final_rotation_y, SHIP_TURN_DURATION)
+	var move_duration := SHIP_MOVE_DURATION
+	if ShipBeaching.is_beached(ship):
+		# Push off the beach stern first while swinging onto the new course, then sail
+		var launch := _beach_duration(ship.position, from_pos)
+		move_duration = maxf(SHIP_MOVE_CYCLE_DURATION_SEC - launch, SHIP_MOVE_DURATION * 0.6)
+		ship.remove_meta(ShipBeaching.BEACHED_META)
+		ship.remove_meta(ShipBeaching.BEACH_POS_META)
+		ShipBeaching.set_stowed(ship, false)
+		ShipSailingController.set_idle(ship)
+		tween.set_parallel(true)
+		tween.tween_property(ship, "position", from_pos, launch).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tween.tween_property(ship, "rotation", Vector3(0.0, final_rotation_y, 0.0), launch)
+		tween.set_parallel(false)
+		tween.tween_callback(_set_grounded.bind(ship, false))
+	else:
+		ship.position = from_pos
+		tween.tween_property(ship, "rotation:y", final_rotation_y, SHIP_TURN_DURATION)
 	tween.tween_callback(_snap_heading.bind(ship, target_rotation_y))
 	tween.tween_callback(_apply_sail.bind(ship, target_rotation_y))
 	tween.tween_callback(_wake_stub.bind(ship))
-	tween.tween_method(_set_ship_position_xz.bind(ship), from_pos, to_pos, SHIP_MOVE_DURATION)
+	tween.tween_method(_set_ship_position_xz.bind(ship), from_pos, to_pos, move_duration)
 	tween.finished.connect(_on_ship_movement_finished.bind(ship))
 
 
@@ -63,6 +82,54 @@ func animate_turn_to_heading(ship: Node3D, target_rotation_y: float, on_finished
 	tween.tween_property(ship, "rotation:y", current_rotation + rotation_diff, SHIP_TURN_DURATION)
 	tween.tween_callback(_snap_heading.bind(ship, target_rotation_y))
 	tween.finished.connect(on_finished)
+
+
+## Haul the ship up onto the beach pose from ShipBeaching.find_spot; it rests there until it next moves.
+func animate_beach(ship: Node3D, pose: Dictionary, on_finished: Callable = Callable()) -> void:
+	if not ship or not is_instance_valid(ship) or _tween_owner == null:
+		return
+	kill_tween_for_ship(ship)
+	_set_grounded(ship, true)
+	ShipSailingController.set_idle(ship)
+	ship.set_meta(ShipBeaching.BEACHED_META, true)
+	ship.set_meta(ShipBeaching.BEACH_POS_META, pose.position)
+	var target_pos: Vector3 = pose.position
+	var target_rot: Vector3 = pose.rotation
+	target_rot.y = ship.rotation.y + angle_difference(ship.rotation.y, target_rot.y)
+	var duration := _beach_duration(ship.position, target_pos)
+	var tween := _tween_owner.create_tween()
+	_ship_movement_tweens[ship] = tween
+	tween.set_parallel(true)
+	tween.tween_property(ship, "rotation:y", target_rot.y, duration * 0.45).set_trans(Tween.TRANS_SINE)
+	tween.tween_property(ship, "position:x", target_pos.x, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(ship, "position:z", target_pos.z, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# Rise onto the ground and settle into its slope over the last part of the haul
+	tween.tween_property(ship, "position:y", target_pos.y, duration * 0.4).set_delay(duration * 0.6)
+	tween.tween_property(ship, "rotation:x", target_rot.x, duration * 0.4).set_delay(duration * 0.6)
+	tween.tween_property(ship, "rotation:z", target_rot.z, duration * 0.4).set_delay(duration * 0.6)
+	tween.set_parallel(false)
+	tween.tween_callback(ShipBeaching.set_stowed.bind(ship, true))
+	tween.finished.connect(_on_ship_movement_finished.bind(ship))
+	if on_finished.is_valid():
+		tween.finished.connect(on_finished)
+
+
+## Run `callable` once the ship's current tween (if any) has finished; at once if it is idle.
+func run_after_current(ship: Node3D, callable: Callable) -> void:
+	var t = _ship_movement_tweens.get(ship)
+	if t and is_instance_valid(t) and t.is_running():
+		t.finished.connect(callable, CONNECT_DEFERRED | CONNECT_ONE_SHOT)
+	else:
+		callable.call()
+
+
+func _beach_duration(a: Vector3, b: Vector3) -> float:
+	return clampf(Vector2(a.x - b.x, a.z - b.z).length() / BEACH_SPEED, BEACH_MIN_DURATION, BEACH_MAX_DURATION)
+
+
+func _set_grounded(ship: Node3D, grounded: bool) -> void:
+	if is_instance_valid(ship) and ship.has_method("set_grounded"):
+		ship.set_grounded(grounded)
 
 
 func _snap_heading(ship: Node3D, heading_y: float) -> void:

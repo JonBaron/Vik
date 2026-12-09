@@ -13,6 +13,8 @@ signal request_outside_ship_spawn(target_idx: int, rom: int)
 signal unit_moved(unit: ShipUnit, old_tile_pos: Vector2i, new_tile_pos: Vector2i)
 ## Emitted after a ship docked at home / left the map and was removed from ships.
 signal ship_removed(unit: ShipUnit)
+## A player's ship came home and now lies on land by its longhouse.
+signal ship_docked(unit: ShipUnit)
 signal langhus_slots_changed
 ## Emitted when crops were insufficient; event dict has type "GameOverNoFood", title, body. Show event modal.
 signal event_no_food(event_dict: Dictionary)
@@ -267,10 +269,30 @@ func get_ship(ship_id: int) -> ShipUnit:
 	return fleet.get_ship(ship_id)
 
 
-## Ship docked at home or reached the map edge: unload cargo to the home settlement and remove it.
+## Ship came home or reached the map edge. A player's ship unloads its cargo and is drawn up on land
+## (it stays in the fleet); an outside visitor leaves the map.
 func dock_ship(unit: ShipUnit) -> void:
+	if unit.is_outside or unit.home_player_index < 0:
+		fleet.remove(unit)
+		return
 	trade.unload_cargo(unit)
-	fleet.remove(unit)
+	unit.docked = true
+	unit.returning = false
+	unit.event = {}
+	unit.event_resolved = false
+	unit.stuck_turns = 0
+	unit.port_turns = ShipUnit.HOME_REST_TURNS
+	ship_docked.emit(unit)
+
+
+## Put a docked ship back to sea at water tile `tile_pos` on a new trade voyage.
+func launch_ship(unit: ShipUnit, tile_pos: Vector2i) -> void:
+	var trade_target: Dictionary = trade.pick_ai_ship_trade_target(unit.home_player_index)
+	unit.docked = false
+	unit.port_turns = 0
+	unit.tile_pos = tile_pos
+	unit.target_player_index = int(trade_target.get("target_idx", unit.home_player_index))
+	trade.load_ship_cargo(unit)
 
 
 func clear_ships() -> void:

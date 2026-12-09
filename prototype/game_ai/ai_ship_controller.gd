@@ -7,7 +7,8 @@ class_name AiShipController
 ## world_grid: Node with get_water_tiles_in_radius, get_adjacent_water_tiles, is_path_clear, grid_size.
 ## occupied: Array of Vector2i (modified in place as units move).
 ## on_unit_moved: Callable(unit, old_pos, new_pos) — e.g. GameState.unit_moved.emit.
-## on_ship_exit: Optional Callable(unit) — called when a ship docks at home or reaches the map edge (caller removes it).
+## on_ship_exit: Optional Callable(unit) — called when a ship reaches home (it docks on land) or an outside ship the map edge.
+## Docked ships rest ShipUnit.HOME_REST_TURNS turns, then put to sea again on a new voyage.
 ## Returns number of ships that moved.
 static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: Array, on_unit_moved: Callable, on_ship_exit: Callable = Callable()) -> int:
 	if not world_grid:
@@ -15,10 +16,28 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 		return 0
 	var moved_count := 0
 
-	# First pass: ships that have reached their dock destination → notify caller to despawn.
+	# Ships resting on land at home: count down, then launch from a free water tile by the longhouse.
+	for unit in ships:
+		if not unit.docked:
+			continue
+		if unit.port_turns > 0:
+			unit.port_turns -= 1
+			continue
+		if not world_grid.has_method("get_water_tiles_near_settlement"):
+			continue
+		var launch_tiles: Array = world_grid.get_water_tiles_near_settlement(unit.home_player_index, 1.0, 4.0, occupied)
+		if launch_tiles.is_empty():
+			continue
+		var launch_tile: Vector2i = launch_tiles[randi() % launch_tiles.size()]
+		GameState.launch_ship(unit, launch_tile)
+		occupied.append(launch_tile)
+		var target_pl = GameSession.players[unit.target_player_index] if unit.target_player_index >= 0 and unit.target_player_index < GameSession.players.size() else null
+		ObserverLog.log("  [Skip] '%s' settes på sjøen igjen → mål '%s'" % [unit.name, target_pl.display_name if target_pl else "?"])
+
+	# Ships that have reached home (dock on land) or, for outside ships, the map edge (leave).
 	var to_exit: Array[ShipUnit] = []
 	for unit in ships:
-		if not unit.returning:
+		if not unit.returning or unit.docked:
 			continue
 		var home_idx: int = unit.home_player_index
 		if unit.is_outside:
@@ -35,7 +54,11 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 
 	# Second pass: move remaining ships.
 	for unit in ships:
-		if unit in to_exit:
+		if unit in to_exit or unit.docked:
+			continue
+		# In port at the destination after the arrival event: stay drawn up on the beach a while
+		if unit.port_turns > 0:
+			unit.port_turns -= 1
 			continue
 		# Skip ships that are waiting for an event to be resolved
 		if unit.has_pending_event():

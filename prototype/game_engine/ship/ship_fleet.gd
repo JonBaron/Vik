@@ -1,8 +1,8 @@
 class_name ShipFleet
 extends RefCounted
-## Ships at sea (AI chieftains' and outside visitors'). The view maps ShipUnit.id -> Node3D.
+## All ships: players' fleets (at sea or docked at home) and outside visitors. The view maps ShipUnit.id -> Node3D.
 
-## Emitted after a ship was removed (docked at home / left the map).
+## Emitted after a ship was removed (an outside visitor left the map).
 signal ship_removed(unit: ShipUnit)
 
 var ships: Array[ShipUnit] = []
@@ -46,7 +46,8 @@ func clear() -> void:
 func occupied_tiles() -> Array:
 	var out: Array = []
 	for unit in ships:
-		out.append(unit.tile_pos)
+		if not unit.docked:
+			out.append(unit.tile_pos)
 	return out
 
 

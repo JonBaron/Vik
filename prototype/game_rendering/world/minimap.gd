@@ -102,6 +102,8 @@ func _draw() -> void:
 	var ship_r = maxf(4.0, minf(cell_w, cell_h) * 0.55)
 	if GameState:
 		for unit in GameState.ships:
+			if unit.docked:
+				continue
 			var pos: Vector2i = unit.tile_pos
 			if pos.x >= 0 and pos.x < gs and pos.y >= 0 and pos.y < gs:
 				var cx = (pos.x + 0.5) * cell_w

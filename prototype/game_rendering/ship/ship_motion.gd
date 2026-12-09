@@ -75,6 +75,16 @@ func _process(delta: float) -> void:
 	rotation.x = _smoothed_roll
 
 
+## Stop riding the waves (ship on land / being hauled); on release, resume from the current pose.
+func set_grounded(grounded: bool) -> void:
+	set_process(not grounded)
+	if not grounded:
+		_smoothed_y = position.y
+		_smoothed_pitch = rotation.z
+		_smoothed_roll = rotation.x
+		_y_initialized = true
+
+
 ## Hull (length, beam) in meters, from the meta set by ShipGenerator or else from "rib_count".
 static func hull_extent(ship: Node) -> Vector2:
 	if ship.has_meta("hull_extent"):

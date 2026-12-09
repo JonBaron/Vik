@@ -44,7 +44,7 @@ func update(delta: float, scene_tree: SceneTree) -> void:
 	var count := 0
 	for node in scene_tree.get_nodes_in_group("world_ships"):
 		var ship := node as Node3D
-		if count >= MAX_SHIPS or not is_instance_valid(ship) or not ship.is_inside_tree():
+		if count >= MAX_SHIPS or not is_instance_valid(ship) or not ship.is_inside_tree() or ShipBeaching.is_beached(ship):
 			continue
 		var ry: float = ship.rotation.y
 		var pos := ship.global_position
