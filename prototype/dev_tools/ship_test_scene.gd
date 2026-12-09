@@ -23,9 +23,8 @@ var ship_wireframe: Node3D = null
 var shadow_test_box: MeshInstance3D = null  # Box in front of ship to verify shadows/light
 var hull_mesh_instance: MeshInstance3D = null  # Main ship hull for texture switching
 
-# Generated planking (ShipWoodTextureGenerator): finish -1 = from the seed, else 0 (light varnish) .. 1 (black tar)
-const WOOD_FINISH_STEPS: Array[float] = [-1.0, 0.0, 0.25, 0.5, 0.75, 1.0]
-var current_wood_index: int = 0
+# Generated wood (ShipWoodTextureGenerator): ShipLook wood type 0 (light varnish) .. 8 (black tar)
+var current_wood_type: int = ShipLook.random_wood_type()
 var current_wood_seed: int = randi() & 0x7fffffff
 
 # Top strake (øverste bordgang) paint - use palette from ShipMaterials (same as ships in landscape)
@@ -259,7 +258,7 @@ func _create_ui() -> void:
 	wood_btn = Button.new()
 	wood_btn.name = "WoodBtn"
 	wood_btn.text = _wood_label()
-	wood_btn.custom_minimum_size = Vector2(110, 50)
+	wood_btn.custom_minimum_size = Vector2(170, 50)
 	wood_btn.focus_mode = Control.FOCUS_NONE
 	wood_btn.pressed.connect(_on_wood_cycle)
 	top_panel.add_child(wood_btn)
@@ -366,70 +365,38 @@ func _on_shield_toggle() -> void:
 	_update_shield_visibility()
 
 
-func _apply_hull_wood_materials() -> void:
+func _apply_hull_paint() -> void:
 	if not hull_mesh_instance:
 		return
-	# Surface 0 = keel, 1 = hull (skrog), 2 = top strake (paint), 3 = deck, 4 = stem ornaments (stavn-pynt)
-	var wood := ShipWoodTextureGenerator.hull_materials(current_wood_seed, WOOD_FINISH_STEPS[current_wood_index])
-	var hull_mat: Material = wood.hull
-	hull_mesh_instance.set_surface_override_material(0, wood.keel)
-	hull_mesh_instance.set_surface_override_material(1, hull_mat)
+	# Surface 2 = top strake (paint), 4 = stem ornaments (stavn-pynt); wood comes from the ship's seed and type
 	hull_mesh_instance.set_surface_override_material(2, ShipMaterials.top_strake_paint(ShipMaterials.TOP_STRAKE_COLORS[current_top_strake_color_index]))
-	hull_mesh_instance.set_surface_override_material(3, wood.deck)
 	hull_mesh_instance.set_surface_override_material(4, ShipMaterials.top_strake_paint(ShipMaterials.TOP_STRAKE_COLORS[current_stem_ornament_color_index]))
-	# Mast, yard, oars, steering oar use same texture as hull (skroget)
-	var ship_root = hull_mesh_instance.get_parent().get_parent()
-	_apply_hull_wood_to_accessories(ship_root, hull_mat)
-
-
-func _apply_hull_wood_to_accessories(ship_root: Node, hull_mat: Material) -> void:
-	# Mast and yard (same texture as hull)
-	var mast_rigging = ship_root.find_child("MastAndRigging", true, false)
-	if mast_rigging:
-		for child in mast_rigging.get_children():
-			if child is MeshInstance3D and child.name != "Rope" and child.name != "Sail":
-				(child as MeshInstance3D).material_override = hull_mat
-	# Oars (each oar has shaft and blade)
-	var oars = ship_root.find_child("Oars", true, false)
-	if oars:
-		for oar in oars.get_children():
-			for child in oar.get_children():
-				if child is MeshInstance3D:
-					(child as MeshInstance3D).material_override = hull_mat
-	# Steering oar (shaft and blade)
-	var steering_oar = ship_root.find_child("SteeringOar", true, false)
-	if steering_oar:
-		for child in steering_oar.get_children():
-			if child is MeshInstance3D:
-				(child as MeshInstance3D).material_override = hull_mat
 
 
 func _on_wood_cycle() -> void:
-	current_wood_index = (current_wood_index + 1) % WOOD_FINISH_STEPS.size()
-	wood_btn.text = _wood_label()
-	_apply_hull_wood_materials()
+	current_wood_type = (current_wood_type + 1) % ShipLook.WOOD_TYPE_COUNT
+	_create_ships()
 
 
 func _on_new_planks() -> void:
 	current_wood_seed = randi() & 0x7fffffff
-	_apply_hull_wood_materials()
+	_create_ships()
 
 
 func _wood_label() -> String:
-	var f := WOOD_FINISH_STEPS[current_wood_index]
-	return "Tre: tilfeldig" if f < 0.0 else "Tre: %.2f" % f
+	return "Tre %d: %s" % [current_wood_type + 1, ShipWoodTextureGenerator.type_name(current_wood_type)]
 
 
 func _on_top_strake_color_cycle() -> void:
 	current_top_strake_color_index = (current_top_strake_color_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
 	top_strake_btn.text = "Bordgang: %d" % (current_top_strake_color_index + 1)
-	_apply_hull_wood_materials()
+	_apply_hull_paint()
 
 
 func _on_stem_ornament_color_cycle() -> void:
 	current_stem_ornament_color_index = (current_stem_ornament_color_index + 1) % ShipMaterials.TOP_STRAKE_COLORS.size()
 	stem_ornament_btn.text = "Stavn: %d" % (current_stem_ornament_color_index + 1)
-	_apply_hull_wood_materials()
+	_apply_hull_paint()
 
 
 func _on_stem_curl_cycle() -> void:
@@ -641,7 +608,7 @@ Mast: %s""" % [
 	var flag_color: Color = ShipMats.TOP_STRAKE_COLORS[current_flag_color_index % ShipMats.TOP_STRAKE_COLORS.size()]
 	var stem_curl: float = STEM_CURL_STEPS[current_stem_curl_index]
 	ship_final = ShipGen.create_ship(length, beam, rib_count, false, false, true, true, 0, flag_color,
-		false, false, false, false, stem_curl)
+		false, false, false, false, stem_curl, -1, current_wood_seed, current_wood_type)
 	ship_final.name = ship_name + "_Final"
 	ship_final.position = Vector3(0, 0, 0)
 	ships_container.add_child(ship_final)
@@ -649,7 +616,7 @@ Mast: %s""" % [
 	var hull = ship_final.get_node_or_null("Hull/UnifiedHull") as MeshInstance3D
 	if hull:
 		hull_mesh_instance = hull
-		_apply_hull_wood_materials()
+		_apply_hull_paint()
 	else:
 		hull_mesh_instance = null
 	wood_btn.text = _wood_label()

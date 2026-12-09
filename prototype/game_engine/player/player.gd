@@ -14,6 +14,7 @@ var resources: Dictionary = {}
 var langhus_population: int = 0
 var active_langhus_slots: Dictionary = {}
 var bases: Array = []
+## Ids of this player's ShipUnits (GameState.fleet); kept by GameState.register_ship / restore_fleet.
 var ships: Array = []
 var land_units: Array = []
 
@@ -22,6 +23,8 @@ var sail_color_1: int = 0
 var sail_color_2: int = 0
 var top_strake_color: int = 0
 var stem_ornament_color: int = 0
+## Finish this player tends to build with (ShipLook wood type: 0 light varnish … 8 black tar).
+var preferred_wood_type: int = -1
 
 # --- Naust UI: preferred ship size (rom 2–8) between dialog openings. ---
 var naust_preferred_rom: int = 2
@@ -80,6 +83,7 @@ func init_ship_colors_random() -> void:
 	sail_color_2 = randi() % 12
 	top_strake_color = randi() % 12
 	stem_ornament_color = randi() % 12
+	preferred_wood_type = ShipLook.random_wood_type()
 
 
 ## Set slot active/inactive. Returns true if change was valid (capacity check is caller's responsibility).
@@ -101,6 +105,7 @@ func to_dict() -> Dictionary:
 		"sail_color_2": sail_color_2,
 		"top_strake_color": top_strake_color,
 		"stem_ornament_color": stem_ornament_color,
+		"preferred_wood_type": preferred_wood_type,
 		"naust_preferred_rom": naust_preferred_rom,
 		"resources": resources.duplicate(),
 		"langhus_population": langhus_population,
@@ -126,5 +131,6 @@ static func from_session_dict(d: Dictionary) -> Player:
 	p.sail_color_2 = d.get("sail_color_2", 0)
 	p.top_strake_color = d.get("top_strake_color", 0)
 	p.stem_ornament_color = d.get("stem_ornament_color", 0)
+	p.preferred_wood_type = int(d.get("preferred_wood_type", -1))
 	p.naust_preferred_rom = clampi(d.get("naust_preferred_rom", 2), 2, 8)
 	return p

@@ -25,10 +25,10 @@ extends RefCounted
 ##   stem_curl: Stem ornament shape, 0 = spike … 1 = full spiral; negative = by ship size (see StemOrnamentGenerator).
 ##   stem_ornament_seed: Non-negative = random, unique bow/stern ornaments from this seed (overrides stem_curl).
 ##   wood_seed: Seed for the generated planking texture; negative = random (every ship unique).
-##   wood_finish: 0 = light varnished pine … 1 = black tar; negative = drawn from the seed.
+##   wood_type: ShipLook wood type, 0 = light varnished pine … 8 = black tar; negative = random.
 static func create_ship(length: float, beam: float, rib_count: int,
 						show_debug_curves: bool = false, curves_only: bool = false,
-						_include_mast: bool = true, _include_oars: bool = true, wood_id: int = 0,
+						_include_mast: bool = true, _include_oars: bool = true, _wood_id: int = 0,
 						flag_color: Color = Color(0.8, 0.1, 0.1), preview_only: bool = false,
 						enable_oar_wakes: bool = false,
 						enable_hull_waterline_wake: bool = false,
@@ -36,7 +36,7 @@ static func create_ship(length: float, beam: float, rib_count: int,
 						stem_curl: float = -1.0,
 						stem_ornament_seed: int = -1,
 						wood_seed: int = -1,
-						wood_finish: float = -1.0) -> Node3D:
+						wood_type: int = -1) -> Node3D:
 	var ship = Node3D.new()
 	ship.name = "Ship"
 	# Read by buoyancy (ShipMotion) and the ocean shader's calm zone around the hull
@@ -45,7 +45,10 @@ static func create_ship(length: float, beam: float, rib_count: int,
 		ship.set_meta("stem_ornament_seed", stem_ornament_seed)
 	if wood_seed < 0:
 		wood_seed = randi() & 0x7fffffff
+	if wood_type < 0:
+		wood_type = ShipLook.random_wood_type()
 	ship.set_meta("wood_seed", wood_seed)
+	ship.set_meta("wood_type", wood_type)
 
 	# Calculate strake count based on ship size
 	var strake_count = ShipDesignParams.calculate_strake_count(rib_count)
@@ -60,7 +63,7 @@ static func create_ship(length: float, beam: float, rib_count: int,
 		"stem_curl": stem_curl,
 		"stem_ornament_seed": stem_ornament_seed,
 		"wood_seed": wood_seed,
-		"wood_finish": wood_finish,
+		"wood_type": wood_type,
 	}
 	
 	var design = ShipDesignParams.new(params)
@@ -75,7 +78,7 @@ static func create_ship(length: float, beam: float, rib_count: int,
 	# Generate hull mesh
 	var hull = Node3D.new()
 	hull.name = "Hull"
-	var unified_mesh = HullMeshGenerator.create_unified_hull(design, cd, wood_id)
+	var unified_mesh = HullMeshGenerator.create_unified_hull(design, cd)
 	hull.add_child(unified_mesh)
 	ship.add_child(hull)
 	
@@ -84,9 +87,10 @@ static func create_ship(length: float, beam: float, rib_count: int,
 		var curves = ShipCurveVisualizer.create_design_curves(design, cd)
 		ship.add_child(curves)
 	
+	var oar_mat := ShipWoodTextureGenerator.oar_material(wood_seed, wood_type)
 	# Always generate oars (for rowing when sailing into the wind)
 	if rib_count >= 4 and not preview_only:
-		var oars = ShipAccessoryGenerator.create_oars(design, cd)
+		var oars = ShipAccessoryGenerator.create_oars(design, cd, oar_mat)
 		oars.visible = false
 		ship.add_child(oars)
 	
@@ -98,7 +102,7 @@ static func create_ship(length: float, beam: float, rib_count: int,
 		sail_node.visible = false
 	
 	# Steering oar (styrror) at stern starboard (all ships)
-	var steering_oar = ShipAccessoryGenerator.create_steering_oar(design, cd, wood_id)
+	var steering_oar = ShipAccessoryGenerator.create_steering_oar(design, cd, oar_mat)
 	ship.add_child(steering_oar)
 	
 	# Place crew (game-wide people system; figures added after ship is built)
@@ -138,10 +142,10 @@ static func create_ship(length: float, beam: float, rib_count: int,
 static func create_ship_from_rib_count(rib_count: int, show_debug_curves: bool = false,
 		include_mast: bool = true, include_oars: bool = true, wood_id: int = 0,
 		flag_color: Color = Color(0.8, 0.1, 0.1), preview_only: bool = false,
-		stem_ornament_seed: int = -1) -> Node3D:
+		stem_ornament_seed: int = -1, wood_seed: int = -1, wood_type: int = -1) -> Node3D:
 	var dims = ShipDesignParams.calculate_dimensions(rib_count)
 	return create_ship(dims.length, dims.beam, rib_count, show_debug_curves, false, include_mast, include_oars, wood_id, flag_color, preview_only,
-		false, false, false, -1.0, stem_ornament_seed)
+		false, false, false, -1.0, stem_ornament_seed, wood_seed, wood_type)
 
 
 ## Create a ship from number of rom (rooms). 1 rom = 2 spant = 1 lasterom. Minimum 1 rom.
@@ -149,8 +153,9 @@ static func create_ship_from_rib_count(rib_count: int, show_debug_curves: bool =
 static func create_ship_from_rom(rom: int, show_debug_curves: bool = false,
 		include_mast: bool = true, include_oars: bool = true, wood_id: int = 0,
 		flag_color: Color = Color(0.8, 0.1, 0.1), preview_only: bool = false,
-		stem_ornament_seed: int = -1) -> Node3D:
-	return create_ship_from_rib_count(rom * 2, show_debug_curves, include_mast, include_oars, wood_id, flag_color, preview_only, stem_ornament_seed)
+		stem_ornament_seed: int = -1, wood_seed: int = -1, wood_type: int = -1) -> Node3D:
+	return create_ship_from_rib_count(rom * 2, show_debug_curves, include_mast, include_oars, wood_id, flag_color, preview_only,
+		stem_ornament_seed, wood_seed, wood_type)
 
 
 ## Get ship dimensions from rib count (for UI/planning)

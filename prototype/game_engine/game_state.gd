@@ -67,6 +67,7 @@ func register_turn_participant(participant: TurnParticipant) -> void:
 
 func reset_for_new_game() -> void:
 	players.rebuild_from_session()
+	fleet.clear()
 	economy.setup_new_game_slots()
 	for tp in _turn_participants:
 		tp.on_new_game()
@@ -79,6 +80,7 @@ func apply_loaded_state(gs: Dictionary) -> void:
 	clock.tick_count = gs.get("tick_count", 0)
 	clock.season = gs.get("season", 0)
 	players.apply_loaded_human_state(gs)
+	restore_fleet(gs.get("fleet", {}))
 
 
 ## Single entry point for all player actions. Both game_rendering and game_ai call this.
@@ -250,17 +252,27 @@ func get_langhus_idle_count() -> int:
 
 ## home_player_index: index into GameSession.players for the AI settlement this ship belongs to (-1 = unknown).
 ## heading_y: initial heading (Node3D.rotation.y convention). Cargo max: 10 × rom per ship.
-func register_ship(ship_name: String, rom: int, tile_pos: Vector2i, heading_y: float, home_player_index: int = -1, target_player_index: int = -1) -> ShipUnit:
+func register_ship(ship_name: String, rom: int, tile_pos: Vector2i, heading_y: float, home_player_index: int = -1,
+		target_player_index: int = -1, look: ShipLook = null) -> ShipUnit:
 	var unit := fleet.create(ship_name, rom, tile_pos, heading_y, target_player_index)
 	unit.home_player_index = home_player_index
+	if look:
+		unit.look = look
 	trade.load_ship_cargo(unit)
-	return fleet.add(unit)
+	fleet.add(unit)
+	var owner := _player_at_index(home_player_index)
+	if owner:
+		owner.ships.append(unit.id)
+	return unit
 
 
 ## Outside (homeless) ship that spawned at the map edge.
-func register_outside_ship(ship_name: String, rom: int, tile_pos: Vector2i, heading_y: float, target_player_index: int) -> ShipUnit:
+func register_outside_ship(ship_name: String, rom: int, tile_pos: Vector2i, heading_y: float, target_player_index: int,
+		look: ShipLook = null) -> ShipUnit:
 	var unit := fleet.create(ship_name, rom, tile_pos, heading_y, target_player_index)
 	unit.is_outside = true
+	if look:
+		unit.look = look
 	trade.load_outside_ship_cargo(unit)
 	return fleet.add(unit)
 
@@ -297,6 +309,46 @@ func launch_ship(unit: ShipUnit, tile_pos: Vector2i) -> void:
 
 func clear_ships() -> void:
 	fleet.clear()
+	for pid in players.ids():
+		players.get_player(pid).ships.clear()
+
+
+## The ships owned by the player at GameSession.players index.
+func get_player_ships(player_index: int) -> Array[ShipUnit]:
+	var out: Array[ShipUnit] = []
+	var owner := _player_at_index(player_index)
+	if owner:
+		for ship_id in owner.ships:
+			var unit := fleet.get_ship(ship_id)
+			if unit:
+				out.append(unit)
+	return out
+
+
+func _player_at_index(player_index: int) -> Player:
+	return players.get_player(players.id_at_index(player_index))
+
+
+## Fleet for the save game: every ship (players' and outside visitors) with its appearance.
+func serialize_fleet() -> Dictionary:
+	var out: Array = []
+	for unit in fleet.ships:
+		out.append(unit.to_dict())
+	return {"next_id": fleet.next_id(), "ships": out}
+
+
+## Replace the fleet with saved ships and give each player back its own. Call after players are set up.
+func restore_fleet(data: Dictionary) -> void:
+	clear_ships()
+	var units: Array[ShipUnit] = []
+	for d in data.get("ships", []):
+		if d is Dictionary:
+			units.append(ShipUnit.from_dict(d))
+	fleet.restore(units, int(data.get("next_id", 1)))
+	for unit in units:
+		var owner := _player_at_index(unit.home_player_index)
+		if owner and not unit.is_outside:
+			owner.ships.append(unit.id)
 
 
 func get_occupied_tile_positions() -> Array:

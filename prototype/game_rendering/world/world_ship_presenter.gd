@@ -93,60 +93,28 @@ func on_request_ship_spawn(home_idx: int, rom: int, color_overrides: Dictionary)
 		print("  -> No ship spawned (no water tiles near AI settlement %d)." % home_idx)
 		return
 	var tile_pos: Vector2i = water_tiles[randi() % water_tiles.size()]
-	var use_sail: bool = true
-	var flag_color: Color
-	if color_overrides.has("flag"):
-		flag_color = ShipMaterials.TOP_STRAKE_COLORS[int(color_overrides["flag"]) % ShipMaterials.TOP_STRAKE_COLORS.size()]
-	elif color_overrides.has("stem_ornament"):
-		flag_color = ShipMaterials.TOP_STRAKE_COLORS[int(color_overrides["stem_ornament"]) % ShipMaterials.TOP_STRAKE_COLORS.size()]
-	else:
-		var pl = GameSession.players[home_idx]
-		flag_color = ShipMaterials.TOP_STRAKE_COLORS[pl.color_index % 12] if pl else ShipMaterials.get_random_top_strake_color()
-	var ship = ShipGenerator.create_ship_from_rom(rom, false, use_sail, not use_sail, 7, flag_color, false, _stem_ornament_seed())
+	var look := _new_look(home_idx, color_overrides)
 	var custom_name: String = str(color_overrides.get("ship_name", "")).strip_edges()
+	var ship_name: String
 	if not custom_name.is_empty():
-		ship.name = custom_name
+		ship_name = custom_name
 		ShipNameGenerator.use_name(custom_name)
 	else:
-		ship.name = ShipNameGenerator.get_unique_name()
-	ship.set_meta("rib_count", rom * 2)
-	ship.set_script(preload("res://game_rendering/ship/ship_motion.gd") as GDScript)
-	position_ship_at_tile(ship, tile_pos)
-	world_root.add_child(ship)
-	ship.add_to_group("world_ships")
-	WaterRenderer.tag_ship_for_reflection(ship)
-	if color_overrides.is_empty():
-		ShipAppearance.apply_player_hull_colors(ship, home_idx)
-	else:
-		ship.set_meta("color_overrides", color_overrides)
-	var dims = ShipGenerator.get_ship_dimensions_from_rom(rom)
-	ship.set_meta("rom", rom)
-	ship.set_meta("length", dims.length)
-	ship.set_meta("beam", dims.beam)
-	ship.set_meta("lasterom", dims.lasterom)
-	ship.set_meta("oar_pairs", dims.oar_pairs)
-	ship.set_meta("total_crew", dims.total_crew)
-	ship.set_meta("ship_type", ShipGenerator.get_ship_type_name(dims.length))
-	ship.set_meta("propulsion_sail", use_sail)
-	var box_size = Vector3(dims.length, dims.beam * 1.5, dims.beam * 1.5)
-	WorldClickableUtils.add_clickable_area(ship, box_size)
-	var ship_hint = WorldClickableUtils.create_clickable_hint_label()
-	ship_hint.position = Vector3(0, dims.beam * 1.2, 0)
-	ship_hint.visible = false
-	ship.add_child(ship_hint)
+		ship_name = ShipNameGenerator.get_unique_name()
+	var ship := _build_ship_node(rom, look, ship_name, tile_pos)
 	var capacity: int = maxi(1, rom * 10)
 	var trade: Dictionary = GameState.pick_ai_ship_trade_target(home_idx, capacity)
 	var cargo_rid: String = trade.get("cargo_rid", "")
 	var target_idx: int = int(trade.get("target_idx", home_idx))
-	_bind_node(GameState.register_ship(ship.name, rom, tile_pos, ship.rotation.y, home_idx, target_idx), ship)
-	var prop_str: String = "seil" if use_sail else "årer"
+	_bind_node(GameState.register_ship(ship.name, rom, tile_pos, ship.rotation.y, home_idx, target_idx, look), ship)
 	var chieftain: String = GameState.get_ai_player_name(home_idx)
 	var target_name: String = GameState.get_ai_player_name(target_idx)
 	var cargo_str: String = ""
 	if not cargo_rid.is_empty():
 		var rt = Resources.get_by_id(cargo_rid)
 		cargo_str = " med %s" % [rt.name if rt else cargo_rid]
-	ObserverLog.log("  -> Skip '%s' (%s) spawnet ved (%d,%d) · høvding '%s' → mål '%s'%s" % [ship.name, prop_str, tile_pos.x, tile_pos.y, chieftain, target_name, cargo_str])
+	ObserverLog.log("  -> Skip '%s' (seil, %s) spawnet ved (%d,%d) · høvding '%s' → mål '%s'%s" % [ship.name,
+		ShipWoodTextureGenerator.type_name(look.wood_type).to_lower(), tile_pos.x, tile_pos.y, chieftain, target_name, cargo_str])
 
 
 func on_request_outside_ship_spawn(target_idx: int, rom: int) -> void:
@@ -157,13 +125,61 @@ func on_request_outside_ship_spawn(target_idx: int, rom: int) -> void:
 	if spawn_tile.x < 0:
 		ObserverLog.log("  [Fremmed] Ingen ledig kant-flise — fremmed skip avlyst")
 		return
-	var flag_color: Color = ShipMaterials.get_random_top_strake_color()
-	var ship := ShipGenerator.create_ship_from_rom(rom, false, true, false, 7, flag_color, false, _stem_ornament_seed())
-	ShipAppearance.apply_player_hull_colors(ship, -1)
-	ship.name = ShipNameGenerator.get_unique_name()
+	var look := _new_look(-1, {})
+	var ship := _build_ship_node(rom, look, ShipNameGenerator.get_unique_name(), spawn_tile)
+	_bind_node(GameState.register_outside_ship(ship.name, rom, spawn_tile, ship.rotation.y, target_idx, look), ship)
+	var pl = GameSession.players[target_idx] if target_idx < GameSession.players.size() else null
+	var target_name: String = pl.display_name if pl else "?"
+	ObserverLog.log("  -> Fremmed skip '%s' spawnet ved kanten (%d,%d) → mål '%s'" % [ship.name, spawn_tile.x, spawn_tile.y, target_name])
+
+
+## Rebuild the scene nodes of a loaded fleet: same look, place and heading; ships in port or at home are
+## drawn up on land again.
+func restore_ships() -> void:
+	for unit in GameState.ships:
+		if get_node_for_unit(unit):
+			continue
+		ShipNameGenerator.use_name(unit.name)
+		var tile: Vector2i = unit.tile_pos
+		var ship := _build_ship_node(unit.rom, unit.look, unit.name, tile, unit.heading_y)
+		_bind_node(unit, ship)
+	update_ships_arrival_visibility()
+
+
+## Look for a new ship: wood near the owner's preferred finish; colors from the naust overrides or else
+## the owner's color (home_idx -1 = outside visitor, random colors).
+func _new_look(home_idx: int, overrides: Dictionary) -> ShipLook:
+	var owner: Player = GameState.get_player(GameState.get_player_id_at_index(home_idx))
+	var look := ShipLook.create_random(owner.preferred_wood_type if owner else -1)
+	look.stem_ornament_seed = _stem_ornament_seed()
+	var n: int = ShipMaterials.TOP_STRAKE_COLORS.size()
+	if overrides.has("top_strake") or overrides.has("stem_ornament") or overrides.has("flag"):
+		look.top_strake_color = int(overrides.get("top_strake", -1))
+		look.stem_ornament_color = int(overrides.get("stem_ornament", -1))
+		look.flag_color = int(overrides.get("flag", overrides.get("stem_ornament", randi() % n)))
+		look.sail_color_1 = int(overrides.get("sail_1", -1))
+		look.sail_color_2 = int(overrides.get("sail_2", -1))
+		return look
+	var session_pl: Player = GameSession.players[home_idx] if home_idx >= 0 and home_idx < GameSession.players.size() else null
+	var color: int = session_pl.color_index % n if session_pl else randi() % n
+	look.top_strake_color = color
+	look.stem_ornament_color = color
+	look.flag_color = color if session_pl else randi() % n
+	return look
+
+
+## Ship node in the world from its look, on the water at tile_pos.
+func _build_ship_node(rom: int, look: ShipLook, ship_name: String, tile_pos: Vector2i, heading_y: float = 0.0) -> Node3D:
+	var n: int = ShipMaterials.TOP_STRAKE_COLORS.size()
+	var flag_color: Color = ShipMaterials.TOP_STRAKE_COLORS[maxi(0, look.flag_color) % n]
+	var ship := ShipGenerator.create_ship_from_rom(rom, false, true, false, 7, flag_color, false,
+		look.stem_ornament_seed, look.wood_seed, look.wood_type)
+	ship.name = ship_name
 	ship.set_meta("rib_count", rom * 2)
+	ship.set_meta("color_overrides", ShipAppearance.look_overrides(look))
 	ship.set_script(preload("res://game_rendering/ship/ship_motion.gd") as GDScript)
-	position_ship_at_tile(ship, spawn_tile)
+	position_ship_at_tile(ship, tile_pos)
+	ship.rotation.y = heading_y
 	world_root.add_child(ship)
 	ship.add_to_group("world_ships")
 	WaterRenderer.tag_ship_for_reflection(ship)
@@ -182,10 +198,7 @@ func on_request_outside_ship_spawn(target_idx: int, rom: int) -> void:
 	ship_hint.position = Vector3(0, dims.beam * 1.2, 0)
 	ship_hint.visible = false
 	ship.add_child(ship_hint)
-	_bind_node(GameState.register_outside_ship(ship.name, rom, spawn_tile, ship.rotation.y, target_idx), ship)
-	var pl = GameSession.players[target_idx] if target_idx < GameSession.players.size() else null
-	var target_name: String = pl.display_name if pl else "?"
-	ObserverLog.log("  -> Fremmed skip '%s' spawnet ved kanten (%d,%d) → mål '%s'" % [ship.name, spawn_tile.x, spawn_tile.y, target_name])
+	return ship
 
 
 func on_unit_moved(unit: ShipUnit, old_tile_pos: Vector2i, new_tile_pos: Vector2i) -> void:

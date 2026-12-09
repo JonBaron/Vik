@@ -29,6 +29,8 @@ var stuck_turns: int = 0
 var docked: bool = false
 ## Turns left to stay put: in port at the destination, or resting at home while docked.
 var port_turns: int = 0
+## Appearance (wood type and plank seed, ornaments, colors) so the ship is rebuilt identically after a load.
+var look: ShipLook = ShipLook.new()
 
 
 func _init(p_id: int = 0, p_name: String = "", p_rom: int = 4) -> void:
@@ -76,6 +78,7 @@ func to_dict() -> Dictionary:
 		"is_outside": is_outside, "cargo": cargo.duplicate(), "cargo_capacity": cargo_capacity,
 		"returning": returning, "event": event.duplicate(true), "event_resolved": event_resolved,
 		"stuck_turns": stuck_turns, "docked": docked, "port_turns": port_turns,
+		"look": look.to_dict(),
 	}
 
 
@@ -87,12 +90,29 @@ static func from_dict(d: Dictionary) -> ShipUnit:
 	u.home_player_index = int(d.get("home_player_index", -1))
 	u.target_player_index = int(d.get("target_player_index", -1))
 	u.is_outside = d.get("is_outside", false)
-	u.cargo = d.get("cargo", {}).duplicate()
+	var cargo_in: Dictionary = d.get("cargo", {})
+	for rid in cargo_in:
+		u.cargo[rid] = int(cargo_in[rid])
 	u.cargo_capacity = int(d.get("cargo_capacity", u.cargo_capacity))
 	u.returning = d.get("returning", false)
-	u.event = d.get("event", {}).duplicate(true)
+	u.event = _ints_from_json(d.get("event", {}))
 	u.event_resolved = d.get("event_resolved", false)
 	u.stuck_turns = int(d.get("stuck_turns", 0))
 	u.docked = d.get("docked", false)
 	u.port_turns = int(d.get("port_turns", 0))
+	u.look = ShipLook.from_dict(d.get("look", {}))
 	return u
+
+
+## JSON reads every number as float; give whole numbers back as int.
+static func _ints_from_json(value: Variant) -> Variant:
+	if value is Dictionary:
+		var out := {}
+		for k in value:
+			out[k] = _ints_from_json(value[k])
+		return out
+	if value is Array:
+		return (value as Array).map(_ints_from_json)
+	if value is float and value == floorf(value) and absf(value) < 1e15:
+		return int(value)
+	return value

@@ -43,6 +43,19 @@ func clear() -> void:
 	ships.clear()
 
 
+func next_id() -> int:
+	return _next_id
+
+
+## Loaded ships; ids keep counting after the highest saved one.
+func restore(units: Array[ShipUnit], saved_next_id: int) -> void:
+	ships.clear()
+	_next_id = maxi(1, saved_next_id)
+	for unit in units:
+		ships.append(unit)
+		_next_id = maxi(_next_id, unit.id + 1)
+
+
 func occupied_tiles() -> Array:
 	var out: Array = []
 	for unit in ships:

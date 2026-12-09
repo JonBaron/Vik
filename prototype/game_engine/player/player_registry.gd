@@ -148,6 +148,7 @@ func rebuild_from_session() -> void:
 		player.sail_color_2 = p.sail_color_2
 		player.top_strake_color = p.top_strake_color
 		player.stem_ornament_color = p.stem_ornament_color
+		player.preferred_wood_type = p.preferred_wood_type
 		player.naust_preferred_rom = clampi(p.naust_preferred_rom, 2, 8)
 		if p.id == HUMAN_ID:
 			player.resources["stone"] = 20
@@ -192,3 +193,4 @@ func apply_loaded_human_state(gs: Dictionary) -> void:
 		human.sail_color_2 = sc.get("sail_2", 0)
 		human.top_strake_color = sc.get("top_strake", 0)
 		human.stem_ornament_color = sc.get("stem_ornament", 0)
+		human.preferred_wood_type = int(sc.get("preferred_wood_type", human.preferred_wood_type))

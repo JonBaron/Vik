@@ -231,7 +231,9 @@ func _on_terrain_generated() -> void:
 	_prev_phase = GameState.get_phase()
 	_update_loading(98, "Ferdig!")
 	await get_tree().create_timer(0.3).timeout
-	if not GameSession.has_human_player():
+	if not GameState.ships.is_empty():
+		_ship_presenter.restore_ships()
+	elif not GameSession.has_human_player():
 		_ship_presenter.spawn_initial_ai_ships()
 	_hide_loading_screen()
 	if GameSession.has_human_player() and _ground_first_person_camera and langhus_marker and is_instance_valid(langhus_marker):

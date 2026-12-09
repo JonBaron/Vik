@@ -1,24 +1,21 @@
 class_name ShipAppearance
 extends RefCounted
-## Hull/sail/flag colors for ships in the world (shared by ShipMotion and world spawn).
+## Hull/sail/flag colors for ships in the world (shared by ShipMotion and world spawn); per-ship colors live in ShipLook.
 
 
-## Apply bordgang/stavn from GameSession player index (-1 = random palette).
-static func apply_player_hull_colors(ship: Node3D, player_color_index: int) -> void:
-	var hull = ship.get_node_or_null("Hull")
-	if not hull:
-		return
-	var mesh_instance = hull.get_node_or_null("UnifiedHull") as MeshInstance3D
-	if not mesh_instance:
-		return
-	var color: Color
-	if player_color_index >= 0 and player_color_index < GameSession.players.size():
-		var pl = GameSession.players[player_color_index]
-		color = ShipMaterials.TOP_STRAKE_COLORS[pl.color_index % 12] if pl else ShipMaterials.get_random_top_strake_color()
-	else:
-		color = ShipMaterials.get_random_top_strake_color()
-	mesh_instance.set_surface_override_material(2, ShipMaterials.top_strake_paint(color))
-	mesh_instance.set_surface_override_material(4, ShipMaterials.top_strake_paint(color))
+## Color overrides (apply_color_overrides format) from a ShipLook; -1 entries keep the generated default.
+static func look_overrides(look: ShipLook) -> Dictionary:
+	var overrides := {}
+	if look.top_strake_color >= 0:
+		overrides["top_strake"] = look.top_strake_color
+	if look.stem_ornament_color >= 0:
+		overrides["stem_ornament"] = look.stem_ornament_color
+	if look.sail_color_1 >= 0 and look.sail_color_2 >= 0:
+		overrides["sail_1"] = look.sail_color_1
+		overrides["sail_2"] = look.sail_color_2
+	if look.flag_color >= 0:
+		overrides["flag"] = look.flag_color
+	return overrides
 
 
 ## Naust UI overrides: top_strake, stem_ornament, sail_1, sail_2, flag (int indices).

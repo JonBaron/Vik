@@ -6,7 +6,8 @@ extends RefCounted
 
 
 ## Create oars for the ship
-static func create_oars(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
+## oar_mat: ShipWoodTextureGenerator.oar_material for the ship.
+static func create_oars(design: ShipDesignParams, cd: ShipCurveData, oar_mat: StandardMaterial3D) -> Node3D:
 	var oars = Node3D.new()
 	oars.name = "Oars"
 	
@@ -15,7 +16,6 @@ static func create_oars(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	
 	var oar_length = design.beam * 1.5
 	var oar_inboard = oar_length * 0.3
-	var oar_mat = ShipMaterials.oar_wood()
 	
 	# Use spine points for positioning; compress 10% toward mast (center)
 	var stern_x = cd.stern_top.x
@@ -76,20 +76,6 @@ static func _create_single_oar(total_length: float, inboard: float, mat: Standar
 	
 	oar_root.rotation.x = tilt_angle * z_dir
 	return oar_root
-
-
-## Plank color/AO like hull, but no normal/height maps: procedural UV breaks tangent space,
-## which inverts lighting (bright in shadow, dark in sun) when T_Wood_Normal is sampled.
-static func _steering_oar_hull_material(wood_id: int) -> StandardMaterial3D:
-	var base: StandardMaterial3D
-	if wood_id > 0:
-		base = ShipMaterials.hull_planks_variant(wood_id, "ships")
-	else:
-		base = ShipMaterials.hull_planks()
-	var mat: StandardMaterial3D = base.duplicate()
-	mat.normal_enabled = false
-	mat.heightmap_enabled = false
-	return mat
 
 
 ## Build ArrayMesh from triangle list; smooths vertex normals from face normals.
@@ -222,11 +208,10 @@ static func _build_steering_oar_unified_mesh(B: float, uv_s: float) -> ArrayMesh
 	return _array_mesh_from_tris(verts, uvs, indices)
 
 
-## Create steering oar (styrror) on starboard: one continuous OarBody mesh + tiller; hull plank texture.
-static func create_steering_oar(design: ShipDesignParams, cd: ShipCurveData, wood_id: int = 0) -> Node3D:
+## Create steering oar (styrror) on starboard: one continuous OarBody mesh + tiller, in the oar material.
+static func create_steering_oar(design: ShipDesignParams, cd: ShipCurveData, mat: StandardMaterial3D) -> Node3D:
 	var root: Node3D = Node3D.new()
 	root.name = "SteeringOar"
-	var mat: StandardMaterial3D = _steering_oar_hull_material(wood_id)
 	var B: float = design.beam
 	var uv_s: float = maxf(B, 0.15)
 

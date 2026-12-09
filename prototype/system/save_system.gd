@@ -151,7 +151,8 @@ static func _serialize_game_state() -> Dictionary:
 		"resources": {},
 		"langhus_population": 0,
 		"active_langhus_slots": [],
-		"ship_colors": {}
+		"ship_colors": {},
+		"fleet": GameState.serialize_fleet(),
 	}
 	if player:
 		data.resources = player.resources.duplicate()
@@ -161,7 +162,8 @@ static func _serialize_game_state() -> Dictionary:
 			"sail_1": player.sail_color_1,
 			"sail_2": player.sail_color_2,
 			"top_strake": player.top_strake_color,
-			"stem_ornament": player.stem_ornament_color
+			"stem_ornament": player.stem_ornament_color,
+			"preferred_wood_type": player.preferred_wood_type,
 		}
 	return data
 

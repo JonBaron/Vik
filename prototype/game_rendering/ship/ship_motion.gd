@@ -110,7 +110,7 @@ func _start_audio_loops() -> void:
 			player.play()
 
 
-## Apply hull, sail, flag colors from naust UI overrides (stored as meta "color_overrides").
+## Apply hull, sail, flag colors from the ship's ShipLook (stored as meta "color_overrides" at spawn).
 func _apply_color_overrides() -> void:
 	if not has_meta("color_overrides"):
 		return

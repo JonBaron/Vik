@@ -7,7 +7,7 @@ extends RefCounted
 
 ## Create the hull mesh with 5 surfaces: 0=keel, 1=hull (ribs+strakes+gunwale), 2=top strake, 3=deck, 4=stem ornaments (bow+stern)
 ## So keel, top strake (paint), and deck can have separate material overrides (e.g. cycle textures in test scene).
-## Planking, keel and deck textures are generated per ship from design.wood_seed / wood_finish.
+## Planking, keel and deck textures are generated per ship from design.wood_seed / wood_type.
 static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, _wood_id: int = 0) -> MeshInstance3D:
 	var mesh_instance = MeshInstance3D.new()
 	mesh_instance.name = "UnifiedHull"
@@ -210,11 +210,11 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, _wo
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr_sp)
 	
 	mesh_instance.mesh = mesh
-	var wood := ShipWoodTextureGenerator.hull_materials(design.wood_seed, design.wood_finish)
+	var wood := ShipWoodTextureGenerator.ship_materials(design.wood_seed, design.wood_type, design.beam)
 	var keel_mat: Material = wood.keel
 	var hull_mat: Material = wood.hull
 	var deck_mat: Material = wood.deck
-	mesh_instance.set_meta("wood_finish", wood.finish)
+	mesh_instance.set_meta("wood_type", design.wood_type)
 	mesh.surface_set_material(0, keel_mat)
 	mesh.surface_set_material(1, hull_mat)
 	mesh.surface_set_material(2, hull_mat)
@@ -657,9 +657,12 @@ static func _add_deck_mesh(
 		deck_s.append(_keel_at_y(keel_s[best_b], keel_s[best_b - 1], deck_y))
 		deck_p.append(_keel_at_y(keel_p[best_b], keel_p[best_b - 1], deck_y))
 
-	# Planks run fore and aft: U along the ship, one repeat per rib spacing; V across by Z
-	var repeat_len := cd.length / float(rib_count + 1)
-	var x0: float = (deck_s[0] as Vector3).x
+	# Boards run fore and aft: U counts rib spacings along the ship, whole numbers on the ribs; V across by Z
+	var rib_x0: float = cd.get_spine_point(cd.rib_start_t).x
+	var rib_x1: float = cd.get_spine_point(cd.rib_end_t).x
+	var spacing: float = (rib_x1 - rib_x0) / float(maxi(1, rib_count - 1))
+	if absf(spacing) < 0.001:
+		spacing = cd.length / float(rib_count + 1)
 	var v_scale := 1.0 / maxf(beam, 0.001)
 	var base := vertices.size()
 	for i in range(deck_s.size()):
@@ -667,7 +670,7 @@ static func _add_deck_mesh(
 			var v3 := Vector3((p as Vector3).x, deck_y, (p as Vector3).z)
 			vertices.append(v3)
 			normals.append(Vector3.UP)
-			uvs.append(Vector2((v3.x - x0) / repeat_len, 0.5 - v3.z * v_scale))
+			uvs.append(Vector2((v3.x - rib_x0) / spacing, 0.5 - v3.z * v_scale))
 	var n_top := vertices.size() - base
 	for i in range(n_top):
 		vertices.append(vertices[base + i])
