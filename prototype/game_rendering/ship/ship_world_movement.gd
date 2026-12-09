@@ -12,6 +12,9 @@ const BEACH_SPEED: float = 10.0
 const BEACH_MIN_DURATION := 2.0
 const BEACH_MAX_DURATION := 4.5
 
+## A beached ship is about to push off (its stowed parts are coming back).
+signal launching(ship: Node3D)
+
 var _tween_owner: Node = null
 var _ship_movement_tweens: Dictionary = {}
 
@@ -49,6 +52,7 @@ func animate_ship_movement(ship: Node3D, from_pos: Vector3, to_pos: Vector3) -> 
 		move_duration = maxf(SHIP_MOVE_CYCLE_DURATION_SEC - launch, SHIP_MOVE_DURATION * 0.6)
 		ship.remove_meta(ShipBeaching.BEACHED_META)
 		ship.remove_meta(ShipBeaching.BEACH_POS_META)
+		launching.emit(ship)
 		ShipBeaching.set_stowed(ship, false)
 		ShipSailingController.set_idle(ship)
 		tween.set_parallel(true)

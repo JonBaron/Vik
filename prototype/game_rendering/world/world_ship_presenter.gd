@@ -11,6 +11,8 @@ var world_grid: WorldGrid
 var terrain_renderer: TerrainRenderer
 var movement: ShipWorldMovement
 var wake: WorldWaterWakeSync
+## Crews of ships lying on land at home stand by their longhouse (set by World).
+var village_people: WorldVillagePeople
 ## ShipUnit.id -> Node3D
 var _ship_nodes: Dictionary = {}
 
@@ -39,6 +41,7 @@ func _bind_node(unit: ShipUnit, ship: Node3D) -> void:
 
 func _init() -> void:
 	movement = ShipWorldMovement.new()
+	movement.launching.connect(_on_ship_launching)
 	wake = WorldWaterWakeSync.new()
 
 
@@ -292,7 +295,18 @@ func _beach(node: Node3D, unit_id: int) -> void:
 		return
 	var zone := ShipBeaching.clear_zone(node, pose)
 	terrain_renderer.clear_foliage_zone(zone.a, zone.b, zone.r)
-	movement.animate_beach(node, pose)
+	movement.animate_beach(node, pose, _on_beached.bind(node, unit_id))
+
+
+func _on_beached(node: Node3D, unit_id: int) -> void:
+	var unit := GameState.get_ship(unit_id)
+	if village_people and is_instance_valid(node) and unit and unit.docked and ShipBeaching.is_beached(node):
+		village_people.bring_crew_home(node, unit.home_player_index)
+
+
+func _on_ship_launching(ship: Node3D) -> void:
+	if village_people:
+		village_people.send_crew_aboard(ship)
 
 
 func ship_event_choose_exit(ship: Node) -> void:
@@ -322,6 +336,8 @@ func on_ship_removed(unit: ShipUnit) -> void:
 	var node := get_node_for_unit(unit)
 	_ship_nodes.erase(unit.id)
 	if node:
+		if village_people:
+			village_people.forget_ship(node)
 		movement.kill_tween_for_ship(node)
 		node.queue_free()
 

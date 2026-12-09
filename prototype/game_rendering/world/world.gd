@@ -8,6 +8,7 @@ var terrain_renderer: TerrainRenderer
 
 var _ship_presenter: WorldShipPresenter
 var _settlement_markers: WorldSettlementMarkers
+var _village_people: WorldVillagePeople
 var _hud: WorldHudController
 var _pointer: WorldPointerController
 
@@ -50,6 +51,7 @@ var _loading_start_time: int = 0
 func _ready() -> void:
 	_ship_presenter = WorldShipPresenter.new()
 	_settlement_markers = WorldSettlementMarkers.new()
+	_village_people = WorldVillagePeople.new()
 	_hud = WorldHudController.new()
 	_pointer = WorldPointerController.new()
 
@@ -79,6 +81,8 @@ func _ready() -> void:
 		return
 
 	_ship_presenter.setup(self, world_grid, terrain_renderer)
+	_village_people.setup(self, terrain_renderer)
+	_ship_presenter.village_people = _village_people
 	_hud.setup(self, terrain_renderer)
 
 	GameState.turn_advanced.connect(_on_turn_advanced)
@@ -88,6 +92,7 @@ func _ready() -> void:
 	GameState.unit_moved.connect(_ship_presenter.on_unit_moved)
 	GameState.ship_removed.connect(_ship_presenter.on_ship_removed)
 	GameState.ship_docked.connect(_ship_presenter.on_ship_docked)
+	GameState.langhus_slots_changed.connect(_village_people.refresh_families)
 	GameState.event_no_food.connect(_on_event_no_food)
 	GameState.game_over.connect(_on_game_over)
 	world_grid.terrain_generated.connect(_on_terrain_generated)
@@ -219,6 +224,7 @@ func _on_terrain_generated() -> void:
 	await get_tree().process_frame
 	_settlement_markers.rebuild(self, world_grid, terrain_renderer)
 	_sync_settlement_refs()
+	_village_people.rebuild(world_grid)
 	if cam_ctrl and langhus_marker and is_instance_valid(langhus_marker):
 		cam_ctrl.focus_on(langhus_marker.global_position)
 	if not GameSession.has_human_player():
@@ -260,6 +266,7 @@ func _on_turn_advanced(_tick_count: int, _season: int) -> void:
 		_prev_phase = phase
 		terrain_renderer.apply_season(phase, true)
 	_ship_presenter.update_ships_arrival_visibility()
+	_village_people.refresh_families()
 	if GameSession.has_human_player():
 		_auto_open_pending_event()
 

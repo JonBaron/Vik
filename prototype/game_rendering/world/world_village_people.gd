@@ -1,0 +1,362 @@
+class_name WorldVillagePeople
+extends RefCounted
+## The people of each settlement, standing around its longhouse: every family (women and children
+## are always home) and the crews of ships lying on land by the longhouse. Crew members are moved
+## off their ship while it is ashore and back aboard when it pushes off, so they keep their looks.
+
+## Fallback longhouse footprint half extents (world x, z) when the model has no meshes.
+const HOUSE_HALF := Vector2(13.0, 10.0)
+## Rings of standing spots, this far out from the house wall.
+const RINGS: Array[float] = [5.0, 9.0, 13.0, 17.0, 21.0, 25.0]
+## Families settle on the first rings in a seeded order, so they spread around the house.
+const FAMILY_RINGS: int = 2
+## Crews gather this far from the house toward their ship.
+const CREW_TOWARD_SHIP: float = 0.3
+const SPOT_SPACING: float = 5.0
+## Spots must be this high above the water and no steeper than this (rise over run).
+const MIN_DRY_HEIGHT: float = 0.6
+const MAX_SLOPE: float = 0.4
+## Trees and bushes are cleared this far around a used spot.
+const SPOT_CLEAR_RADIUS: float = 2.6
+const CREW_GROUP_SIZE: int = 6
+## Nobody is placed this close to the middle of a ship lying on land.
+const BEACHED_SHIP_CLEARANCE: float = 12.0
+## People are not drawn beyond this distance from the camera.
+const VISIBILITY_RANGE: float = 450.0
+
+const ADULT_POSES: Array[String] = ["stand", "stand", "hands_on_hips", "hands_on_hips", "wave", "point"]
+const CHILD_POSES: Array[String] = ["stand", "stand", "walk", "wave"]
+const TODDLER_POSES: Array[String] = ["stand"]
+const ELDER_POSES: Array[String] = ["stand", "hands_on_hips"]
+const CREW_POSES: Array[String] = ["stand", "stand", "hands_on_hips", "point", "wave"]
+
+const ASHORE_META := "ashore_crew"
+
+var world_root: Node3D
+var terrain: TerrainRenderer
+## player index -> { root: Node3D, center: Vector3, spots: Array[Vector3], used: Dictionary spot idx -> true,
+## families: Dictionary family seed -> { node, spot } }
+var _villages: Dictionary = {}
+## ship instance id -> { ship: Node3D, village: int, group: Node3D, spots: Array[int] }
+var _crews: Dictionary = {}
+
+
+func setup(p_world_root: Node3D, p_terrain: TerrainRenderer) -> void:
+	world_root = p_world_root
+	terrain = p_terrain
+
+
+## Rebuild every village (after the settlement markers). Crews ashore go back aboard first.
+func rebuild(world_grid: WorldGrid) -> void:
+	for key in _crews.keys():
+		var c: Dictionary = _crews[key]
+		if is_instance_valid(c.ship):
+			send_crew_aboard(c.ship)
+	_crews.clear()
+	for v in _villages.values():
+		if is_instance_valid(v.root):
+			v.root.queue_free()
+	_villages.clear()
+	if not world_grid or not terrain:
+		return
+	var tile_size: float = world_grid.TILE_SIZE
+	for i in range(GameSession.players.size()):
+		var tile: Vector2i = world_grid.get_settlement_tile(i)
+		if tile.x < 0 or tile.y < 0:
+			continue
+		var cx := (tile.x + 0.5) * tile_size
+		var cz := (tile.y + 0.5) * tile_size
+		var center := Vector3(cx, terrain.get_terrain_surface_height_at(cx, cz), cz)
+		var root := Node3D.new()
+		root.name = "Village_%d" % i
+		world_root.add_child(root)
+		var house := _house_footprint(i, center)
+		var avoid: Array = []
+		var naust := world_root.get_node_or_null("NaustMarker") as Node3D
+		if naust and Vector2(naust.position.x - cx, naust.position.z - cz).length() < tile_size:
+			avoid.append(naust.position)
+		var spots := _find_spots(house, avoid, i)
+		_villages[i] = {
+			"root": root,
+			"center": center,
+			"spots": spots.spots,
+			"ring_of": spots.ring_of,
+			"used": {},
+			"families": {},
+		}
+	refresh_families()
+
+
+## Bring every village's families in step with its player's population (families come and go).
+func refresh_families() -> void:
+	for i in _villages:
+		var v: Dictionary = _villages[i]
+		var player := _player_at(i)
+		var families: Array[Family] = player.get_families() if player else ([] as Array[Family])
+		var keep := {}
+		for f in families:
+			keep[f.looks_seed] = true
+		for key in v.families.keys():
+			if not keep.has(key):
+				var entry: Dictionary = v.families[key]
+				v.used.erase(entry.spot)
+				if is_instance_valid(entry.node):
+					entry.node.queue_free()
+				v.families.erase(key)
+		for f in families:
+			if v.families.has(f.looks_seed):
+				continue
+			var spot := _take_family_spot(v, f.looks_seed)
+			if spot < 0:
+				continue
+			v.families[f.looks_seed] = {"node": _build_family(v, f, spot), "spot": spot}
+
+
+## Move a ship's crew from the beached ship to its home longhouse.
+func bring_crew_home(ship: Node3D, player_index: int) -> void:
+	var crew := ship.get_node_or_null("Crew") as Node3D
+	var v: Dictionary = _villages.get(player_index, {})
+	if crew == null or v.is_empty() or _crews.has(ship.get_instance_id()):
+		return
+	var people: Array[Node3D] = []
+	for child in crew.get_children():
+		if child is Node3D and child.has_meta("height"):
+			people.append(child)
+	if people.is_empty():
+		return
+	var group := Node3D.new()
+	group.name = "Crew_%d" % ship.get_instance_id()
+	v.root.add_child(group)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = ship.get_instance_id()
+	var spots: Array[int] = []
+	var start := 0
+	while start < people.size():
+		var spot := _take_spot(v, v.center.lerp(ship.global_position, CREW_TOWARD_SHIP))
+		if spot < 0:
+			break
+		spots.append(spot)
+		var n := mini(CREW_GROUP_SIZE, people.size() - start)
+		var ring := 1.0 + 0.15 * n
+		var at: Vector3 = v.spots[spot]
+		for k in n:
+			var person := people[start + k]
+			person.set_meta("ship_transform", person.transform)
+			person.set_meta("ship_pose", person.get_meta("pose", "stand"))
+			crew.remove_child(person)
+			group.add_child(person)
+			var a := TAU * k / n + rng.randf_range(-0.25, 0.25)
+			var off := Vector2(cos(a), sin(a)) * ring * rng.randf_range(0.85, 1.1)
+			_stand(person, at + Vector3(off.x, 0.0, off.y), -off, rng, CREW_POSES)
+		start += n
+	crew.set_meta(ASHORE_META, true)
+	_crews[ship.get_instance_id()] = {"ship": ship, "village": player_index, "group": group, "spots": spots}
+	_clear_foliage(v, spots)
+
+
+## Put a crew that is ashore back on its ship as they were placed by ShipCrewPlacer.
+func send_crew_aboard(ship: Node3D) -> void:
+	var c: Dictionary = _crews.get(ship.get_instance_id(), {})
+	if c.is_empty():
+		return
+	_crews.erase(ship.get_instance_id())
+	var v: Dictionary = _villages.get(c.village, {})
+	for spot in c.spots:
+		if not v.is_empty():
+			v.used.erase(spot)
+	var crew := ship.get_node_or_null("Crew") as Node3D
+	var group: Node3D = c.group
+	if not is_instance_valid(group):
+		return
+	for person in group.get_children():
+		group.remove_child(person)
+		if crew == null:
+			person.queue_free()
+			continue
+		crew.add_child(person)
+		person.transform = person.get_meta("ship_transform", person.transform)
+		HumanPoses.apply(person, person.get_meta("ship_pose", "stand"))
+		_set_culling(person, 0.0)
+	if crew:
+		crew.remove_meta(ASHORE_META)
+	group.queue_free()
+
+
+## The ship is gone (left the map, sunk, …): its crew ashore goes with it.
+func forget_ship(ship: Node3D) -> void:
+	var c: Dictionary = _crews.get(ship.get_instance_id(), {})
+	if c.is_empty():
+		return
+	_crews.erase(ship.get_instance_id())
+	var v: Dictionary = _villages.get(c.village, {})
+	for spot in c.spots:
+		if not v.is_empty():
+			v.used.erase(spot)
+	if is_instance_valid(c.group):
+		c.group.queue_free()
+
+
+func _player_at(index: int) -> Player:
+	if index < 0 or index >= GameSession.players.size():
+		return null
+	var sp: Player = GameSession.players[index]
+	return GameState.get_player(sp.id) if sp else null
+
+
+## Ground footprint of the player's longhouse model (world XZ rect), measured from its meshes.
+func _house_footprint(player_index: int, center: Vector3) -> Rect2:
+	var fallback := Rect2(center.x - HOUSE_HALF.x, center.z - HOUSE_HALF.y, HOUSE_HALF.x * 2.0, HOUSE_HALF.y * 2.0)
+	var marker: Node3D = null
+	for child in world_root.get_children():
+		if child is Node3D and child.get_meta("player_index", -1) == player_index and String(child.name).begins_with("LanghusMarker"):
+			marker = child
+			break
+	if marker == null:
+		return fallback
+	var box := AABB()
+	var first := true
+	for mi in marker.find_children("*", "MeshInstance3D", true, false):
+		var b: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	if first:
+		return fallback
+	return Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
+
+
+## Standing spots on dry, gentle ground in rings around the house, nearest ring first; each ring
+## starts at a seeded angle so villages do not all line up the same way.
+func _find_spots(house: Rect2, avoid: Array, village_index: int) -> Dictionary:
+	var spots: Array[Vector3] = []
+	var ring_of: Array[int] = []
+	var water := terrain.get_water_level()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = village_index * 7919 + 17
+	var c := house.get_center()
+	for ri in RINGS.size():
+		var a := house.size.x * 0.5 * sqrt(2.0) * 0.85 + RINGS[ri]
+		var b := house.size.y * 0.5 * sqrt(2.0) * 0.85 + RINGS[ri]
+		var perimeter := PI * (3.0 * (a + b) - sqrt((3.0 * a + b) * (a + 3.0 * b)))
+		var count := maxi(6, int(perimeter / SPOT_SPACING))
+		var phase := rng.randf() * TAU
+		for k in count:
+			var t := phase + TAU * k / count
+			var x := c.x + cos(t) * a + rng.randf_range(-1.2, 1.2)
+			var z := c.y + sin(t) * b + rng.randf_range(-1.2, 1.2)
+			if _blocked(x, z, avoid) or house.grow(3.0).has_point(Vector2(x, z)):
+				continue
+			var h := terrain.get_terrain_surface_height_at(x, z)
+			if h < water + MIN_DRY_HEIGHT or not _gentle(x, z, h):
+				continue
+			spots.append(Vector3(x, h, z))
+			ring_of.append(ri)
+	return {"spots": spots, "ring_of": ring_of}
+
+
+func _blocked(x: float, z: float, avoid: Array, radius: float = 9.0) -> bool:
+	for p in avoid:
+		if Vector2(x - p.x, z - p.z).length() < radius:
+			return true
+	return false
+
+
+func _gentle(x: float, z: float, h: float) -> bool:
+	for d in [Vector2(1.5, 0), Vector2(-1.5, 0), Vector2(0, 1.5), Vector2(0, -1.5)]:
+		if absf(terrain.get_terrain_surface_height_at(x + d.x, z + d.y) - h) > MAX_SLOPE * 1.5:
+			return false
+	return true
+
+
+## A free spot on the inner rings picked by the family's seed (else the nearest free one), or -1.
+func _take_family_spot(v: Dictionary, family_seed: int) -> int:
+	var free: Array[int] = []
+	var ships := ShipBeaching.taken_spots(world_root)
+	var spots: Array[Vector3] = v.spots
+	for i in spots.size():
+		if v.ring_of[i] < FAMILY_RINGS and not v.used.has(i) and not _blocked(spots[i].x, spots[i].z, ships, BEACHED_SHIP_CLEARANCE):
+			free.append(i)
+	if free.is_empty():
+		return _take_spot(v, v.center)
+	var spot: int = free[absi(family_seed) % free.size()]
+	v.used[spot] = true
+	return spot
+
+
+## Nearest free spot to `near` (families pass the house centre, crews their ship), or -1.
+func _take_spot(v: Dictionary, near: Vector3) -> int:
+	var best := -1
+	var best_d := INF
+	var spots: Array[Vector3] = v.spots
+	var ships := ShipBeaching.taken_spots(world_root)
+	for i in spots.size():
+		if v.used.has(i) or _blocked(spots[i].x, spots[i].z, ships, BEACHED_SHIP_CLEARANCE):
+			continue
+		var d := Vector2(spots[i].x - near.x, spots[i].z - near.z).length()
+		if d < best_d:
+			best_d = d
+			best = i
+	if best >= 0:
+		v.used[best] = true
+	return best
+
+
+## A family gathered at a spot: the couple side by side, children around them, maybe a grandparent.
+func _build_family(v: Dictionary, f: Family, spot: int) -> Node3D:
+	var node := Node3D.new()
+	node.name = "Family_%d" % f.looks_seed
+	v.root.add_child(node)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = f.looks_seed
+	var at: Vector3 = v.spots[spot]
+	var to_house := Vector2(v.center.x - at.x, v.center.z - at.z).normalized()
+	var facing := to_house.rotated(rng.randf_range(-1.2, 1.2))
+	var side := Vector2(-facing.y, facing.x)
+	var children := 0
+	for kind in f.members:
+		var params := HumanBodyParams.random(rng, kind)
+		var person := HumanGenerator.create_person(params)
+		person.name = kind.capitalize().replace(" ", "")
+		node.add_child(person)
+		var off := Vector2.ZERO
+		var face := facing
+		var poses := ADULT_POSES
+		match kind:
+			"man":
+				off = side * -0.45
+			"woman":
+				off = side * 0.45
+			"elder_man", "elder_woman":
+				off = side * rng.randf_range(1.1, 1.4) * (1.0 if rng.randf() < 0.5 else -1.0) - facing * 0.3
+				face = facing.rotated(rng.randf_range(-0.5, 0.5))
+				poses = ELDER_POSES
+			_:
+				var a := -1.1 + 2.2 * (children + rng.randf_range(0.2, 0.8)) / maxf(f.members.size() - 2, 1)
+				off = facing.rotated(a) * rng.randf_range(1.0, 1.7)
+				face = (-off).rotated(rng.randf_range(-0.8, 0.8)) if rng.randf() < 0.6 else facing.rotated(rng.randf_range(-2.0, 2.0))
+				poses = TODDLER_POSES if kind == "toddler" else CHILD_POSES
+				children += 1
+		_stand(person, at + Vector3(off.x, 0.0, off.y), face, rng, poses)
+	_clear_foliage(v, [spot])
+	return node
+
+
+## Stand `person` on the ground at world `pos` (y is replaced), facing `dir` (world XZ).
+func _stand(person: Node3D, pos: Vector3, dir: Vector2, rng: RandomNumberGenerator, poses: Array[String]) -> void:
+	pos.y = terrain.get_terrain_surface_height_at(pos.x, pos.z)
+	var parent := person.get_parent() as Node3D
+	person.transform = Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.y)), parent.to_local(pos) if parent else pos)
+	HumanPoses.apply(person, poses[rng.randi() % poses.size()])
+	_set_culling(person, VISIBILITY_RANGE)
+
+
+func _set_culling(person: Node3D, range_end: float) -> void:
+	var body := person.get_node_or_null("Skeleton/Body") as GeometryInstance3D
+	if body:
+		body.visibility_range_end = range_end
+
+
+func _clear_foliage(v: Dictionary, spots: Array) -> void:
+	for spot in spots:
+		var p: Vector3 = v.spots[spot]
+		var c := Vector2(p.x, p.z)
+		terrain.clear_foliage_zone(c, c, SPOT_CLEAR_RADIUS)
