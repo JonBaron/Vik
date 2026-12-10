@@ -5,7 +5,7 @@
 ## Testing
 
 - [ ] `tools/ci/run_godot_tests.sh` er grønn lokalt (eller CI `godot-tests` er grønn)
-- [ ] Ny eller endret spillogikk har enhetstester i `prototype/tests/` (se `AGENTS.md`)
+- [ ] Ny eller endret spillogikk har enhetstester i `prototype/tests/test_*.gd` (se `AGENTS.md`). Tester i `dev_tools/` kjøres ikke, og CI avviser dem.
 - [ ] Visuelle endringer er sjekket i spillet eller testscene (legg ved skjermbilde)
 
 ## Arkitektur
