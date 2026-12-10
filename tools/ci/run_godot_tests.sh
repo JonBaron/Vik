@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Runs the same checks as CI (.github/workflows/godot-ci.yml):
+#   0. Tests live in prototype/tests/: a *_test.gd / test_*.gd file or a standalone
+#      `extends SceneTree` script anywhere else fails, because nothing would run it.
 #   1. Import the project; any parse or compile error fails.
 #   2. Every prototype/tests/test_*.gd in its own Godot process; fails on a failed check, a
 #      non-zero exit code or any SCRIPT ERROR in the output.
@@ -21,6 +23,16 @@ if ! command -v "$GODOT" >/dev/null 2>&1; then
 fi
 
 failed=()
+
+echo "== test location"
+misplaced="$(cd "$PROJECT" && find . -name '*.gd' -not -path './tests/*' -not -path './.godot/*' -not -path './addons/*' \
+	\( -name '*_test.gd' -o -name 'test_*.gd' -o -exec grep -q '^extends SceneTree' {} \; \) -print | sed 's|^\./||' | sort)"
+if [ -n "$misplaced" ]; then
+	echo "Tests outside prototype/tests/ are never run by CI:"
+	echo "$misplaced" | sed 's/^/  /'
+	echo "Move each to prototype/tests/test_<area>.gd extending res://tests/test_suite.gd (see AGENTS.md)."
+	failed+=("test-location")
+fi
 
 echo "== import (parse check)"
 "$GODOT" --headless --path "$PROJECT" --import >"$LOG_DIR/import.log" 2>&1
