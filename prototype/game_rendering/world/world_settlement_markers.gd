@@ -15,17 +15,12 @@ var naust_marker: Node3D = null
 func rebuild(world_root: Node3D, world_grid: WorldGrid, terrain_renderer: TerrainRenderer) -> void:
 	langhus_marker = null
 	naust_marker = null
-	var old = world_root.get_node_or_null("LanghusMarker")
-	if old:
-		old.queue_free()
-	var old_naust = world_root.get_node_or_null("NaustMarker")
-	if old_naust:
-		old_naust.queue_free()
-	var old_smoke = world_root.get_node_or_null("LanghusSmoke")
-	if old_smoke:
-		old_smoke.queue_free()
+	# Detach before freeing so the new nodes get the same names (queue_free is deferred).
 	for child in world_root.get_children():
-		if child is Node3D and (child.name.begins_with("LanghusMarkerAI_") or child.name.begins_with("LanghusSmokeAI_")):
+		var n := String(child.name)
+		if n in ["LanghusMarker", "NaustMarker", "LanghusSmoke"] or n.begins_with("LanghusMarkerAI_") \
+				or n.begins_with("LanghusSmokeAI_"):
+			world_root.remove_child(child)
 			child.queue_free()
 
 	if not world_grid:
