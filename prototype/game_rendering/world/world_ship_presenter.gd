@@ -77,7 +77,7 @@ func clear_ships() -> void:
 	if world_root:
 		movement.clear_all_tweens_under_world(world_root)
 		for child in world_root.get_children():
-			if child.is_in_group("world_ships"):
+			if child.is_in_group("world_ships") or child.is_in_group("world_wrecks"):
 				child.queue_free()
 
 
@@ -349,7 +349,10 @@ func on_ship_removed(unit: ShipUnit) -> void:
 		if village_people:
 			village_people.forget_ship(node)
 		movement.kill_tween_for_ship(node)
-		node.queue_free()
+		if unit.has_meta("shipwreck_snapshot"):
+			ShipwreckAnimation.play(node)
+		else:
+			node.queue_free()
 
 
 func _set_ship_oars_sail_visible(ship: Node3D, at_goal: bool) -> void:
