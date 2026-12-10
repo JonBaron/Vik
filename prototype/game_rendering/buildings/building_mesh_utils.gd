@@ -168,3 +168,63 @@ static func turf_texture() -> ImageTexture:
 	img.generate_mipmaps()
 	_turf_texture = ImageTexture.create_from_image(img)
 	return _turf_texture
+
+
+## Straw for thatch: fibres along v (down the slope), faint horizontal courses; tiles both ways.
+static var _straw_texture: ImageTexture = null
+
+
+static func straw_texture() -> ImageTexture:
+	if _straw_texture:
+		return _straw_texture
+	var noise := FastNoiseLite.new()
+	noise.seed = 2024
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.25
+	var size := 128
+	# Seamless noise squeezed to a few rows and stretched back: fibres along v.
+	var fibres := noise.get_seamless_image(size, 6)
+	fibres.resize(size, size, Image.INTERPOLATE_CUBIC)
+	noise.frequency = 0.04
+	var clumps := noise.get_seamless_image(size, size)
+	var img := Image.create(size, size, false, Image.FORMAT_RGB8)
+	for y in range(size):
+		var course := 0.5 + 0.5 * cos(float(y) / size * TAU * 4.0)
+		for x in range(size):
+			var v := 0.68 + fibres.get_pixel(x, y).r * 0.26 + clumps.get_pixel(x, y).r * 0.12 - course * course * 0.1
+			img.set_pixel(x, y, Color(v * 1.04, v, v * 0.92))
+	img.generate_mipmaps()
+	_straw_texture = ImageTexture.create_from_image(img)
+	return _straw_texture
+
+
+## Clay daub over wattle: mottled clay with faint horizontal bulges from the woven rods and fine
+## cracks. Seamless; meant for metric UVs / triplanar mapping.
+static var _daub_texture: ImageTexture = null
+
+
+static func daub_texture() -> ImageTexture:
+	if _daub_texture:
+		return _daub_texture
+	var size := 128
+	var noise := FastNoiseLite.new()
+	noise.seed = 77
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = 0.03
+	noise.fractal_octaves = 4
+	var mottle := noise.get_seamless_image(size, size)
+	noise.noise_type = FastNoiseLite.TYPE_CELLULAR
+	noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+	noise.fractal_type = FastNoiseLite.FRACTAL_NONE
+	noise.frequency = 0.035
+	var cracks := noise.get_seamless_image(size, size)
+	var img := Image.create(size, size, false, Image.FORMAT_RGB8)
+	for y in range(size):
+		var rods := 0.5 + 0.5 * cos(float(y) / size * TAU * 6.0)
+		for x in range(size):
+			var v := 0.78 + mottle.get_pixel(x, y).r * 0.25 + rods * 0.06
+			v *= 1.0 - (1.0 - smoothstep(0.0, 0.03, cracks.get_pixel(x, y).r)) * 0.15
+			img.set_pixel(x, y, Color(minf(v, 1.0), minf(v * 0.98, 1.0), minf(v * 0.95, 1.0)))
+	img.generate_mipmaps()
+	_daub_texture = ImageTexture.create_from_image(img)
+	return _daub_texture

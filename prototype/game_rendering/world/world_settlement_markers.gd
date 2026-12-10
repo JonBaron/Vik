@@ -41,11 +41,11 @@ func rebuild(world_root: Node3D, world_grid: WorldGrid, terrain_renderer: Terrai
 		var center_x = (tile.x + 0.5) * tile_size
 		var center_z = (tile.y + 0.5) * tile_size
 		var seed_base: int = world_grid.world_seed + i * 101
-		var node := LogBuildingGenerator.build(LogBuildingGenerator.params_for("langhus", {"seed": seed_base}))
+		var node := _build_on_ground(LogBuildingGenerator.params_for("langhus", {"seed": seed_base}),
+			Vector3(center_x, 0.0, center_z), 0.0, terrain_renderer)
 		var is_human: bool = (i == human_index)
 		node.name = "LanghusMarker" if is_human else "LanghusMarkerAI_%d" % i
 		node.set_meta("player_index", i)
-		_place_on_ground(node, Vector3(center_x, 0.0, center_z), 0.0, terrain_renderer)
 		world_root.add_child(node)
 		var fp: Vector2 = node.get_meta("footprint")
 		var ridge: float = node.get_meta("ridge_height")
@@ -74,8 +74,6 @@ func _create_naust_marker(house_center: Vector3, building_seed: int, terrain_ren
 		if h < best_h:
 			best_h = h
 			best_dir = dir
-	var node := LogBuildingGenerator.build(LogBuildingGenerator.params_for("naust", {"seed": building_seed}))
-	node.name = "NaustMarker"
 	# Local +X (the door gable) points along best_dir
 	var yaw := atan2(-best_dir.z, best_dir.x)
 	var dist := NAUST_OFFSET
@@ -84,20 +82,24 @@ func _create_naust_marker(house_center: Vector3, building_seed: int, terrain_ren
 		if terrain_renderer.get_terrain_surface_height_at(at.x, at.z) > NAUST_MIN_GROUND:
 			break
 		dist -= 2.0
-	_place_on_ground(node, house_center + best_dir * dist, yaw, terrain_renderer)
+	var node := _build_on_ground(LogBuildingGenerator.params_for("naust", {"seed": building_seed}),
+		house_center + best_dir * dist, yaw, terrain_renderer)
+	node.name = "NaustMarker"
 	var fp: Vector2 = node.get_meta("footprint")
 	WorldClickableUtils.add_clickable_area(node, Vector3(fp.x, float(node.get_meta("ridge_height")) * 2.0, fp.y))
 	return node
 
 
-## Puts a building at `at` (XZ) with the given yaw, resting on the lowest ground under its corners;
-## the stone foundation reaches down far enough to cover the slope on the high side.
-static func _place_on_ground(node: Node3D, at: Vector3, yaw: float, terrain_renderer: TerrainRenderer) -> void:
-	var fp: Vector2 = node.get_meta("footprint")
+## Builds a log building at `at` (XZ) with the given yaw. The floor is set at the highest ground
+## under its walls (BuildingSite) and the foundation reaches down to the terrain everywhere else.
+static func _build_on_ground(params: Dictionary, at: Vector3, yaw: float, terrain_renderer: TerrainRenderer) -> Node3D:
 	var basis := Basis(Vector3.UP, yaw)
-	var lowest := terrain_renderer.get_terrain_surface_height_at(at.x, at.z)
-	for sx in [-0.4, 0.4]:
-		for sz in [-0.4, 0.4]:
-			var c: Vector3 = at + basis * Vector3(fp.x * sx, 0.0, fp.y * sz)
-			lowest = minf(lowest, terrain_renderer.get_terrain_surface_height_at(c.x, c.z))
-	node.transform = Transform3D(basis, Vector3(at.x, lowest, at.z))
+	var world_ground := func(x: float, z: float) -> float:
+		var w: Vector3 = at + basis * Vector3(x, 0.0, z)
+		return terrain_renderer.get_terrain_surface_height_at(w.x, w.z)
+	var q: Dictionary = LogBuildingGenerator.validate(params).params
+	var site := BuildingSite.evaluate(world_ground, q.length, q.width)
+	var node := LogBuildingGenerator.build(q, BuildingSite.relative(world_ground, site.origin_y))
+	node.set_meta("site", site)
+	node.transform = Transform3D(basis, Vector3(at.x, site.origin_y, at.z))
+	return node

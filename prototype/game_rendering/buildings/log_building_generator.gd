@@ -2,8 +2,8 @@ class_name LogBuildingGenerator
 extends RefCounted
 ## Procedural log (laft) building from a few parameters, built from simple low-poly shapes:
 ## hewn logs stacked in alternating courses with crossing corner heads (laftehoder), cross walls,
-## log gables, purlins, a turf (or board) roof with turf-retaining eave logs, crossed barge boards,
-## a door with posts, a smoke louvre and a stone foundation.
+## log gables, purlins, a gable roof (GableRoof: turf, board or thatch), a door with posts, a smoke
+## louvre and a foundation (BuildingFoundation: dry-stone ring wall or stone pads).
 ## Local space: origin at ground level in the middle, long axis along X, door wall facing +Z.
 ##
 ## No log is longer than max_log_length: long walls, purlins, wall plates and eave logs are split
@@ -29,17 +29,21 @@ const DEFAULTS: Dictionary = {
 	"eave_overhang": 0.45,
 	"gable_overhang": 0.55,
 	"purlins_per_side": 2,
-	"roof_type": "turf",         # "turf" | "board"
+	"roof_type": "turf",         # "turf" | "board" | "thatch"
 	"door_wall": "long",         # "long" (front +Z) | "gable" (+X)
 	"door_width": 1.0,
 	"door_height": 1.75,
 	"door_offset": 0.0,          # -0.5..0.5 along the door wall
-	"foundation_height": 0.35,
+	"foundation": "drystone",    # "drystone" (ring wall) | "pads" (stones under the sills)
+	"foundation_height": 0.35,   # foundation top above the building origin (highest ground)
+	"foundation_width": 0.45,    # dry-stone ring wall thickness
 	"smoke_louvre": true,
 	"log_color": Color(0.44, 0.35, 0.26),
 	"turf_color": Color(0.50, 0.58, 0.28),   # multiplied by the mottled turf texture
 	"board_color": Color(0.24, 0.19, 0.15),
 	"stone_color": Color(0.40, 0.39, 0.36),
+	"thatch_color": Color(0.62, 0.52, 0.34),
+	"earth_color": Color(0.33, 0.27, 0.20),
 }
 
 ## Ready-made parameter sets. Values in `overrides` win over the preset.
@@ -71,7 +75,8 @@ static func random_params(rng: RandomNumberGenerator, size: float) -> Dictionary
 		"wall_height": lerpf(1.8, 2.6, size) + rng.randf_range(-0.1, 0.15),
 		"log_diameter": lerpf(0.21, 0.28, size) * rng.randf_range(0.95, 1.05),
 		"roof_pitch_deg": rng.randf_range(22.0, 34.0),
-		"roof_type": "turf" if rng.randf() < 0.75 else "board",
+		"roof_type": ["turf", "turf", "turf", "board", "thatch"][rng.randi() % 5],
+		"foundation": "drystone" if rng.randf() < 0.7 else "pads",
 		"door_wall": "gable" if rng.randf() < 0.2 else "long",
 		"door_width": rng.randf_range(0.85, 1.1),
 		"door_offset": rng.randf_range(-0.3, 0.3),
@@ -114,23 +119,29 @@ static func validate(params: Dictionary) -> Dictionary:
 		var rise := maxf(0.0, (width - dw) * 0.5 - 0.3) * tan(deg_to_rad(pitch))
 		V.number(p, DEFAULTS, "door_height", 1.2, wh + rise, w)
 	V.number(p, DEFAULTS, "door_offset", -0.5, 0.5, w)
-	V.number(p, DEFAULTS, "foundation_height", 0.0, 1.0, w)
+	if V.choice(p, DEFAULTS, "foundation", ["drystone", "pads"], w) == "drystone":
+		V.number(p, DEFAULTS, "foundation_height", 0.25, 0.6, w)
+	else:
+		V.number(p, DEFAULTS, "foundation_height", 0.0, 1.0, w)
+	V.number(p, DEFAULTS, "foundation_width", 0.35, 0.6, w)
 	V.flag(p, DEFAULTS, "smoke_louvre", w)
-	for key in ["log_color", "turf_color", "board_color", "stone_color"]:
+	for key in ["log_color", "turf_color", "board_color", "stone_color", "thatch_color", "earth_color"]:
 		V.color(p, DEFAULTS, key, w)
 	return {"params": p, "warnings": w}
 
 
-const ROOF_TYPES: Array = ["turf", "board"]
+const ROOF_TYPES: Array = GableRoof.TYPES
 
 
 ## Builds the building; metadata on the returned node: "ridge_height", "smoke_position" (local),
 ## "footprint" (Vector2 full extents incl. roof), "door_position" (local, ground level outside the
 ## door), "wall_size" (Vector2 outer wall lines), "floor_height", "longest_log", "logs" ([a, b, radius]
 ## per log, for tests and collision), "generator" and "warnings" (corrections made by validate()).
-static func build(params: Dictionary) -> Node3D:
+## `ground` is Callable(x, z) -> height in local space relative to the origin, which should be at
+## the highest ground under the walls (see BuildingSite); the foundation reaches down to it.
+static func build(params: Dictionary, ground: Callable = BuildingSite.flat()) -> Node3D:
 	var v := validate(params)
-	var b := _Builder.new(v.params)
+	var b := _Builder.new(v.params, ground)
 	var node := b.build()
 	node.set_meta("warnings", v.warnings)
 	return node
@@ -142,7 +153,9 @@ class _Builder:
 	var wood := SurfaceTool.new()
 	var roof := SurfaceTool.new()
 	var stone := SurfaceTool.new()
-	var turf := SurfaceTool.new()
+	var drystone := SurfaceTool.new()
+	var cover := SurfaceTool.new()
+	var ground: Callable
 
 	var L: float
 	var W: float
@@ -158,8 +171,9 @@ class _Builder:
 	var longest_log: float = 0.0
 	var logs: Array = []
 
-	func _init(params: Dictionary) -> void:
+	func _init(params: Dictionary, ground_fn: Callable) -> void:
 		p = params
+		ground = ground_fn
 		rng.seed = int(p.seed) * 7919 + 17
 		L = p.length
 		W = p.width
@@ -172,14 +186,14 @@ class _Builder:
 		tan_p = tan(deg_to_rad(p.roof_pitch_deg))
 		ridge_y = wall_top + W * 0.5 * tan_p
 		# End sections reach past the end wall by the larger of the corner head and the roof
-		# overhang (purlins), and into the first joint by one radius.
-		var reach := maxf(ov, float(p.gable_overhang)) + r
+		# overhang (purlins), and into the next joint by one radius; one section spans both ends.
+		var end := maxf(ov, float(p.gable_overhang))
 		var bays := 1
-		while bays < 64 and L / bays + reach > float(p.max_log_length):
+		while bays < 64 and (L + 2.0 * end if bays == 1 else L / bays + end + r) > float(p.max_log_length):
 			bays += 1
 		for i in range(1, bays):
 			cross_xs.append(-L * 0.5 + L * float(i) / bays)
-		for s in [wood, roof, stone, turf]:
+		for s in [wood, roof, stone, drystone, cover]:
 			s.begin(Mesh.PRIMITIVE_TRIANGLES)
 
 	func build() -> Node3D:
@@ -195,15 +209,17 @@ class _Builder:
 		_commit(wood, mesh, _wood_material())
 		_commit(roof, mesh, _wood_material())
 		_commit(stone, mesh, _plain_material(0.95))
-		if p.roof_type == "turf":
-			_commit(turf, mesh, _turf_material())
+		if p.foundation == "drystone":
+			_commit(drystone, mesh, DryStoneTextureGenerator.material(absi(int(p.seed)) % 4))
+		if p.roof_type != "board":
+			_commit(cover, mesh, GableRoof.cover_material(p.roof_type))
 		var mi := MeshInstance3D.new()
 		mi.name = "LogBuildingMesh"
 		mi.mesh = mesh
 		var root := Node3D.new()
 		root.name = "LogBuilding"
 		root.add_child(mi)
-		root.set_meta("ridge_height", ridge_y)
+		root.set_meta("ridge_height", GableRoof.surface_y(_roof_spec(), 0.0))
 		var smoke := _louvre_center() + Vector3(0.0, 0.45, 0.0) if p.smoke_louvre else Vector3(L * 0.15, ridge_y + 0.4, 0.0)
 		root.set_meta("smoke_position", smoke)
 		var over := maxf(float(p.gable_overhang), ov)
@@ -325,73 +341,26 @@ class _Builder:
 
 	# --- Roof -----------------------------------------------------------------------------
 
+	func _roof_spec() -> Dictionary:
+		return {
+			"half_length": L * 0.5 + float(p.gable_overhang),
+			"eave_z": W * 0.5 + float(p.eave_overhang),
+			"top_y": ridge_y + r * 1.1,   # boards rest on top of the purlins
+			"tan_pitch": tan_p,
+			"roof_type": p.roof_type,
+			"board_color": (p.board_color as Color).lerp(p.log_color, 0.2),
+			"trim_color": (p.board_color as Color).lerp(p.log_color, 0.35),
+			"turf_color": p.turf_color,
+			"thatch_color": p.thatch_color,
+			"eave_log": func(y: float, z: float, x0: float, x1: float) -> void:
+				_run_x(y + r * 0.5, z, x0, x1, [], 0.6, _log_color().darkened(0.1)),
+		}
+
 	func _roof() -> void:
-		var gx := L * 0.5 + float(p.gable_overhang)
-		var eave_z := W * 0.5 + float(p.eave_overhang)
-		var lift := r * 1.1   # boards rest on top of the purlins
-		var top_y := ridge_y + lift
-		var board_t := 0.07
-		var turf_t := 0.22 if p.roof_type == "turf" else 0.0
-		# Vertical thickness of a layer that is `t` thick measured along the slope normal
-		var vert := sqrt(1.0 + tan_p * tan_p)
-		var board_c := (p.board_color as Color).lerp(p.log_color, 0.2)
-		for side in [-1.0, 1.0]:
-			BuildingMeshUtils.add_slab(roof,
-				Vector3(-gx, _slope_y(eave_z, top_y), side * eave_z), Vector3(gx, _slope_y(eave_z, top_y), side * eave_z),
-				Vector3(gx, top_y, 0.0), Vector3(-gx, top_y, 0.0), board_t, board_c)
-			# Barge boards (vindskier) along both gable edges, crossing above the ridge
-			var up_slope := (Vector3(0.0, top_y, 0.0) - Vector3(0.0, _slope_y(eave_z, top_y), side * eave_z)).normalized()
-			for gxs in [-gx - 0.03, gx + 0.03]:
-				var ea := Vector3(gxs, _slope_y(eave_z, top_y), side * eave_z)
-				var ra := Vector3(gxs, top_y, 0.0) + up_slope * 0.45
-				_board(ea, ra, 0.05, 0.3)
-			if turf_t > 0.0:
-				var ze := eave_z - 0.12
-				var dy := turf_t * vert
-				BuildingMeshUtils.add_slab(turf,
-					Vector3(-gx + 0.04, _slope_y(ze, top_y) + dy, side * ze), Vector3(gx - 0.04, _slope_y(ze, top_y) + dy, side * ze),
-					Vector3(gx - 0.04, top_y + dy, 0.0), Vector3(-gx + 0.04, top_y + dy, 0.0), turf_t, _turf_color())
-				# Turf-retaining eave log (torvvol)
-				var zt := eave_z - 0.1
-				_run_x(_slope_y(zt, top_y) + r * 0.5, side * zt, -gx, gx, [], 0.6, _log_color().darkened(0.1))
-			else:
-				# Board roof: cover battens over the board joints
-				var n := int(gx * 2.0 / 0.6)
-				for i in range(n + 1):
-					var x := -gx + 0.15 + (gx * 2.0 - 0.3) * float(i) / n
-					var a := Vector3(x, _slope_y(eave_z, top_y) + 0.02, side * eave_z)
-					var b := Vector3(x, top_y + 0.02, 0.0)
-					_board_on_roof(a, b, board_c.darkened(0.15))
-
-	func _slope_y(z: float, top_y: float) -> float:
-		return top_y - absf(z) * tan_p
-
-	func _turf_color() -> Color:
-		var c: Color = p.turf_color
-		return c.lerp(Color(0.62, 0.56, 0.36), rng.randf_range(0.0, 0.3))
-
-	## A flat board from a to b, `t` thick and `w` wide, lying in the gable plane (normal X).
-	func _board(a: Vector3, b: Vector3, t: float, w: float) -> void:
-		var len := (b - a).length()
-		var d := (b - a) / len
-		var wdir := Vector3(1, 0, 0).cross(d).normalized()
-		if wdir.y < 0.0:
-			wdir = -wdir
-		var basis := Basis(Vector3(1, 0, 0), wdir, d)
-		var center := (a + b) * 0.5 + wdir * (w * 0.5 - 0.08)
-		BuildingMeshUtils.add_box(wood, center, Vector3(t, w, len), (p.board_color as Color).lerp(p.log_color, 0.35), basis)
-
-	## A batten lying on the roof slope from a (eave) to b (ridge).
-	func _board_on_roof(a: Vector3, b: Vector3, color: Color) -> void:
-		var d := (b - a).normalized()
-		var y := d.cross(Vector3(1, 0, 0)).normalized()
-		if y.y < 0.0:
-			y = -y
-		var basis := Basis(Vector3(1, 0, 0), y, d)
-		BuildingMeshUtils.add_box(roof, (a + b) * 0.5, Vector3(0.1, 0.04, (b - a).length()), color, basis)
+		GableRoof.build(_roof_spec(), roof, cover, wood, rng)
 
 	func _louvre_center() -> Vector3:
-		return Vector3(L * 0.15, ridge_y + r * 1.1 + 0.25, 0.0)
+		return Vector3(L * 0.15, GableRoof.surface_y(_roof_spec(), 0.0) + 0.15, 0.0)
 
 	func _louvre() -> void:
 		var c := _louvre_center()
@@ -433,7 +402,9 @@ class _Builder:
 			for x in [s.x, s.y]:
 				BuildingMeshUtils.add_box(wood, Vector3(x, base_y + post.y * 0.5, z), post, _log_color())
 			BuildingMeshUtils.add_box(wood, Vector3((s.x + s.y) * 0.5, base_y + dh * 0.5, z - r * 0.4), Vector3(s.y - s.x, dh, 0.06), door_c)
-			BuildingMeshUtils.add_box(stone, Vector3((s.x + s.y) * 0.5, base_y * 0.5, z + 0.45), Vector3(s.y - s.x + 0.4, base_y, 0.6), p.stone_color)
+			if base_y > 0.05:
+				BuildingFoundation.threshold_step(stone, Vector3((s.x + s.y) * 0.5, 0.0, z), Vector3(0, 0, 1),
+					s.y - s.x, base_y, ground, p.stone_color)
 		else:
 			var s := _door_span_gable()
 			var x := L * 0.5
@@ -467,28 +438,18 @@ class _Builder:
 	# --- Foundation -----------------------------------------------------------------------
 
 	func _foundation() -> void:
+		if p.foundation == "drystone":
+			BuildingFoundation.drystone_ring(drystone, L, W, base_y, p.foundation_width, ground, Color.WHITE)
+			BuildingFoundation.earth_platform(stone, L, W, base_y, p.foundation_width, p.earth_color)
+			return
+		var lines: Array = []
+		for side in [-1.0, 1.0]:
+			lines.append([Vector3(-L * 0.5, 0.0, side * W * 0.5), Vector3(L * 0.5, 0.0, side * W * 0.5)])
 		var walls_x: Array[float] = [-L * 0.5, L * 0.5]
 		walls_x.append_array(cross_xs)
-		var spacing := 1.6
-		# Under the long walls
-		for side in [-1.0, 1.0]:
-			var n := maxi(2, ceili(L / spacing))
-			for i in range(n + 1):
-				var x := -L * 0.5 + L * float(i) / n
-				_stone(Vector3(x, 0.0, side * W * 0.5))
 		for x in walls_x:
-			var n := maxi(2, ceili(W / spacing))
-			for i in range(1, n):
-				_stone(Vector3(x, 0.0, -W * 0.5 + W * float(i) / n))
-
-	func _stone(at: Vector3) -> void:
-		var s := Vector3(rng.randf_range(0.55, 0.85), 0.0, rng.randf_range(0.5, 0.8))
-		var top := base_y + rng.randf_range(-0.03, 0.02)
-		s.y = top + 1.2
-		var c: Color = (p.stone_color as Color) * rng.randf_range(0.85, 1.1)
-		c.a = 1.0
-		var basis := Basis(Vector3.UP, rng.randf_range(-0.3, 0.3))
-		BuildingMeshUtils.add_box(stone, Vector3(at.x, top - s.y * 0.5, at.z), s, c, basis)
+			lines.append([Vector3(x, 0.0, -W * 0.5), Vector3(x, 0.0, W * 0.5)])
+		BuildingFoundation.stone_pads(stone, rng, lines, 1.6, base_y, ground, p.stone_color)
 
 	# --- Materials ------------------------------------------------------------------------
 
@@ -503,16 +464,9 @@ class _Builder:
 		m.roughness = 0.9
 		return m
 
-	func _turf_material() -> StandardMaterial3D:
-		var m := _plain_material(1.0)
-		m.albedo_texture = BuildingMeshUtils.turf_texture()
-		m.uv1_triplanar = true
-		m.uv1_world_triplanar = true
-		m.uv1_scale = Vector3(0.18, 0.18, 0.18)
-		return m
-
 	func _plain_material(roughness: float) -> StandardMaterial3D:
 		var m := StandardMaterial3D.new()
 		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
 		m.roughness = roughness
 		return m
