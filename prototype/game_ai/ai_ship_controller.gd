@@ -68,6 +68,41 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 		var returning: bool = unit.returning
 		var home_idx: int = unit.home_player_index
 
+		# Owned voyages plan against their own observed map, never the global pathfinder.
+		if not unit.is_outside and home_idx >= 0:
+			var owner := GameState.get_player(GameState.get_player_id_at_index(home_idx))
+			if owner == null:
+				continue
+			var destination := Vector2i(-1, -1)
+			var known := owner.exploration.known_settlements()
+			var target_id := GameState.get_player_id_at_index(unit.target_player_index)
+			if unit.returning:
+				destination = world_grid.get_settlement_tile(home_idx)
+			elif known.has(target_id):
+				var record: Dictionary = known[target_id]
+				destination = Vector2i(int(record.x), int(record.y))
+			else:
+				unit.target_player_index = -1
+			var next := ExplorationNavigation.next_step(owner.exploration, old_pos, world_grid.grid_size, occupied, destination, 4)
+			if next.x < 0 and not unit.returning:
+				# No reachable known trade route/frontier: return or search a different frontier.
+				unit.target_player_index = -1
+				next = ExplorationNavigation.next_step(owner.exploration, old_pos, world_grid.grid_size, occupied)
+				if next.x < 0:
+					unit.returning = true
+					continue
+			if next.x < 0 or not world_grid.is_path_clear(old_pos, next):
+				unit.stuck_turns += 1
+				continue
+			unit.stuck_turns = 0
+			occupied.erase(old_pos)
+			unit.set_heading_toward(next)
+			unit.tile_pos = next
+			occupied.append(next)
+			on_unit_moved.call(unit, old_pos, next)
+			moved_count += 1
+			continue
+
 		# Determine goal tiles based on ship state
 		var goals: Array
 		if returning and unit.is_outside:
