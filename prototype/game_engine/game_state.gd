@@ -269,6 +269,7 @@ func get_langhus_idle_count() -> int:
 func register_ship(ship_name: String, rom: int, tile_pos: Vector2i, heading_y: float, home_player_index: int = -1,
 		target_player_index: int = -1, look: ShipLook = null) -> ShipUnit:
 	var unit := fleet.create(ship_name, rom, tile_pos, heading_y, target_player_index)
+	unit.built_tick = clock.tick_count
 	unit.home_player_index = home_player_index
 	if look:
 		unit.look = look
@@ -284,6 +285,7 @@ func register_ship(ship_name: String, rom: int, tile_pos: Vector2i, heading_y: f
 func register_outside_ship(ship_name: String, rom: int, tile_pos: Vector2i, heading_y: float, target_player_index: int,
 		look: ShipLook = null) -> ShipUnit:
 	var unit := fleet.create(ship_name, rom, tile_pos, heading_y, target_player_index)
+	unit.built_tick = clock.tick_count
 	unit.is_outside = true
 	if look:
 		unit.look = look
@@ -357,7 +359,10 @@ func restore_fleet(data: Dictionary) -> void:
 	var units: Array[ShipUnit] = []
 	for d in data.get("ships", []):
 		if d is Dictionary:
-			units.append(ShipUnit.from_dict(d))
+			var unit := ShipUnit.from_dict(d)
+			if unit.built_tick < 0:
+				unit.built_tick = clock.tick_count # legacy save: age unknown, start at zero
+			units.append(unit)
 	fleet.restore(units, int(data.get("next_id", 1)))
 	for unit in units:
 		var owner := _player_at_index(unit.home_player_index)
