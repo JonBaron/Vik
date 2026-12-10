@@ -159,15 +159,13 @@ static func rope() -> StandardMaterial3D:
 
 
 ## Sail material (linen/wool)
-static func sail() -> StandardMaterial3D:
+static func sail() -> ShaderMaterial:
 	return sail_colored(Color(0.85, 0.80, 0.70))
 
 
 ## Sail material with a given color (for striped sails)
-static func sail_colored(color: Color) -> StandardMaterial3D:
-	var mat = StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = 0.95
-	mat.metallic = 0.0
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED  # Double-sided
+static func sail_colored(color: Color) -> ShaderMaterial:
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://game_rendering/shaders/sail_cloth.gdshader")
+	mat.set_shader_parameter("cloth_color", color)
 	return mat
