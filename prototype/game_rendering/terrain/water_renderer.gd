@@ -227,8 +227,8 @@ const SEASON_COLORS: Array = [
 	},
 	{  # summer - Norwegian fjord: deep teal-gray, not tropical blue
 		"deep_color": Color(0.05, 0.12, 0.22, 0.88),
-		"mid_color": Color(0.10, 0.22, 0.34, 0.82),
-		"shallow_color": Color(0.16, 0.32, 0.42, 0.76),
+		"mid_color": Color(0.10, 0.24, 0.34, 0.82),
+		"shallow_color": Color(0.17, 0.38, 0.42, 0.72),
 		"foam_color": Color(0.88, 0.90, 0.90, 1.0)
 	},
 	{  # autumn - darker, moodier waters

@@ -4,7 +4,7 @@ extends RefCounted
 
 const REMAP: Dictionary = {
 	"Wood": Color("4d4037"),      # grey-brown bark instead of red-brown
-	"Rock": Color("85807a"),      # weathered granite/gneiss, warm grey
+	"Rock": Color("9e978d"),      # weathered granite/gneiss, warm grey
 	"Berry": Color("6a2a2c"),
 	"Cyan": Color("5d5f80"),      # flowers: dull blue-violet (bluebell/heather)
 	"Yellow": Color("a08c52"),
@@ -13,7 +13,7 @@ const REMAP: Dictionary = {
 }
 ## Leaves of bushes, grass and plants (not trees).
 const LEAF_REMAP: Dictionary = {
-	"Green": Color("435033"),
+	"Green": Color("4f6136"),
 	"DarkGreen": Color("323d29"),
 }
 

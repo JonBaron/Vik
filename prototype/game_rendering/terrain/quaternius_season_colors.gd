@@ -5,8 +5,8 @@ extends RefCounted
 ## Phase: 0-7 — see SeasonPhase for mapping details.
 
 const _DECIDUOUS_WINTER: Color = Color(0.80, 0.82, 0.84)
-const _DECIDUOUS_SPRING: Color = Color(0.30, 0.38, 0.20)
-const _DECIDUOUS_SUMMER: Color = Color(0.20, 0.26, 0.14)
+const _DECIDUOUS_SPRING: Color = Color(0.34, 0.44, 0.20)
+const _DECIDUOUS_SUMMER: Color = Color(0.25, 0.34, 0.16)
 ## Muted Norwegian autumn: golden birch, rusty and brown leaves, some trees still green.
 const _AUTUMN_DECIDUOUS_PALETTE: Array[Color] = [
 	Color(0.46, 0.38, 0.17), Color(0.40, 0.29, 0.15), Color(0.34, 0.31, 0.17),
@@ -15,8 +15,8 @@ const _AUTUMN_DECIDUOUS_PALETTE: Array[Color] = [
 ]
 
 const _CONIFEROUS_WINTER: Color = Color(0.78, 0.82, 0.84)
-const _CONIFEROUS_SPRING: Color = Color(0.13, 0.19, 0.13)
-const _CONIFEROUS_SUMMER: Color = Color(0.10, 0.16, 0.11)
+const _CONIFEROUS_SPRING: Color = Color(0.15, 0.22, 0.14)
+const _CONIFEROUS_SUMMER: Color = Color(0.13, 0.20, 0.13)
 
 
 static func get_foliage_color(season_index: int, foliage_index: int, is_deciduous: bool) -> Color:
