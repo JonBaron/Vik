@@ -15,6 +15,8 @@ var langhus_population: int = 0
 var active_langhus_slots: Dictionary = {}
 ## Households making up langhus_population (one Family per unit); kept in step by sync_families().
 var families: Array[Family] = []
+## Archived people from households removed by the economy.
+var departed_people: Array[FamilyPerson] = []
 ## Families ever founded here; seeds the looks of the next one.
 var family_serial: int = 0
 var bases: Array = []
@@ -116,6 +118,7 @@ func sync_families() -> void:
 			if families[i].slot_id.is_empty():
 				leaving = i
 				break
+		departed_people.append_array(families[leaving].people)
 		families.remove_at(leaving)
 	var held := {}
 	for f in families:
@@ -138,6 +141,20 @@ func family_for_slot(slot_id: String) -> Family:
 		if f.slot_id == slot_id:
 			return f
 	return null
+
+
+func departed_people_to_array() -> Array:
+	var out: Array = []
+	for person in departed_people:
+		out.append(person.to_dict())
+	return out
+
+
+func departed_people_from_array(records: Array) -> void:
+	departed_people.clear()
+	for record in records:
+		if record is Dictionary:
+			departed_people.append(FamilyPerson.from_dict(record))
 
 
 func families_to_array() -> Array:
@@ -174,6 +191,7 @@ func to_dict() -> Dictionary:
 		"active_langhus_slots": active_langhus_slots.duplicate(),
 		"families": families_to_array(),
 		"family_serial": family_serial,
+		"departed_people": departed_people_to_array(),
 		"bases": bases.duplicate(),
 		"ships": ships.duplicate(),
 		"land_units": land_units.duplicate()
