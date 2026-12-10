@@ -29,6 +29,14 @@ func _check_game(sim: GameSimulation) -> void:
 		check(row.population > 0, "%s: %s still has people after %d turns" % [tag, row.name, TURNS])
 	check(sim.ships_spawned > GameSession.players.size(), "%s: ships built (%d)" % [tag, sim.ships_spawned])
 	check(last.ships > 0, "%s: ships at sea at the end" % tag)
+	var explored_growth := 0
+	for i in last.players.size():
+		var initial: Dictionary = sim.stats[0].players[i]
+		var final: Dictionary = last.players[i]
+		check(final.explored_tiles >= initial.explored_tiles, "%s: map memory retained for %s" % [tag, final.id])
+		check_eq(initial.contacts, 0, "%s: starts without contacts" % tag)
+		explored_growth += int(final.explored_tiles) - int(initial.explored_tiles)
+	check(explored_growth > 0, "%s: ships discover new terrain" % tag)
 	var with_cargo := 0
 	for s in sim.stats:
 		if s.cargo > 0:
