@@ -69,6 +69,7 @@ func reset_for_new_game() -> void:
 	players.rebuild_from_session()
 	fleet.clear()
 	economy.setup_new_game_slots()
+	_advance_families(false)
 	for tp in _turn_participants:
 		tp.on_new_game()
 	if game_log:
@@ -140,6 +141,7 @@ func advance_turn() -> void:
 		tp.on_events_generated()
 
 	economy.process_turn()
+	_advance_families()
 	economy.log_snapshot()
 
 	turn_advanced.emit(clock.tick_count, clock.season)
@@ -362,3 +364,20 @@ func get_global_max_ai_ship_rom() -> int:
 ## { "cargo_rid": String, "target_idx": int } for a new AI ship from home_idx.
 func pick_ai_ship_trade_target(home_idx: int, _capacity: int = 0) -> Dictionary:
 	return trade.pick_ai_ship_trade_target(home_idx)
+
+
+## Demography runs for every player, without the renderer.
+func _advance_families(run_year: bool = true) -> void:
+	var all_players: Array = []
+	for pid in players.ids():
+		all_players.append(players.get_player(pid))
+	if not run_year:
+		for player in all_players:
+			for family in player.get_families():
+				family.ensure_people(player.id, clock.tick_count)
+		return
+	# Discovery/contact integration is deliberately deferred: no hidden map access.
+	for event in FamilyDemographics.advance(all_players, clock.tick_count):
+		ObserverLog.log("  [Familie] %s" % JSON.stringify(event))
+		if game_log:
+			game_log.log_move(str(event.home_id), "family_" + str(event.type), event)
