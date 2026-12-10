@@ -1,0 +1,25 @@
+extends "res://tests/test_suite.gd"
+
+func _run_tests() -> void:
+	var a := Player.new("a")
+	var b := Player.new("b")
+	var c := Player.new("c")
+	var home_a := Vector2i(4, 4)
+	var home_b := Vector2i(20, 20)
+	check(not a.exploration.has_contact(b.id), "Initially isolated")
+	check(SettlementContacts.meet(a, home_a, b, home_b, 8), "First physical meeting")
+	check(a.exploration.has_contact(b.id) and b.exploration.has_contact(a.id), "Mutual contact")
+	check(not c.exploration.has_contact(a.id), "Third party remains isolated")
+	check(not a.exploration.is_discovered(home_b), "No remote terrain revealed")
+	check(a.exploration.known_settlements().is_empty(), "Contact does not imply visual discovery")
+	check(not SettlementContacts.meet(a, home_a, b, home_b, 16), "Repeat visit is idempotent")
+	check_eq(a.exploration.known_contacts()[b.id]["first_contact_tick"], 8, "Original meeting tick retained")
+	check(not SettlementContacts.meet(a, home_a, a, home_a, 16), "No self contact")
+	var copy := a.exploration.known_contacts()
+	copy[b.id]["first_contact_tick"] = 99
+	check_eq(a.exploration.known_contacts()[b.id]["first_contact_tick"], 8, "Independent snapshot")
+	var restored := ExplorationKnowledge.new()
+	restored.restore(JSON.parse_string(JSON.stringify(a.exploration.to_dict())), 32)
+	check_eq(restored.to_dict(), a.exploration.to_dict(), "Contact JSON round trip")
+	restored.restore({"tiles": [], "settlements": {}}, 32)
+	check(restored.known_contacts().is_empty(), "Old save has no invented contacts")
