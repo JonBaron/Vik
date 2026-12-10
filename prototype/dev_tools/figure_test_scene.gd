@@ -19,6 +19,13 @@ const LABEL_FONT_SIZE_UI: int = 18
 var _seed: int = 1
 var _pose_index: int = 0
 var _pose_btn: Button
+var _family_mode := false
+var _family_running := false
+var _family_tick := 0
+var _family_elapsed := 0.0
+var _family_players: Array = []
+var _family_status: Label
+var _family_events := 0
 
 
 func _ready() -> void:
@@ -90,7 +97,11 @@ func _create_ground() -> void:
 
 func _create_figures() -> void:
 	for child in figures_container.get_children():
+		figures_container.remove_child(child)
 		child.queue_free()
+	if _family_mode:
+		_draw_families()
+		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _seed
 	var pose: String = HumanPoses.names()[_pose_index]
@@ -144,6 +155,8 @@ func _create_ui() -> void:
 	new_btn.focus_mode = Control.FOCUS_NONE
 	new_btn.pressed.connect(func():
 		_seed += 1
+		if _family_mode:
+			_reset_families()
 		_create_figures())
 	buttons.add_child(new_btn)
 	_pose_btn = Button.new()
@@ -151,6 +164,32 @@ func _create_ui() -> void:
 	_pose_btn.pressed.connect(_on_next_pose)
 	buttons.add_child(_pose_btn)
 	_update_pose_label()
+	var family_btn := Button.new()
+	family_btn.text = "Familier / figurer"
+	family_btn.pressed.connect(func():
+		_family_mode = not _family_mode
+		_family_running = false
+		if _family_mode:
+			_reset_families()
+		else:
+			_family_status.text = ""
+		_create_figures())
+	buttons.add_child(family_btn)
+	var step_btn := Button.new()
+	step_btn.text = "+1 år"
+	step_btn.pressed.connect(func():
+		if _family_mode:
+			_step_families())
+	buttons.add_child(step_btn)
+	var play_btn := Button.new()
+	play_btn.text = "Auto / pause"
+	play_btn.pressed.connect(func():
+		if _family_mode:
+			_family_running = not _family_running)
+	buttons.add_child(play_btn)
+	_family_status = Label.new()
+	_family_status.position = Vector2(20, 100)
+	container.add_child(_family_status)
 
 	var help_label = Label.new()
 	help_label.name = "HelpLabel"
@@ -204,3 +243,66 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed:
 		if event.keycode == KEY_ESCAPE or event.keycode == KEY_F5:
 			_go_to_start_screen()
+
+
+## Isolated test world: no changes to GameState or the actual session.
+func _reset_families() -> void:
+	_family_tick = 0
+	_family_elapsed = 0.0
+	_family_events = 0
+	_family_players.clear()
+	for i in range(2):
+		var player := Player.new("demo_%d_%d" % [_seed, i])
+		player.langhus_population = 2
+		player.sync_families()
+		for family in player.families:
+			family.ensure_people(player.id, 0)
+		_family_players.append(player)
+
+func _process(delta: float) -> void:
+	if not _family_mode or not _family_running:
+		return
+	_family_elapsed += delta
+	if _family_elapsed >= 0.6:
+		_family_elapsed = 0.0
+		_step_families()
+
+func _step_families() -> void:
+	_family_tick += TurnClock.TICKS_PER_YEAR
+	var contacts := {}
+	contacts[_family_players[0].id] = [_family_players[1].id]
+	contacts[_family_players[1].id] = [_family_players[0].id]
+	var events := FamilyDemographics.advance(_family_players, _family_tick, contacts)
+	_family_events += events.size()
+	_create_figures()
+
+func _draw_families() -> void:
+	var alive := 0
+	var households := 0
+	var row := 0
+	var displayed := 0
+	for player in _family_players:
+		for family in player.families:
+			households += 1
+			var col := 0
+			for person in family.people:
+				if not person.is_alive():
+					continue
+				alive += 1
+				if row >= 8 or col >= 12:
+					continue
+				var age := person.age_years(_family_tick)
+				var node := HumanGenerator.lifecycle_person(person.seed, age, person.sex, person.traits, family.looks_seed)
+				node.position = Vector3((col - 5.5) * 0.9, 0, (row - 3.5) * 1.9)
+				figures_container.add_child(node)
+				var label := Label3D.new()
+				label.text = "%s · %d" % [person.id.get_slice("/", 1), int(age)]
+				label.font_size = 20
+				label.pixel_size = 0.006
+				label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+				label.position = node.position + Vector3(0, float(node.get_meta("height", 1.0)) + 0.15, 0)
+				figures_container.add_child(label)
+				col += 1
+				displayed += 1
+			row += 1
+	_family_status.text = "År %d | %d hushold | %d personer (%d vist) | %d hendelser" % [700 + int(_family_tick / TurnClock.TICKS_PER_YEAR), households, alive, displayed, _family_events]

@@ -104,12 +104,22 @@ func refresh_families() -> void:
 					entry.node.queue_free()
 				v.families.erase(key)
 		for f in families:
+			var signature := _family_signature(f)
 			if v.families.has(f.looks_seed):
+				var entry: Dictionary = v.families[f.looks_seed]
+				if entry.get("signature", "") == signature:
+					continue
+				var old_node: Node3D = entry.node
+				if is_instance_valid(old_node):
+					old_node.get_parent().remove_child(old_node)
+					old_node.queue_free()
+				entry.node = _build_family(v, f, int(entry.spot))
+				entry.signature = signature
 				continue
 			var spot := _take_family_spot(v, f.looks_seed)
 			if spot < 0:
 				continue
-			v.families[f.looks_seed] = {"node": _build_family(v, f, spot), "spot": spot}
+			v.families[f.looks_seed] = {"node": _build_family(v, f, spot), "spot": spot, "signature": signature}
 
 
 ## Move a ship's crew from the beached ship to its home longhouse.
@@ -312,9 +322,19 @@ func _build_family(v: Dictionary, f: Family, spot: int) -> Node3D:
 	var facing := to_house.rotated(rng.randf_range(-1.2, 1.2))
 	var side := Vector2(-facing.y, facing.x)
 	var children := 0
-	for kind in f.members:
-		var params := HumanBodyParams.random(rng, kind)
-		var person := HumanGenerator.create_person(params)
+	var living: Array[FamilyPerson] = []
+	for record in f.people:
+		if record.is_alive():
+			living.append(record)
+	for member_index in f.members.size():
+		var kind: String = f.members[member_index]
+		var person: Node3D
+		if member_index < living.size():
+			var record := living[member_index]
+			person = HumanGenerator.lifecycle_person(record.seed, record.age_years(GameState.tick_count), record.sex, record.traits, f.looks_seed)
+			person.set_meta("person_id", record.id)
+		else:
+			person = HumanGenerator.create_person(HumanBodyParams.random(rng, kind))
 		person.name = kind.capitalize().replace(" ", "")
 		node.add_child(person)
 		var off := Vector2.ZERO
@@ -360,3 +380,11 @@ func _clear_foliage(v: Dictionary, spots: Array) -> void:
 		var p: Vector3 = v.spots[spot]
 		var c := Vector2(p.x, p.z)
 		terrain.clear_foliage_zone(c, c, SPOT_CLEAR_RADIUS)
+
+
+func _family_signature(f: Family) -> String:
+	var parts: PackedStringArray = []
+	for person in f.people:
+		if person.is_alive():
+			parts.append("%s:%d" % [person.id, int(person.age_years(GameState.tick_count))])
+	return ",".join(parts) if not parts.is_empty() else ",".join(f.members)

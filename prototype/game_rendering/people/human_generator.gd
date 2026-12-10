@@ -41,3 +41,12 @@ static func _shared_material() -> StandardMaterial3D:
 		_material.roughness = 0.9
 		_material.metallic_specular = 0.2
 	return _material
+
+
+## Existing random_person and create_person APIs remain unchanged.
+static func lifecycle_person(person_seed: int, age: float, sex: String, traits: Dictionary = {}, household_seed: int = 0, pose := "stand") -> Node3D:
+	var params := HumanBodyParams.for_lifecycle(person_seed, age, sex, traits, household_seed)
+	var node := create_person(params, pose)
+	node.set_meta("person_seed", person_seed)
+	node.set_meta("age", age)
+	return node
