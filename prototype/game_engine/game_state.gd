@@ -57,6 +57,7 @@ func _ready() -> void:
 	economy.all_starved.connect(game_over.emit)
 	fleet.ship_removed.connect(ship_removed.emit)
 	players.init_default()
+	unit_moved.connect(_observe_ship_route)
 	# Game log for all player actions (JSON, like chess notation)
 	game_log = GameLog.new()
 	game_log.open_session()
@@ -71,6 +72,7 @@ func reset_for_new_game() -> void:
 	players.rebuild_from_session()
 	fleet.clear()
 	economy.setup_new_game_slots()
+	_refresh_exploration_visibility()
 	_advance_families(false)
 	for tp in _turn_participants:
 		tp.on_new_game()
@@ -96,6 +98,7 @@ func apply_loaded_state(gs: Dictionary) -> void:
 			family.ensure_people(owner.id, clock.tick_count)
 			family.refresh_members(clock.tick_count)
 	restore_fleet(gs.get("fleet", {}))
+	_restore_exploration(gs.get("exploration", {}))
 
 
 ## Single entry point for all player actions. Both game_rendering and game_ai call this.
@@ -134,6 +137,7 @@ func perform_action(player_id: String, action: String, data: Dictionary = {}) ->
 
 func advance_turn() -> void:
 	clock.advance()
+	_refresh_exploration_visibility()
 	_process_rescued_crew()
 	ObserverLog.log("─── Runde %d · %s, år %d ───" % [clock.tick_count, clock.get_season_display_name(), clock.get_year()])
 
@@ -150,6 +154,7 @@ func advance_turn() -> void:
 	else:
 		ObserverLog.log("  Skip: ingen i spill")
 
+	_refresh_exploration_visibility()
 	trade.generate_arrival_events(world_grid)
 	trade.log_ship_states()
 
@@ -284,6 +289,7 @@ func register_ship(ship_name: String, rom: int, tile_pos: Vector2i, heading_y: f
 	fleet.add(unit)
 	if owner:
 		owner.ships.append(unit.id)
+		_observe_ship_route(unit, tile_pos, tile_pos)
 	return unit
 
 
@@ -331,6 +337,7 @@ func launch_ship(unit: ShipUnit, tile_pos: Vector2i) -> bool:
 	unit.tile_pos = tile_pos
 	unit.target_player_index = int(trade_target.get("target_idx", unit.home_player_index))
 	trade.load_ship_cargo(unit)
+	_observe_ship_route(unit, tile_pos, tile_pos)
 	return true
 
 
@@ -463,3 +470,58 @@ func _process_rescued_crew() -> void:
 			ObserverLog.log("  [Forlis] %s kom hjem" % person_id)
 			if game_log:
 				game_log.log_move(pid, "shipwreck_survivor_return", {"person_id": person_id, "tick": clock.tick_count})
+
+
+## Rebuild current visibility from actual positions, preserving historical knowledge.
+func _refresh_exploration_visibility() -> void:
+	if not is_instance_valid(world_grid):
+		return
+	for pid in players.ids():
+		var p := players.get_player(pid)
+		p.exploration.begin_visibility()
+	for i in GameSession.players.size():
+		var p := _player_at_index(i)
+		if p:
+			p.exploration.reveal(world_grid, world_grid.get_settlement_tile(i), ExplorationKnowledge.HOME_RADIUS)
+	for unit in fleet.ships:
+		if unit.docked or unit.is_outside:
+			continue
+		var p := _player_at_index(unit.home_player_index)
+		if p:
+			p.exploration.reveal(world_grid, unit.tile_pos, ExplorationKnowledge.SHIP_RADIUS)
+	for pid in players.ids():
+		_discover_visible_settlements(players.get_player(pid))
+
+func _observe_ship_route(unit: ShipUnit, start: Vector2i, finish: Vector2i) -> void:
+	if not is_instance_valid(world_grid) or unit.is_outside or unit.docked:
+		return
+	var p := _player_at_index(unit.home_player_index)
+	if p == null:
+		return
+	for pos in ExplorationKnowledge.route_tiles(start, finish):
+		p.exploration.reveal(world_grid, pos, ExplorationKnowledge.SHIP_RADIUS)
+	_discover_visible_settlements(p)
+
+func _discover_visible_settlements(p: Player) -> void:
+	for i in GameSession.players.size():
+		var other_id := players.id_at_index(i)
+		if other_id == p.id:
+			continue
+		var pos: Vector2i = world_grid.get_settlement_tile(i)
+		if p.exploration.discover_settlement(other_id, pos, clock.tick_count):
+			ObserverLog.log("  [Oppdagelse] '%s' oppdaget '%s'" % [p.display_name, players.display_name(other_id)])
+			if game_log:
+				game_log.log_move(p.id, "settlement_discovered", {"settlement_id": other_id, "tile": [pos.x, pos.y], "tick": clock.tick_count})
+
+func serialize_exploration() -> Dictionary:
+	var data := {}
+	for pid in players.ids():
+		data[pid] = players.get_player(pid).exploration.to_dict()
+	return data
+
+func _restore_exploration(data: Dictionary) -> void:
+	if not is_instance_valid(world_grid):
+		return
+	for pid in players.ids():
+		players.get_player(pid).exploration.restore(data.get(pid, {}), int(world_grid.grid_size))
+	_refresh_exploration_visibility()
