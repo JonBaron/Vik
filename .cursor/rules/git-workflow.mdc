@@ -1,22 +1,22 @@
----
-description: Git workflow - commit locally after each iteration or chat message with code changes
-alwaysApply: true
----
+# Git Workflow - Feature Branches, Pull Requests and CI
 
-# Git Workflow - Commit After Each Iteration
+## Rules
 
-## Rule
-
-**Commit every chat message that produces code changes.** Do not leave uncommitted changes before finishing a response.
+- **Never push directly to `main`.** `main` is protected; every change goes through a pull request.
+- Work on a feature branch (`feature/<short-name>` or the branch name the agent platform requires).
+- **Commit every chat message that produces code changes.** Do not leave uncommitted changes before
+  finishing a response.
+- Before pushing, run the test suite locally: `tools/ci/run_godot_tests.sh` (see `AGENTS.md`).
+- Push the branch and open (or update) a PR against `main`. Fill in `.github/pull_request_template.md`.
+- A PR is merged only when the `godot-tests` check is green and the change follows `AGENTS.md`
+  (layering, unit tests for new logic).
 
 ## When to Commit
 
 Commit after:
-- **Each chat message** that results in file edits
 - A feature implementation
 - A bug fix
 - A refactoring task
-- A set of related changes
 - Any logical unit of work that represents a complete step
 
 ## Commit Message Format
@@ -31,17 +31,7 @@ Optional longer description explaining what and why.
 - Reference related issues if applicable
 ```
 
-## Examples
-
-### Good Commit Messages
-
-```
-Refactor ship files to ship/ directory
-
-- Move ship_name_generator.gd from systems/ to ship/
-- Move ship_test_scene.gd from test/ to ship/
-- Update all references to new paths
-```
+### Good
 
 ```
 Fix hull mesh generation for small ships
@@ -49,29 +39,18 @@ Fix hull mesh generation for small ships
 Resolves issue where ships with <5 ribs had incorrect hull shape.
 ```
 
-### Bad Commit Messages
+### Bad
 
 ```
 fix
 ```
 
 ```
-changes
-```
-
-```
 wip
 ```
 
-## Workflow
-
-1. Complete the task/iteration (or respond to the chat message)
-2. If any files were edited: stage, commit with descriptive message
-3. Do not end a response with uncommitted code changes
-
 ## Notes
 
-- Commits are **local only** - no push required unless explicitly requested
-- Keep commits focused and atomic when possible
-- Don't commit broken/incomplete code
-- Each commit should represent a working state
+- Keep commits focused and atomic; each commit should represent a working state.
+- Don't commit broken code; CI runs on every push to a PR.
+- Rebase or merge `main` into the branch when it has moved and the PR conflicts.

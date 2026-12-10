@@ -190,11 +190,11 @@ Start spillet, velg **Bygningstest** på startskjermen. Scenen ligger i
 ## Tester
 
 ```
-godot --headless --path prototype -s res://tests/test_buildings.gd
+GODOT=/sti/til/godot tools/ci/run_godot_tests.sh test_buildings
 ```
 
-Testene skriver `BUILDINGTEST ok N` eller én `BUILDINGTEST FAIL ...` per feil, med exit-kode 1 ved
-feil. De dekker:
+Testene kjører også i CI (`godot-tests`) på hver PR. De skriver `TEST test_buildings.gd ok N` eller én
+`TEST test_buildings.gd FAIL ...` per feil, med exit-kode 1 ved feil. De dekker:
 
 - Maks stokk- og tømmerlengde for presets og tilfeldige parametere.
 - At ingen stokk eller stolpe står i døråpninger, inkludert gavl og naustport.
