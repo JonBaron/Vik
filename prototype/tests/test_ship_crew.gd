@@ -2,10 +2,11 @@ extends "res://tests/test_suite.gd"
 ## Crew size by rom (ShipCrewSpec, issue #28) and how ShipCrewPlacer puts it on the ship.
 ## Run: godot --headless --path prototype res://tests/test_runner.tscn -- res://tests/test_ship_crew.gd
 
-## rom -> [helmsmen, rower pairs, bow, mast], from issue #28.
+## rom -> [helmsmen, rower pairs, bow, mast]. Helm, bow and mast from issue #28; rower pairs
+## halfway between one per rom and every oar hole.
 const TABLE: Dictionary = {
-	1: [1, 1, 0, 0], 2: [1, 2, 0, 0], 3: [1, 3, 0, 0], 4: [1, 4, 1, 1],
-	5: [1, 5, 1, 2], 6: [1, 6, 1, 3], 7: [2, 7, 2, 4], 8: [2, 8, 2, 5],
+	1: [1, 2, 0, 0], 2: [1, 3, 0, 0], 3: [1, 6, 0, 0], 4: [1, 7, 1, 1],
+	5: [1, 9, 1, 2], 6: [1, 10, 1, 3], 7: [2, 12, 2, 4], 8: [2, 13, 2, 5],
 }
 
 
@@ -23,6 +24,10 @@ func _test_spec() -> void:
 			ShipCrewSpec.mast_men(rom)], row, "rom %d roles" % rom)
 	var last := 0
 	for rom in range(1, 26):
+		var holes := ShipDesignParams.oar_pairs_for_rom(rom)
+		check_eq(holes, ShipDesignParams.calculate_dimensions(rom * 2).oar_pairs, "rom %d: oar holes" % rom)
+		var pairs := ShipCrewSpec.rower_pairs(rom)
+		check(pairs >= rom and pairs <= maxi(holes, rom), "rom %d: %d rower pairs between rom and %d holes" % [rom, pairs, holes])
 		var full := ShipCrewSpec.full_complement(rom)
 		check(full > last, "rom %d: full complement grows" % rom)
 		last = full
@@ -31,7 +36,7 @@ func _test_spec() -> void:
 		var head := ShipCrewSpec.stations(rom).slice(0, ShipCrewSpec.minimum_crew(rom))
 		check_eq(head.count(ShipCrewSpec.HELM), 1, "rom %d: minimum crew has a helmsman" % rom)
 	check_eq(ShipCrewSpec.minimum_crew(2), 3, "small boat needs helmsman and two rowers")
-	check_eq(ShipCrewSpec.full_complement(8), 25, "rom 8 full complement")
+	check_eq(ShipCrewSpec.full_complement(8), 35, "rom 8 full complement")
 	var dims := ShipDesignParams.calculate_dimensions(8)
 	check_eq(dims.total_crew, ShipCrewSpec.full_complement(4), "dimensions report spec crew")
 

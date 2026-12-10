@@ -1,28 +1,29 @@
 # Mannskap på skip
 
-Mannskapet er knyttet til **rom**. Ett rom er ett årepar, altså en tofte med én roer på hver side.
-Regelen ligger i `game_engine/ship/ship_crew_spec.gd` (`ShipCrewSpec`). Både spillogikken og
+Mannskapet er knyttet til **rom**. Regelen ligger i `game_engine/ship/ship_crew_spec.gd` (`ShipCrewSpec`). Både spillogikken og
 fremstillingen bruker den, så tallene i UI, krav ved avreise og figurene på skipet henger sammen.
 
 ## Fullt mannskap
 
 Fullt mannskap er hvor mange som er om bord når alle plasser er besatt:
 
-| Rom | Styrmenn | Roere (årepar) | Forut | Ved masten | Totalt |
-|---|---|---|---|---|---|
-| 1 | 1 | 2 (1) | 0 | 0 | 3 |
-| 2 | 1 | 4 (2) | 0 | 0 | 5 |
-| 3 | 1 | 6 (3) | 0 | 0 | 7 |
-| 4 | 1 | 8 (4) | 1 | 1 | 11 |
-| 5 | 1 | 10 (5) | 1 | 2 | 14 |
-| 6 | 1 | 12 (6) | 1 | 3 | 17 |
-| 7 | 2 | 14 (7) | 2 | 4 | 22 |
-| 8 | 2 | 16 (8) | 2 | 5 | 25 |
+| Rom | Årehull | Styrmenn | Roere (årepar) | Forut | Ved masten | Totalt |
+|---|---|---|---|---|---|---|
+| 1 | 2 | 1 | 4 (2) | 0 | 0 | 5 |
+| 2 | 3 | 1 | 6 (3) | 0 | 0 | 7 |
+| 3 | 8 | 1 | 12 (6) | 0 | 0 | 13 |
+| 4 | 10 | 1 | 14 (7) | 1 | 1 | 17 |
+| 5 | 12 | 1 | 18 (9) | 1 | 2 | 22 |
+| 6 | 14 | 1 | 20 (10) | 1 | 3 | 25 |
+| 7 | 16 | 2 | 24 (12) | 2 | 4 | 32 |
+| 8 | 17 | 2 | 26 (13) | 2 | 5 | 35 |
 
 Generelt:
 
 - Styrmenn: `1 + rom / 7`.
-- Roere: `2 × rom`.
+- Årepar med roere: midt mellom ett per rom og alle årehullene, `rom + ⌈(årehull − rom) / 2⌉`.
+  Skroget har flere årehull enn rom (`ShipDesignParams.oar_pairs_for_rom`). Med alle besatt (som
+  før) ble skipet overfylt, og med bare ett par per rom (første versjon av #28) ble det for glissent.
 - Forut: ingen under 4 rom, ellers `1 + rom / 7`.
 - Ved masten: `rom − 3`, aldri under 0.
 
@@ -30,8 +31,8 @@ Seilet trenger folk fra 4 rom. Mindre båter ros, eller seiles av roerne selv.
 
 ## Minste mannskap
 
-Et skip trenger **minste mannskap** for å legge ut: én styrmann og én mann per årepar, altså
-`rom + 1`. Da ror de med halvparten av årene, eller seiler. Mannskapet hentes fra husholdningene
+Et skip trenger **minste mannskap** for å legge ut: én styrmann og én mann per rom, altså
+`rom + 1`. Da ror de med færre årer, eller seiler. Mannskapet hentes fra husholdningene
 (`FamilyCrew`, #16/#24):
 
 - Én voksen mann (18–65 år) per husholdning, på tvers av alle skip som er ute.
@@ -43,8 +44,8 @@ Et skip trenger **minste mannskap** for å legge ut: én styrmann og én mann pe
 Det er altså antall husholdninger som begrenser hvor mange skip som kan være ute samtidig. En landsby
 med 6 husholdninger kan ha to båter på 2 rom ute samtidig (3 + 3), eller én på 5 rom.
 
-**Hvorfor ikke fullt mannskap som krav:** Med én mann per husholdning ville et skip på 2 rom (5 mann)
-bruke nesten hele landsbyen, og et skip på 8 rom (25 mann) ville være umulig for alle samfunn i
+**Hvorfor ikke fullt mannskap som krav:** Med én mann per husholdning ville et skip på 2 rom (7 mann)
+bruke hele landsbyen, og et skip på 8 rom (35 mann) ville være umulig for alle samfunn i
 spillet. Fullt mannskap viser hva skipet *kan* ta. Minste mannskap er det samfunnet *må* stille.
 
 ## Hva som vises
@@ -52,8 +53,8 @@ spillet. Fullt mannskap viser hva skipet *kan* ta. Minste mannskap er det samfun
 `ShipCrewPlacer` plasserer hele mannskapet:
 
 - **Styrmann** akter ved styreåra. En eventuell andre styrmann står ved siden av.
-- **Roere** sitter på de midterste åreplassene. Skroget har flere årehull enn rom, og plassene
-  lengst akter og lengst forut står tomme. Bare årer med roer stikkes ut.
+- **Roere** sitter på de midterste åreplassene. Plassene lengst akter og lengst forut står tomme,
+  og bare årer med roer stikkes ut.
 - **Forut**: den første peker fremover, den neste står like akter for ham.
 - **Ved masten**: på midtlinjen, vekselvis foran og bak masten.
 
@@ -65,7 +66,7 @@ Skip med familiemannskap, det vil si spillerens og AI-spillernes skip, viser bar
 og årene følger de synlige roerne. Et skip på 4 rom med minste mannskap viser altså styrmann og fire
 roere på de to midterste årparene. Fremmede skip og testscener viser fullt mannskap.
 
-Naustet viser `Årepar: rom` og `Mannskap: minste (fullt …)`.
+Naustet viser årepar med roere og `Mannskap: minste (fullt …)`.
 
 ## Videre (ikke implementert)
 
