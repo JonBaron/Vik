@@ -291,7 +291,7 @@ func _draw_families() -> void:
 				alive += 1
 				if row >= 8 or col >= 12:
 					continue
-				var age := person.age_years(_family_tick)
+				var age: float = person.age_years(_family_tick)
 				var node := HumanGenerator.lifecycle_person(person.seed, age, person.sex, person.traits, family.looks_seed)
 				node.position = Vector3((col - 5.5) * 0.9, 0, (row - 3.5) * 1.9)
 				figures_container.add_child(node)
