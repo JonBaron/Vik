@@ -4,7 +4,7 @@ extends "res://tests/test_suite.gd"
 
 func _run_tests() -> void:
 	var owner := Player.new("test")
-	owner.langhus_population = 4
+	owner.langhus_population = 6
 	owner.sync_families()
 	for f in owner.families:
 		f.ensure_people(owner.id, 0)
@@ -15,21 +15,21 @@ func _run_tests() -> void:
 	fleet.append(a)
 	check(FamilyCrew.assign(b, owner, fleet, 0), "Second boat can be crewed")
 	fleet.append(b)
-	check(FamilyCrew.away_ids(fleet).size() == 4, "Unique sailors")
+	check_eq(FamilyCrew.away_ids(fleet).size(), 2 * ShipCrewSpec.minimum_crew(2), "Unique sailors")
 	var households := {}
 	for pid in FamilyCrew.away_ids(fleet):
 		var person := FamilyCrew.find_person(owner, str(pid))
 		check(person != null and person.sex == "male", "Real adult male person")
 		households[person.household_id] = true
-	check(households.size() == 4, "One man per household across fleet")
-	check(FamilyCrew.select(owner, fleet, 0, 2).is_empty(), "No double booking")
-	check(owner.langhus_population == 4, "Production unit count unchanged")
+	check_eq(households.size(), 6, "One man per household across fleet")
+	check(FamilyCrew.select(owner, fleet, 0, 1).is_empty(), "No double booking")
+	check(owner.langhus_population == 6, "Production unit count unchanged")
 	var loaded := ShipUnit.from_dict(a.to_dict())
 	check(loaded.crew_ids == a.crew_ids, "Roster survives save/load")
 	var previous := a.crew_ids.duplicate()
 	FamilyCrew.release(a)
 	a.docked = true
-	check(FamilyCrew.select(owner, fleet, 0, 2) == previous, "Same men available on return")
+	check(FamilyCrew.select(owner, fleet, 0, previous.size()) == previous, "Same men available on return")
 	_test_animator_refresh()
 
 

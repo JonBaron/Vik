@@ -1,9 +1,9 @@
 class_name FamilyCrew
 extends RefCounted
-## A sailing crew uses one adult man per household. One man per rom is an initial
-## gameplay minimum, NOT the full historical rowing complement of the mesh.
+## A sailing crew uses one adult man per household. A ship sails with its minimum crew
+## (ShipCrewSpec.minimum_crew), not the full complement of every station.
 static func required_count(rom: int) -> int:
-	return maxi(2, rom)
+	return ShipCrewSpec.minimum_crew(rom)
 
 static func away_ids(ships: Array[ShipUnit]) -> Dictionary:
 	var out := {}
