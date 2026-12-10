@@ -1,0 +1,207 @@
+# Prosedyregenererte bygninger
+
+Kode: `prototype/game_rendering/buildings/`. Alle generatorer lager én `Node3D` med ett
+`MeshInstance3D` og noen få surfaces (tre, tak, dekke, stein, tørrmur). Det er ingen node per stokk
+eller stein, og ingen eksterne modeller eller teksturer. Teksturene lages i kode og caches.
+
+## Koordinater
+
+Alt er i meter med Y opp. X går langs mønet og Z på tvers. Origo ligger på bakkenivå midt i
+bygningen, i det høyeste bakkepunktet under veggene. Døra sitter i langveggen mot +Z, eller i
+gavlen mot +X når `door_wall = "gable"` (naust).
+
+## Moduler
+
+| Fil | Innhold |
+| --- | --- |
+| `log_building_generator.gd` | Laft (`LogBuildingGenerator`) |
+| `post_building_generator.gd` | Stolpe-/stavbygg (`PostBuildingGenerator`) |
+| `gable_roof.gd` | Felles saltak: torv, bord og strå (`GableRoof`) |
+| `building_foundation.gd` | Tørrmur-ringmur, steinpunkter og dørtrinn (`BuildingFoundation`) |
+| `building_site.gd` | Byggeplass mot terreng (`BuildingSite`) |
+| `dry_stone_texture_generator.gd` | Sømløs tørrmurtekstur med seed (`DryStoneTextureGenerator`) |
+| `building_validation.gd` | Felles parameterkontroll (`BuildingValidation`) |
+| `building_generator.gd` | Funksjon kontra byggemetode, seed-varianter (`BuildingGenerator`) |
+| `settlement_generator.gd` | Gårdstun-layout (`SettlementGenerator`) |
+| `building_mesh_utils.gd` | Geometrihjelpere og teksturer (tre, torv, strå, leire) |
+
+## Metadata
+
+Alle generatorer setter disse metadataene på bygningsnoden:
+
+- `footprint`: Vector2, ytre mål inkludert takutstikk.
+- `ridge_height`: høyden på ytre takflate ved mønet.
+- `door_position`: bakkenivå utenfor døra.
+- `smoke_position`: røykåpningen.
+- `wall_size`: Vector2, vegglinjene.
+- `floor_height`: gulvnivå, det vil si toppen av fundament eller svill.
+- `generator`: `"laft"` eller `"post"`.
+- `warnings`: rettelser som `validate()` gjorde.
+
+Laft setter i tillegg `longest_log` og `logs` (`[a, b, radius]` per stokk). Stolpebygg setter
+`longest_timber` og `posts` (fotpunktet til hver stolpe).
+
+## Validering
+
+`validate(params)` returnerer `{"params", "warnings"}`, og `build()` kaller den alltid. Ugyldige
+verdier avvises ikke:
+
+- Tall utenfor grensene klemmes inn.
+- NaN, ±INF, feil type og ukjente enum-verdier erstattes med standardverdien.
+- Hver rettelse gir en tekstlig advarsel.
+
+Avhengige grenser:
+
+- Bredden begrenses slik at gavl- og tverrveggstokker (laft: `width + 2 × corner_overhang`) og
+  bjelker på tvers (stolpe: `width + 0.4`) holder seg innenfor maks stokk-/tømmerlengde.
+- Dørhøyden må gi plass til en stokk eller bjelke over døra. En naustport kan gå opp i gavlen så
+  lenge det står igjen stokker ved siden av og over den.
+- Døra holdes minst 0,5 m fra hjørner og tverrvegger (laft) og fra stolper (stolpebygg).
+
+## Laft (`LogBuildingGenerator`)
+
+Presets: `langhus`, `stue`, `bu`, `naust`. Viktige parametere:
+
+- `length` og `width`: vegglinjer, X og Z.
+- `wall_height`, `log_diameter`, `corner_overhang`.
+- `max_log_length`: standard 9 m.
+- `roof_type`: `turf`, `board` eller `thatch`.
+- `door_wall`, `door_width`, `door_height`, `door_offset`.
+- `foundation`: `drystone` eller `pads`. `foundation_height` er synlig murhøyde, 0,25–0,6 m for
+  tørrmur. `foundation_width` er 0,35–0,6 m.
+- `smoke_louvre`.
+
+Hvordan stokklengden holdes under `max_log_length`:
+
+- Langvegger, takåser, raftestokker og torvvoll deles i seksjoner som skjøtes ved tverrveggene.
+  Hver seksjon går én radius inn i skjøten.
+- Bygningen får så mange tverrvegger som trengs. Langhus-preseten på 17 m får derfor to
+  tverrvegger (tre seksjoner) og ingen stokk over 9 m.
+
+Kursavstanden regnes fra den faktiske høyden på den flattrykte åttekantprofilen og den minste
+radiusen. Kursene blir derfor tette uten glipe.
+
+Døråpninger sjekker hele stokkens høyde, ikke bare senterlinjen. Det gjelder også gavltrekanten.
+Over en høy naustport ligger en overligger.
+
+## Stolpe-/stavbygg (`PostBuildingGenerator`)
+
+Konstruksjon:
+
+- Stolper står i hjørnene og langs veggene med `post_spacing` (2–3 m som spillverdi).
+- Stavlegje (veggrem) ligger på stolpetoppene, og bindbjelker går på tvers.
+- Mønsås og takåser deles over bindbjelker eller indre stolper, med stikk der seksjonene møtes.
+- Gavltrekanten er kledd med bord.
+- Brede hus (`inner_posts = "auto"` over 6,5 m, eller `"yes"`) får to indre rader takbærende
+  stolper med egne åser. Dette er hall- og langhusvarianten.
+
+Veggfyll (`fill`):
+
+- `planks`: loddrette planker mellom stolpene, litt tilbaketrukket så stolpene synes.
+- `wattle`: én flate per felt med leirkliningstekstur. Flettverket vises bare i teksturen.
+
+Fot (`base`):
+
+- `earthfast`: jordgravde stolper uten fundament. Vegger og stolper følger terrenget ned.
+- `sill`: svill på fundament, enten `drystone` eller `pads`.
+
+Døra har ekte åpning, karmstolper og overligger. Stolper som ville stått i åpningen flyttes ut.
+
+Presets: `stolpehus`, `langhus` (hall, jordgravd, leirklint), `bur`, `naust`. Dimensjonene er
+spillparametere, ikke arkeologiske standardmål.
+
+## Tak (`GableRoof`)
+
+- **Bord:** takbord med lekter over skjøtene, krysslagte vindskier.
+- **Torv:** bord (som også står for never-sjiktet), et torvlag og torvvoll langs raftet.
+- **Strå:** tykt stråsjikt som stikker litt ut over raft og gavl, med en stråvase på mønet.
+  Stråretningen følger fallet.
+
+## Fundament og terreng
+
+`BuildingSite.evaluate(ground, length, width, max_drop = 1.2)` sjekker byggeplassen:
+
+- Den måler høyeste og laveste bakkepunkt langs vegglinjene, med maks 0,5 m mellom målepunktene.
+- Byggeplassen avvises (`ok = false`) hvis høydeforskjellen overstiger `max_drop`, eller hvis
+  bakken ikke er endelig.
+- Origo legges i det høyeste punktet, så ingen trevegg graves ned.
+
+Generatorene tar `ground` som en `Callable(x, z)` i lokale koordinater, relativt til origo. Bruk
+`BuildingSite.relative()`. Ringmur, steinpunkter, dørtrinn og jordgravde vegger føres ned til og
+litt under bakken.
+
+Tørrmur (`BuildingFoundation.drystone_ring`) bygges som en sammenhengende lav mur i biter på
+0,5 m. Underkanten følger terrenget. Innenfor muren ligger et jordgulv. Teksturen kommer fra
+`DryStoneTextureGenerator`:
+
+- Cellestøy (Voronoi), sømløs.
+- Klemt 2:1 slik at steinene ligger flatt i forskjøvede skift.
+- Grå og brune steiner med mørke, smale fuger og et enkelt normalkart.
+- Metrisk triplanar UV: én tile er 1,6 × 0,8 m.
+- Cachet per seed.
+
+## Funksjon og byggemetode (`BuildingGenerator`)
+
+Funksjonene er `langhus`, `stue`, `bur`, `smie`, `fjos` og `naust`. Hver funksjon har
+størrelsesintervaller, dørvegg, røykåpning og sannsynligheter for byggemetode og taktype.
+
+`BuildingGenerator.params(function, seed, overrides)` gir en seed-variant innenfor intervallene.
+Mål, metode og materialer trekkes fra hver sin RNG-strøm. Derfor endrer ikke målene seg om du
+overstyrer metoden. Eksplisitte `overrides` vinner alltid. `BuildingGenerator.build()` bygger
+bygningen.
+
+## Gårdstun (`SettlementGenerator`)
+
+`layout(seed, count, ground, water_level, center, existing)` returnerer bare data. Selve nodene
+bygges med `build_nodes()`.
+
+Plassering:
+
+- 2–10 bygninger står rundt et åpent tun med dørene mot tunet.
+- Langhuset er id 0.
+- Et naust settes i strandkanten med gavldøra mot sjøen, når `water_level` er satt.
+
+For hver bygning kontrolleres:
+
+- Roterte grunnflater inkludert takutstikk og 1,5 m klaring.
+- Fri inngangssone på 3 m foran hver dør.
+- Helning, med maks 1,2 m fall under veggene. Naustet tillater 2,0 m.
+- Tørr grunn under veggene.
+
+Hver bygning får RNG fra `(seed, id)`. `layout(seed, n + k, existing = layout(seed, n))` beholder
+derfor de første n bygningene uendret. Får en bygning ikke plass etter 40 forsøk, returneres den
+med `ok = false` og grunn i `reason`. Det skjer deterministisk.
+
+`GameState` og `GameSession` er ikke endret. Gårdstunet vises bare i testscenen.
+
+## Testscene
+
+Start spillet, velg **Bygningstest** på startskjermen. Scenen ligger i
+`prototype/dev_tools/building_test.tscn`. Den har tre moduser:
+
+- **Byggemåter:** laftet stue, stolpebygd langhus, plankestavhus, leirklint hus, naust og bur på
+  steinpunkter. Raden foran står på flat grunn, raden bak på skrånende grunn.
+- **Tilfeldige:** 4 × 4 tilfeldige bygninger.
+- **Gårdstun:** tun på en skråning ned mot sjøen. «+ bygning» og «− bygning» endrer tunet og
+  beholder de eksisterende bygningene.
+
+◀/▶ bytter seed og «Regenerer» velger en tilfeldig seed. Kameraet styres som i verden.
+
+## Tester
+
+```
+godot --headless --path prototype -s res://tests/test_buildings.gd
+```
+
+Testene skriver `BUILDINGTEST ok N` eller én `BUILDINGTEST FAIL ...` per feil, med exit-kode 1 ved
+feil. De dekker:
+
+- Maks stokk- og tømmerlengde for presets og tilfeldige parametere.
+- At ingen stokk eller stolpe står i døråpninger, inkludert gavl og naustport.
+- Ugyldige parametere, og at det ikke oppstår NaN.
+- Determinisme og variasjon.
+- Vindingsrekkefølge mot normaler for alle tak- og fylltyper.
+- Byggeplass og terreng: ingen tre under bakken og ingen svevende fundament.
+- Fasaden: at overrides vinner og at metoden ikke påvirker målene.
+- Gårdstun: determinisme, ingen overlapp, dører mot tunet, naust ved sjøen, utvidelse som beholder
+  eksisterende bygninger, og at ingenting havner i sjøen.
