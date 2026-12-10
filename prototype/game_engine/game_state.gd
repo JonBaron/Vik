@@ -13,6 +13,8 @@ signal request_outside_ship_spawn(target_idx: int, rom: int)
 signal unit_moved(unit: ShipUnit, old_tile_pos: Vector2i, new_tile_pos: Vector2i)
 ## Emitted after a ship docked at home / left the map and was removed from ships.
 signal ship_removed(unit: ShipUnit)
+## Snapshot emitted once after ship_removed; rendering is optional.
+signal shipwrecked(unit: ShipUnit, snapshot: Dictionary)
 ## A player's ship came home and now lies on land by its longhouse.
 signal ship_docked(unit: ShipUnit)
 signal langhus_slots_changed
@@ -137,6 +139,7 @@ func advance_turn() -> void:
 	for tp in _turn_participants:
 		tp.on_turn_start()
 
+	_process_shipwrecks()
 	var occupied := fleet.occupied_tiles()
 	var ships_moved := 0
 	for tp in _turn_participants:
@@ -398,3 +401,35 @@ func _advance_families(run_year: bool = true) -> void:
 		ObserverLog.log("  [Familie] %s" % JSON.stringify(event))
 		if game_log:
 			game_log.log_move(str(event.home_id), "family_" + str(event.type), event)
+
+
+## Check once per turn before movement, never during rendering.
+func _process_shipwrecks() -> void:
+	if world_grid == null:
+		return
+	var seed_value: int = int(world_grid.world_seed)
+	for unit in fleet.ships.duplicate():
+		if ShipwreckRisk.should_wreck(unit, seed_value, clock.tick_count):
+			wreck_ship(unit)
+
+## Explicit domain operation also used by forced test scenarios. Idempotent.
+func wreck_ship(unit: ShipUnit) -> bool:
+	if unit == null or fleet.get_ship(unit.id) != unit or not ShipwreckRisk.is_exposed(unit):
+		return false
+	var snapshot := ShipwreckRisk.snapshot(unit, clock.tick_count)
+	var owner := _player_at_index(unit.home_player_index)
+	if owner:
+		owner.ships.erase(unit.id)
+	var pid := owner.id if owner else "outside"
+	if game_log:
+		game_log.log_move(pid, "shipwreck", snapshot)
+	ObserverLog.log("  [Forlis] '%s' · %.1f år · last tapt: %s" % [unit.name, unit.age_years(clock.tick_count), str(unit.cargo)])
+	# Removal is authoritative before notification; ship_removed carries the same unit.
+	unit.cargo.clear()
+	unit.event.clear()
+	unit.event_resolved = true
+	# Flag on the transient domain object, not on the save game.
+	unit.set_meta("shipwreck_snapshot", snapshot)
+	fleet.remove(unit)
+	shipwrecked.emit(unit, snapshot)
+	return true
