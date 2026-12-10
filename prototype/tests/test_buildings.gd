@@ -1,13 +1,9 @@
-extends SceneTree
-## Headless building generator tests:
-##   godot --headless --path prototype -s res://tests/test_buildings.gd
-## Prints "BUILDINGTEST ok N" or one "BUILDINGTEST FAIL ..." line per failure; exit code 1 on failure.
-
-var failures: Array[String] = []
-var checks := 0
+extends "res://tests/test_suite.gd"
+## Building generator tests (laft, post, foundations, facade, farmyard layout).
+## Run: godot --headless --path prototype res://tests/test_runner.tscn -- res://tests/test_buildings.gd
 
 
-func _initialize() -> void:
+func _run_tests() -> void:
 	_test_log_length()
 	_test_doors()
 	_test_invalid_params()
@@ -17,17 +13,6 @@ func _initialize() -> void:
 	_test_foundation_terrain()
 	_test_facade()
 	_test_settlement()
-	for f in failures:
-		print("BUILDINGTEST FAIL ", f)
-	if failures.is_empty():
-		print("BUILDINGTEST ok ", checks)
-	quit(1 if not failures.is_empty() else 0)
-
-
-func _check(ok: bool, what: String) -> void:
-	checks += 1
-	if not ok:
-		failures.append(what)
 
 
 func _log_params() -> Array[Dictionary]:
@@ -52,7 +37,7 @@ func _test_log_length() -> void:
 		var node := LogBuildingGenerator.build(p)
 		var limit: float = node.get_meta("longest_log")
 		var maxlog: float = LogBuildingGenerator.validate(p).params.max_log_length
-		_check(limit <= maxlog + 1e-3, "longest log %.2f > max %.2f (seed %d)" % [limit, maxlog, p.seed])
+		check(limit <= maxlog + 1e-3, "longest log %.2f > max %.2f (seed %d)" % [limit, maxlog, p.seed])
 		node.free()
 
 
@@ -82,7 +67,7 @@ func _test_doors() -> void:
 				if absf(along - centre) < half_w and absf(across - wall) < rad \
 						and pt.y - ext < base + float(q.door_height) - 0.01 and pt.y + ext > base + 0.01:
 					hit += 1
-		_check(hit == 0, "%d log samples in the %s door opening (seed %d)" % [hit, q.door_wall, p.seed])
+		check(hit == 0, "%d log samples in the %s door opening (seed %d)" % [hit, q.door_wall, p.seed])
 		node.free()
 
 
@@ -90,10 +75,10 @@ func _test_invalid_params() -> void:
 	var bad := {"length": NAN, "width": 99.0, "log_diameter": -1.0, "roof_type": "glass",
 		"door_wall": "roof", "wall_height": INF, "purlins_per_side": 40, "seed": "x", "log_color": 5}
 	var v: Dictionary = LogBuildingGenerator.validate(bad)
-	_check(v.warnings.size() >= 8, "expected warnings for every bad value, got %s" % [v.warnings])
+	check(v.warnings.size() >= 8, "expected warnings for every bad value, got %s" % [v.warnings])
 	var node := LogBuildingGenerator.build(bad)
-	_check(not (node.get_meta("warnings") as Array).is_empty(), "build() keeps warnings")
-	_check(_finite(node), "invalid params gave non-finite vertices")
+	check(not (node.get_meta("warnings") as Array).is_empty(), "build() keeps warnings")
+	check(_finite(node), "invalid params gave non-finite vertices")
 	node.free()
 
 
@@ -101,9 +86,9 @@ func _test_determinism() -> void:
 	var p := LogBuildingGenerator.params_for("langhus", {"seed": 42})
 	var a := _vertex_hash(LogBuildingGenerator.build(p))
 	var b := _vertex_hash(LogBuildingGenerator.build(p))
-	_check(a == b, "same seed gave different meshes")
+	check(a == b, "same seed gave different meshes")
 	p.seed = 43
-	_check(a != _vertex_hash(LogBuildingGenerator.build(p)), "different seeds gave identical meshes")
+	check(a != _vertex_hash(LogBuildingGenerator.build(p)), "different seeds gave identical meshes")
 
 
 func _test_winding() -> void:
@@ -140,7 +125,7 @@ func _check_winding(node: Node3D, preset: String) -> void:
 			total += 1
 			if face.dot(n[i0] + n[i1] + n[i2]) > 0.0:
 				good += 1
-	_check(total > 0 and good >= total * 0.99, "%s: %d of %d faces wound against their normals" % [preset, total - good, total])
+	check(total > 0 and good >= total * 0.99, "%s: %d of %d faces wound against their normals" % [preset, total - good, total])
 	node.free()
 
 
@@ -183,9 +168,9 @@ func _test_post_generator() -> void:
 		var q: Dictionary = PostBuildingGenerator.validate(p).params
 		var node := PostBuildingGenerator.build(p)
 		var longest: float = node.get_meta("longest_timber")
-		_check(longest <= float(q.max_timber_length) + 1e-3,
+		check(longest <= float(q.max_timber_length) + 1e-3,
 			"post: timber %.2f > max %.2f (seed %d)" % [longest, q.max_timber_length, p.seed])
-		_check(_finite(node), "post: non-finite vertices (seed %d)" % p.seed)
+		check(_finite(node), "post: non-finite vertices (seed %d)" % p.seed)
 		# No post may stand in the door opening.
 		var gable: bool = q.door_wall == "gable"
 		var door: Vector3 = node.get_meta("door_position")
@@ -197,20 +182,20 @@ func _test_post_generator() -> void:
 			var along := foot.z if gable else foot.x
 			var across := foot.x if gable else foot.z
 			if absf(across - wall) < 0.05:
-				_check(absf(along - centre) >= half + float(q.post_size) * 0.5 - 0.02,
+				check(absf(along - centre) >= half + float(q.post_size) * 0.5 - 0.02,
 					"post: post at %.2f inside the door opening %.2f±%.2f (seed %d)" % [along, centre, half, p.seed])
 		node.free()
 	var bad := {"length": INF, "width": -3.0, "fill": "glass", "base": 3, "post_spacing": NAN, "roof_type": "slate"}
 	var v: Dictionary = PostBuildingGenerator.validate(bad)
-	_check(v.warnings.size() >= 6, "post: expected warnings for every bad value, got %s" % [v.warnings])
+	check(v.warnings.size() >= 6, "post: expected warnings for every bad value, got %s" % [v.warnings])
 	var node := PostBuildingGenerator.build(bad)
-	_check(_finite(node), "post: invalid params gave non-finite vertices")
+	check(_finite(node), "post: invalid params gave non-finite vertices")
 	node.free()
 	var p := PostBuildingGenerator.params_for("langhus", {"seed": 42})
 	var a := _vertex_hash(PostBuildingGenerator.build(p))
-	_check(a == _vertex_hash(PostBuildingGenerator.build(p)), "post: same seed gave different meshes")
+	check(a == _vertex_hash(PostBuildingGenerator.build(p)), "post: same seed gave different meshes")
 	var earthfast: Dictionary = PostBuildingGenerator.validate({"base": "earthfast", "foundation": "drystone"}).params
-	_check(earthfast.foundation == "none", "post: earthfast posts must not get a foundation")
+	check(earthfast.foundation == "none", "post: earthfast posts must not get a foundation")
 
 
 ## Sloping ground: the site check, foundation feet down to the ground, no wood below it.
@@ -219,11 +204,11 @@ func _test_foundation_terrain() -> void:
 	var p := LogBuildingGenerator.params_for("stue", {"seed": 9})
 	var q: Dictionary = LogBuildingGenerator.validate(p).params
 	var site := BuildingSite.evaluate(slope, q.length, q.width)
-	_check(site.ok, "site: gentle slope rejected (%s)" % site.reason)
+	check(site.ok, "site: gentle slope rejected (%s)" % site.reason)
 	var steep := BuildingSite.evaluate(func(x: float, z: float) -> float: return 0.4 * z, q.length, q.width)
-	_check(not steep.ok, "site: steep slope accepted")
+	check(not steep.ok, "site: steep slope accepted")
 	var bad := BuildingSite.evaluate(func(_x: float, _z: float) -> float: return NAN, 5.0, 4.0)
-	_check(not bad.ok, "site: NaN ground accepted")
+	check(not bad.ok, "site: NaN ground accepted")
 	var ground := BuildingSite.relative(slope, site.origin_y)
 	for foundation in ["drystone", "pads"]:
 		p.foundation = foundation
@@ -247,28 +232,28 @@ func _test_foundation_terrain() -> void:
 					continue   # earth floor inside the ring wall
 				if v.y < base - 0.1 and v.y > float(ground.call(v.x, v.z)) + 0.01:
 					floating += 1
-		_check(buried_wood == 0, "%s: %d wood vertices below the ground" % [foundation, buried_wood])
-		_check(floating == 0, "%s: %d foundation vertices above the ground" % [foundation, floating])
+		check(buried_wood == 0, "%s: %d wood vertices below the ground" % [foundation, buried_wood])
+		check(floating == 0, "%s: %d foundation vertices above the ground" % [foundation, floating])
 		node.free()
 
 
 func _test_facade() -> void:
 	var a := BuildingGenerator.params("langhus", 11)
 	var b := BuildingGenerator.params("langhus", 11)
-	_check(a == b, "facade: same seed, different params")
+	check(a == b, "facade: same seed, different params")
 	var lengths := {}
 	for s in 8:
 		lengths[snappedf(float(BuildingGenerator.params("stue", s).params.length), 0.01)] = true
-	_check(lengths.size() > 4, "facade: seeds give too little variation")
+	check(lengths.size() > 4, "facade: seeds give too little variation")
 	var o := BuildingGenerator.params("stue", 11, {"method": "post", "length": 9.5, "roof_type": "thatch"})
-	_check(o.method == "post" and o.params.length == 9.5 and o.params.roof_type == "thatch", "facade: overrides must win")
+	check(o.method == "post" and o.params.length == 9.5 and o.params.roof_type == "thatch", "facade: overrides must win")
 	var same_dims := BuildingGenerator.params("stue", 11, {"method": "laft"})
 	var other := BuildingGenerator.params("stue", 11, {"method": "post"})
-	_check(same_dims.params.length == other.params.length, "facade: method change altered the dimensions")
+	check(same_dims.params.length == other.params.length, "facade: method change altered the dimensions")
 	for function in BuildingGenerator.FUNCTIONS:
 		for method in BuildingGenerator.METHODS:
 			var node := BuildingGenerator.build(function, 3, {"method": method})
-			_check(node.get_meta("function") == function and node.has_meta("door_position"), "facade: %s/%s" % [function, method])
+			check(node.get_meta("function") == function and node.has_meta("door_position"), "facade: %s/%s" % [function, method])
 			node.free()
 
 
@@ -277,23 +262,23 @@ func _test_settlement() -> void:
 		return 2.4 + sin(x * 0.09) * cos(z * 0.07) * 0.4 - maxf(0.0, x - 15.0) * 0.075
 	var a := SettlementGenerator.layout(5, 7, ground, 0.0)
 	var b := SettlementGenerator.layout(5, 7, ground, 0.0)
-	_check(str(a) == str(b), "settlement: not deterministic")
+	check(str(a) == str(b), "settlement: not deterministic")
 	var ok := a.filter(func(e: Dictionary) -> bool: return e.ok)
-	_check(ok.size() >= 5, "settlement: only %d of 7 placed" % ok.size())
-	_check(ok.any(func(e: Dictionary) -> bool: return e.function == "naust"), "settlement: no naust by the sea")
+	check(ok.size() >= 5, "settlement: only %d of 7 placed" % ok.size())
+	check(ok.any(func(e: Dictionary) -> bool: return e.function == "naust"), "settlement: no naust by the sea")
 	for i in ok.size():
 		for k in range(i + 1, ok.size()):
 			var ra := SettlementGenerator._rect(Vector2(ok[i].position.x, ok[i].position.z), ok[i].yaw, ok[i].size)
 			var rb := SettlementGenerator._rect(Vector2(ok[k].position.x, ok[k].position.z), ok[k].yaw, ok[k].size)
-			_check(not SettlementGenerator._overlap(ra, rb), "settlement: %d and %d overlap" % [ok[i].id, ok[k].id])
+			check(not SettlementGenerator._overlap(ra, rb), "settlement: %d and %d overlap" % [ok[i].id, ok[k].id])
 	for e: Dictionary in ok:
 		if e.function == "naust":
 			continue
 		# Door (local +Z) points towards the yard centre
 		var door_dir := Vector2(sin(e.yaw), cos(e.yaw))
 		var to_yard := -Vector2(e.position.x, e.position.z).normalized()
-		_check(door_dir.dot(to_yard) > 0.9, "settlement: %s door not facing the yard" % e.function)
+		check(door_dir.dot(to_yard) > 0.9, "settlement: %s door not facing the yard" % e.function)
 	var grown := SettlementGenerator.layout(5, 9, ground, 0.0, Vector2.ZERO, a)
-	_check(str(grown.slice(0, 7)) == str(a), "settlement: growing moved existing buildings")
+	check(str(grown.slice(0, 7)) == str(a), "settlement: growing moved existing buildings")
 	var water_world := SettlementGenerator.layout(5, 4, func(_x: float, _z: float) -> float: return -1.0, 0.0)
-	_check(water_world.all(func(e: Dictionary) -> bool: return not e.ok), "settlement: placed buildings in the sea")
+	check(water_world.all(func(e: Dictionary) -> bool: return not e.ok), "settlement: placed buildings in the sea")
