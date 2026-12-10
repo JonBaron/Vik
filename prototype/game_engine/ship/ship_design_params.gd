@@ -16,7 +16,7 @@ extends RefCounted
 ## Generator calibration:
 ## - Karver (allsidige skip): ~23% bredde/lengde ratio
 ## - 1 rom = 2 spant (ribs). Minimum 1 rom. 1 rom = 1 lasterom.
-## - Gameplay visual layout: one oar pair per rom (issue #28).
+## - Rom (rooms) ≠ årepar (oar pairs) - ca 1 årepar per 1.4m lengde
 
 # Base dimensions
 var length: float = 10.0
@@ -122,20 +122,14 @@ static func calculate_dimensions(p_rib_count: int) -> Dictionary:
 	ship_length = clamp(ship_length, 3.0, 80.0)
 	ship_beam = clamp(ship_beam, 1.0, 18.0)  # Gokstad 5.2m; large ships scale with length
 	
-	# ============================================
-	# OAR PAIRS - calibrated to Oseberg
-	# Oseberg: 21.5m / 15 årepar = 1.43m per årepar
-	# Formula: oar_pairs = length / 1.43
-	# Check: 21.5 / 1.43 = 15.0 ✓
-	# ============================================
-	var rom_count := maxi(1, int(p_rib_count / 2.0))
-	var oar_pairs := mini(rom_count, 25)
-	var rowers := oar_pairs * 2
-	var helmsmen := 1 if rom_count < 7 else 2
-	var bow_crew := 0 if rom_count < 4 else (1 if rom_count < 7 else 2)
-	var deck_crew := maxi(0, rom_count - 3)
-	var total_crew := rowers + helmsmen + bow_crew + deck_crew
-	
+	var oar_pairs := oar_pairs_for_length(ship_length)
+
+	# Crew follows rom rather than filling every oar hole; see ShipCrewSpec.
+	var rom: int = maxi(1, p_rib_count / 2)
+	var rowers: int = 2 * ShipCrewSpec.rower_pairs(rom)
+	var deck_crew: int = ShipCrewSpec.bow_men(rom) + ShipCrewSpec.mast_men(rom)
+	var total_crew: int = ShipCrewSpec.full_complement(rom)
+
 	return {
 		"length": ship_length,
 		"beam": ship_beam,
@@ -145,10 +139,26 @@ static func calculate_dimensions(p_rib_count: int) -> Dictionary:
 		"oar_pairs": oar_pairs,
 		"rowers": rowers,
 		"deck_crew": deck_crew,
-		"helmsmen": helmsmen,
-		"bow_crew": bow_crew,
 		"total_crew": total_crew
 	}
+
+
+## Oar holes per side for a ship of the given rom (same as calculate_dimensions().oar_pairs).
+static func oar_pairs_for_rom(rom: int) -> int:
+	var ribs := maxi(1, rom) * 2
+	var length: float = 2.0 + ribs * 1.25 if ribs <= 4 else 3.0 + ribs * 1.42
+	return oar_pairs_for_length(clampf(length, 3.0, 80.0))
+
+
+## OAR PAIRS - calibrated to Oseberg: 21.5m / 15 årepar = 1.43m per årepar.
+static func oar_pairs_for_length(ship_length: float) -> int:
+	var oar_pairs: int
+	if ship_length < 8:
+		# Small boats: fewer oars, wider spacing
+		oar_pairs = maxi(2, int(ship_length / 2.0))
+	else:
+		oar_pairs = int(ship_length / 1.43)
+	return clampi(oar_pairs, 2, 60)  # 25 rom ≈ 74m → ~51 årepar
 
 
 ## Calculate strake count based on ship size (rib count)
