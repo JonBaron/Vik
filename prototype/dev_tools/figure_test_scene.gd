@@ -1,14 +1,19 @@
 extends Node3D
-## Test scene for procedurally modelled people (HumanGenerator): a line-up of men, women,
-## elders and children. Buttons generate new people and cycle through the poses.
+## Test scene for procedurally modelled people (HumanGenerator): one row per kind of figure,
+## each row a set of different generated people (body, hair, clothes). "Regenerer" makes new
+## people; the pose button cycles through the poses.
 
 @onready var _camera_controller: CameraController = $CameraController
 @onready var figures_container: Node3D = $Figures
 
-const LINEUP: Array[String] = [
-	"man", "woman", "elder_man", "boy", "girl", "toddler", "woman", "elder_woman", "man",
-]
+const ROWS: Array[String] = ["man", "woman", "elder_man", "elder_woman", "boy", "girl", "toddler", "crew"]
+const ROW_NAMES: Dictionary = {
+	"man": "Mann", "woman": "Kvinne", "elder_man": "Eldre mann", "elder_woman": "Eldre kvinne",
+	"boy": "Gutt", "girl": "Jente", "toddler": "Småbarn", "crew": "Mannskap",
+}
+const PER_ROW: int = 10
 const SPACING: float = 0.9
+const ROW_SPACING: float = 1.9
 const LABEL_FONT_SIZE_UI: int = 18
 
 var _seed: int = 1
@@ -74,7 +79,7 @@ func _setup_lighting() -> void:
 func _create_ground() -> void:
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(30, 30)
+	plane.size = Vector2(PER_ROW * SPACING + 12.0, ROWS.size() * ROW_SPACING + 12.0)
 	ground.mesh = plane
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.55, 0.56, 0.55)
@@ -90,18 +95,29 @@ func _create_figures() -> void:
 	rng.seed = _seed
 	var pose: String = HumanPoses.names()[_pose_index]
 	var seated := pose in HumanPoses.SEATED
-	for i in LINEUP.size():
-		var person := HumanGenerator.random_person(rng, LINEUP[i], pose)
-		person.position = Vector3((i - (LINEUP.size() - 1) * 0.5) * SPACING, 0.0, 0.0)
-		figures_container.add_child(person)
-		if seated:
-			var seat := MeshInstance3D.new()
-			var box := BoxMesh.new()
-			var h: float = person.get_meta("seat_height")
-			box.size = Vector3(0.5, h, 0.38)
-			seat.mesh = box
-			seat.position = person.position + Vector3(0.0, h * 0.5, -0.06)
-			figures_container.add_child(seat)
+	for r in ROWS.size():
+		var z := (r - (ROWS.size() - 1) * 0.5) * ROW_SPACING
+		var row_label := Label3D.new()
+		row_label.text = ROW_NAMES[ROWS[r]]
+		row_label.font_size = 18
+		row_label.pixel_size = 0.001
+		row_label.fixed_size = true
+		row_label.outline_size = 5
+		row_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row_label.position = Vector3(-(PER_ROW - 1) * 0.5 * SPACING - 0.7, 0.9, z)
+		figures_container.add_child(row_label)
+		for c in PER_ROW:
+			var person := HumanGenerator.random_person(rng, ROWS[r], pose)
+			person.position = Vector3((c - (PER_ROW - 1) * 0.5) * SPACING, 0.0, z)
+			figures_container.add_child(person)
+			if seated:
+				var seat := MeshInstance3D.new()
+				var box := BoxMesh.new()
+				var h: float = person.get_meta("seat_height")
+				box.size = Vector3(0.5, h, 0.38)
+				seat.mesh = box
+				seat.position = person.position + Vector3(0.0, h * 0.5, -0.06)
+				figures_container.add_child(seat)
 
 
 func _create_ui() -> void:
@@ -124,7 +140,7 @@ func _create_ui() -> void:
 	buttons.position = Vector2(20, 56)
 	container.add_child(buttons)
 	var new_btn := Button.new()
-	new_btn.text = "Nye figurer"
+	new_btn.text = "Regenerer"
 	new_btn.focus_mode = Control.FOCUS_NONE
 	new_btn.pressed.connect(func():
 		_seed += 1
@@ -171,12 +187,12 @@ func _update_pose_label() -> void:
 func _setup_orbital_camera() -> void:
 	if not _camera_controller:
 		return
-	var extent: float = LINEUP.size() * SPACING * 0.5 + 4.0
+	var extent: float = maxf(PER_ROW * SPACING, ROWS.size() * ROW_SPACING) * 0.5 + 4.0
 	_camera_controller.set_pan_bounds(-extent, extent, -extent, extent)
 	_camera_controller.min_distance = 1.5
-	_camera_controller.focus_on(Vector3(0.0, 0.9, 0.0))
-	_camera_controller.distance = 8.0
-	_camera_controller.pitch = 12.0
+	_camera_controller.focus_on(Vector3(0.0, 0.5, 1.2))
+	_camera_controller.distance = 13.5
+	_camera_controller.pitch = 42.0
 	_camera_controller.yaw = 0.0
 
 
