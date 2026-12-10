@@ -138,20 +138,12 @@ static func calculate_dimensions(p_rib_count: int) -> Dictionary:
 	
 	oar_pairs = clamp(oar_pairs, 2, 60)  # 25 rom ≈ 74m → ~51 årepar
 	
-	# ============================================
-	# CREW - based on oar pairs + deck crew
-	# Rowers: 2 per oar pair (one per side)
-	# Officers: Styrmann + Jarl (always 2)
-	# Deck crew: scales with ship size
-	# Oseberg estimate: 30-35 crew with 15 oar pairs
-	# ============================================
-	var rowers = oar_pairs * 2
-	var officers = 2
-	# Deck crew: roughly 1 per 3 oar pairs for larger ships
-	var deck_crew = max(0, int(oar_pairs / 3.0))
-	var total_crew = rowers + officers + deck_crew
-	total_crew = clamp(total_crew, 2, 200)  # 51 årepar → ~120 mannskap
-	
+	# Crew follows rom (one oar pair per rom), not the number of oar holes; see ShipCrewSpec.
+	var rom: int = maxi(1, p_rib_count / 2)
+	var rowers: int = 2 * ShipCrewSpec.rower_pairs(rom)
+	var deck_crew: int = ShipCrewSpec.bow_men(rom) + ShipCrewSpec.mast_men(rom)
+	var total_crew: int = ShipCrewSpec.full_complement(rom)
+
 	return {
 		"length": ship_length,
 		"beam": ship_beam,
