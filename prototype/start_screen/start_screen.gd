@@ -1,9 +1,13 @@
 extends Control
 ## Start screen / main menu. New Game, Load Game, and dev test buttons.
-## Loading progress is integrated; same background image has the loading area.
+## Behind the menu runs a small cached farm (TeaserWorld); the still image shows until it is ready.
+## Dev buttons stay invisible until the mouse is over them.
 ## On startup, checks if billboard_textures exist; if not, generates them automatically.
 
 const QuaterniusBillboard = preload("res://game_rendering/terrain/quaternius_billboard.gd")
+const TEASER_SCENE := preload("res://start_screen/teaser_world.tscn")
+const DEV_REVEAL_MARGIN := 12.0
+const FADE_SECONDS := 0.8
 
 @onready var background: TextureRect = $Background
 
@@ -30,6 +34,9 @@ const QuaterniusBillboard = preload("res://game_rendering/terrain/quaternius_bil
 var _load_panel: PanelContainer = null
 var _load_panel_list: VBoxContainer = null
 var _load_ai_observation_check: CheckBox = null
+var _teaser: TeaserWorld = null
+var _dev_revealed: bool = false
+var _dev_tween: Tween = null
 
 
 func _ready() -> void:
@@ -48,16 +55,46 @@ func _ready() -> void:
 	heightmap_image_test_btn.pressed.connect(_on_heightmap_image_test)
 	naust_test_btn.pressed.connect(_on_naust_test)
 	load_game_btn.disabled = not SaveSystem.save_exists()
+	dev_buttons.modulate.a = 0.0
 
 	if not QuaterniusBillboard.has_textures():
 		await _generate_billboard_textures()
+	await _start_teaser()
+
+
+## Menus stay hidden while the teaser builds or loads: its build borrows the game session.
+func _start_teaser() -> void:
+	_set_loading_visible(true)
+	var cached := FileAccess.file_exists(TeaserWorld.cache_path())
+	status_label.text = "" if cached else "Forbereder åpningsscenen..."
+	_teaser = TEASER_SCENE.instantiate() as TeaserWorld
+	add_child(_teaser)
+	await _teaser.start()
+	status_label.text = ""
+	_set_loading_visible(false)
+	var tween := create_tween()
+	tween.tween_property(background, "modulate:a", 0.0, FADE_SECONDS)
+	tween.tween_callback(background.hide)
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_update_dev_reveal((event as InputEventMouseMotion).position)
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		if _load_panel and is_instance_valid(_load_panel):
 			_hide_load_panel()
 			get_viewport().set_input_as_handled()
+
+
+func _update_dev_reveal(mouse: Vector2) -> void:
+	var inside := dev_buttons.visible and dev_buttons.get_global_rect().grow(DEV_REVEAL_MARGIN).has_point(mouse)
+	if inside == _dev_revealed:
+		return
+	_dev_revealed = inside
+	if _dev_tween:
+		_dev_tween.kill()
+	_dev_tween = create_tween()
+	_dev_tween.tween_property(dev_buttons, "modulate:a", 1.0 if inside else 0.0, 0.15)
 
 
 func _apply_theme() -> void:
