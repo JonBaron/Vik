@@ -31,6 +31,12 @@ func _ready() -> void:
 		HumanPoses.rotations("row_recover")]
 
 
+## Roster replacements can preserve the child count while invalidating cached nodes.
+func refresh() -> void:
+	_people.clear()
+	_child_count = -1
+
+
 func _process(delta: float) -> void:
 	var crew := get_parent() as Node3D
 	if crew == null or not crew.is_visible_in_tree():
@@ -42,7 +48,7 @@ func _process(delta: float) -> void:
 		var dist := cam.global_position.distance_to(crew.global_position)
 		if dist > MAX_DISTANCE or (dist > FULL_RATE_DISTANCE and _frame % 3 != 0):
 			return
-	if crew.get_child_count() != _child_count:
+	if crew.get_child_count() != _child_count or _has_invalid_people():
 		_collect(crew)
 	var rowing: bool = crew.get_meta("rowing", false)
 	if rowing != _rowing:
@@ -80,11 +86,20 @@ func stroke_rotations(phase: float) -> Array[Quaternion]:
 	return out
 
 
+func _has_invalid_people() -> bool:
+	for e in _people:
+		if not is_instance_valid(e.node) or not is_instance_valid(e.sk) or e.node.get_parent() != get_parent():
+			return true
+	return false
+
+
 func _collect(crew: Node3D) -> void:
 	_people.clear()
 	_child_count = crew.get_child_count()
 	var oars := crew.get_parent().get_node_or_null("Oars") as Node3D
 	for c in crew.get_children():
+		if not c is Node3D or not c.visible:
+			continue
 		var sk := c.get_node_or_null("Skeleton") as Skeleton3D
 		if sk == null:
 			continue
