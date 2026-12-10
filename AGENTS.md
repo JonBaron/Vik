@@ -62,6 +62,9 @@ Godot 4.7 / GDScript project in `prototype/`. Specs live in `Spec/`, game data i
 - Bug fixes get a regression check that fails without the fix.
 - `test_load_all` loads every script/scene/shader/resource; `test_turn_smoke` plays 40 turns in the
   real world scene. Keep both green; they catch most integration errors.
+- `test_simulation` plays whole AI-only games without the world scene (`GameSimulation`) and checks
+  engine rules every turn, reproducibility from the seed and coarse balance. Game logic must therefore
+  work without rendering: put new rules in the engine and let rendering listen to signals.
 - Visual work: add or extend a scene in `dev_tools/` and attach screenshots to the PR.
 
 ## GDScript
