@@ -107,21 +107,36 @@ func is_local_slot_active(slot_id: String) -> bool:
 ## How much of the slot's resource the local player produces next turn (0 if inactive or missing inputs).
 func local_slot_production(slot_id: String) -> int:
 	var p := _players.get_local_player()
+	return slot_production(p.id, slot_id) if p else 0
+
+
+func slot_production(player_id: String, slot_id: String) -> int:
+	var p := _players.get_player(player_id)
 	if not p or not p.is_slot_active(slot_id) or not has_slot_inputs(p.id, slot_id):
 		return 0
 	return RESOURCES_PER_SLOT_PER_TURN
 
 
 func local_resource_production(resource_id: String) -> int:
+	var p := _players.get_local_player()
+	return resource_production(p.id, resource_id) if p else 0
+
+
+func resource_production(player_id: String, resource_id: String) -> int:
 	var total: int = 0
 	for slot_id in ResourceConstants.SLOT_TO_RESOURCE_ID:
 		if ResourceConstants.SLOT_TO_RESOURCE_ID[slot_id] == resource_id:
-			total += local_slot_production(slot_id)
+			total += slot_production(player_id, slot_id)
 	return total
 
 
 func local_idle_count() -> int:
 	var p := _players.get_local_player()
+	return idle_count(p.id) if p else 0
+
+
+func idle_count(player_id: String) -> int:
+	var p := _players.get_player(player_id)
 	return maxi(0, p.langhus_population - p.active_langhus_slots.size()) if p else 0
 
 

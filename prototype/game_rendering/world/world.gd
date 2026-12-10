@@ -276,7 +276,7 @@ func advance_turn_from_hud() -> void:
 		return
 	if loading_screen and is_instance_valid(loading_screen):
 		return
-	if (langhus_instance and langhus_instance.visible) or (naust_instance and naust_instance.visible):
+	if (langhus_instance and langhus_instance.visible and not langhus_instance.get("read_only")) or (naust_instance and naust_instance.visible):
 		return
 	var player_id: String = GameState.get_turn_trigger_player_id()
 	GameState.perform_action(player_id, "advance_turn", {})
@@ -561,14 +561,18 @@ func _on_help_pressed() -> void:
 	help_dialog_instance.popup_centered()
 
 
-func open_langhus() -> void:
-	if not GameSession.has_human_player():
+func open_langhus(player_index: int = -1) -> void:
+	var player_id := GameState.get_player_id_at_index(player_index) if player_index >= 0 else (GameState.get_current_human_player_id() if GameSession.has_human_player() else "")
+	var p := GameState.get_player(player_id)
+	if p == null:
 		return
 	if langhus_instance:
 		return
 	_langhus_opened_once = true
 	_pointer.update_clickable_hint_visibility(_langhus_opened_once, get_tree())
 	langhus_instance = langhus_scene.instantiate()
+	langhus_instance.set("inspected_player_id", player_id)
+	langhus_instance.set("read_only", not p.is_human or not GameSession.has_human_player())
 	langhus_instance.closed.connect(close_langhus)
 	$UI.add_child(langhus_instance)
 	if loading_screen and is_instance_valid(loading_screen) and loading_screen.visible:

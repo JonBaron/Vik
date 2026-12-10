@@ -88,7 +88,7 @@ func update_hover() -> void:
 		var treat_as_clickable := false
 		if hovered.is_in_group("world_ships"):
 			treat_as_clickable = true
-		elif GameSession.has_human_player():
+		elif hovered.has_meta("player_index") or (GameSession.has_human_player() and hovered == naust_marker):
 			treat_as_clickable = true
 		if treat_as_clickable:
 			current_hover_clickable = hovered
@@ -162,7 +162,7 @@ func _update_hover_first_person(camera: Camera3D) -> void:
 	if result_clickable and result_clickable.collider is StaticBody3D:
 		var body := result_clickable.collider as StaticBody3D
 		var hovered := body.get_parent()
-		var treat_as_clickable := hovered.is_in_group("world_ships") or GameSession.has_human_player()
+		var treat_as_clickable := hovered.is_in_group("world_ships") or hovered.has_meta("player_index") or (GameSession.has_human_player() and hovered == naust_marker)
 		if treat_as_clickable:
 			_host.fp_show_cursor_for_clickable = true
 			current_hover_clickable = hovered
@@ -217,9 +217,9 @@ func handle_mouse_click(event: InputEvent) -> bool:
 		if naust_marker and current_hover_clickable == naust_marker:
 			if _host.has_method("open_naust"):
 				_host.open_naust()
-		elif current_hover_clickable == langhus_marker or (current_hover_clickable is Node and current_hover_clickable.name == "LanghusMarker"):
+		elif current_hover_clickable.has_meta("player_index"):
 			if _host.has_method("open_langhus"):
-				_host.open_langhus()
+				_host.open_langhus(int(current_hover_clickable.get_meta("player_index")))
 		elif current_hover_clickable.is_in_group("world_ships"):
 			print("World: Clicking ship '%s' → entering first-person" % current_hover_clickable.name)
 			if _host.has_method("enter_ship_first_person"):
