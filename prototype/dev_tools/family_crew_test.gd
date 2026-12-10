@@ -30,6 +30,7 @@ func _initialize() -> void:
 	FamilyCrew.release(a)
 	a.docked = true
 	_check(FamilyCrew.select(owner, fleet, 0, 2) == previous, "Same men available on return")
+	_test_animator_refresh()
 	print("Family crew test: %d failures" % failures)
 	quit(1 if failures else 0)
 
@@ -37,3 +38,34 @@ func _check(ok: bool, message: String) -> void:
 	if not ok:
 		failures += 1
 		push_error(message)
+
+
+## Same child count, different object identity: regression for freed skeleton references.
+func _test_animator_refresh() -> void:
+	var ship := Node3D.new()
+	var crew := Node3D.new()
+	ship.add_child(crew)
+	var animator := CrewAnimator.new()
+	crew.add_child(animator)
+	var old := Node3D.new()
+	var old_skeleton := Skeleton3D.new()
+	old_skeleton.name = "Skeleton"
+	old.add_child(old_skeleton)
+	crew.add_child(old)
+	animator._collect(crew)
+	_check(animator._people.size() == 1, "Initial cached crew")
+	var count := crew.get_child_count()
+	crew.remove_child(old)
+	old.free()
+	var replacement := Node3D.new()
+	var skeleton := Skeleton3D.new()
+	skeleton.name = "Skeleton"
+	replacement.add_child(skeleton)
+	crew.add_child(replacement)
+	_check(crew.get_child_count() == count, "Replacement preserves child count")
+	_check(animator._has_invalid_people(), "Freed cache detected")
+	animator.refresh()
+	_check(animator._people.is_empty(), "Explicit refresh clears stale cache")
+	animator._collect(crew)
+	_check(animator._people.size() == 1 and animator._people[0].node == replacement, "New person collected")
+	ship.free()
