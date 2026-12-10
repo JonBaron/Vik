@@ -18,6 +18,8 @@ const MIN_DRY_HEIGHT: float = 0.6
 const MAX_SLOPE: float = 0.4
 ## Trees and bushes are cleared this far around a used spot.
 const SPOT_CLEAR_RADIUS: float = 2.6
+## Standing spots keep this far from the farmstead's other buildings.
+const BUILDING_CLEARANCE: float = 1.5
 const CREW_GROUP_SIZE: int = 6
 ## Nobody is placed this close to the middle of a ship lying on land.
 const BEACHED_SHIP_CLEARANCE: float = 12.0
@@ -71,11 +73,7 @@ func rebuild(world_grid: WorldGrid) -> void:
 		root.name = "Village_%d" % i
 		world_root.add_child(root)
 		var house := _house_footprint(i, center)
-		var avoid: Array = []
-		var naust := world_root.get_node_or_null("NaustMarker") as Node3D
-		if naust and Vector2(naust.position.x - cx, naust.position.z - cz).length() < tile_size:
-			avoid.append(naust.position)
-		var spots := _find_spots(house, avoid, i)
+		var spots := _find_spots(house, _farmstead_rects(i), i)
 		_villages[i] = {
 			"root": root,
 			"center": center,
@@ -234,9 +232,37 @@ func _house_footprint(player_index: int, center: Vector3) -> Rect2:
 	return Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
 
 
+## Ground rects (world XZ, with a little clearance) of the farmstead's other buildings and naust.
+func _farmstead_rects(settlement_index: int) -> Array[Rect2]:
+	var candidates: Array[Node] = []
+	for child in world_root.get_children():
+		candidates.append(child)
+		if String(child.name).begins_with("Farmstead_"):
+			candidates.append_array(child.get_children())
+	var out: Array[Rect2] = []
+	for node in candidates:
+		if not node.is_in_group(WorldSettlementMarkers.SCENERY_GROUP) or node.has_meta("player_index") \
+				or node.get_meta("settlement_index", -1) != settlement_index:
+			continue
+		var r := _mesh_rect(node as Node3D)
+		if r.has_area():
+			out.append(r.grow(BUILDING_CLEARANCE))
+	return out
+
+
+func _mesh_rect(node: Node3D) -> Rect2:
+	var box := AABB()
+	var first := true
+	for mi in node.find_children("*", "MeshInstance3D", true, false):
+		var b: AABB = (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return Rect2() if first else Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
+
+
 ## Standing spots on dry, gentle ground in rings around the house, nearest ring first; each ring
 ## starts at a seeded angle so villages do not all line up the same way.
-func _find_spots(house: Rect2, avoid: Array, village_index: int) -> Dictionary:
+func _find_spots(house: Rect2, buildings: Array[Rect2], village_index: int) -> Dictionary:
 	var spots: Array[Vector3] = []
 	var ring_of: Array[int] = []
 	var water := terrain.get_water_level()
@@ -253,7 +279,7 @@ func _find_spots(house: Rect2, avoid: Array, village_index: int) -> Dictionary:
 			var t := phase + TAU * k / count
 			var x := c.x + cos(t) * a + rng.randf_range(-1.2, 1.2)
 			var z := c.y + sin(t) * b + rng.randf_range(-1.2, 1.2)
-			if _blocked(x, z, avoid) or house.grow(3.0).has_point(Vector2(x, z)):
+			if house.grow(3.0).has_point(Vector2(x, z)) or buildings.any(func(r: Rect2) -> bool: return r.has_point(Vector2(x, z))):
 				continue
 			var h := terrain.get_terrain_surface_height_at(x, z)
 			if h < water + MIN_DRY_HEIGHT or not _gentle(x, z, h):

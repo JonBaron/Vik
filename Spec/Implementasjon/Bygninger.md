@@ -172,7 +172,28 @@ Hver bygning får RNG fra `(seed, id)`. `layout(seed, n + k, existing = layout(s
 derfor de første n bygningene uendret. Får en bygning ikke plass etter 40 forsøk, returneres den
 med `ok = false` og grunn i `reason`. Det skjer deterministisk.
 
-`GameState` og `GameSession` er ikke endret. Gårdstunet vises bare i testscenen.
+`GameState` og `GameSession` er ikke endret. Tunet er bare grafikk; det gir ingen nye bygge- eller
+økonomiregler.
+
+## Gårdstun i verden
+
+`WorldSettlementMarkers` bygger et gårdstun ved hver boplass:
+
+- Seed er `world_seed + 101 × boplassindeks`.
+- Tunet har 4–6 bygninger inkludert langhus og naust (`FARMSTEAD_MIN` + seed % `FARMSTEAD_SPREAD`).
+- Alt holdes innenfor `FARMSTEAD_RADIUS` (44 m) fra midten av boplassruta, det vil si innenfor de
+  3 × 3 rutene som er ryddet for trær og åkre.
+- Langhuset (id 0) er den klikkbare markøren (`LanghusMarker` / `LanghusMarkerAI_<i>`) med røyk. Det kan
+  være laftet eller stolpebygd.
+- Spillerens naust er `NaustMarker`, som åpner naust-UI-et. Finnes det ingen strandplass innenfor
+  radiusen, prøves stranda utenfor. Som siste utvei settes naustet ved siden av langhuset, og hus som
+  står i veien fjernes.
+- De andre bygningene ligger i `Farmstead_<i>`. De er i gruppen `farmstead_buildings` med metadata
+  `settlement_index`, og er ikke klikkbare.
+- `WorldVillagePeople` plasserer ikke folk innenfor 1,5 m av noen bygning i tunet.
+
+`tests/test_world_farmsteads.gd` laster verden og sjekker at alle boplasser har et tun innenfor de
+ryddede rutene, at bygningene ikke overlapper og at ingen står inne i et hus.
 
 ## Testscene
 
