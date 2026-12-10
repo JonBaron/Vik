@@ -1,0 +1,171 @@
+class_name TeaserWorld
+extends Node3D
+## Live backdrop for the start screen: a small farm built with the real world generator.
+## Built once, stripped of everything interactive (scripts, collision, labels, viewports) and
+## cached as a scene in user://, so later starts only load meshes and materials.
+## Bump CACHE_VERSION when terrain, buildings or people change look, to rebuild the cache.
+
+signal shown
+
+const CACHE_VERSION := 1
+const CACHE_DIR := "user://teaser"
+const GRID_SIZE := 16
+const WORLD_SEED := 182137
+const ORBIT_RADIUS := 58.0
+const ORBIT_HEIGHT := 20.0
+const ORBIT_SPEED := 0.035  # radians per second
+const LOOK_HEIGHT := 4.0
+const SUMMER_PHASE := 4  # SeasonPhase: early summer
+
+@onready var camera: Camera3D = $Camera3D
+
+var content: Node3D = null
+var _focus := Vector3.ZERO
+var _angle := 0.6
+
+
+static func cache_path() -> String:
+	return "%s/teaser_world_v%d.scn" % [CACHE_DIR, CACHE_VERSION]
+
+
+func _process(delta: float) -> void:
+	if content == null:
+		return
+	_angle += delta * ORBIT_SPEED
+	_place_camera()
+
+
+## Load the cached teaser or build and cache it. Emits `shown` once content is in the scene.
+func start() -> void:
+	var loaded := await _load_cached()
+	if loaded == null:
+		loaded = await build()
+		save_cache(loaded)
+	_show(loaded)
+
+
+func _show(node: Node3D) -> void:
+	content = node
+	if node.get_parent() != self:
+		add_child(node)
+	_focus = node.get_meta("focus", Vector3.ZERO)
+	_place_camera()
+	camera.make_current()
+	shown.emit()
+
+
+func _place_camera() -> void:
+	camera.position = _focus + Vector3(cos(_angle) * ORBIT_RADIUS, ORBIT_HEIGHT, sin(_angle) * ORBIT_RADIUS)
+	camera.look_at(_focus + Vector3.UP * LOOK_HEIGHT)
+
+
+func _load_cached() -> Node3D:
+	var path := cache_path()
+	if not ResourceLoader.exists(path):
+		return null
+	if ResourceLoader.load_threaded_request(path) != OK:
+		return null
+	while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await get_tree().process_frame
+	var packed := ResourceLoader.load_threaded_get(path) as PackedScene
+	if packed == null or not packed.can_instantiate():
+		push_warning("TeaserWorld: cache unreadable, rebuilding")
+		DirAccess.remove_absolute(path)
+		return null
+	return packed.instantiate() as Node3D
+
+
+## Generate the farm with the game's own world, terrain and settlement builders.
+## Uses the shared session for the duration, then leaves it as the start screen found it.
+func build() -> Node3D:
+	var build_root := Node3D.new()
+	build_root.name = "TeaserContent"
+	add_child(build_root)
+
+	var grid := WorldGrid.new()
+	grid.name = "TeaserTileWorld"
+	GameSession.add_child(grid)
+	grid.set_grid_size(GRID_SIZE)
+	grid.generate_world(WORLD_SEED, {}, 1)
+	GameSession.setup_for_custom_world(grid, 0)
+
+	var terrain := TerrainRenderer.new()
+	terrain.name = "TerrainRenderer"
+	terrain.world_grid_path = NodePath()
+	build_root.add_child(terrain)
+	terrain.world_grid = grid
+	await terrain.generate_terrain()
+	terrain.apply_season(SUMMER_PHASE, false)
+
+	var markers := WorldSettlementMarkers.new()
+	markers.rebuild(build_root, grid, terrain)
+	var village := WorldVillagePeople.new()
+	village.setup(build_root, terrain)
+	village.rebuild(grid)
+	if markers.langhus_marker:
+		build_root.set_meta("focus", markers.langhus_marker.global_position)
+	await get_tree().process_frame
+
+	remove_child(build_root)
+	_strip(build_root)
+	add_child(build_root)
+
+	GameSession.players.clear()
+	GameSession.clear_tile_world()
+	GameState.players.rebuild_from_session()
+	return build_root
+
+
+func save_cache(node: Node3D) -> void:
+	DirAccess.make_dir_recursive_absolute(CACHE_DIR)
+	for file in DirAccess.get_files_at(CACHE_DIR):
+		DirAccess.remove_absolute("%s/%s" % [CACHE_DIR, file])
+	_own(node, node)
+	var packed := PackedScene.new()
+	if packed.pack(node) != OK:
+		push_warning("TeaserWorld: could not pack teaser")
+		return
+	var err := ResourceSaver.save(packed, cache_path(), ResourceSaver.FLAG_COMPRESS)
+	if err != OK:
+		push_warning("TeaserWorld: could not save cache (%d)" % err)
+
+
+## Keep only what draws: no scripts, input, physics, text, cameras, sound or viewports.
+static func _strip(node: Node) -> void:
+	for child in node.get_children():
+		if _is_interactive(child):
+			node.remove_child(child)
+			child.free()
+		else:
+			_strip(child)
+	if node is GeometryInstance3D:
+		_drop_viewport_textures(node as GeometryInstance3D)
+	if node.get_script() != null:
+		node.set_script(null)
+
+
+static func _is_interactive(node: Node) -> bool:
+	return node is CollisionObject3D or node is CollisionShape3D or node is Label3D \
+		or node is Camera3D or node is Viewport or node is AudioStreamPlayer3D \
+		or node is AudioListener3D or node is Timer or node is Control \
+		or node.name == WorldClickableUtils.CLICKABLE_HINT_NAME
+
+
+## Water binds the live reflection viewport; it does not exist in the teaser.
+static func _drop_viewport_textures(geometry: GeometryInstance3D) -> void:
+	var mat := geometry.material_override as ShaderMaterial
+	if mat == null or mat.shader == null:
+		return
+	for uniform in mat.shader.get_shader_uniform_list():
+		var uniform_name: String = uniform.name
+		if mat.get_shader_parameter(uniform_name) is ViewportTexture:
+			mat.set_shader_parameter(uniform_name, null)
+	if mat.get_shader_parameter("has_reflection_texture") != null:
+		mat.set_shader_parameter("has_reflection_texture", false)
+
+
+static func _own(node: Node, owner_node: Node) -> void:
+	for child in node.get_children():
+		child.owner = owner_node
+		child.scene_file_path = ""
+		_own(child, owner_node)

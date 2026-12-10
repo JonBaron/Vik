@@ -8,7 +8,7 @@ content_margin_left = 20.0
 content_margin_top = 10.0
 content_margin_right = 20.0
 content_margin_bottom = 10.0
-bg_color = Color(0.35, 0.25, 0.15, 0)
+bg_color = Color(0.1, 0.07, 0.04, 0.6)
 border_width_left = 3
 border_width_top = 3
 border_width_right = 3
@@ -24,7 +24,7 @@ content_margin_left = 20.0
 content_margin_top = 10.0
 content_margin_right = 20.0
 content_margin_bottom = 10.0
-bg_color = Color(0.25, 0.18, 0.1, 0.35)
+bg_color = Color(0.2, 0.14, 0.08, 0.8)
 border_width_left = 3
 border_width_top = 3
 border_width_right = 3
@@ -40,7 +40,7 @@ content_margin_left = 20.0
 content_margin_top = 10.0
 content_margin_right = 20.0
 content_margin_bottom = 10.0
-bg_color = Color(0.45, 0.35, 0.2, 0.25)
+bg_color = Color(0.3, 0.22, 0.12, 0.75)
 border_width_left = 3
 border_width_top = 3
 border_width_right = 3
@@ -88,7 +88,7 @@ theme_override_constants/separation = 16
 
 [node name="NewGameBtn" type="Button" parent="MenuButtons" unique_id=448050788]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.42828658, 0.3685467, 0.16814992, 1)
+theme_override_colors/font_color = Color(0.93, 0.85, 0.66, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
 theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
 theme_override_font_sizes/font_size = 26
@@ -99,7 +99,7 @@ text = "Nytt spill"
 
 [node name="LoadGameBtn" type="Button" parent="MenuButtons" unique_id=44662839]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.4816833, 0.4157685, 0.194958, 1)
+theme_override_colors/font_color = Color(0.93, 0.85, 0.66, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
 theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
 theme_override_font_sizes/font_size = 26
@@ -110,7 +110,7 @@ text = "Last spill"
 
 [node name="AiOnlyBtn" type="Button" parent="MenuButtons" unique_id=1580594312]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.4816833, 0.4157685, 0.194958, 1)
+theme_override_colors/font_color = Color(0.93, 0.85, 0.66, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
 theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
 theme_override_font_sizes/font_size = 26
@@ -130,9 +130,9 @@ theme_override_constants/separation = 6
 
 [node name="TerrainGenTestBtn" type="Button" parent="DevButtons" unique_id=290880151]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5146154, 0.40109348, 0.1667535, 1)
+theme_override_colors/font_color = Color(0.93, 0.85, 0.66, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
-theme_override_colors/font_hover_color = Color(0.0075340644, 0.0037927858, 0.0016405998, 1)
+theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
 theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
@@ -141,9 +141,9 @@ text = "Landskapstest"
 
 [node name="TileWorldMapTestBtn" type="Button" parent="DevButtons" unique_id=244144012]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5146154, 0.40109348, 0.1667535, 1)
+theme_override_colors/font_color = Color(0.93, 0.85, 0.66, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
-theme_override_colors/font_hover_color = Color(0.0075340644, 0.0037927858, 0.0016405998, 1)
+theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
 theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
@@ -152,9 +152,9 @@ text = "Tile kart"
 
 [node name="HeightmapImageTestBtn" type="Button" parent="DevButtons" unique_id=301862986]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5146154, 0.40109348, 0.1667535, 1)
+theme_override_colors/font_color = Color(0.93, 0.85, 0.66, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
-theme_override_colors/font_hover_color = Color(0.0075340644, 0.0037927858, 0.0016405998, 1)
+theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
 theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
@@ -163,9 +163,9 @@ text = "Lag save"
 
 [node name="ShipTestBtn" type="Button" parent="DevButtons" unique_id=290880147]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5146154, 0.40109348, 0.1667535, 1)
+theme_override_colors/font_color = Color(0.93, 0.85, 0.66, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
-theme_override_colors/font_hover_color = Color(0.0075340644, 0.0037927858, 0.0016405998, 1)
+theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
 theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
@@ -174,9 +174,9 @@ text = "Skipstest"
 
 [node name="FigureTestBtn" type="Button" parent="DevButtons" unique_id=173286621]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5146154, 0.40109348, 0.1667535, 1)
+theme_override_colors/font_color = Color(0.93, 0.85, 0.66, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
-theme_override_colors/font_hover_color = Color(0.0075340644, 0.0037927858, 0.0016405998, 1)
+theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
 theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
@@ -185,9 +185,9 @@ text = "Figurtest"
 
 [node name="BuildingTestBtn" type="Button" parent="DevButtons"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5146154, 0.40109348, 0.1667535, 1)
+theme_override_colors/font_color = Color(0.93, 0.85, 0.66, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
-theme_override_colors/font_hover_color = Color(0.0075340644, 0.0037927858, 0.0016405998, 1)
+theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
 theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
@@ -196,9 +196,9 @@ text = "Bygningstest"
 
 [node name="ShipMovementTestBtn" type="Button" parent="DevButtons" unique_id=290880148]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5146154, 0.40109348, 0.1667535, 1)
+theme_override_colors/font_color = Color(0.93, 0.85, 0.66, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
-theme_override_colors/font_hover_color = Color(0.0075340644, 0.0037927858, 0.0016405998, 1)
+theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
 theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
@@ -207,9 +207,9 @@ text = "Skipbevegelse"
 
 [node name="NaturePackTestBtn" type="Button" parent="DevButtons" unique_id=290880150]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5146154, 0.40109348, 0.1667535, 1)
+theme_override_colors/font_color = Color(0.93, 0.85, 0.66, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
-theme_override_colors/font_hover_color = Color(0.0075340644, 0.0037927858, 0.0016405998, 1)
+theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
 theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
@@ -218,9 +218,9 @@ text = "Nature Pack"
 
 [node name="BillboardGeneratorBtn" type="Button" parent="DevButtons" unique_id=290880153]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5146154, 0.40109348, 0.1667535, 1)
+theme_override_colors/font_color = Color(0.93, 0.85, 0.66, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
-theme_override_colors/font_hover_color = Color(0.0075340644, 0.0037927858, 0.0016405998, 1)
+theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
 theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
@@ -229,9 +229,9 @@ text = "Billboard"
 
 [node name="NaustTestBtn" type="Button" parent="DevButtons" unique_id=290880152]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5146154, 0.40109348, 0.1667535, 1)
+theme_override_colors/font_color = Color(0.93, 0.85, 0.66, 1)
 theme_override_colors/font_pressed_color = Color(0.85, 0.75, 0.55, 1)
-theme_override_colors/font_hover_color = Color(0.0075340644, 0.0037927858, 0.0016405998, 1)
+theme_override_colors/font_hover_color = Color(1, 0.95, 0.8, 1)
 theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("StyleBoxFlat_btn_normal")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_btn_pressed")
@@ -251,7 +251,8 @@ offset_right = 200.0
 offset_bottom = -24.0
 grow_horizontal = 2
 grow_vertical = 0
-theme_override_colors/font_color = Color(0.18431373, 0.10980392, 0.10980392, 1)
+theme_override_colors/font_color = Color(0.95, 0.9, 0.8, 0.85)
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.6)
 text = "Laget av JonTech  •  v0.1"
 horizontal_alignment = 1
 vertical_alignment = 1
