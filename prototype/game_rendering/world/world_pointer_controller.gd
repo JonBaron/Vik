@@ -257,8 +257,10 @@ func _position_tooltip_deferred(mouse_pos: Vector2) -> void:
 	_tooltip_panel.position = tip_pos
 
 
-func _apply_hover_effect(node: Node, enter: bool) -> void:
-	if not node or not is_instance_valid(node):
+## Untyped on purpose: the previously hovered ship or marker may have been freed
+## (wreck, docking, marker rebuild), and a typed Node parameter errors on freed objects.
+func _apply_hover_effect(node, enter: bool) -> void:
+	if not is_instance_valid(node):
 		return
 	if node is Node3D:
 		var n3d = node as Node3D
