@@ -5,6 +5,10 @@ var id: String = ""
 var seed: int = 0
 var birth_tick: int = 0
 var death_tick: int = -1
+var death_cause: String = ""
+var death_ship_id: int = -1
+## Surviving a wreck: unavailable until abstract rescue journey ends.
+var return_home_tick: int = -1
 var sex: String = "male"
 var mother_id: String = ""
 var father_id: String = ""
@@ -57,6 +61,7 @@ static func create(person_id: String, born: int, p_sex: String, family_id: Strin
 
 func to_dict() -> Dictionary:
 	return {"id": id, "seed": seed, "birth_tick": birth_tick, "death_tick": death_tick,
+		"death_cause": death_cause, "death_ship_id": death_ship_id, "return_home_tick": return_home_tick,
 		"sex": sex, "mother_id": mother_id, "father_id": father_id, "partner_id": partner_id,
 		"birth_family_id": birth_family_id, "household_id": household_id, "home_id": home_id,
 		"traits": traits.duplicate(true)}
@@ -67,6 +72,9 @@ static func from_dict(d: Dictionary) -> FamilyPerson:
 	p.seed = int(d.get("seed", p.id.hash()))
 	p.birth_tick = int(d.get("birth_tick", 0))
 	p.death_tick = int(d.get("death_tick", -1))
+	p.death_cause = str(d.get("death_cause", ""))
+	p.death_ship_id = int(d.get("death_ship_id", -1))
+	p.return_home_tick = int(d.get("return_home_tick", -1))
 	p.sex = str(d.get("sex", "male"))
 	p.mother_id = str(d.get("mother_id", ""))
 	p.father_id = str(d.get("father_id", ""))
