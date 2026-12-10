@@ -53,11 +53,15 @@ func build_terrain() -> MeshInstance3D:
 			heights[vx][vz] = height_field.height_at(vx * sub_size, vz * sub_size)
 	_smooth_height_grid(heights, n, MESH_SMOOTH_ITERATIONS, MESH_SMOOTH_STRENGTH)
 	_apply_surface_noise(heights, n, sub_size)
+	var red_granite := _biome_grid(n, BiomeMap.Layer.RED_GRANITE)
+	var dry_grass := _biome_grid(n, BiomeMap.Layer.DRY_GRASS)
+	var yellow_moss := _biome_grid(n, BiomeMap.Layer.YELLOW_MOSS)
 
 	for x in range(grid_size):
 		for y in range(grid_size):
 			var terrain_type := world_grid.get_terrain_at(Vector2i(x, y))
-			# Vertex color encodes terrain info for the shader: A = bog, R = steep quad, G = rocks tile
+			# Vertex color encodes terrain info for the shader: A = bog, R = steep quad, G = rocks tile,
+			# B = red granite biome weight; UV = (dry grass, yellow moss) weights (per vertex, see BiomeMap)
 			var color := _terrain_color(terrain_type)
 			color.a = 1.0 if terrain_type == Tiles.Bog.Id else 0.0
 			color.g = 1.0 if terrain_type == Tiles.Rocks.Id else 0.0
@@ -78,6 +82,10 @@ func build_terrain() -> MeshInstance3D:
 					var quad_color := color
 					if max_h / sub_size > 0.4:
 						quad_color.r = 1.0
+					var c00 := _with_biome(quad_color, red_granite[vx0][vz0])
+					var c10 := _with_biome(quad_color, red_granite[vx0 + 1][vz0])
+					var c01 := _with_biome(quad_color, red_granite[vx0][vz0 + 1])
+					var c11 := _with_biome(quad_color, red_granite[vx0 + 1][vz0 + 1])
 					var p00 := Vector3(wx0, h00, wy0)
 					var p10 := Vector3(wx1, h10, wy0)
 					var p01 := Vector3(wx0, h01, wy1)
@@ -87,8 +95,12 @@ func build_terrain() -> MeshInstance3D:
 					var uv2_10 := _farmland_uv2(is_farmland, sx + 1, sy)
 					var uv2_01 := _farmland_uv2(is_farmland, sx, sy + 1)
 					var uv2_11 := _farmland_uv2(is_farmland, sx + 1, sy + 1)
-					_add_triangle(st, p00, p10, p11, quad_color, uv2_00, uv2_10, uv2_11)
-					_add_triangle(st, p00, p11, p01, quad_color, uv2_00, uv2_11, uv2_01)
+					var uv_00 := Vector2(dry_grass[vx0][vz0], yellow_moss[vx0][vz0])
+					var uv_10 := Vector2(dry_grass[vx0 + 1][vz0], yellow_moss[vx0 + 1][vz0])
+					var uv_01 := Vector2(dry_grass[vx0][vz0 + 1], yellow_moss[vx0][vz0 + 1])
+					var uv_11 := Vector2(dry_grass[vx0 + 1][vz0 + 1], yellow_moss[vx0 + 1][vz0 + 1])
+					_add_triangle(st, p00, p10, p11, c00, c10, c11, uv2_00, uv2_10, uv2_11, uv_00, uv_10, uv_11)
+					_add_triangle(st, p00, p11, p01, c00, c11, c01, uv2_00, uv2_11, uv2_01, uv_00, uv_11, uv_01)
 
 	var world_size := float(grid_size) * tile_size
 	var half_world := world_size * 0.5
@@ -127,7 +139,7 @@ func _add_skirts(st: SurfaceTool, heights: Array, n: int, sub_size: float, world
 	var lo := wc - ocean_half
 	var hi := wc + ocean_half
 	var deep := seabed_y
-	var col := _terrain_color(Tiles.Coast.Id)
+	var col := _with_biome(_terrain_color(Tiles.Coast.Id), 0.0)
 	var z := Vector2.ZERO
 	for i in range(n - 1):
 		var a := i * sub_size
@@ -135,29 +147,29 @@ func _add_skirts(st: SurfaceTool, heights: Array, n: int, sub_size: float, world
 		# x = 0 edge
 		var p0 := Vector3(0.0, heights[0][i], a)
 		var p1 := Vector3(0.0, heights[0][i + 1], b)
-		_add_triangle(st, p0, p1, Vector3(lo, deep, b), col, z, z, z)
-		_add_triangle(st, p0, Vector3(lo, deep, b), Vector3(lo, deep, a), col, z, z, z)
+		_add_triangle(st, p0, p1, Vector3(lo, deep, b), col, col, col, z, z, z)
+		_add_triangle(st, p0, Vector3(lo, deep, b), Vector3(lo, deep, a), col, col, col, z, z, z)
 		# x = world_size edge
 		p0 = Vector3(world_size, heights[n - 1][i], a)
 		p1 = Vector3(world_size, heights[n - 1][i + 1], b)
-		_add_triangle(st, p0, Vector3(hi, deep, b), p1, col, z, z, z)
-		_add_triangle(st, p0, Vector3(hi, deep, a), Vector3(hi, deep, b), col, z, z, z)
+		_add_triangle(st, p0, Vector3(hi, deep, b), p1, col, col, col, z, z, z)
+		_add_triangle(st, p0, Vector3(hi, deep, a), Vector3(hi, deep, b), col, col, col, z, z, z)
 		# z = 0 edge
 		p0 = Vector3(a, heights[i][0], 0.0)
 		p1 = Vector3(b, heights[i + 1][0], 0.0)
-		_add_triangle(st, p0, Vector3(b, deep, lo), p1, col, z, z, z)
-		_add_triangle(st, p0, Vector3(a, deep, lo), Vector3(b, deep, lo), col, z, z, z)
+		_add_triangle(st, p0, Vector3(b, deep, lo), p1, col, col, col, z, z, z)
+		_add_triangle(st, p0, Vector3(a, deep, lo), Vector3(b, deep, lo), col, col, col, z, z, z)
 		# z = world_size edge
 		p0 = Vector3(a, heights[i][n - 1], world_size)
 		p1 = Vector3(b, heights[i + 1][n - 1], world_size)
-		_add_triangle(st, p0, p1, Vector3(b, deep, hi), col, z, z, z)
-		_add_triangle(st, p0, Vector3(b, deep, hi), Vector3(a, deep, hi), col, z, z, z)
+		_add_triangle(st, p0, p1, Vector3(b, deep, hi), col, col, col, z, z, z)
+		_add_triangle(st, p0, Vector3(b, deep, hi), Vector3(a, deep, hi), col, col, col, z, z, z)
 
 	# Corner triangles fill the diagonal gaps between skirts
-	_add_triangle(st, Vector3(0.0, heights[0][0], 0.0), Vector3(lo, deep, 0.0), Vector3(0.0, deep, lo), col, z, z, z)
-	_add_triangle(st, Vector3(world_size, heights[n - 1][0], 0.0), Vector3(world_size, deep, lo), Vector3(hi, deep, 0.0), col, z, z, z)
-	_add_triangle(st, Vector3(0.0, heights[0][n - 1], world_size), Vector3(0.0, deep, hi), Vector3(lo, deep, world_size), col, z, z, z)
-	_add_triangle(st, Vector3(world_size, heights[n - 1][n - 1], world_size), Vector3(hi, deep, world_size), Vector3(world_size, deep, hi), col, z, z, z)
+	_add_triangle(st, Vector3(0.0, heights[0][0], 0.0), Vector3(lo, deep, 0.0), Vector3(0.0, deep, lo), col, col, col, z, z, z)
+	_add_triangle(st, Vector3(world_size, heights[n - 1][0], 0.0), Vector3(world_size, deep, lo), Vector3(hi, deep, 0.0), col, col, col, z, z, z)
+	_add_triangle(st, Vector3(0.0, heights[0][n - 1], world_size), Vector3(0.0, deep, hi), Vector3(lo, deep, world_size), col, col, col, z, z, z)
+	_add_triangle(st, Vector3(world_size, heights[n - 1][n - 1], world_size), Vector3(hi, deep, world_size), Vector3(world_size, deep, hi), col, col, col, z, z, z)
 
 
 func _terrain_material(shader: Shader, world_size: float, tile_size: float) -> ShaderMaterial:
@@ -334,16 +346,40 @@ static func _farmland_uv2(is_farmland: bool, corner_x: int, corner_y: int) -> Ve
 	return Vector2(1.0, smoothstep(0.0, 0.25, edge_dist))
 
 
-static func _add_triangle(st: SurfaceTool, p1: Vector3, p2: Vector3, p3: Vector3, color: Color, uv2_1: Vector2, uv2_2: Vector2, uv2_3: Vector2) -> void:
+static func _add_triangle(st: SurfaceTool, p1: Vector3, p2: Vector3, p3: Vector3, c1: Color, c2: Color, c3: Color, uv2_1: Vector2, uv2_2: Vector2, uv2_3: Vector2,
+		uv_1 := Vector2.ZERO, uv_2 := Vector2.ZERO, uv_3 := Vector2.ZERO) -> void:
+	st.set_uv(uv_1)
 	st.set_uv2(uv2_1)
-	st.set_color(color)
+	st.set_color(c1)
 	st.add_vertex(p1)
+	st.set_uv(uv_2)
 	st.set_uv2(uv2_2)
-	st.set_color(color)
+	st.set_color(c2)
 	st.add_vertex(p2)
+	st.set_uv(uv_3)
 	st.set_uv2(uv2_3)
-	st.set_color(color)
+	st.set_color(c3)
 	st.add_vertex(p3)
+
+
+## BiomeMap layer weight at every mesh vertex, sampled in fractional tile coordinates.
+func _biome_grid(n: int, layer: int) -> Array:
+	var grid: Array = []
+	grid.resize(n)
+	for vx in range(n):
+		var col := PackedFloat32Array()
+		col.resize(n)
+		for vz in range(n):
+			col[vz] = BiomeMap.weight(layer, world_grid.world_seed,
+				float(vx) / SUBDIVISIONS, float(vz) / SUBDIVISIONS)
+		grid[vx] = col
+	return grid
+
+
+static func _with_biome(color: Color, red_granite: float) -> Color:
+	var c := color
+	c.b = red_granite
+	return c
 
 
 static func _terrain_color(terrain_type: String) -> Color:

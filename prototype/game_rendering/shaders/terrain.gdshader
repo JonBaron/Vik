@@ -16,10 +16,25 @@ uniform vec4 grass_yellow_green : source_color = vec4(0.34, 0.40, 0.22, 1.0);
 uniform vec4 grass_straw : source_color = vec4(0.44, 0.42, 0.28, 1.0);
 uniform vec4 grass_heather : source_color = vec4(0.28, 0.32, 0.24, 1.0);
 uniform vec4 grass_bilberry : source_color = vec4(0.22, 0.30, 0.24, 1.0);
+// Ground cover biomes (weights per vertex in UV = (dry grass, yellow moss), from BiomeMap)
+uniform vec4 grass_dry : source_color = vec4(0.66, 0.58, 0.34, 1.0);
+uniform vec4 moss_green : source_color = vec4(0.34, 0.44, 0.18, 1.0);
+uniform vec4 moss_yellow : source_color = vec4(0.70, 0.60, 0.26, 1.0);
+uniform float moss_threshold : hint_range(0.4, 1.0) = 0.58;  // higher = less moss on bare rock
 uniform vec4 rock_color : source_color = vec4(0.30, 0.29, 0.27, 1.0);
 uniform vec4 rock_light : source_color = vec4(0.46, 0.45, 0.43, 1.0);
 uniform vec4 rock_rust : source_color = vec4(0.36, 0.28, 0.24, 1.0);
 uniform vec4 rock_moss : source_color = vec4(0.28, 0.33, 0.26, 1.0);
+// Red granite biome (weight per vertex in COLOR.b, from BiomeMap: world seed + tile x/y)
+uniform vec4 red_rock_dark : source_color = vec4(0.40, 0.30, 0.26, 1.0);
+uniform vec4 red_rock_color : source_color = vec4(0.56, 0.41, 0.33, 1.0);
+uniform vec4 red_rock_light : source_color = vec4(0.70, 0.55, 0.45, 1.0);
+uniform float red_outcrop_boost : hint_range(0.0, 0.2) = 0.07;  // red biome shows more bare rock
+// Orange crustose lichen (Xanthoria) on bare coastal rock
+uniform vec4 lichen_color : source_color = vec4(0.80, 0.42, 0.12, 1.0);
+uniform float lichen_strength : hint_range(0.0, 1.0) = 0.75;
+uniform float lichen_threshold_grey : hint_range(0.4, 1.0) = 0.68;  // higher = less lichen
+uniform float lichen_threshold_red : hint_range(0.4, 1.0) = 0.54;
 uniform vec4 farmland_color : source_color = vec4(0.42, 0.36, 0.26, 1.0);
 uniform vec4 snow_color : source_color = vec4(0.88, 0.90, 0.92, 1.0);
 uniform float snow_amount : hint_range(0.0, 1.0) = 0.0;
@@ -83,6 +98,8 @@ varying vec3 world_normal;
 varying float is_rocks_tile;
 varying float is_farmland;
 varying float farmland_blend;
+varying float red_granite;
+varying vec2 ground_cover;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -90,6 +107,8 @@ void vertex() {
 	is_rocks_tile = COLOR.g;
 	is_farmland = (UV2.x > 0.5) ? 1.0 : 0.0;
 	farmland_blend = UV2.y;
+	red_granite = COLOR.b;
+	ground_cover = UV;
 }
 
 float hash(vec2 p) {
@@ -177,9 +196,23 @@ void fragment() {
 
 	// --- Grass & rock color variation (use warped_xz so patch edges don't align to tiles) ---
 	vec3 grass_region = blend_grass_six(fbm(warped_xz * grass_variation_scale + height * 0.015));
-	vec3 rock_region  = blend_rock_four(fbm(warped_xz * rock_variation_scale + vec2(height * 0.02 + 50.0, 0.0)));
+	float rock_var = fbm(warped_xz * rock_variation_scale + vec2(height * 0.02 + 50.0, 0.0));
+	vec3 rock_region  = blend_rock_four(rock_var);
 	grass_region = mix(grass_color.rgb, grass_region, 0.97);
 	rock_region  = mix(rock_color.rgb,  rock_region,  0.97);
+
+	// --- Ground cover biomes: green ↔ dry yellow grass, green ↔ yellow moss on rock ---
+	float dry_t = smoothstep(0.25, 0.75, ground_cover.x + (fbm(warped_xz * 0.03 + vec2(211.0, 5.0)) - 0.5) * 0.4);
+	float dry_var = fbm(warped_xz * 0.12 + vec2(17.0, 151.0));
+	grass_region = mix(grass_region, mix(grass_dry.rgb, grass_straw.rgb, dry_var * 0.6) * (0.92 + dry_var * 0.16), dry_t * 0.8);
+	float yellow_moss_t = smoothstep(0.25, 0.75, ground_cover.y + (fbm(warped_xz * 0.03 + vec2(61.0, 233.0)) - 0.5) * 0.4);
+	vec3 moss_col = mix(moss_green.rgb, moss_yellow.rgb, yellow_moss_t);
+
+	// --- Bedrock biome: grey granite ↔ red granite, edge broken up by noise ---
+	float red_t = smoothstep(0.3, 0.7, red_granite + (fbm(warped_xz * 0.02 + vec2(91.0, 37.0)) - 0.5) * 0.35);
+	vec3 red_region = mix(red_rock_dark.rgb, red_rock_color.rgb, smoothstep(0.2, 0.5, rock_var));
+	red_region = mix(red_region, red_rock_light.rgb, smoothstep(0.5, 0.8, rock_var));
+	rock_region = mix(rock_region, red_region, red_t);
 
 	// --- Rock: slope-based with warp so boundary is an organic blob, not grid-aligned ---
 	// Use a DIFFERENT noise offset so rock-scatter blobs are independent from shore-scatter blobs.
@@ -190,7 +223,8 @@ void fragment() {
 
 	float outcrop = fbm(warped_xz * outcrop_scale + vec2(400.0, 211.0));
 	outcrop += (fbm(world_pos.xz * outcrop_scale * 4.0 + vec2(19.0, 7.0)) - 0.5) * 0.25;
-	rock_t = max(rock_t, smoothstep(outcrop_threshold, outcrop_threshold + 0.06, outcrop) * outcrop_strength);
+	float outcrop_thr = outcrop_threshold - red_t * red_outcrop_boost;
+	rock_t = max(rock_t, smoothstep(outcrop_thr, outcrop_thr + 0.06, outcrop) * outcrop_strength);
 
 	// Rocks tile gets a moderate extra rock bias – but NOT a hard floor, so scatter still works.
 	if (is_rocks_tile > 0.5) {
@@ -210,7 +244,14 @@ void fragment() {
 	float joints = 1.0 - smoothstep(0.0, 0.03, abs(fbm(world_pos.xz * 0.11 + vec2(5.0, 9.0)) - 0.5));
 	vec3 rock_surface = rock_region * (0.8 + rock_blotch * 0.4) * (1.0 - joints * 0.22);
 	float rock_rim = clamp(rock_t * (1.0 - rock_t) * 4.0, 0.0, 1.0);
-	rock_surface = mix(rock_surface, rock_moss.rgb * 0.85, rock_rim * 0.5);
+	float lichen_thr = mix(lichen_threshold_grey, lichen_threshold_red, red_t);
+	float lichen = smoothstep(lichen_thr, lichen_thr + 0.05, fbm(world_pos.xz * 0.6 + vec2(13.0, 77.0)));
+	lichen *= smoothstep(0.35, 0.55, fbm(world_pos.xz * 2.7 + vec2(3.0, 41.0)));
+	rock_surface = mix(rock_surface, lichen_color.rgb * (0.85 + rock_blotch * 0.3), lichen * lichen_strength * (1.0 - joints));
+	float moss = smoothstep(moss_threshold, moss_threshold + 0.06, fbm(world_pos.xz * 0.35 + vec2(57.0, 19.0)));
+	moss *= smoothstep(0.3, 0.5, fbm(world_pos.xz * 1.9 + vec2(71.0, 3.0))) * (1.0 - lichen);
+	rock_surface = mix(rock_surface, moss_col * (0.85 + rock_blotch * 0.3), moss * 0.85);
+	rock_surface = mix(rock_surface, mix(rock_moss.rgb, moss_col, 0.5) * 0.85, rock_rim * 0.5);
 	vec3 terrain_color = mix(base_color, rock_surface, rock_t);
 
 	// --- Snow Cover ---

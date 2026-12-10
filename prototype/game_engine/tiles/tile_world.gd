@@ -607,6 +607,21 @@ func get_terrain_at(pos: Vector2i) -> String:
 	return terrain[pos.x][pos.y]
 
 
+## Bedrock biome (BiomeMap.Biome) of a tile, derived from world_seed and the tile position.
+func get_biome_at(pos: Vector2i) -> int:
+	return BiomeMap.biome_at(world_seed, pos)
+
+
+## Ground vegetation (BiomeMap.GroundCover) of a tile, derived from world_seed and the tile position.
+func get_ground_cover_at(pos: Vector2i) -> int:
+	return BiomeMap.ground_cover_at(world_seed, pos)
+
+
+## Moss on bare rock (BiomeMap.RockCover) of a tile, derived from world_seed and the tile position.
+func get_rock_cover_at(pos: Vector2i) -> int:
+	return BiomeMap.rock_cover_at(world_seed, pos)
+
+
 func set_terrain_at(pos: Vector2i, terrain_type: String) -> void:
 	if _is_valid_pos(pos):
 		terrain[pos.x][pos.y] = terrain_type
