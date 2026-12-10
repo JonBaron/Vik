@@ -6,7 +6,7 @@ extends RefCounted
 
 const ROWER_REACH: float = 0.35  ## Rower sits this far toward the bow from his oar pivot.
 const BLADE_WATER_Y: float = 0.0   ## Blade centre at (or below) the waterline in ship space.
-const MAX_SEAT_RAISE: float = 0.9
+const MAX_SEAT_RAISE: float = 0.08
 const DECK_POSES: Array[String] = ["stand", "stand", "hands_on_hips"]
 
 
@@ -43,14 +43,19 @@ static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipC
 	styrmann.rotation.y = deg_to_rad(90.0)
 	crew.add_child(styrmann)
 
-	# Jarl (chieftain) at bow, pointing ahead
-	var jarl_params := HumanBodyParams.random(rng, "man")
-	jarl_params.height *= 1.04
-	var jarl := HumanGenerator.create_person(jarl_params, "point")
-	jarl.name = "Jarl"
-	jarl.position = Vector3(jarl_x, deck_y, 0)
-	jarl.rotation.y = deg_to_rad(90.0)
-	crew.add_child(jarl)
+	# Additional officers only on larger hulls.
+	for i in range(1, int(dims.helmsmen)):
+		var helper := HumanGenerator.random_person(rng, "man", "stand")
+		helper.name = "HelmCrew_%d" % i
+		helper.position = Vector3(styrmann_x + 0.65, deck_y, -0.25)
+		helper.rotation.y = deg_to_rad(90.0)
+		crew.add_child(helper)
+	for i in range(int(dims.bow_crew)):
+		var lookout := HumanGenerator.random_person(rng, "man", "point" if i == 0 else "stand")
+		lookout.name = "BowCrew_%d" % i
+		lookout.position = Vector3(jarl_x - float(i) * 0.65, deck_y, 0.0)
+		lookout.rotation.y = deg_to_rad(90.0)
+		crew.add_child(lookout)
 
 	if chest_mat == null:
 		var mat := StandardMaterial3D.new()
@@ -163,15 +168,16 @@ static func _seat_raise_for_blade(rower: Node3D, pivot: Vector3, oar_length: flo
 
 
 static func _sea_chest(rower: Node3D, mat: Material, raise: float = 0.0) -> MeshInstance3D:
-	var h: float = float(rower.get_meta("seat_height")) + raise
+	var h: float = maxf(0.10, float(rower.get_meta("seat_height")) + raise)
 	var chest := MeshInstance3D.new()
 	chest.name = rower.name + "_Chest"
 	var box := BoxMesh.new()
-	box.size = Vector3(0.38, h, 0.5)
+	box.size = Vector3(0.32, h, 0.34)
 	chest.mesh = box
 	chest.material_override = mat
 	# Behind the seated rower's hips (rower faces -X, so behind is +X)
 	chest.position = rower.position + Vector3(0.06, h * 0.5 - raise, 0.0)
+	# The chest bottom must be on the deck, never at the elevated seat origin.
 	return chest
 
 
@@ -201,6 +207,9 @@ static func apply_family_roster(ship: Node3D, owner: Player, ids: Array[String],
 		var old := stations[i]
 		if i >= records.size():
 			old.hide()
+			var empty_chest := crew.get_node_or_null(str(old.name) + "_Chest") as Node3D
+			if empty_chest:
+				empty_chest.hide()
 			continue
 		var person := records[i]
 		var pose: String = old.get_meta("pose", "stand")
@@ -215,6 +224,13 @@ static func apply_family_roster(ship: Node3D, owner: Player, ids: Array[String],
 		old.queue_free()
 		replacement.name = station_name
 		crew.add_child(replacement)
+		var chest := crew.get_node_or_null(str(station_name) + "_Chest") as MeshInstance3D
+		if chest and chest.mesh is BoxMesh:
+			var box := chest.mesh as BoxMesh
+			var bottom := chest.position.y - box.size.y * 0.5
+			box.size.y = maxf(0.1, replacement.position.y - bottom + float(replacement.get_meta("seat_height")))
+			chest.position.y = bottom + box.size.y * 0.5
+			chest.show()
 	var animator := crew.get_node_or_null("CrewAnimator") as CrewAnimator
 	if animator:
 		animator.refresh()
