@@ -153,6 +153,7 @@ static func _serialize_game_state() -> Dictionary:
 		"active_langhus_slots": [],
 		"ship_colors": {},
 		"fleet": GameState.serialize_fleet(),
+		"exploration": GameState.serialize_exploration(),
 	}
 	var family_states := {}
 	for pid in GameState.players.ids():
