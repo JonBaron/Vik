@@ -82,6 +82,10 @@ func snapshot() -> Dictionary:
 			"people": people,
 			"ships": GameState.get_player_ships(i).size(),
 			"resources": p.resources.duplicate(),
+			"explored_tiles": p.exploration.discovered_count(),
+			"known_settlements": p.exploration.known_settlements().size(),
+			"contacts": p.exploration.known_contacts().size(),
+			"first_contact_tick": _first_contact_tick(p.exploration),
 		})
 	var outside := 0
 	var cargo := 0
@@ -122,6 +126,14 @@ func check_invariants() -> Array[String]:
 				found.append("%s has %d %s" % [row.id, row.resources[rid], rid])
 		if row.population < 0:
 			found.append("%s population %d" % [row.id, row.population])
+	for pid in GameState.players.ids():
+		var player := GameState.get_player(pid)
+		for other_id in player.exploration.known_contacts():
+			var other := GameState.get_player(other_id)
+			if other == null or other_id == pid or not other.exploration.has_contact(pid):
+				found.append("invalid reciprocal contact %s -> %s" % [pid, other_id])
+		if player.exploration.discovered_count() > grid.grid_size * grid.grid_size:
+			found.append("exploration exceeds map bounds for %s" % pid)
 	for f in found:
 		violations.append("tick %d: %s" % [GameState.tick_count, f])
 	return found
@@ -147,3 +159,12 @@ func _on_shipwrecked(_unit: ShipUnit, _snapshot: Dictionary) -> void:
 func _on_game_over(reason: String) -> void:
 	if game_over_reason.is_empty():
 		game_over_reason = "tick %d: %s" % [GameState.tick_count, reason]
+
+
+static func _first_contact_tick(knowledge: ExplorationKnowledge) -> int:
+	var first := -1
+	for record in knowledge.known_contacts().values():
+		var tick: int = record.first_contact_tick
+		if first < 0 or tick < first:
+			first = tick
+	return first
