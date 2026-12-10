@@ -1,10 +1,12 @@
 class_name RoofSmoke
 extends MeshInstance3D
 ## Lightweight continuous plume: three crossed curved ribbons, no particles.
+## Deliberately oversized and opaque: it is the map's "people live here" flag,
+## so it must read from the strategic camera, not just up close.
 ## Visual only. Coordinates are metres; wind is the shared world downwind direction.
 const SEGMENTS := 24
-const HEIGHT := 9.0
-const DRIFT := 4.0
+const HEIGHT := 26.0
+const DRIFT := 12.0
 
 static func create(seed_value: int, wind: Vector3 = Vector3.ZERO) -> RoofSmoke:
 	var plume := RoofSmoke.new()
@@ -36,6 +38,6 @@ static func build_mesh(wind: Vector3) -> ArrayMesh:
 
 static func _vertex(st: SurfaceTool, direction: Vector3, side: Vector3, h: float, u: float) -> void:
 	var center := Vector3.UP * HEIGHT * h + direction * DRIFT * h * h
-	var width := lerpf(0.25, 2.4, h)
+	var width := lerpf(0.8, 10.0, h)
 	st.set_uv(Vector2(u, h))
 	st.add_vertex(center + side * width * (u - 0.5))
