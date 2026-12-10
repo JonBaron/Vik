@@ -534,8 +534,9 @@ func _hair_cap(scale: float, front_raise: float, back_drop: float, peak: float, 
 			var s := sin(ang)
 			var t: float = ts[i] + (s * front_raise if s > 0.0 else s * back_drop) * fade
 			var pr := _head_profile(t)
-			pts[k] = Vector3(cos(ang) * pr.x * hh * scale, j["chin_y"] + t * hh,
-				j["head_z"] + pr.z * hh + s * pr.y * hh * scale)
+			var sc := scale * (1.0 + 0.12 * float(i) / ts.size()) + 0.02
+			pts[k] = Vector3(cos(ang) * pr.x * hh * sc, j["chin_y"] + t * hh,
+				j["head_z"] + pr.z * hh + s * pr.y * hh * sc)
 		r["pts"] = pts
 		rings.append(r)
 	rings[rings.size() - 1]["cap"] = Vector3(0, (0.06 + peak) * hh, 0)
