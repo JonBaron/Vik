@@ -274,11 +274,13 @@ func register_ship(ship_name: String, rom: int, tile_pos: Vector2i, heading_y: f
 	var unit := fleet.create(ship_name, rom, tile_pos, heading_y, target_player_index)
 	unit.built_tick = clock.tick_count
 	unit.home_player_index = home_player_index
+	var owner := _player_at_index(home_player_index)
+	if owner and not FamilyCrew.assign(unit, owner, fleet.ships, clock.tick_count):
+		return null
 	if look:
 		unit.look = look
 	trade.load_ship_cargo(unit)
 	fleet.add(unit)
-	var owner := _player_at_index(home_player_index)
 	if owner:
 		owner.ships.append(unit.id)
 	return unit
@@ -307,6 +309,7 @@ func dock_ship(unit: ShipUnit) -> void:
 		fleet.remove(unit)
 		return
 	trade.unload_cargo(unit)
+	FamilyCrew.release(unit)
 	unit.docked = true
 	unit.returning = false
 	unit.event = {}
@@ -317,13 +320,17 @@ func dock_ship(unit: ShipUnit) -> void:
 
 
 ## Put a docked ship back to sea at water tile `tile_pos` on a new trade voyage.
-func launch_ship(unit: ShipUnit, tile_pos: Vector2i) -> void:
+func launch_ship(unit: ShipUnit, tile_pos: Vector2i) -> bool:
+	var owner := _player_at_index(unit.home_player_index)
+	if not unit.docked or owner == null or not FamilyCrew.assign(unit, owner, fleet.ships, clock.tick_count):
+		return false
 	var trade_target: Dictionary = trade.pick_ai_ship_trade_target(unit.home_player_index)
 	unit.docked = false
 	unit.port_turns = 0
 	unit.tile_pos = tile_pos
 	unit.target_player_index = int(trade_target.get("target_idx", unit.home_player_index))
 	trade.load_ship_cargo(unit)
+	return true
 
 
 func clear_ships() -> void:
@@ -371,6 +378,8 @@ func restore_fleet(data: Dictionary) -> void:
 		var owner := _player_at_index(unit.home_player_index)
 		if owner and not unit.is_outside:
 			owner.ships.append(unit.id)
+			if not unit.docked and unit.crew_ids.is_empty():
+				unit.crew_ids = FamilyCrew.select(owner, fleet.ships, clock.tick_count, FamilyCrew.required_count(unit.rom))
 
 
 func get_occupied_tile_positions() -> Array:
@@ -397,7 +406,7 @@ func _advance_families(run_year: bool = true) -> void:
 				family.ensure_people(player.id, clock.tick_count)
 		return
 	# Discovery/contact integration is deliberately deferred: no hidden map access.
-	for event in FamilyDemographics.advance(all_players, clock.tick_count):
+	for event in FamilyDemographics.advance(all_players, clock.tick_count, {}, FamilyCrew.away_ids(fleet.ships)):
 		ObserverLog.log("  [Familie] %s" % JSON.stringify(event))
 		if game_log:
 			game_log.log_move(str(event.home_id), "family_" + str(event.type), event)
@@ -433,3 +442,10 @@ func wreck_ship(unit: ShipUnit) -> bool:
 	fleet.remove(unit)
 	shipwrecked.emit(unit, snapshot)
 	return true
+
+
+## Shared preflight for AI and current renderer-owned spawn flow.
+func can_crew_ship(player_index: int, rom: int) -> bool:
+	var owner := _player_at_index(player_index)
+	var required := FamilyCrew.required_count(rom)
+	return FamilyCrew.select(owner, fleet.ships, clock.tick_count, required).size() == required
