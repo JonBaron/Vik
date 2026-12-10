@@ -156,15 +156,16 @@ static func _seat_raise_for_blade(rower: Node3D, pivot: Vector3, oar_length: flo
 
 
 static func _sea_chest(rower: Node3D, mat: Material, raise: float = 0.0) -> MeshInstance3D:
-	var h: float = float(rower.get_meta("seat_height")) + raise
+	var h: float = maxf(0.10, float(rower.get_meta("seat_height")) + raise)
 	var chest := MeshInstance3D.new()
 	chest.name = rower.name + "_Chest"
 	var box := BoxMesh.new()
-	box.size = Vector3(0.38, h, 0.5)
+	box.size = Vector3(0.32, h, 0.34)
 	chest.mesh = box
 	chest.material_override = mat
 	# Behind the seated rower's hips (rower faces -X, so behind is +X)
 	chest.position = rower.position + Vector3(0.06, h * 0.5 - raise, 0.0)
+	# The chest bottom must be on the deck, never at the elevated seat origin.
 	return chest
 
 
@@ -193,6 +194,9 @@ static func apply_family_roster(ship: Node3D, owner: Player, ids: Array[String],
 		var old := stations[i]
 		if i >= records.size():
 			old.hide()
+			var empty_chest := crew.get_node_or_null(str(old.name) + "_Chest") as Node3D
+			if empty_chest:
+				empty_chest.hide()
 			continue
 		var person := records[i]
 		var pose: String = old.get_meta("pose", "stand")
@@ -207,6 +211,13 @@ static func apply_family_roster(ship: Node3D, owner: Player, ids: Array[String],
 		old.queue_free()
 		replacement.name = station_name
 		crew.add_child(replacement)
+		var chest := crew.get_node_or_null(str(station_name) + "_Chest") as MeshInstance3D
+		if chest and chest.mesh is BoxMesh:
+			var box := chest.mesh as BoxMesh
+			var bottom := chest.position.y - box.size.y * 0.5
+			box.size.y = maxf(0.1, replacement.position.y - bottom + float(replacement.get_meta("seat_height")))
+			chest.position.y = bottom + box.size.y * 0.5
+			chest.show()
 	_sync_oars_with_rowers(ship)
 	var animator := crew.get_node_or_null("CrewAnimator") as CrewAnimator
 	if animator:
