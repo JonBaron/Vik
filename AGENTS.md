@@ -14,7 +14,8 @@ Godot 4.7 / GDScript project in `prototype/`. Specs live in `Spec/`, game data i
 
   The script imports the project (any parse/compile error fails) and runs every
   `prototype/tests/test_*.gd` in its own Godot process (a failed check, non-zero exit or any
-  `SCRIPT ERROR` fails).
+  `SCRIPT ERROR` fails). It also fails if a test lives anywhere else (`*_test.gd`, `test_*.gd` or
+  an `extends SceneTree` script outside `prototype/tests/`), since nothing would run it.
 - One logical change per commit, English commit messages. Keep PRs focused on one issue; reference it
   with `Resolves #N` / `Part of #N`.
 - A PR that depends on another PR says so, and is rebased on `main` once the other one is merged.
@@ -55,6 +56,8 @@ Godot 4.7 / GDScript project in `prototype/`. Specs live in `Spec/`, game data i
   ```
 
   Tests run inside `tests/test_runner.tscn`, so autoloads (`GameState`, `GameSession`, ...) exist.
+  Do not write standalone `extends SceneTree` test scripts for `--script`: autoloads are missing
+  there, and CI rejects them outside `prototype/tests/`.
   `_run_tests()` may `await get_tree().process_frame` for tests that need a running scene.
 - Bug fixes get a regression check that fails without the fix.
 - `test_load_all` loads every script/scene/shader/resource; `test_turn_smoke` plays 40 turns in the
