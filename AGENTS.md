@@ -65,6 +65,14 @@ Godot 4.7 / GDScript project in `prototype/`. Specs live in `Spec/`, game data i
 - `test_simulation` plays whole AI-only games without the world scene (`GameSimulation`) and checks
   engine rules every turn, reproducibility from the seed and coarse balance. Game logic must therefore
   work without rendering: put new rules in the engine and let rendering listen to signals.
+- Balance and long games: console mode plays AI-only games without graphics in seconds and prints a
+  table per year (ships, wrecks, cargo, population and resources per player), optionally a CSV:
+
+  ```bash
+  GODOT=/path/to/Godot_v4.7.2-stable tools/simulate.sh --seed 1,2,3 --turns 400 --csv logs/sim/run.csv
+  ```
+
+  Compare runs before and after a rule change; options are listed in `prototype/dev_tools/simulate.gd`.
 - Visual work: add or extend a scene in `dev_tools/` and attach screenshots to the PR.
 
 ## GDScript

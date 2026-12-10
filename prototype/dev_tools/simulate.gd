@@ -1,0 +1,170 @@
+extends Node
+## Console mode: plays AI-only games without graphics (GameSimulation) and prints a table per year.
+## Usage (tools/simulate.sh wraps this):
+##   godot --headless --path prototype res://dev_tools/simulate.tscn -- --seed 42 --turns 200
+## Options:
+##   --seed N[,N...]  world seed(s); several seeds print a summary per seed (default: random)
+##   --turns N        turns per game (default 200, 4 turns per year)
+##   --grid N         grid size; players = grid / 10 - 1 (default WorldGrid.DEFAULT_GRID_SIZE)
+##   --csv PATH       write one row per player and turn to PATH (seed is added to the name for several seeds)
+##   --log            echo the observer log (every AI action) to the console
+## Exit code 1 when an engine rule was broken (GameSimulation.violations) in any game.
+
+const RESOURCE_COLUMNS: Array[String] = ["crops", "lumber", "planks", "iron", "cloth", "ship_parts", "honor"]
+
+var _seeds: Array[int] = []
+var _turns: int = 200
+var _grid: int = 0
+var _csv_path: String = ""
+
+
+func _ready() -> void:
+	if not _parse_args(OS.get_cmdline_user_args()):
+		get_tree().quit(2)
+		return
+	if "--log" in OS.get_cmdline_user_args():
+		ObserverLog.message_logged.connect(func(text: String): print(text))
+	var failed := false
+	var totals: Array[Dictionary] = []
+	for world_seed in _seeds:
+		var sim := GameSimulation.new()
+		var t0 := Time.get_ticks_msec()
+		sim.start(self, world_seed, _grid)
+		_print_header(sim)
+		var year: int = sim.stats[0].year
+		for t in _turns:
+			sim.step()
+			var s: Dictionary = sim.stats.back()
+			if s.year != year:
+				_print_row(sim.stats[sim.stats.size() - 2])
+				year = s.year
+		_print_row(sim.stats.back())
+		var ms := Time.get_ticks_msec() - t0
+		_print_footer(sim, ms)
+		if not _csv_path.is_empty():
+			_write_csv(sim, _csv_file_for(world_seed))
+		totals.append(_summary(sim, ms))
+		failed = failed or not sim.violations.is_empty()
+		sim.finish()
+		await get_tree().process_frame
+	if _seeds.size() > 1:
+		_print_summary(totals)
+	get_tree().quit(1 if failed else 0)
+
+
+func _parse_args(args: PackedStringArray) -> bool:
+	var i := 0
+	while i < args.size():
+		var a: String = args[i]
+		var v: String = args[i + 1] if i + 1 < args.size() else ""
+		match a:
+			"--seed":
+				for part in v.split(",", false):
+					_seeds.append(int(part))
+				i += 1
+			"--turns":
+				_turns = maxi(1, int(v))
+				i += 1
+			"--grid":
+				_grid = int(v)
+				i += 1
+			"--csv":
+				_csv_path = v
+				i += 1
+			"--log":
+				pass
+			_:
+				printerr("Unknown option %s (see res://dev_tools/simulate.gd)" % a)
+				return false
+		i += 1
+	if _seeds.is_empty():
+		randomize()
+		_seeds.append(randi_range(1, 999999))
+	return true
+
+
+func _print_header(sim: GameSimulation) -> void:
+	print("")
+	print("== Seed %d · %dx%d · %d players · %d turns" % [sim.world_seed, sim.grid.grid_size, sim.grid.grid_size,
+		GameSession.players.size(), _turns])
+	var names: Array[String] = []
+	for row in sim.stats[0].players:
+		names.append("%s=%s" % [row.id, row.name])
+	print("   " + ", ".join(names))
+	var cols := "%4s %5s %5s %5s %5s %6s" % ["year", "ships", "frem", "built", "wreck", "cargo"]
+	for row in sim.stats[0].players:
+		cols += " | %-6s %3s %3s" % [row.id, "pop", "shp"]
+		for rid in RESOURCE_COLUMNS:
+			cols += " %5s" % rid.substr(0, 5)
+	print(cols)
+
+
+func _print_row(s: Dictionary) -> void:
+	var line := "%4d %5d %5d %5d %5d %6d" % [s.year, s.ships, s.outside_ships, s.ships_spawned, s.ships_wrecked, s.cargo]
+	for row in s.players:
+		line += " | %-6s %3d %3d" % ["", row.people, row.ships]
+		for rid in RESOURCE_COLUMNS:
+			line += " %5d" % int(row.resources.get(rid, 0))
+	print(line)
+
+
+func _print_footer(sim: GameSimulation, ms: int) -> void:
+	print("   %d turns in %.1f s (%.0f ms/turn)" % [_turns, ms / 1000.0, float(ms) / _turns])
+	if not sim.game_over_reason.is_empty():
+		print("   GAME OVER %s" % sim.game_over_reason)
+	if sim.violations.is_empty():
+		print("   Engine rules: ok")
+	else:
+		print("   Engine rules broken %d times, first:" % sim.violations.size())
+		for v in sim.violations.slice(0, 10):
+			print("     " + v)
+
+
+func _summary(sim: GameSimulation, ms: int) -> Dictionary:
+	var last: Dictionary = sim.stats.back()
+	var people := 0
+	for row in last.players:
+		people += row.people
+	return {"seed": sim.world_seed, "year": last.year, "people": people, "ships": last.ships,
+		"built": sim.ships_spawned, "wrecked": sim.ships_wrecked, "violations": sim.violations.size(),
+		"game_over": not sim.game_over_reason.is_empty(), "ms": ms}
+
+
+func _print_summary(totals: Array[Dictionary]) -> void:
+	print("")
+	print("== Summary")
+	print("%8s %4s %6s %5s %5s %5s %5s %4s %7s" % ["seed", "year", "people", "ships", "built", "wreck", "rules", "over", "time"])
+	for t in totals:
+		print("%8d %4d %6d %5d %5d %5d %5d %4s %6.1fs" % [t.seed, t.year, t.people, t.ships, t.built, t.wrecked,
+			t.violations, "yes" if t.game_over else "-", t.ms / 1000.0])
+
+
+func _csv_file_for(world_seed: int) -> String:
+	if _seeds.size() == 1:
+		return _csv_path
+	return "%s_%d.%s" % [_csv_path.get_basename(), world_seed, _csv_path.get_extension()]
+
+
+func _write_csv(sim: GameSimulation, path: String) -> void:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		printerr("Could not write %s" % path)
+		return
+	var rids: Array[String] = []
+	for r in Resources.get_all():
+		rids.append(r.id)
+	var header: Array[String] = ["seed", "tick", "year", "season", "ships", "outside_ships", "cargo", "ships_spawned",
+		"ships_wrecked", "player", "population", "families", "people", "player_ships"]
+	for rid in rids:
+		header.append(rid)
+	f.store_line(",".join(header))
+	for s in sim.stats:
+		for row in s.players:
+			var cells: Array[String] = [str(sim.world_seed), str(s.tick), str(s.year), str(s.season), str(s.ships),
+				str(s.outside_ships), str(s.cargo), str(s.ships_spawned), str(s.ships_wrecked), row.id,
+				str(row.population), str(row.families), str(row.people), str(row.ships)]
+			for rid in rids:
+				cells.append(str(int(row.resources.get(rid, 0))))
+			f.store_line(",".join(cells))
+	print("   CSV: %s" % path)
