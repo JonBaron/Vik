@@ -8,7 +8,7 @@ const MAX_MOTHER_AGE := 43.0
 const BIRTH_CHANCE := 0.29
 const MARRIAGE_CHANCE := 0.45
 
-static func advance(players: Array, tick: int, contacts: Dictionary = {}) -> Array[Dictionary]:
+static func advance(players: Array, tick: int, contacts: Dictionary = {}, away: Dictionary = {}) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	var by_id: Dictionary = {}
 	var households: Dictionary = {}
@@ -53,7 +53,7 @@ static func advance(players: Array, tick: int, contacts: Dictionary = {}) -> Arr
 	var men: Array[FamilyPerson] = []
 	for pid in ids:
 		var person: FamilyPerson = by_id[pid]
-		if not person.is_alive() or not households.has(person.household_id) or not person.partner_id.is_empty():
+		if not person.is_alive() or not households.has(person.household_id) or not person.partner_id.is_empty() or away.has(person.id):
 			continue
 		var age := person.age_years(tick)
 		if age < ADULT_AGE or age > 65.0:
@@ -112,7 +112,7 @@ static func advance(players: Array, tick: int, contacts: Dictionary = {}) -> Arr
 		if age < ADULT_AGE or age > MAX_MOTHER_AGE:
 			continue
 		var father: FamilyPerson = by_id.get(mother.partner_id)
-		if father == null or not father.is_alive() or father.household_id != mother.household_id:
+		if father == null or not father.is_alive() or father.household_id != mother.household_id or away.has(father.id):
 			continue
 		var family: Family = households[mother.household_id]
 		var recent := false

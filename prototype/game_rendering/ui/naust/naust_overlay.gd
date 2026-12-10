@@ -362,14 +362,16 @@ func _on_build_ship() -> void:
 	if BuildingConstants.max_affordable_rom(res, true) < _selected_rom:
 		return
 	var cost: Dictionary = BuildingConstants.get_ship_cost(_selected_rom, true)
-	for rid in cost:
-		GameState.remove_player_resource(player_id, rid, cost[rid])
 	var human_idx: int = 0
 	for i in range(GameSession.players.size()):
 		var pl = GameSession.players[i]
 		if pl and pl.is_human:
 			human_idx = i
 			break
+	if not GameState.can_crew_ship(human_idx, _selected_rom):
+		return
+	for rid in cost:
+		GameState.remove_player_resource(player_id, rid, cost[rid])
 	var ship_name: String = _ship_name_edit.text.strip_edges()
 	var overrides: Dictionary = {
 		"sail_1": _sail_color_1_index,

@@ -29,7 +29,8 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 		if launch_tiles.is_empty():
 			continue
 		var launch_tile: Vector2i = launch_tiles[randi() % launch_tiles.size()]
-		GameState.launch_ship(unit, launch_tile)
+		if not GameState.launch_ship(unit, launch_tile):
+			continue
 		occupied.append(launch_tile)
 		var target_pl = GameSession.players[unit.target_player_index] if unit.target_player_index >= 0 and unit.target_player_index < GameSession.players.size() else null
 		ObserverLog.log("  [Skip] '%s' settes på sjøen igjen → mål '%s'" % [unit.name, target_pl.display_name if target_pl else "?"])

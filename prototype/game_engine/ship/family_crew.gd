@@ -1,0 +1,64 @@
+class_name FamilyCrew
+extends RefCounted
+## A sailing crew uses one adult man per household. One man per rom is an initial
+## gameplay minimum, NOT the full historical rowing complement of the mesh.
+static func required_count(rom: int) -> int:
+	return maxi(2, rom)
+
+static func away_ids(ships: Array[ShipUnit]) -> Dictionary:
+	var out := {}
+	for ship in ships:
+		if ship.docked or ship.is_outside:
+			continue
+		for pid in ship.crew_ids:
+			out[pid] = true
+	return out
+
+static func find_person(owner: Player, person_id: String) -> FamilyPerson:
+	if owner == null:
+		return null
+	for family in owner.families:
+		for person in family.people:
+			if person.id == person_id:
+				return person
+	for person in owner.departed_people:
+		if person.id == person_id:
+			return person
+	return null
+
+static func select(owner: Player, ships: Array[ShipUnit], tick: int, count: int) -> Array[String]:
+	var chosen: Array[String] = []
+	if owner == null or count <= 0:
+		return chosen
+	var away := away_ids(ships)
+	var busy_households := {}
+	for pid in away:
+		var person := find_person(owner, str(pid))
+		if person:
+			busy_households[person.household_id] = true
+	# Selection does not allocate households or change economic state.
+	for family in owner.families:
+		if busy_households.has(family.family_id):
+			continue
+		var eligible: Array[FamilyPerson] = []
+		for person in family.people:
+			var age := person.age_years(tick)
+			if person.is_alive() and person.sex == "male" and age >= 18.0 and age < 65.0 and not away.has(person.id):
+				eligible.append(person)
+		eligible.sort_custom(func(a, b): return a.id < b.id)
+		if not eligible.is_empty():
+			chosen.append(eligible[0].id)
+		if chosen.size() >= count:
+			break
+	return chosen
+
+static func assign(unit: ShipUnit, owner: Player, ships: Array[ShipUnit], tick: int) -> bool:
+	var count := required_count(unit.rom)
+	var selected := select(owner, ships, tick, count)
+	if selected.size() != count:
+		return false
+	unit.crew_ids = selected
+	return true
+
+static func release(unit: ShipUnit) -> void:
+	unit.crew_ids.clear()

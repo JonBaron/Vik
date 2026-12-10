@@ -46,6 +46,8 @@ static func try_build(player_idx: int) -> void:
 	# The current spawn path is synchronous and renderer-owned. Avoid paying when no water tile exists.
 	if GameState.world_grid == null or GameState.world_grid.get_water_tiles_near_settlement(player_idx, 1.0, 4.0, GameState.get_occupied_tile_positions()).is_empty():
 		return
+	if not GameState.can_crew_ship(player_idx, rom):
+		return
 	var cost := BuildingConstants.get_ship_cost(rom, true)
 	for rid in cost:
 		GameState.remove_player_resource(player_id, rid, cost[rid])

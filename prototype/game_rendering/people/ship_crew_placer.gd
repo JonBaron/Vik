@@ -173,3 +173,63 @@ static func _sea_chest(rower: Node3D, mat: Material, raise: float = 0.0) -> Mesh
 	# Behind the seated rower's hips (rower faces -X, so behind is +X)
 	chest.position = rower.position + Vector3(0.06, h * 0.5 - raise, 0.0)
 	return chest
+
+
+## Keep existing seat/pose layout, but use actual people instead of anonymous figures.
+## Unoccupied stations are hidden. Preserve the full geometry for a later crew change.
+static func apply_family_roster(ship: Node3D, owner: Player, ids: Array[String], tick: int) -> void:
+	var crew := ship.get_node_or_null("Crew") as Node3D
+	if crew == null:
+		return
+	var signature := ",".join(ids)
+	var records: Array[FamilyPerson] = []
+	for id in ids:
+		var person := FamilyCrew.find_person(owner, id)
+		if person and person.is_alive():
+			records.append(person)
+			signature += ":%d" % int(person.age_years(tick))
+	if crew.get_meta("family_roster_signature", "!") == signature:
+		return
+	crew.set_meta("family_roster_signature", signature)
+	var stations: Array[Node3D] = []
+	for child in crew.get_children():
+		if child is Node3D and child.has_meta("height"):
+			stations.append(child)
+	# Prioritize helm then rowing stations; decorative officers and extra deck crew last.
+	stations.sort_custom(func(a, b): return _crew_priority(a) < _crew_priority(b))
+	for i in stations.size():
+		var old := stations[i]
+		if i >= records.size():
+			old.hide()
+			continue
+		var person := records[i]
+		var pose: String = old.get_meta("pose", "stand")
+		var replacement := HumanGenerator.lifecycle_person(person.seed, person.age_years(tick), person.sex, person.traits, _household_palette(owner, person.household_id), pose)
+		replacement.transform = old.transform
+		for key in ["rower", "rest_pose"]:
+			if old.has_meta(key):
+				replacement.set_meta(key, old.get_meta(key))
+		replacement.set_meta("person_id", person.id)
+		var station_name := old.name
+		crew.remove_child(old)
+		old.queue_free()
+		replacement.name = station_name
+		crew.add_child(replacement)
+	var animator := crew.get_node_or_null("CrewAnimator") as CrewAnimator
+	if animator:
+		animator.refresh()
+
+static func _crew_priority(node: Node3D) -> String:
+	if node.name == "Styrmann":
+		return "0"
+	if node.has_meta("rower"):
+		return "1" + str(node.name)
+	return "2" + str(node.name)
+
+
+static func _household_palette(owner: Player, household_id: String) -> int:
+	if owner:
+		for family in owner.families:
+			if family.family_id == household_id:
+				return family.looks_seed
+	return household_id.hash()
