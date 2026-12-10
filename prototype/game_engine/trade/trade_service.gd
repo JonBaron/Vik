@@ -129,6 +129,18 @@ func generate_arrival_events(world_grid) -> void:
 		var target_player_id: String = _players.id_at_index(near_idx)
 		if target_player_id.is_empty():
 			continue
+		# A physical arrival establishes contact even when there is no trade offer.
+		# Outside visitors have no local home and cannot create a local contact.
+		if not unit.is_outside and unit.home_player_index >= 0:
+			var visitor := _players.get_player(_players.id_at_index(unit.home_player_index))
+			var host := _players.get_player(target_player_id)
+			if visitor and host:
+				var first_contact := SettlementContacts.meet(visitor, world_grid.get_settlement_tile(unit.home_player_index),
+					host, world_grid.get_settlement_tile(near_idx), GameState.tick_count)
+				if first_contact:
+					ObserverLog.log("  [Kontakt] '%s' møtte '%s' (tur %d)" % [visitor.display_name, host.display_name, GameState.tick_count])
+					if GameState.game_log:
+						GameState.game_log.log_move(visitor.id, "settlement_contact", {"other_id": host.id, "ship_id": unit.id, "tick": GameState.tick_count})
 		var ev = Events.generate_ship_arrived_event(unit, target_player_id)
 		if ev.is_empty():
 			continue
