@@ -7,6 +7,10 @@ extends RefCounted
 ## (visuals: ShipWoodTextureGenerator.WOOD_TYPES). Weights: mostly oiled or weathered brown.
 const WOOD_TYPE_COUNT: int = 9
 const WOOD_TYPE_WEIGHTS: Array[float] = [6.0, 8.0, 12.0, 16.0, 16.0, 14.0, 12.0, 9.0, 7.0]
+const WOOD_TYPE_NAMES: Array[String] = [
+	"Lys lakkert furu", "Lakkert furu", "Gyllen oljet", "Oljet brun", "Værbitt brun",
+	"Mørk brun", "Tjærebrun", "Mørk tjære", "Svart tjære",
+]
 ## Chance that a ship follows its owner's preferred finish (give or take one type).
 const PREFERRED_WOOD_CHANCE: float = 0.75
 
@@ -41,6 +45,10 @@ static func create_random(preferred_wood_type: int = -1) -> ShipLook:
 	look.wood_seed = randi() & 0x7fffffff
 	look.wood_type = random_wood_type(preferred_wood_type)
 	return look
+
+
+static func wood_type_name(wood_type: int) -> String:
+	return WOOD_TYPE_NAMES[clampi(wood_type, 0, WOOD_TYPE_NAMES.size() - 1)]
 
 
 ## Random bands around main_color: a layout from STRIPE_LAYOUTS, one or two accent colors, no two

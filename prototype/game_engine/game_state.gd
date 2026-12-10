@@ -7,9 +7,8 @@ const GameLog = preload("res://game_engine/event_log/game_log.gd")
 
 signal turn_advanced(tick_count: int, season: int)
 signal resources_changed(resource_id: String, amount: int)
-signal request_ship_spawn(home_player_index: int, rom: int, color_overrides: Dictionary)
-## Emitted when an outside (homeless) ship should spawn at the map edge heading for a settlement.
-signal request_outside_ship_spawn(target_idx: int, rom: int)
+## A new ship (a player's or an outside visitor's) was registered on the water; rendering builds its node.
+signal ship_spawned(unit: ShipUnit)
 signal unit_moved(unit: ShipUnit, old_tile_pos: Vector2i, new_tile_pos: Vector2i)
 ## Emitted after a ship docked at home / left the map and was removed from ships.
 signal ship_removed(unit: ShipUnit)
@@ -271,6 +270,96 @@ func get_langhus_idle_count() -> int:
 
 
 # --- Ships ---
+
+
+## Build a ship for the player at home_idx on a free water tile by its longhouse. color_overrides come
+## from the naust (colors, "ship_name"). Returns null when it cannot be crewed or there is no water.
+func spawn_ship(home_idx: int, rom: int, color_overrides: Dictionary = {}) -> ShipUnit:
+	if world_grid == null or not can_crew_ship(home_idx, rom):
+		return null
+	var water_tiles: Array = world_grid.get_water_tiles_near_settlement(home_idx, 1.0, 4.0, fleet.occupied_tiles())
+	if water_tiles.is_empty():
+		ObserverLog.log("  -> Ingen skip (ingen ledig vannflise ved boplass %d)" % home_idx)
+		return null
+	var tile_pos: Vector2i = water_tiles[randi() % water_tiles.size()]
+	var custom_name: String = str(color_overrides.get("ship_name", "")).strip_edges()
+	var ship_name: String
+	if not custom_name.is_empty():
+		ship_name = custom_name
+		ShipNameGenerator.use_name(custom_name)
+	else:
+		ship_name = ShipNameGenerator.get_unique_name()
+	var target: Dictionary = trade.pick_ai_ship_trade_target(home_idx)
+	var target_idx: int = int(target.get("target_idx", home_idx))
+	var look := _new_ship_look(home_idx, color_overrides)
+	var unit := register_ship(ship_name, rom, tile_pos, 0.0, home_idx, target_idx, look)
+	if unit == null:
+		return null
+	var cargo_rid: String = target.get("cargo_rid", "")
+	var cargo_str: String = ""
+	if not cargo_rid.is_empty():
+		var rt = Resources.get_by_id(cargo_rid)
+		cargo_str = " med %s" % [rt.name if rt else cargo_rid]
+	ObserverLog.log("  -> Skip '%s' (seil, %s) spawnet ved (%d,%d) · høvding '%s' → mål '%s'%s" % [ship_name,
+		ShipLook.wood_type_name(look.wood_type).to_lower(), tile_pos.x, tile_pos.y, get_ai_player_name(home_idx),
+		get_ai_player_name(target_idx), cargo_str])
+	ship_spawned.emit(unit)
+	return unit
+
+
+## Outside (homeless) ship at a free map-edge tile, heading for the player at target_idx.
+func spawn_outside_ship(target_idx: int, rom: int) -> ShipUnit:
+	if world_grid == null:
+		return null
+	var spawn_tile: Vector2i = world_grid.get_random_edge_deep_sea_tile(fleet.occupied_tiles())
+	if spawn_tile.x < 0:
+		ObserverLog.log("  [Fremmed] Ingen ledig kant-flise — fremmed skip avlyst")
+		return null
+	var unit := register_outside_ship(ShipNameGenerator.get_unique_name(), rom, spawn_tile, 0.0, target_idx,
+		_new_ship_look(-1, {}))
+	ObserverLog.log("  -> Fremmed skip '%s' spawnet ved kanten (%d,%d) → mål '%s'" % [unit.name, spawn_tile.x,
+		spawn_tile.y, get_ai_player_name(target_idx)])
+	ship_spawned.emit(unit)
+	return unit
+
+
+## AI-only games start with a small ship at half of the settlements (at least one).
+func spawn_initial_ai_ships() -> void:
+	var count: int = GameSession.players.size()
+	if count == 0:
+		return
+	var indices: Array[int] = []
+	for i in count:
+		indices.append(i)
+	indices.shuffle()
+	for i in range(mini(maxi(1, count / 2), indices.size())):
+		spawn_ship(indices[i], BuildingConstants.MIN_SHIP_ROM)
+
+
+## Look for a new ship: wood near the owner's preferred finish; colors from the naust overrides or else
+## the owner's color (home_idx -1 = outside visitor, random colors), with random stripes on the top strake.
+func _new_ship_look(home_idx: int, overrides: Dictionary) -> ShipLook:
+	var owner: Player = _player_at_index(home_idx) if home_idx >= 0 else null
+	var look := ShipLook.create_random(owner.preferred_wood_type if owner else -1)
+	# AI-only games: every ship gets its own bow/stern ornament; -1 = standard shape by ship size.
+	look.stem_ornament_seed = -1 if GameSession.has_human_player() else randi() & 0x7fffffff
+	var n: int = ShipLook.PAINT_COLOR_COUNT
+	if overrides.has("top_strake") or overrides.has("stem_ornament") or overrides.has("flag"):
+		look.top_strake_color = int(overrides.get("top_strake", -1))
+		look.stem_ornament_color = int(overrides.get("stem_ornament", -1))
+		look.flag_color = int(overrides.get("flag", overrides.get("stem_ornament", randi() % n)))
+		look.sail_color_1 = int(overrides.get("sail_1", -1))
+		look.sail_color_2 = int(overrides.get("sail_2", -1))
+		if look.top_strake_color >= 0:
+			look.top_strake_stripes = ShipLook.random_stripes(look.top_strake_color)
+		return look
+	var session_pl: Player = GameSession.players[home_idx] if home_idx >= 0 and home_idx < GameSession.players.size() else null
+	var color: int = session_pl.color_index % n if session_pl else randi() % n
+	look.top_strake_color = color
+	look.stem_ornament_color = color
+	look.flag_color = color if session_pl else randi() % n
+	look.top_strake_stripes = ShipLook.random_stripes(color)
+	return look
 
 
 ## home_player_index: index into GameSession.players for the AI settlement this ship belongs to (-1 = unknown).

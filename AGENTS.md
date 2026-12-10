@@ -31,7 +31,7 @@ Godot 4.7 / GDScript project in `prototype/`. Specs live in `Spec/`, game data i
 | `system/` | Autoload infrastructure (logging, screenshots) | – |
 
 - The engine never touches nodes, meshes, materials or the scene tree of the world. It exposes
-  state and emits signals (`GameState.ship_removed`, `shipwrecked`, ...); rendering listens and
+  state and emits signals (`GameState.ship_spawned`, `ship_removed`, `shipwrecked`, ...); rendering listens and
   presents. `tests/test_architecture.gd` fails if `game_engine/` or `game_ai/` refer to a class or
   path in `game_rendering/`, `dev_tools/` or `start_screen/` (comments and strings excluded).
 - Put decisions in small data-in/data-out functions (`static func`, `RefCounted` classes) so they can

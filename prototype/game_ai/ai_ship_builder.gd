@@ -14,7 +14,7 @@ static func build_for_all_ai_players() -> void:
 
 
 ## First ship is small; later ships depend on local fleet, economy and elapsed years.
-## Deducts resources and emits GameState.request_ship_spawn(player_idx, rom) if affordable.
+## Builds the ship with GameState.spawn_ship and deducts resources if affordable and it was launched.
 static func try_build(player_idx: int) -> void:
 	if player_idx < 0 or player_idx >= GameSession.players.size():
 		return
@@ -43,18 +43,16 @@ static func try_build(player_idx: int) -> void:
 	var rom := BuildingConstants.choose_ai_ship_rom(max_affordable, elapsed_years, owned_roms, p.langhus_population)
 	if rom == 0:
 		return
-	# The current spawn path is synchronous and renderer-owned. Avoid paying when no water tile exists.
-	if GameState.world_grid == null or GameState.world_grid.get_water_tiles_near_settlement(player_idx, 1.0, 4.0, GameState.get_occupied_tile_positions()).is_empty():
-		return
 	if not GameState.can_crew_ship(player_idx, rom):
 		return
 	var cost := BuildingConstants.get_ship_cost(rom, true)
-	for rid in cost:
-		GameState.remove_player_resource(player_id, rid, cost[rid])
 	var parts: Array[String] = []
 	for rid in cost:
 		parts.append("%d %s" % [cost[rid], rid])
 	ObserverLog.log("  [Bygg] '%s' bygger %s (rom %d) – %s" % [
 		player_name, BuildingConstants.get_ship_type_name(rom), rom,
 		", ".join(parts)])
-	GameState.request_ship_spawn.emit(player_idx, rom, {})
+	if GameState.spawn_ship(player_idx, rom) == null:
+		return
+	for rid in cost:
+		GameState.remove_player_resource(player_id, rid, cost[rid])

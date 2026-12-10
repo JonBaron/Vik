@@ -1,6 +1,6 @@
 extends "res://game_rendering/ui/common/game_modal_overlay.gd"
 ## Naust (boathouse) UI overlay. Ship size selection, resource display, build ship button.
-## Spawns ships via GameState.request_ship_spawn like game_ai.
+## Builds ships via GameState.spawn_ship like game_ai.
 
 const BuildingConstants = preload("res://game_engine/buildings/building_constants.gd")
 const Resources = preload("res://game_engine/economy/resources.gd")
@@ -371,8 +371,6 @@ func _on_build_ship() -> void:
 			break
 	if not GameState.can_crew_ship(human_idx, _selected_rom):
 		return
-	for rid in cost:
-		GameState.remove_player_resource(player_id, rid, cost[rid])
 	var ship_name: String = _ship_name_edit.text.strip_edges()
 	var overrides: Dictionary = {
 		"sail_1": _sail_color_1_index,
@@ -383,5 +381,8 @@ func _on_build_ship() -> void:
 	}
 	if not ship_name.is_empty():
 		overrides["ship_name"] = ship_name
-	GameState.request_ship_spawn.emit(human_idx, _selected_rom, overrides)
+	if GameState.spawn_ship(human_idx, _selected_rom, overrides) == null:
+		return
+	for rid in cost:
+		GameState.remove_player_resource(player_id, rid, cost[rid])
 	closed.emit()

@@ -28,10 +28,6 @@ const OAR_HEIGHT_PX: int = 256
 
 ## Finish per ShipLook wood type: 0 = light varnished pine … 1 = black tar.
 const WOOD_TYPE_FINISH: Array[float] = [0.0, 0.12, 0.25, 0.37, 0.5, 0.62, 0.74, 0.87, 1.0]
-const WOOD_TYPE_NAMES: Array[String] = [
-	"Lys lakkert furu", "Lakkert furu", "Gyllen oljet", "Oljet brun", "Værbitt brun",
-	"Mørk brun", "Tjærebrun", "Mørk tjære", "Svart tjære",
-]
 ## Per-ship spread within a type, from the plank seed.
 const FINISH_JITTER: float = 0.025
 ## Decks and oars are kept lighter than the hull (oiled rather than tarred).
@@ -98,7 +94,7 @@ static func type_finish(wood_type: int) -> float:
 
 
 static func type_name(wood_type: int) -> String:
-	return WOOD_TYPE_NAMES[clampi(wood_type, 0, WOOD_TYPE_NAMES.size() - 1)]
+	return ShipLook.wood_type_name(wood_type)
 
 
 static func finish_color(finish: float) -> Color:
