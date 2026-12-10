@@ -61,7 +61,7 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData, flag_color:
 	yard.material_override = wood_mat
 	yard_and_sail.add_child(yard)
 	
-	# Sail – 7x8 grid under the yard, bulged
+	# Sail – 25x29 grid under the yard, bulged
 	var sail_height: float = mast_height * 0.55
 	var sail_color_1 := ShipMaterials.get_random_top_strake_color()
 	var sail_color_2: Color = sail_color_1 if randf() < 0.5 else ShipMaterials.get_random_top_strake_color()
@@ -104,34 +104,41 @@ static func create_mast(design: ShipDesignParams, cd: ShipCurveData, flag_color:
 	return mast_root
 
 
-## 7x8 grid sail hanging from yard; four surfaces (front/back × even/odd columns). Alternating columns use color1/color2.
+## 25x29 grid sail hanging from yard; four surfaces (front/back × even/odd columns). Alternating columns use color1/color2.
 ## Positions are relative to YardAndSail pivot (Y=0 is yard height).
 static func _create_sail(yard_length: float, sail_height: float, yard_forward_offset: float, color1: Color, color2: Color) -> MeshInstance3D:
-	const GRID_ROWS := 7
-	const GRID_COLS := 8
+	const GRID_ROWS := 25
+	const GRID_COLS := 29
 	var sail = MeshInstance3D.new()
 	sail.name = "Sail"
 	var bulge_amplitude := yard_length * 0.19
 	var verts_front := PackedVector3Array()
 	var normals_front := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var dimensions := PackedVector2Array()
 	for i in GRID_ROWS:
 		for j in GRID_COLS:
 			var y := lerpf(0.0, -sail_height, float(i) / float(GRID_ROWS - 1))
 			var z := lerpf(-yard_length * 0.5, yard_length * 0.5, float(j) / float(GRID_COLS - 1))
 			var from_top: float = float(i) / float(GRID_ROWS - 1)  # 0 at yard, 1 at bottom
-			var from_center_z: float = 1.0 - abs(2.0 * float(j) / float(GRID_COLS - 1) - 1.0)  # 1 at center, 0 at edges
+			var u := float(j) / float(GRID_COLS - 1)
+			var from_center_z: float = sin(PI * u)  # 1 at center, 0 at edges
 			# Height profile: peak at mid-height (sin), plus some at foot so bottom edge curves
 			var height_factor: float = (sin(PI * from_top) + 0.3 * from_top) / 1.2
 			# Cross-section: round pocket, strongest in center
 			var bulge: float = bulge_amplitude * height_factor * (0.25 + 0.75 * from_center_z)
 			var x: float = bulge
 			verts_front.append(Vector3(x, y, z))
-			normals_front.append(Vector3(1, 0, 0))
+			var dx_dv := bulge_amplitude * (PI * cos(PI * from_top) + 0.3) / 1.2 * (0.25 + 0.75 * from_center_z)
+			var dx_du := bulge_amplitude * height_factor * 0.75 * PI * cos(PI * u)
+			normals_front.append(Vector3(1.0, dx_dv / maxf(sail_height, 0.01), -dx_du / maxf(yard_length, 0.01)).normalized())
+			uvs.append(Vector2(u, from_top))
+			dimensions.append(Vector2(yard_length, sail_height))
 	var verts_back := PackedVector3Array()
 	var normals_back := PackedVector3Array()
 	for k in verts_front.size():
 		verts_back.append(verts_front[k])
-		normals_back.append(Vector3(-1, 0, 0))
+		normals_back.append(-normals_front[k])
 	# Column j: alternating color. Quads have j in 0..GRID_COLS-2; quad at j uses color for column j.
 	var indices_front_even := PackedInt32Array()
 	var indices_front_odd := PackedInt32Array()
@@ -143,12 +150,12 @@ static func _create_sail(yard_length: float, sail_height: float, yard_forward_of
 			var i1 := i * GRID_COLS + (j + 1)
 			var i2 := (i + 1) * GRID_COLS + (j + 1)
 			var i3 := (i + 1) * GRID_COLS + j
-			if j % 2 == 0:
-				indices_front_even.append_array([i0, i1, i2, i0, i2, i3])
-				indices_back_even.append_array([i0, i2, i1, i0, i3, i2])
+			if int(j / 4.0) % 2 == 0:
+				indices_front_even.append_array([i0, i2, i1, i0, i3, i2])
+				indices_back_even.append_array([i0, i1, i2, i0, i2, i3])
 			else:
-				indices_front_odd.append_array([i0, i1, i2, i0, i2, i3])
-				indices_back_odd.append_array([i0, i2, i1, i0, i3, i2])
+				indices_front_odd.append_array([i0, i2, i1, i0, i3, i2])
+				indices_back_odd.append_array([i0, i1, i2, i0, i2, i3])
 	var arr_mesh := ArrayMesh.new()
 	var surfaces := [
 		[verts_front, normals_front, indices_front_even],
@@ -161,15 +168,20 @@ static func _create_sail(yard_length: float, sail_height: float, yard_forward_of
 		arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = s[0]
 		arr[Mesh.ARRAY_NORMAL] = s[1]
+		arr[Mesh.ARRAY_TEX_UV] = uvs
+		arr[Mesh.ARRAY_TEX_UV2] = dimensions
 		arr[Mesh.ARRAY_INDEX] = s[2]
 		arr_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	arr_mesh.custom_aabb = arr_mesh.get_aabb().grow(yard_length * 0.12)
 	sail.mesh = arr_mesh
-	var mat1: StandardMaterial3D = ShipMaterials.sail_colored(color1)
-	var mat2: StandardMaterial3D = ShipMaterials.sail_colored(color2)
+	var mat1 := ShipMaterials.sail_colored(color1)
+	var mat2 := ShipMaterials.sail_colored(color2)
 	sail.set_surface_override_material(0, mat1)
 	sail.set_surface_override_material(1, mat2)
 	sail.set_surface_override_material(2, mat1)
 	sail.set_surface_override_material(3, mat2)
+	if DisplayServer.get_name() != "headless":
+		sail.set_instance_shader_parameter("phase_offset", randf() * TAU)
 	sail.position = Vector3(yard_forward_offset, 0, 0)
 	return sail
 
