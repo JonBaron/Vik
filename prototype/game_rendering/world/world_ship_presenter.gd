@@ -15,6 +15,7 @@ var wake: WorldWaterWakeSync
 var village_people: WorldVillagePeople
 ## ShipUnit.id -> Node3D
 var _ship_nodes: Dictionary = {}
+var _last_age_year: int = -1
 
 const SHIP_UNIT_ID_META := "ship_unit_id"
 const BEACH_PENDING_META := "beach_pending"
@@ -37,6 +38,7 @@ func get_node_for_unit(unit: ShipUnit) -> Node3D:
 func _bind_node(unit: ShipUnit, ship: Node3D) -> void:
 	ship.set_meta(SHIP_UNIT_ID_META, unit.id)
 	_ship_nodes[unit.id] = ship
+	ShipAppearance.apply_hull_age(ship, unit.age_years(GameState.tick_count))
 
 
 func _init() -> void:
@@ -59,11 +61,19 @@ func capture_water_material() -> void:
 func process_wake(delta: float) -> void:
 	if world_root:
 		wake.update(delta, world_root.get_tree())
+		var year_band := GameState.tick_count / TurnClock.TICKS_PER_YEAR
+		if year_band != _last_age_year:
+			_last_age_year = year_band
+			for unit in GameState.ships:
+				var node := get_node_for_unit(unit)
+				if node:
+					ShipAppearance.apply_hull_age(node, unit.age_years(GameState.tick_count))
 
 
 func clear_ships() -> void:
 	GameState.clear_ships()
 	_ship_nodes.clear()
+	_last_age_year = -1
 	if world_root:
 		movement.clear_all_tweens_under_world(world_root)
 		for child in world_root.get_children():
