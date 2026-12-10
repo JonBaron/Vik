@@ -38,6 +38,7 @@ func get_node_for_unit(unit: ShipUnit) -> Node3D:
 func _bind_node(unit: ShipUnit, ship: Node3D) -> void:
 	ship.set_meta(SHIP_UNIT_ID_META, unit.id)
 	_ship_nodes[unit.id] = ship
+	_sync_family_crew(unit, ship)
 	ShipAppearance.apply_hull_age(ship, unit.age_years(GameState.tick_count))
 
 
@@ -100,6 +101,8 @@ func on_request_ship_spawn(home_idx: int, rom: int, color_overrides: Dictionary)
 	if not world_grid:
 		print("  -> No ship spawned (no world grid).")
 		return
+	if not GameState.can_crew_ship(home_idx, rom):
+		return
 	var occupied: Array = GameState.get_occupied_tile_positions()
 	var water_tiles := world_grid.get_water_tiles_near_settlement(home_idx, 1.0, 4.0, occupied)
 	if water_tiles.is_empty():
@@ -119,7 +122,11 @@ func on_request_ship_spawn(home_idx: int, rom: int, color_overrides: Dictionary)
 	var trade: Dictionary = GameState.pick_ai_ship_trade_target(home_idx, capacity)
 	var cargo_rid: String = trade.get("cargo_rid", "")
 	var target_idx: int = int(trade.get("target_idx", home_idx))
-	_bind_node(GameState.register_ship(ship.name, rom, tile_pos, ship.rotation.y, home_idx, target_idx, look), ship)
+	var unit := GameState.register_ship(ship.name, rom, tile_pos, ship.rotation.y, home_idx, target_idx, look)
+	if unit == null:
+		ship.queue_free()
+		return
+	_bind_node(unit, ship)
 	var chieftain: String = GameState.get_ai_player_name(home_idx)
 	var target_name: String = GameState.get_ai_player_name(target_idx)
 	var cargo_str: String = ""
@@ -221,6 +228,7 @@ func on_unit_moved(unit: ShipUnit, old_tile_pos: Vector2i, new_tile_pos: Vector2
 	var node := get_node_for_unit(unit)
 	if not node:
 		return
+	_sync_family_crew(unit, node)
 	var from_pos = tile_to_world_position(old_tile_pos)
 	var to_pos = tile_to_world_position(new_tile_pos)
 	node.remove_meta(BEACH_FAILED_META)
@@ -257,6 +265,8 @@ func get_goal_water_tiles() -> Array:
 func update_ships_arrival_visibility() -> void:
 	for unit in GameState.ships:
 		var node := get_node_for_unit(unit)
+		if node:
+			_sync_family_crew(unit, node)
 		if not node or ShipBeaching.is_beached(node):
 			continue
 		if _wants_beach(unit):
@@ -310,13 +320,16 @@ func _beach(node: Node3D, unit_id: int) -> void:
 
 func _on_beached(node: Node3D, unit_id: int) -> void:
 	var unit := GameState.get_ship(unit_id)
-	if village_people and is_instance_valid(node) and unit and unit.docked and ShipBeaching.is_beached(node):
+	if village_people and is_instance_valid(node) and unit and unit.is_outside and unit.docked and ShipBeaching.is_beached(node):
 		village_people.bring_crew_home(node, unit.home_player_index)
 
 
 func _on_ship_launching(ship: Node3D) -> void:
 	if village_people:
 		village_people.send_crew_aboard(ship)
+	var unit := get_unit_for_node(ship)
+	if unit:
+		_sync_family_crew(unit, ship)
 
 
 func ship_event_choose_exit(ship: Node) -> void:
@@ -362,3 +375,11 @@ func _set_ship_oars_sail_visible(ship: Node3D, at_goal: bool) -> void:
 		ShipSailingController.set_idle(ship)
 	else:
 		ShipSailingController.update_sailing_state(ship, ship.rotation.y)
+
+
+## Replace generated placeholders with actual household members; outside visitors retain anonymous crew.
+func _sync_family_crew(unit: ShipUnit, ship: Node3D) -> void:
+	if unit.is_outside or unit.home_player_index < 0:
+		return
+	var owner := GameState.get_player(GameState.get_player_id_at_index(unit.home_player_index))
+	ShipCrewPlacer.apply_family_roster(ship, owner, unit.crew_ids, GameState.tick_count)
