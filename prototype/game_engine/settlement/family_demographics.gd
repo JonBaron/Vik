@@ -43,6 +43,8 @@ static func advance(players: Array, tick: int, contacts: Dictionary = {}, away: 
 			risk += pow((age - 50.0) / 35.0, 2.0) * 0.35
 		if age >= 95.0 or _roll(person.id, tick, "death") < risk:
 			person.death_tick = tick
+			person.death_cause = "natural"
+			person.return_home_tick = -1
 			events.append({"type": "death", "person_id": person.id, "home_id": person.home_id, "tick": tick})
 			var partner: FamilyPerson = by_id.get(person.partner_id)
 			if partner and partner.is_alive():
@@ -53,7 +55,7 @@ static func advance(players: Array, tick: int, contacts: Dictionary = {}, away: 
 	var men: Array[FamilyPerson] = []
 	for pid in ids:
 		var person: FamilyPerson = by_id[pid]
-		if not person.is_alive() or not households.has(person.household_id) or not person.partner_id.is_empty() or away.has(person.id):
+		if not person.is_alive() or not households.has(person.household_id) or not person.partner_id.is_empty() or away.has(person.id) or person.return_home_tick >= 0:
 			continue
 		var age := person.age_years(tick)
 		if age < ADULT_AGE or age > 65.0:
@@ -112,7 +114,7 @@ static func advance(players: Array, tick: int, contacts: Dictionary = {}, away: 
 		if age < ADULT_AGE or age > MAX_MOTHER_AGE:
 			continue
 		var father: FamilyPerson = by_id.get(mother.partner_id)
-		if father == null or not father.is_alive() or father.household_id != mother.household_id or away.has(father.id):
+		if father == null or not father.is_alive() or father.household_id != mother.household_id or away.has(father.id) or father.return_home_tick >= 0:
 			continue
 		var family: Family = households[mother.household_id]
 		var recent := false
