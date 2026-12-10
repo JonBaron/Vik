@@ -287,7 +287,34 @@ func _process(delta: float) -> void:
 	_pointer.update_hover()
 	_apply_first_person_mouse_cursor()
 	_ship_presenter.process_wake(delta)
+	_update_controls_hint()
 	_hud.update_debug_timer_label()
+
+
+## Bottom-of-screen hint follows the active camera, so it only lists keys that work right now.
+func _update_controls_hint() -> void:
+	var label := get_node_or_null("UI/ControlsHint") as Label
+	if label == null:
+		return
+	var text: String
+	if _ship_first_person_camera and _ship_first_person_camera.camera.current:
+		text = "Mus / Q E – Se rundt | Z / X – Se opp/ned | R / F – Zoom | 1–9, 0 – Følg annet skip | Esc – Tilbake"
+	elif is_ground_first_person_active():
+		text = "WASD – Gå/fly | Shift – Opp | Ctrl – Ned og land | O / Esc – Oversikt | 1–9, 0 – Følg skip | Klikk skip – Om bord"
+	else:
+		var parts: Array[String] = []
+		var cam_ctrl := _camera_controller()
+		var followed := cam_ctrl.get_follow_target() if cam_ctrl else null
+		if followed:
+			var idx := get_tree().get_nodes_in_group("world_ships").find(followed)
+			parts.append("Følger skip %d: %s (samme tall – om bord, Esc/WASD – slipp)" % [idx + 1, followed.name])
+		parts.append("WASD/piler – Panorer | Q/E – Roter | R/F/hjul – Zoom | Z/X – Vipp | 1–9, 0 – Følg skip")
+		if GameSession.has_human_player():
+			parts.append("G – Bosetting | O – Førsteperson")
+		parts.append("Space – Pause | F1 – Hjelp")
+		text = " | ".join(parts)
+	if label.text != text:
+		label.text = text
 
 
 func is_ground_first_person_active() -> bool:
@@ -317,7 +344,10 @@ func _input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed):
 		_pointer.handle_mouse_click(event)
 		return
-	var key_event := event as InputEventKey
+	_handle_key(event as InputEventKey)
+
+
+func _handle_key(key_event: InputEventKey) -> void:
 	if key_event.keycode == InputActions.KEY_PAUSE:
 		if not (event_modal_instance and is_instance_valid(event_modal_instance)):
 			_hud.toggle_pause()
@@ -335,6 +365,8 @@ func _input(event: InputEvent) -> void:
 		elif is_ground_first_person_active():
 			# Release captured mouse so UI (e.g. Save & Exit) works; same as O (overview).
 			_toggle_orbital_ground_camera()
+		elif _camera_controller() and _camera_controller().get_follow_target():
+			_camera_controller().stop_follow()
 		get_viewport().set_input_as_handled()
 		return
 	if key_event.keycode == InputActions.KEY_HELP:
@@ -351,6 +383,11 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if (langhus_instance and langhus_instance.visible) or (naust_instance and naust_instance.visible) or (event_modal_instance and event_modal_instance.visible):
+		return
+	var ship_index := _ship_hotkey_index(key_event.keycode)
+	if ship_index >= 0:
+		_on_ship_hotkey(ship_index)
+		get_viewport().set_input_as_handled()
 		return
 	if _ship_first_person_camera and _ship_first_person_camera.camera.current:
 		return
@@ -375,10 +412,6 @@ func _input(event: InputEvent) -> void:
 			_focus_camera_on_settlement()
 		InputActions.KEY_MINIMAP:
 			_toggle_minimap()
-		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0:
-			var ship_index := (key_event.keycode - KEY_1) if key_event.keycode != KEY_0 else 9
-			_enter_ship_by_index(ship_index)
-			get_viewport().set_input_as_handled()
 
 
 func enter_ship_first_person(ship: Node3D) -> void:
@@ -414,14 +447,53 @@ func _exit_ship_first_person() -> void:
 	print("World: Exited first-person camera")
 
 
-func _enter_ship_by_index(index: int) -> void:
+static func _ship_hotkey_index(keycode: int) -> int:
+	if keycode >= KEY_1 and keycode <= KEY_9:
+		return keycode - KEY_1
+	if keycode == KEY_0:
+		return 9
+	return -1
+
+
+func _ship_by_index(index: int) -> Node3D:
 	var ships := get_tree().get_nodes_in_group("world_ships")
 	if index < 0 or index >= ships.size():
-		return
+		return null
 	var ship := ships[index] as Node3D
-	if ship and is_instance_valid(ship):
+	return ship if ship and is_instance_valid(ship) else null
+
+
+## 1–9, 0: fly the overview camera to ship N and follow it; same key again while following boards it.
+func _on_ship_hotkey(index: int) -> void:
+	var ship := _ship_by_index(index)
+	var cam_ctrl := _camera_controller()
+	if ship == null or cam_ctrl == null:
+		return
+	if cam_ctrl.camera.current and cam_ctrl.get_follow_target() == ship:
 		print("World: Entering first-person on ship #%d '%s'" % [index + 1, ship.name])
 		enter_ship_first_person(ship)
+		return
+	_switch_to_overview_camera()
+	print("World: Following ship #%d '%s'" % [index + 1, ship.name])
+	cam_ctrl.follow(ship)
+
+
+func _camera_controller() -> CameraController:
+	return get_node_or_null("CameraController") as CameraController
+
+
+## Leave any first-person camera and make the orbital overview camera current.
+func _switch_to_overview_camera() -> void:
+	if _ship_first_person_camera and _ship_first_person_camera.camera.current:
+		_ship_first_person_camera.exit_camera()
+	if is_ground_first_person_active():
+		_ground_first_person_camera.deactivate()
+	var cam_ctrl := _camera_controller()
+	if cam_ctrl and cam_ctrl.camera and not cam_ctrl.camera.current:
+		cam_ctrl.camera.make_current()
+		var listener = cam_ctrl.camera.get_node_or_null("AudioListener") as AudioListener3D
+		if listener:
+			listener.make_current()
 
 
 func _toggle_help() -> void:
@@ -468,7 +540,7 @@ func _focus_camera_on_settlement() -> void:
 	if _ground_first_person_camera and _ground_first_person_camera.is_active():
 		_ground_first_person_camera.activate_at_marker(langhus_marker)
 	elif cam_ctrl:
-		cam_ctrl.focus_on(langhus_marker.global_position)
+		cam_ctrl.fly_to(langhus_marker.global_position)
 
 
 func _toggle_minimap() -> void:
@@ -484,6 +556,8 @@ func _on_help_pressed() -> void:
 		return
 	help_dialog_instance = help_dialog_scene.instantiate() as Window
 	$UI.add_child(help_dialog_instance)
+	if help_dialog_instance.has_signal("key_forwarded"):
+		help_dialog_instance.key_forwarded.connect(_handle_key)
 	help_dialog_instance.popup_centered()
 
 

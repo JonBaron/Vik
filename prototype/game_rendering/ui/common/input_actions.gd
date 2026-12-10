@@ -57,9 +57,12 @@ static var _bindings: Array[Binding] = [
 	Binding.new("Høyre/midtre mus", "Roter kamera", CAT_CAMERA),
 	Binding.new("Shift / Ctrl", "Fly opp / ned og land (førsteperson på land)", CAT_CAMERA),
 	Binding.new("O", "Bytt mellom førsteperson og oversiktskamera", CAT_CAMERA),
+	Binding.new("1–9, 0", "Fly til og følg skip 1–10 fra fugleperspektiv", CAT_CAMERA),
+	Binding.new("Samme tall igjen", "Gå om bord (førsteperson) på skipet som følges", CAT_CAMERA),
+	Binding.new("Esc / WASD", "Slutt å følge skip", CAT_CAMERA),
 
 	# Ship first-person
-	Binding.new("1–9, 0", "Velg skip 1–10 (førstepersonmodus)", CAT_SHIP),
+	Binding.new("1–9, 0", "Bytt til å følge et annet skip fra fugleperspektiv", CAT_SHIP),
 	Binding.new("Q / E", "Roter blikk venstre / høyre", CAT_SHIP),
 	Binding.new("Z / X", "Se opp / ned", CAT_SHIP),
 	Binding.new("R / F", "Zoom inn / ut (synsfelt)", CAT_SHIP),

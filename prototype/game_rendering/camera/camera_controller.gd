@@ -20,6 +20,23 @@ var _pan_max_x: float = 2048.0
 var _pan_min_z: float = 0.0
 var _pan_max_z: float = 2048.0
 
+## Follow / fly-to: the focus glides to a target, rising in an arc on long hops, then tracks it.
+const FOLLOW_DISTANCE: float = 220.0
+const FOLLOW_PITCH: float = 55.0
+const FLY_SPEED: float = 700.0          # m/s along the ground; sets hop duration
+const FLY_MIN_TIME: float = 0.8
+const FLY_MAX_TIME: float = 3.0
+var _follow_target: Node3D = null
+var _fly_from: Vector3 = Vector3.ZERO
+var _fly_to: Vector3 = Vector3.ZERO
+var _fly_time: float = 0.0
+var _fly_elapsed: float = -1.0          # < 0: not flying
+var _fly_from_distance: float = 0.0
+var _fly_to_distance: float = 0.0
+var _fly_from_pitch: float = 0.0
+var _fly_to_pitch: float = 0.0
+var _fly_lift: float = 0.0              # extra distance at the top of the arc
+
 
 func _ready() -> void:
 	# Create camera as child
@@ -52,6 +69,7 @@ func _process(delta: float) -> void:
 	if not camera or not camera.current:
 		return
 	_handle_input(delta)
+	_update_follow(delta)
 	_update_camera_position()
 
 
@@ -79,6 +97,7 @@ func _handle_input(delta: float) -> void:
 		move.x += 1
 	
 	if move != Vector3.ZERO:
+		stop_follow()
 		move = move.normalized()
 		var rotated = move.rotated(Vector3.UP, deg_to_rad(yaw))
 		focus_point += rotated * pan_speed * delta
@@ -138,15 +157,78 @@ func _update_camera_position() -> void:
 		sin(yaw_rad) * cos(pitch_rad),
 		sin(pitch_rad),
 		cos(yaw_rad) * cos(pitch_rad)
-	) * distance
+	) * (distance + _fly_lift)
 	
 	camera.global_position = focus_point + offset
 	camera.look_at(focus_point)
 
 
 func focus_on(world_pos: Vector3) -> void:
+	stop_follow()
 	focus_point = world_pos
 
+
+## Fly to a point and stay there (no tracking).
+func fly_to(world_pos: Vector3) -> void:
+	_follow_target = null
+	_start_flight(world_pos, distance, pitch)
+
+
+## Fly to a node and keep tracking it from above until stopped (pan keys, stop_follow()).
+func follow(target: Node3D) -> void:
+	if target == null or not is_instance_valid(target):
+		return
+	_follow_target = target
+	_start_flight(target.global_position, FOLLOW_DISTANCE, FOLLOW_PITCH)
+
+
+func stop_follow() -> void:
+	_follow_target = null
+	if _fly_elapsed >= 0.0:
+		_fly_elapsed = -1.0
+		distance += _fly_lift
+		_fly_lift = 0.0
+
+
+func get_follow_target() -> Node3D:
+	if _follow_target and is_instance_valid(_follow_target):
+		return _follow_target
+	return null
+
+
+func _start_flight(to: Vector3, to_distance: float, to_pitch: float) -> void:
+	_fly_from = focus_point
+	_fly_to = to
+	_fly_from_distance = distance
+	_fly_to_distance = to_distance
+	_fly_from_pitch = pitch
+	_fly_to_pitch = to_pitch
+	var hop := Vector2(to.x - focus_point.x, to.z - focus_point.z).length()
+	_fly_time = clampf(hop / FLY_SPEED, FLY_MIN_TIME, FLY_MAX_TIME)
+	_fly_elapsed = 0.0
+	_fly_lift = 0.0
+
+
+func _update_follow(delta: float) -> void:
+	var target := get_follow_target()
+	if _follow_target != null and target == null:
+		stop_follow()
+	if _fly_elapsed >= 0.0:
+		if target:
+			_fly_to = target.global_position
+		_fly_elapsed += delta
+		var t := clampf(_fly_elapsed / _fly_time, 0.0, 1.0)
+		var e := t * t * (3.0 - 2.0 * t)
+		focus_point = _fly_from.lerp(_fly_to, e)
+		distance = lerpf(_fly_from_distance, _fly_to_distance, e)
+		pitch = lerpf(_fly_from_pitch, _fly_to_pitch, e)
+		var hop := Vector2(_fly_to.x - _fly_from.x, _fly_to.z - _fly_from.z).length()
+		_fly_lift = sin(t * PI) * minf(hop * 0.45, max_distance)
+		if t >= 1.0:
+			_fly_elapsed = -1.0
+			_fly_lift = 0.0
+	elif target:
+		focus_point = focus_point.lerp(target.global_position, clampf(delta * 6.0, 0.0, 1.0))
 
 func set_map_size(size: float) -> void:
 	_map_size = size

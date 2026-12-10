@@ -85,7 +85,15 @@ func _on_close() -> void:
 	hide()
 
 
+## Keys pressed while the dialog has focus; the world handles them so hotkeys keep working.
+signal key_forwarded(event: InputEventKey)
+
+
 func _input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):
 		_on_close()
+		get_viewport().set_input_as_handled()
+		return
+	if visible and event is InputEventKey and event.pressed and not event.echo:
+		key_forwarded.emit(event)
 		get_viewport().set_input_as_handled()
