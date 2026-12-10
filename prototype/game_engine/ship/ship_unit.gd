@@ -8,6 +8,8 @@ const PORT_TURNS: int = 2
 ## Turns a ship rests on land at home before the next voyage.
 const HOME_REST_TURNS: int = 3
 
+## Birth tick is measured in the simulation calendar, not wall time.
+var built_tick: int = -1
 var id: int = 0
 var name: String = ""
 var rom: int = 4
@@ -72,7 +74,7 @@ func set_heading_toward(to_tile: Vector2i) -> void:
 
 func to_dict() -> Dictionary:
 	return {
-		"id": id, "name": name, "rom": rom,
+		"id": id, "name": name, "rom": rom, "built_tick": built_tick,
 		"tile_pos": [tile_pos.x, tile_pos.y], "heading_y": heading_y,
 		"home_player_index": home_player_index, "target_player_index": target_player_index,
 		"is_outside": is_outside, "cargo": cargo.duplicate(), "cargo_capacity": cargo_capacity,
@@ -84,6 +86,7 @@ func to_dict() -> Dictionary:
 
 static func from_dict(d: Dictionary) -> ShipUnit:
 	var u := ShipUnit.new(int(d.get("id", 0)), d.get("name", ""), int(d.get("rom", 4)))
+	u.built_tick = int(d.get("built_tick", -1))
 	var tp: Array = d.get("tile_pos", [-1, -1])
 	u.tile_pos = Vector2i(int(tp[0]), int(tp[1]))
 	u.heading_y = float(d.get("heading_y", 0.0))
@@ -116,3 +119,7 @@ static func _ints_from_json(value: Variant) -> Variant:
 	if value is float and value == floorf(value) and absf(value) < 1e15:
 		return int(value)
 	return value
+
+
+func age_years(current_tick: int) -> float:
+	return float(maxi(0, current_tick - built_tick)) / TurnClock.TICKS_PER_YEAR if built_tick >= 0 else 0.0
