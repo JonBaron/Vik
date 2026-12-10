@@ -49,6 +49,26 @@ static func params_for(preset: String, overrides: Dictionary = {}) -> Dictionary
 	return p
 
 
+## Random but plausible parameters; size 0..1 goes from a small storehouse to a large longhouse.
+static func random_params(rng: RandomNumberGenerator, size: float) -> Dictionary:
+	var length := lerpf(3.6, 19.0, size) * rng.randf_range(0.92, 1.08)
+	var weathered := rng.randf()
+	return params_for("", {
+		"seed": rng.randi(),
+		"length": length,
+		"width": clampf(length * rng.randf_range(0.42, 0.8), 3.2, 9.0),
+		"wall_height": lerpf(1.8, 2.6, size) + rng.randf_range(-0.1, 0.15),
+		"log_diameter": lerpf(0.21, 0.28, size) * rng.randf_range(0.95, 1.05),
+		"roof_pitch_deg": rng.randf_range(22.0, 34.0),
+		"roof_type": "turf" if rng.randf() < 0.75 else "board",
+		"door_wall": "gable" if rng.randf() < 0.2 else "long",
+		"door_width": rng.randf_range(0.85, 1.1),
+		"door_offset": rng.randf_range(-0.3, 0.3),
+		"smoke_louvre": size > 0.3 and rng.randf() < 0.8,
+		"log_color": Color(0.46, 0.38, 0.29).lerp(Color(0.47, 0.45, 0.42), weathered) * rng.randf_range(0.85, 1.05),
+	})
+
+
 ## Builds the building; metadata on the returned node: "ridge_height", "smoke_position" (local),
 ## "footprint" (Vector2 full extents incl. roof), "door_position" (local, ground level outside the door).
 static func build(params: Dictionary) -> Node3D:

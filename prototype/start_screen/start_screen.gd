@@ -15,6 +15,7 @@ const QuaterniusBillboard = preload("res://game_rendering/terrain/quaternius_bil
 @onready var terrain_gen_test_btn: Button = $DevButtons/TerrainGenTestBtn
 @onready var ship_test_btn: Button = $DevButtons/ShipTestBtn
 @onready var figure_test_btn: Button = $DevButtons/FigureTestBtn
+@onready var building_test_btn: Button = $DevButtons/BuildingTestBtn
 @onready var ship_movement_test_btn: Button = $DevButtons/ShipMovementTestBtn
 @onready var nature_pack_test_btn: Button = $DevButtons/NaturePackTestBtn
 @onready var billboard_generator_btn: Button = $DevButtons/BillboardGeneratorBtn
@@ -39,6 +40,7 @@ func _ready() -> void:
 	terrain_gen_test_btn.pressed.connect(_on_terrain_gen_test)
 	ship_test_btn.pressed.connect(_on_ship_test)
 	figure_test_btn.pressed.connect(_on_figure_test)
+	building_test_btn.pressed.connect(_on_building_test)
 	ship_movement_test_btn.pressed.connect(_on_ship_movement_test)
 	nature_pack_test_btn.pressed.connect(_on_nature_pack_test)
 	billboard_generator_btn.pressed.connect(_on_billboard_generator)
@@ -145,6 +147,10 @@ func _on_ship_test() -> void:
 
 func _on_figure_test() -> void:
 	get_tree().change_scene_to_file("res://dev_tools/figure_test.tscn")
+
+
+func _on_building_test() -> void:
+	get_tree().change_scene_to_file("res://dev_tools/building_test.tscn")
 
 
 func _on_ship_movement_test() -> void:
