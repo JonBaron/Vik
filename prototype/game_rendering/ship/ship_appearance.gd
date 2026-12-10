@@ -61,7 +61,7 @@ static func age_tint(age_years: float) -> Color:
 	return Color.WHITE.lerp(Color(0.34, 0.28, 0.23), t)
 
 static func apply_hull_age(ship: Node3D, age_years: float) -> void:
-	var age_band := maxi(0, floori(age_years))
+	var age_band := clampi(floori(age_years), 0, 25)
 	if int(ship.get_meta("hull_age_band", -1)) == age_band:
 		return
 	var hull := ship.get_node_or_null("Hull/UnifiedHull") as MeshInstance3D
@@ -81,7 +81,7 @@ static func apply_hull_age(ship: Node3D, age_years: float) -> void:
 		if base == null:
 			continue
 		var mat := hull.get_surface_override_material(surface) as StandardMaterial3D
-		if mat == null or mat == base:
+		if mat == null or mat == base or not ship.has_meta("hull_age_band"):
 			mat = base.duplicate() as StandardMaterial3D
 			hull.set_surface_override_material(surface, mat)
 		mat.albedo_color = base.albedo_color * tint
