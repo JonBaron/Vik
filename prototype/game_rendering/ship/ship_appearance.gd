@@ -68,14 +68,19 @@ static func apply_hull_age(ship: Node3D, age_years: float) -> void:
 	if hull == null or hull.mesh == null:
 		return
 	var tint := age_tint(float(age_band))
+	var painted: Array = ship.get_meta("age_painted_surfaces", [])
 	for surface in [0, 1, 2, 4]:
+		if surface in painted:
+			continue
 		if surface >= hull.mesh.get_surface_count():
 			continue
 		# Paint overrides are not wood; keep them intact.
 		var overrides: Dictionary = ship.get_meta("color_overrides", {})
-		if surface == 2 and (overrides.has("top_strake") or not overrides.get("top_strake_stripes", []).is_empty()):
+		if surface == 2 and (overrides.has("top_strake") or not overrides.get("top_strake_stripes", []).is_empty() or (not ship.has_meta("hull_age_band") and hull.get_surface_override_material(2) != null)):
+			painted.append(surface)
 			continue
-		if surface == 4 and overrides.has("stem_ornament"):
+		if surface == 4 and (overrides.has("stem_ornament") or (not ship.has_meta("hull_age_band") and hull.get_surface_override_material(4) != null)):
+			painted.append(surface)
 			continue
 		var base := hull.mesh.surface_get_material(surface) as StandardMaterial3D
 		if base == null:
@@ -85,4 +90,5 @@ static func apply_hull_age(ship: Node3D, age_years: float) -> void:
 			mat = base.duplicate() as StandardMaterial3D
 			hull.set_surface_override_material(surface, mat)
 		mat.albedo_color = base.albedo_color * tint
+	ship.set_meta("age_painted_surfaces", painted)
 	ship.set_meta("hull_age_band", age_band)
