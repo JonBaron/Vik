@@ -87,8 +87,7 @@ func _ready() -> void:
 
 	GameState.turn_advanced.connect(_on_turn_advanced)
 	GameState.resources_changed.connect(func(_rid: String, _amt: int): _hud.update_resources_info())
-	GameState.request_ship_spawn.connect(_ship_presenter.on_request_ship_spawn)
-	GameState.request_outside_ship_spawn.connect(_ship_presenter.on_request_outside_ship_spawn)
+	GameState.ship_spawned.connect(_ship_presenter.on_ship_spawned)
 	GameState.unit_moved.connect(_ship_presenter.on_unit_moved)
 	GameState.ship_removed.connect(_ship_presenter.on_ship_removed)
 	GameState.ship_docked.connect(_ship_presenter.on_ship_docked)
@@ -240,7 +239,7 @@ func _on_terrain_generated() -> void:
 	if not GameState.ships.is_empty():
 		_ship_presenter.restore_ships()
 	elif not GameSession.has_human_player():
-		_ship_presenter.spawn_initial_ai_ships()
+		GameState.spawn_initial_ai_ships()
 	_hide_loading_screen()
 	if GameSession.has_human_player() and _ground_first_person_camera and langhus_marker and is_instance_valid(langhus_marker):
 		_ground_first_person_camera.activate_at_marker(langhus_marker)

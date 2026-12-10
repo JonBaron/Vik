@@ -1,10 +1,7 @@
 class_name WorldShipPresenter
 extends RefCounted
-## Spawns world ships, syncs movement tweens and sail/oar state, and draws ships up on land while they are
-## in port at their destination or docked at home (ShipBeaching).
-
-
-const Resources = preload("res://game_engine/economy/resources.gd")
+## Builds nodes for ships the engine spawned (GameState.ship_spawned), syncs movement tweens and sail/oar
+## state, and draws ships up on land while they are in port at their destination or docked at home (ShipBeaching).
 
 var world_root: Node3D
 var world_grid: WorldGrid
@@ -82,75 +79,9 @@ func clear_ships() -> void:
 				child.queue_free()
 
 
-func spawn_initial_ai_ships() -> void:
-	var count: int = GameSession.players.size()
-	if count == 0:
-		return
-	var num_with_ships: int = maxi(1, count / 2)
-	var indices: Array[int] = []
-	for i in count:
-		indices.append(i)
-	indices.shuffle()
-	for i in range(mini(num_with_ships, indices.size())):
-		var home_idx: int = indices[i]
-		var rom: int = BuildingConstants.MIN_SHIP_ROM
-		GameState.request_ship_spawn.emit(home_idx, rom, {})
-
-
-func on_request_ship_spawn(home_idx: int, rom: int, color_overrides: Dictionary) -> void:
-	if not world_grid:
-		print("  -> No ship spawned (no world grid).")
-		return
-	if not GameState.can_crew_ship(home_idx, rom):
-		return
-	var occupied: Array = GameState.get_occupied_tile_positions()
-	var water_tiles := world_grid.get_water_tiles_near_settlement(home_idx, 1.0, 4.0, occupied)
-	if water_tiles.is_empty():
-		print("  -> No ship spawned (no water tiles near AI settlement %d)." % home_idx)
-		return
-	var tile_pos: Vector2i = water_tiles[randi() % water_tiles.size()]
-	var look := _new_look(home_idx, color_overrides)
-	var custom_name: String = str(color_overrides.get("ship_name", "")).strip_edges()
-	var ship_name: String
-	if not custom_name.is_empty():
-		ship_name = custom_name
-		ShipNameGenerator.use_name(custom_name)
-	else:
-		ship_name = ShipNameGenerator.get_unique_name()
-	var ship := _build_ship_node(rom, look, ship_name, tile_pos)
-	var capacity: int = maxi(1, rom * 10)
-	var trade: Dictionary = GameState.pick_ai_ship_trade_target(home_idx, capacity)
-	var cargo_rid: String = trade.get("cargo_rid", "")
-	var target_idx: int = int(trade.get("target_idx", home_idx))
-	var unit := GameState.register_ship(ship.name, rom, tile_pos, ship.rotation.y, home_idx, target_idx, look)
-	if unit == null:
-		ship.queue_free()
-		return
-	_bind_node(unit, ship)
-	var chieftain: String = GameState.get_ai_player_name(home_idx)
-	var target_name: String = GameState.get_ai_player_name(target_idx)
-	var cargo_str: String = ""
-	if not cargo_rid.is_empty():
-		var rt = Resources.get_by_id(cargo_rid)
-		cargo_str = " med %s" % [rt.name if rt else cargo_rid]
-	ObserverLog.log("  -> Skip '%s' (seil, %s) spawnet ved (%d,%d) · høvding '%s' → mål '%s'%s" % [ship.name,
-		ShipWoodTextureGenerator.type_name(look.wood_type).to_lower(), tile_pos.x, tile_pos.y, chieftain, target_name, cargo_str])
-
-
-func on_request_outside_ship_spawn(target_idx: int, rom: int) -> void:
-	if not world_grid:
-		return
-	var occupied: Array = GameState.get_occupied_tile_positions()
-	var spawn_tile: Vector2i = world_grid.get_random_edge_deep_sea_tile(occupied)
-	if spawn_tile.x < 0:
-		ObserverLog.log("  [Fremmed] Ingen ledig kant-flise — fremmed skip avlyst")
-		return
-	var look := _new_look(-1, {})
-	var ship := _build_ship_node(rom, look, ShipNameGenerator.get_unique_name(), spawn_tile)
-	_bind_node(GameState.register_outside_ship(ship.name, rom, spawn_tile, ship.rotation.y, target_idx, look), ship)
-	var pl = GameSession.players[target_idx] if target_idx < GameSession.players.size() else null
-	var target_name: String = pl.display_name if pl else "?"
-	ObserverLog.log("  -> Fremmed skip '%s' spawnet ved kanten (%d,%d) → mål '%s'" % [ship.name, spawn_tile.x, spawn_tile.y, target_name])
+func on_ship_spawned(unit: ShipUnit) -> void:
+	if world_root and not get_node_for_unit(unit):
+		_bind_node(unit, _build_ship_node(unit.rom, unit.look, unit.name, unit.tile_pos, unit.heading_y))
 
 
 ## Rebuild the scene nodes of a loaded fleet: same look, place and heading; ships in port or at home are
@@ -164,31 +95,6 @@ func restore_ships() -> void:
 		var ship := _build_ship_node(unit.rom, unit.look, unit.name, tile, unit.heading_y)
 		_bind_node(unit, ship)
 	update_ships_arrival_visibility()
-
-
-## Look for a new ship: wood near the owner's preferred finish; colors from the naust overrides or else
-## the owner's color (home_idx -1 = outside visitor, random colors), with random stripes on the top strake.
-func _new_look(home_idx: int, overrides: Dictionary) -> ShipLook:
-	var owner: Player = GameState.get_player(GameState.get_player_id_at_index(home_idx))
-	var look := ShipLook.create_random(owner.preferred_wood_type if owner else -1)
-	look.stem_ornament_seed = _stem_ornament_seed()
-	var n: int = ShipMaterials.TOP_STRAKE_COLORS.size()
-	if overrides.has("top_strake") or overrides.has("stem_ornament") or overrides.has("flag"):
-		look.top_strake_color = int(overrides.get("top_strake", -1))
-		look.stem_ornament_color = int(overrides.get("stem_ornament", -1))
-		look.flag_color = int(overrides.get("flag", overrides.get("stem_ornament", randi() % n)))
-		look.sail_color_1 = int(overrides.get("sail_1", -1))
-		look.sail_color_2 = int(overrides.get("sail_2", -1))
-		if look.top_strake_color >= 0:
-			look.top_strake_stripes = ShipLook.random_stripes(look.top_strake_color)
-		return look
-	var session_pl: Player = GameSession.players[home_idx] if home_idx >= 0 and home_idx < GameSession.players.size() else null
-	var color: int = session_pl.color_index % n if session_pl else randi() % n
-	look.top_strake_color = color
-	look.stem_ornament_color = color
-	look.flag_color = color if session_pl else randi() % n
-	look.top_strake_stripes = ShipLook.random_stripes(color)
-	return look
 
 
 ## Ship node in the world from its look, on the water at tile_pos.
@@ -234,11 +140,6 @@ func on_unit_moved(unit: ShipUnit, old_tile_pos: Vector2i, new_tile_pos: Vector2
 	node.remove_meta(BEACH_FAILED_META)
 	node.remove_meta(BEACH_PENDING_META)
 	movement.animate_ship_movement(node as Node3D, from_pos, to_pos)
-
-
-## AI-only games: every ship gets its own random bow/stern ornament. -1 = standard shape by ship size.
-func _stem_ornament_seed() -> int:
-	return -1 if GameSession.has_human_player() else randi() & 0x7fffffff
 
 
 func tile_to_world_position(tile_pos: Vector2i) -> Vector3:
