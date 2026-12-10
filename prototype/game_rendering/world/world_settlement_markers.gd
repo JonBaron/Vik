@@ -6,8 +6,6 @@ extends RefCounted
 const NAUST_OFFSET: float = 22.0   # metres from the longhouse centre, towards the lowest ground
 const NAUST_MIN_GROUND: float = 0.8  # pulled back towards the house until the ground is this dry
 
-var smoke_scene: PackedScene = preload("res://game_rendering/smoke/Smoke_Scene.tscn")
-
 var langhus_marker: Node3D = null
 var naust_marker: Node3D = null
 
@@ -57,9 +55,9 @@ func rebuild(world_root: Node3D, world_grid: WorldGrid, terrain_renderer: Terrai
 			node.add_child(hint)
 			naust_marker = _create_naust_marker(Vector3(center_x, 0.0, center_z), seed_base + 7, terrain_renderer)
 			world_root.add_child(naust_marker)
-		var smoke = smoke_scene.instantiate() as Node3D
+		var smoke := RoofSmoke.create(seed_base, ShipSailingController.downwind_direction())
 		smoke.name = "LanghusSmoke" if is_human else "LanghusSmokeAI_%d" % i
-		smoke.position = node.to_global(node.get_meta("smoke_position"))
+		smoke.position = world_root.to_local(node.to_global(node.get_meta("smoke_position")))
 		world_root.add_child(smoke)
 
 
