@@ -109,6 +109,7 @@ static func create_ship(length: float, beam: float, rib_count: int,
 	
 	# Place crew (game-wide people system; figures added after ship is built)
 	ShipCrewPlacer.place_crew_on_ship(ship, design, cd, oar_mat)
+	ShipCrewPlacer.aim_oars_at_rowers(ship, ShipAccessoryGenerator.oar_length_for(design), oar_mat)
 	
 	# Wake/foam meshes removed – water shader handles all foam via:
 	# - Shoreline foam (depth-based in fragment shader)

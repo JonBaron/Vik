@@ -11,7 +11,7 @@ static func create_oars(design: ShipDesignParams, cd: ShipCurveData, oar_mat: St
 	var oars = Node3D.new()
 	oars.name = "Oars"
 	
-	var oar_length = design.beam * 1.5
+	var oar_length := oar_length_for(design)
 	var oar_inboard = oar_length * 0.3
 	
 	for station: Vector3 in oar_stations(design, cd):
@@ -24,6 +24,10 @@ static func create_oars(design: ShipDesignParams, cd: ShipCurveData, oar_mat: St
 		oars.add_child(p_oar)
 	
 	return oars
+
+
+static func oar_length_for(design: ShipDesignParams) -> float:
+	return design.beam * 1.5
 
 
 ## Oarlock (åregaffel) on the top strake: a base block with two prongs either side of the oar.
@@ -84,11 +88,33 @@ static func create_oarlocks(design: ShipDesignParams, cd: ShipCurveData, hull_ma
 static func _create_single_oar(total_length: float, inboard: float, mat: StandardMaterial3D, is_starboard: bool) -> Node3D:
 	var oar_root = Node3D.new()
 	oar_root.name = "Oar"
-	
-	var outboard = total_length - inboard
 	var z_dir = 1.0 if is_starboard else -1.0  # styrbord +Z, babord -Z
-	var tilt_angle = deg_to_rad(OAR_TILT_DEG)
-	
+	var tilt := deg_to_rad(OAR_TILT_DEG)
+	_build_oar(oar_root, Vector3(0.0, -sin(tilt), z_dir * cos(tilt)), inboard, total_length, mat)
+	return oar_root
+
+
+## Re-aims an oar (pivot = its position, in the oarlock) so its handle ends just past `grip`
+## (the rower's hands, same space as the oar's position). Total length is kept.
+static func aim_oar(oar_root: Node3D, grip: Vector3, total_length: float, mat: StandardMaterial3D) -> void:
+	var to_out := oar_root.position - grip
+	if to_out.length() < 0.2:
+		return
+	_build_oar(oar_root, to_out.normalized(), to_out.length() + OAR_HANDLE_PAST_GRIP, total_length, mat)
+
+
+## Space between the hands and the handle end.
+const OAR_HANDLE_PAST_GRIP: float = 0.12
+
+
+## Oar geometry along local +Z (outboard), pivot at the origin, handle at -inboard;
+## the root is turned so local +Z points along `out_dir`.
+static func _build_oar(oar_root: Node3D, out_dir: Vector3, inboard: float, total_length: float, mat: StandardMaterial3D) -> void:
+	for c in oar_root.get_children():
+		oar_root.remove_child(c)
+		c.queue_free()
+	var outboard := total_length - inboard
+
 	var shaft = MeshInstance3D.new()
 	var shaft_mesh = CylinderMesh.new()
 	shaft_mesh.height = total_length
@@ -98,21 +124,20 @@ static func _create_single_oar(total_length: float, inboard: float, mat: Standar
 	shaft.mesh = shaft_mesh
 	shaft.material_override = mat
 	shaft.rotation.x = deg_to_rad(90)
-	
-	var shaft_center_offset = (total_length / 2.0 - inboard)
-	shaft.position.z = z_dir * shaft_center_offset
+	shaft.position.z = total_length / 2.0 - inboard
 	oar_root.add_child(shaft)
-	
+
 	var blade = MeshInstance3D.new()
 	var blade_mesh = BoxMesh.new()
 	blade_mesh.size = Vector3(0.12, 0.02, 0.5)
 	blade.mesh = blade_mesh
 	blade.material_override = mat
-	blade.position.z = z_dir * (outboard - 0.25)
+	blade.position.z = outboard - 0.25
 	oar_root.add_child(blade)
-	
-	oar_root.rotation.x = tilt_angle * z_dir
-	return oar_root
+
+	var z := out_dir.normalized()
+	var x := Vector3.UP.cross(z).normalized()
+	oar_root.basis = Basis(x, z.cross(x), z)
 
 
 ## Build ArrayMesh from triangle list; smooths vertex normals from face normals.

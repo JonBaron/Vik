@@ -5,6 +5,8 @@ extends RefCounted
 ## chests facing the stern and switch between resting and rowing with set_rowing().
 
 const ROWER_REACH: float = 0.35  ## Rower sits this far toward the bow from his oar pivot.
+const BLADE_WATER_Y: float = 0.0   ## Blade centre at (or below) the waterline in ship space.
+const MAX_SEAT_RAISE: float = 0.9
 const DECK_POSES: Array[String] = ["stand", "stand", "hands_on_hips"]
 
 
@@ -66,8 +68,11 @@ static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipC
 			rower.position = Vector3(st.x + ROWER_REACH, deck_y, side * st.z * 0.55)
 			rower.rotation.y = deg_to_rad(-90.0)
 			rower.set_meta("rower", true)
+			var pivot := Vector3(st.x, st.y, side * st.z)
+			var raise := _seat_raise_for_blade(rower, pivot, ShipAccessoryGenerator.oar_length_for(design))
+			rower.position.y += raise
 			crew.add_child(rower)
-			crew.add_child(_sea_chest(rower, chest_mat))
+			crew.add_child(_sea_chest(rower, chest_mat, raise))
 
 	# Deck crew (center, uses compressed rower range)
 	if deck_crew > 0:
@@ -97,6 +102,35 @@ static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipC
 
 
 ## Rowers pull the oars when they are out, otherwise rest with hands on their knees.
+## Points every oar's handle at its rower's hands in the rowing pose. Oars are children of
+## "Oars" in pairs per station (starboard, port), matching Rower_S_i / Rower_P_i.
+static func aim_oars_at_rowers(ship: Node3D, oar_length: float, oar_mat: StandardMaterial3D) -> void:
+	var oars := ship.get_node_or_null("Oars")
+	var crew := ship.get_node_or_null("Crew")
+	if oars == null or crew == null:
+		return
+	var list := oars.get_children()
+	for k in list.size():
+		var rower := crew.get_node_or_null("Rower_%s_%d" % ["S" if k % 2 == 0 else "P", k / 2]) as Node3D
+		if rower == null:
+			continue
+		var grip: Vector3 = (oars as Node3D).transform.affine_inverse() * ((crew as Node3D).transform * _row_grip(rower))
+		ShipAccessoryGenerator.aim_oar(list[k] as Node3D, grip, oar_length, oar_mat)
+
+
+## Midpoint between the wrists in the rowing pose, in the rower's parent space.
+static func _row_grip(person: Node3D) -> Vector3:
+	var previous: String = person.get_meta("pose", "sit")
+	HumanPoses.apply(person, "row")
+	var sk := person.get_node("Skeleton") as Skeleton3D
+	sk.force_update_all_bone_transforms()
+	var sum := Vector3.ZERO
+	for bone in ["Hand.L", "Hand.R"]:
+		sum += sk.get_bone_global_pose(sk.find_bone(bone)).origin
+	HumanPoses.apply(person, previous)
+	return person.transform * (sk.transform * (sum * 0.5))
+
+
 static func set_rowing(ship: Node3D, rowing: bool) -> void:
 	var crew := ship.get_node_or_null("Crew")
 	if crew == null or crew.get_meta("rowing", false) == rowing:
@@ -107,8 +141,23 @@ static func set_rowing(ship: Node3D, rowing: bool) -> void:
 			HumanPoses.apply(person, "row" if rowing else "sit")
 
 
-static func _sea_chest(rower: Node3D, mat: Material) -> MeshInstance3D:
-	var h: float = rower.get_meta("seat_height")
+## How much to raise a rower (on a taller chest) so the oar line from his hands through the
+## oarlock puts the blade in the water; the sheer rises toward the ends, the deck does not.
+static func _seat_raise_for_blade(rower: Node3D, pivot: Vector3, oar_length: float) -> float:
+	var grip := _row_grip(rower)
+	var raise := 0.0
+	while raise < MAX_SEAT_RAISE:
+		var g := grip + Vector3(0.0, raise, 0.0)
+		var inboard := pivot.distance_to(g) + ShipAccessoryGenerator.OAR_HANDLE_PAST_GRIP
+		var blade := pivot + (pivot - g).normalized() * (oar_length - inboard - 0.25)
+		if blade.y <= BLADE_WATER_Y:
+			break
+		raise += 0.02
+	return raise
+
+
+static func _sea_chest(rower: Node3D, mat: Material, raise: float = 0.0) -> MeshInstance3D:
+	var h: float = float(rower.get_meta("seat_height")) + raise
 	var chest := MeshInstance3D.new()
 	chest.name = rower.name + "_Chest"
 	var box := BoxMesh.new()
@@ -116,5 +165,5 @@ static func _sea_chest(rower: Node3D, mat: Material) -> MeshInstance3D:
 	chest.mesh = box
 	chest.material_override = mat
 	# Behind the seated rower's hips (rower faces -X, so behind is +X)
-	chest.position = rower.position + Vector3(0.06, h * 0.5, 0.0)
+	chest.position = rower.position + Vector3(0.06, h * 0.5 - raise, 0.0)
 	return chest
