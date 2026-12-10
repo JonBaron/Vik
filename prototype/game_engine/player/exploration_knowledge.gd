@@ -7,6 +7,8 @@ const UNKNOWN := ""
 var _terrain: Dictionary = {}
 var _visible: Dictionary = {}
 var _settlements: Dictionary = {}
+## Actual meetings are separate from sightings and do not reveal remote terrain.
+var _contacts: Dictionary = {}
 
 func terrain_at(pos: Vector2i) -> String:
 	return _terrain.get(pos, UNKNOWN)
@@ -71,18 +73,35 @@ func discover_settlement(id: String, pos: Vector2i, tick: int) -> bool:
 	_settlements[id] = {"x": pos.x, "y": pos.y, "first_seen_tick": tick}
 	return true
 
+## Contact conveys the other community's identity and reported home position, not its map.
+## A reported location need not have been physically observed.
+func record_contact(id: String, home: Vector2i, tick: int) -> bool:
+	if id.is_empty() or home.x < 0 or home.y < 0 or tick < 0:
+		return false
+	if _contacts.has(id):
+		return false
+	_contacts[id] = {"x": home.x, "y": home.y, "first_contact_tick": tick}
+	return true
+
+func has_contact(id: String) -> bool:
+	return _contacts.has(id)
+
+func known_contacts() -> Dictionary:
+	return _contacts.duplicate(true)
+
 func to_dict() -> Dictionary:
 	var tiles: Array = []
 	var keys := _terrain.keys()
 	keys.sort_custom(func(a, b): return a.x < b.x or (a.x == b.x and a.y < b.y))
 	for pos in keys:
 		tiles.append([pos.x, pos.y, _terrain[pos]])
-	return {"tiles": tiles, "settlements": _settlements.duplicate(true)}
+	return {"tiles": tiles, "settlements": _settlements.duplicate(true), "contacts": _contacts.duplicate(true)}
 
 func restore(data: Dictionary, size: int) -> void:
 	_terrain.clear()
 	_visible.clear()
 	_settlements.clear()
+	_contacts.clear()
 	for row in data.get("tiles", []):
 		if row is Array and row.size() == 3:
 			var pos := Vector2i(int(row[0]), int(row[1]))
@@ -94,3 +113,13 @@ func restore(data: Dictionary, size: int) -> void:
 		var pos := Vector2i(int(record.get("x", -1)), int(record.get("y", -1)))
 		if is_discovered(pos):
 			_settlements[str(id)] = {"x": pos.x, "y": pos.y, "first_seen_tick": int(record.get("first_seen_tick", -1))}
+
+	var saved_contacts: Dictionary = data.get("contacts", {})
+	for id in saved_contacts:
+		if not saved_contacts[id] is Dictionary:
+			continue
+		var record: Dictionary = saved_contacts[id]
+		var pos := Vector2i(int(record.get("x", -1)), int(record.get("y", -1)))
+		var tick := int(record.get("first_contact_tick", -1))
+		if pos.x >= 0 and pos.y >= 0 and pos.x < size and pos.y < size:
+			record_contact(str(id), pos, tick)
