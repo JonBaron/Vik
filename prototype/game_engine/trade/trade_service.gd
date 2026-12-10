@@ -57,26 +57,17 @@ func cargo_resource_for_trade(player_idx: int) -> String:
 ## Destination: whoever values the cargo highest (random if no cargo).
 func pick_ai_ship_trade_target(home_idx: int) -> Dictionary:
 	var cargo_rid: String = cargo_resource_for_trade(home_idx)
-	var all_indices: Array[int] = []
-	for i in GameSession.players.size():
-		if i != home_idx:
-			all_indices.append(i)
-	var target_idx: int = home_idx
-	if all_indices.is_empty():
-		pass
-	elif cargo_rid.is_empty():
-		target_idx = all_indices[randi() % all_indices.size()]
-	else:
-		var best_value: float = -INF
-		for i in all_indices:
-			var pid: String = _players.id_at_index(i)
-			if pid.is_empty():
-				continue
-			var v: float = PlayerValueModel.get_buy_value(pid, cargo_rid)
-			if v > best_value:
-				best_value = v
+	var owner := _players.get_player(_players.id_at_index(home_idx))
+	var target_idx := -1
+	if owner:
+		var known := owner.exploration.known_settlements()
+		# No access to the other settlement's live inventory or market valuation.
+		for i in GameSession.players.size():
+			if i != home_idx and known.has(_players.id_at_index(i)):
 				target_idx = i
+				break
 	return {"cargo_rid": cargo_rid, "target_idx": target_idx}
+
 
 
 ## Load half of the home player's excess of their most sellable resource, capped at capacity.
