@@ -16,7 +16,7 @@ extends RefCounted
 ## Generator calibration:
 ## - Karver (allsidige skip): ~23% bredde/lengde ratio
 ## - 1 rom = 2 spant (ribs). Minimum 1 rom. 1 rom = 1 lasterom.
-## - Rom (rooms) ≠ årepar (oar pairs) - ca 1 årepar per 1.4m lengde
+## - Gameplay visual layout: one oar pair per rom (issue #28).
 
 # Base dimensions
 var length: float = 10.0
@@ -128,29 +128,13 @@ static func calculate_dimensions(p_rib_count: int) -> Dictionary:
 	# Formula: oar_pairs = length / 1.43
 	# Check: 21.5 / 1.43 = 15.0 ✓
 	# ============================================
-	var oar_pairs: int
-	if ship_length < 8:
-		# Small boats: fewer oars, wider spacing
-		oar_pairs = max(2, int(ship_length / 2.0))
-	else:
-		# Medium/large ships: ~1.43m per oar pair (Oseberg calibration)
-		oar_pairs = int(ship_length / 1.43)
-	
-	oar_pairs = clamp(oar_pairs, 2, 60)  # 25 rom ≈ 74m → ~51 årepar
-	
-	# ============================================
-	# CREW - based on oar pairs + deck crew
-	# Rowers: 2 per oar pair (one per side)
-	# Officers: Styrmann + Jarl (always 2)
-	# Deck crew: scales with ship size
-	# Oseberg estimate: 30-35 crew with 15 oar pairs
-	# ============================================
-	var rowers = oar_pairs * 2
-	var officers = 2
-	# Deck crew: roughly 1 per 3 oar pairs for larger ships
-	var deck_crew = max(0, int(oar_pairs / 3.0))
-	var total_crew = rowers + officers + deck_crew
-	total_crew = clamp(total_crew, 2, 200)  # 51 årepar → ~120 mannskap
+	var rom_count := maxi(1, int(p_rib_count / 2.0))
+	var oar_pairs := mini(rom_count, 25)
+	var rowers := oar_pairs * 2
+	var helmsmen := 1 if rom_count < 7 else 2
+	var bow_crew := 0 if rom_count < 4 else (1 if rom_count < 7 else 2)
+	var deck_crew := maxi(0, rom_count - 3)
+	var total_crew := rowers + helmsmen + bow_crew + deck_crew
 	
 	return {
 		"length": ship_length,
@@ -161,6 +145,8 @@ static func calculate_dimensions(p_rib_count: int) -> Dictionary:
 		"oar_pairs": oar_pairs,
 		"rowers": rowers,
 		"deck_crew": deck_crew,
+		"helmsmen": helmsmen,
+		"bow_crew": bow_crew,
 		"total_crew": total_crew
 	}
 
