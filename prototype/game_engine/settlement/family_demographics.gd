@@ -34,6 +34,9 @@ static func advance(players: Array, tick: int, contacts: Dictionary = {}) -> Arr
 		var person: FamilyPerson = by_id[pid]
 		if not person.is_alive() or not households.has(person.household_id):
 			continue
+		var linked: FamilyPerson = by_id.get(person.partner_id)
+		if not person.partner_id.is_empty() and (linked == null or not linked.is_alive() or not households.has(linked.household_id)):
+			person.partner_id = ""
 		var age := person.age_years(tick)
 		var risk := 0.008 if age >= 5.0 else 0.025
 		if age >= 50.0:
@@ -70,6 +73,8 @@ static func advance(players: Array, tick: int, contacts: Dictionary = {}) -> Arr
 			if absf(woman.age_years(tick) - man.age_years(tick)) > 20.0:
 				continue
 			var cross := woman.home_id != man.home_id
+			if _has_dependents(households[woman.household_id], woman, tick):
+				continue
 			if cross and not (man.home_id in contacts.get(woman.home_id, []) and woman.home_id in contacts.get(man.home_id, [])):
 				continue
 			var score := (2.0 if cross else 0.0) + _roll(woman.id + man.id, tick, "match")
