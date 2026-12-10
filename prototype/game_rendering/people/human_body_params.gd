@@ -15,14 +15,23 @@ const HAIR_COLORS: Array[Color] = [
 	Color("#3a271b"), Color("#a24c24"), Color("#bf6a30"),
 ]
 const GREY_HAIR: Array[Color] = [Color("#a9a49b"), Color("#cfcac1"), Color("#8e8a83")]
-## Wool dyed with plants available in the north (madder, woad, weld) plus undyed wool.
+## Wool dyed with plants available in the north (madder, woad, weld) plus undyed wool;
+## muted, slightly worn tones as in Spec/Referanser/Mennesker.
 const CLOTH_COLORS: Array[Color] = [
-	Color("#d8cdb4"), Color("#8e887d"), Color("#6c503a"), Color("#4b3727"),
-	Color("#9c3b2c"), Color("#3d5b86"), Color("#2e4064"), Color("#c6a449"),
-	Color("#56713f"), Color("#a65a30"),
+	Color("#cfc3a6"), Color("#8a8a84"), Color("#6c503a"), Color("#2f2a26"),
+	Color("#9a3a2a"), Color("#74342a"), Color("#bf5a26"), Color("#a8692e"),
+	Color("#c49a3a"), Color("#45603a"), Color("#2f5848"), Color("#3e5f88"),
+]
+## Apron dresses (smokkr) are mostly darker browns, sometimes dyed.
+const APRON_COLORS: Array[Color] = [
+	Color("#5a4232"), Color("#4a3a2e"), Color("#6c503a"), Color("#3a302a"), Color("#7a5a3c"),
+	Color("#9a3a2a"), Color("#45603a"),
+]
+const SHAWL_COLORS: Array[Color] = [
+	Color("#cbbf9e"), Color("#a8763a"), Color("#8a6a42"), Color("#6c503a"), Color("#8a8a84"),
 ]
 const TROUSER_COLORS: Array[Color] = [
-	Color("#7d776c"), Color("#5c4a3a"), Color("#3f3a35"), Color("#bfb59c"), Color("#34405a"),
+	Color("#5c4a3a"), Color("#4e3e30"), Color("#3f3a35"), Color("#6e5a44"), Color("#7d776c"),
 ]
 const WRAP_COLORS: Array[Color] = [
 	Color("#d8cdb4"), Color("#8e887d"), Color("#6c503a"), Color("#9c3b2c"), Color("#3d5b86"),
@@ -50,6 +59,12 @@ var shoe_color: Color = LEATHER_COLORS[0]
 var belt_color: Color = LEATHER_COLORS[2]
 var headwear_color: Color = CLOTH_COLORS[0]
 var hem: float = 0.7                       ## tunic hem: 0 at crotch … 1 at knee
+var has_bracers: bool = false              ## leather cuffs on the forearms
+var bracer_color: Color = LEATHER_COLORS[1]
+var pouches: int = 0                       ## 0–2 pouches hanging from the belt
+var pouch_color: Color = LEATHER_COLORS[1]
+var has_shawl: bool = false
+var shawl_color: Color = SHAWL_COLORS[0]
 
 
 ## kind: "man", "woman", "boy", "girl", "toddler", "elder_man", "elder_woman", or "crew"
@@ -74,7 +89,7 @@ static func random(rng: RandomNumberGenerator, kind: String) -> HumanBodyParams:
 	if elder:
 		adult_h -= 0.04
 	p.height = lerpf(0.82, adult_h, pow(p.maturity, 0.85))
-	p.build = clampf(rng.randf_range(0.15, 0.75) + (0.15 if elder else 0.0), 0.0, 1.0)
+	p.build = clampf(rng.randf_range(0.3, 0.9) + (0.1 if elder else 0.0), 0.0, 1.0)
 	p.skin_color = SKIN_TONES[rng.randi() % SKIN_TONES.size()]
 	p.hair_color = GREY_HAIR[rng.randi() % GREY_HAIR.size()] if elder \
 		else HAIR_COLORS[rng.randi() % HAIR_COLORS.size()]
@@ -83,6 +98,10 @@ static func random(rng: RandomNumberGenerator, kind: String) -> HumanBodyParams:
 	p.main_color = _pick(rng, CLOTH_COLORS)
 	p.under_color = _pick_other(rng, CLOTH_COLORS, p.main_color)
 	p.trim_color = _pick_other(rng, CLOTH_COLORS, p.main_color)
+	if p.outfit == Outfit.DRESS:
+		p.main_color = _pick(rng, APRON_COLORS)
+		p.under_color = _pick_other(rng, CLOTH_COLORS, p.main_color)
+		p.trim_color = _pick_other(rng, CLOTH_COLORS, p.under_color)
 	p.has_trim = rng.randf() < 0.55
 	p.trouser_color = _pick(rng, TROUSER_COLORS)
 	p.wrap_color = _pick(rng, WRAP_COLORS)
@@ -90,7 +109,15 @@ static func random(rng: RandomNumberGenerator, kind: String) -> HumanBodyParams:
 	p.shoe_color = _pick(rng, LEATHER_COLORS)
 	p.belt_color = _pick(rng, LEATHER_COLORS).darkened(0.15)
 	p.headwear_color = _pick(rng, CLOTH_COLORS)
-	p.hem = rng.randf_range(0.45, 0.85)
+	p.hem = rng.randf_range(0.5, 0.9)
+	var leather := _pick(rng, LEATHER_COLORS)
+	p.bracer_color = leather.lightened(0.08)
+	p.pouch_color = leather.lightened(rng.randf_range(0.0, 0.15))
+	if p.maturity >= 1.0:
+		p.has_bracers = not female and rng.randf() < 0.7
+		p.pouches = rng.randi_range(1, 2) if not female else rng.randi_range(0, 1)
+		p.has_shawl = female and not crew and rng.randf() < (0.6 if elder else 0.35)
+	p.shawl_color = _pick(rng, SHAWL_COLORS)
 
 	if female:
 		var styles := [Hair.LONG, Hair.BRAID, Hair.BUN]
@@ -101,17 +128,17 @@ static func random(rng: RandomNumberGenerator, kind: String) -> HumanBodyParams:
 		p.hair_style = Hair.SHORT
 	else:
 		var r := rng.randf()
-		if elder and r < 0.3:
+		if elder and r < 0.25:
 			p.hair_style = Hair.BALD
-		elif r < 0.55:
+		elif r < 0.4:
 			p.hair_style = Hair.SHORT
-		elif r < 0.8:
+		elif r < 0.85:
 			p.hair_style = Hair.LONG
 		else:
 			p.hair_style = Hair.CAP
 		if p.maturity >= 1.0:
 			var b := rng.randf()
-			p.beard_style = Beard.LONG if b < (0.6 if elder else 0.3) else (Beard.SHORT if b < 0.8 else Beard.NONE)
+			p.beard_style = Beard.LONG if b < (0.65 if elder else 0.4) else (Beard.SHORT if b < 0.88 else Beard.NONE)
 	return p
 
 

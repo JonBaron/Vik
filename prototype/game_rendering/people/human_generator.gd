@@ -1,7 +1,7 @@
 class_name HumanGenerator
 extends RefCounted
 ## Creates a procedurally modelled, posable person (Node3D "Person" with a Skeleton3D and
-## one skinned low-poly mesh). The node's origin is on the floor between the feet, facing +Z.
+## one skinned, softly shaded mesh). The node's origin is on the floor between the feet, facing +Z.
 ## Usable anywhere in the game: ship crews, villages, buildings.
 
 static var _material: StandardMaterial3D
@@ -38,5 +38,6 @@ static func _shared_material() -> StandardMaterial3D:
 		_material = StandardMaterial3D.new()
 		_material.vertex_color_use_as_albedo = true
 		_material.vertex_color_is_srgb = true
-		_material.roughness = 0.88
+		_material.roughness = 0.9
+		_material.metallic_specular = 0.2
 	return _material

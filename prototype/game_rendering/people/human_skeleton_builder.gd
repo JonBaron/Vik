@@ -27,7 +27,7 @@ static func compute(p: HumanBodyParams) -> Dictionary:
 	var f := p.femininity
 	var j := {}
 	j["H"] = H
-	var hh := H * lerpf(0.2, 0.13, pow(m, 0.8))
+	var hh := H * lerpf(0.2, 0.138, pow(m, 0.8))
 	j["head_h"] = hh
 	j["chin_y"] = H - hh
 	j["neck_base_y"] = H - hh - H * lerpf(0.022, 0.038, m)
@@ -46,7 +46,7 @@ static func compute(p: HumanBodyParams) -> Dictionary:
 	j["Neck"] = Vector3(0, j["neck_base_y"], -H * 0.006)
 	j["Head"] = Vector3(0, j["chin_y"] + hh * 0.12, 0)
 
-	var shoulder_x := H * lerpf(0.104, 0.095, f) * lerpf(0.92, 1.0, m)
+	var shoulder_x := H * lerpf(0.112, 0.099, f) * lerpf(0.92, 1.0, m)
 	var upper_arm := H * 0.172 * lerpf(0.93, 1.0, m)
 	var fore_arm := H * 0.15 * lerpf(0.93, 1.0, m)
 	j["hand_len"] = H * 0.104 * lerpf(0.95, 1.0, m)

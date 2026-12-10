@@ -1,8 +1,9 @@
 class_name HumanMeshBuilder
 extends RefCounted
-## Builds the flat-shaded, low-poly, skinned body mesh (body, clothes and hair in one
-## surface, coloured per face) for a HumanBodyParams + joint layout from HumanSkeletonBuilder.
+## Builds the softly shaded, skinned body mesh (body, clothes and hair in one surface,
+## coloured per vertex) for a HumanBodyParams + joint layout from HumanSkeletonBuilder.
 ## Parts are lofted rings; every ring carries bone weights so the mesh follows the skeleton.
+## Loft sides get smooth vertex normals; caps and the nose stay flat.
 
 const S = preload("res://game_rendering/people/human_skeleton_builder.gd")
 
@@ -18,6 +19,9 @@ const HEAD_PROFILE: Array[Vector4] = [
 	Vector4(0.98, 0.12, 0.15, -0.03),
 ]
 const HEAD_SEGMENTS: int = 10
+## Ring resolution multiplier applied to every part's segment count.
+const DETAIL: float = 1.5
+const ARC_POINTS: int = 16
 
 var p: HumanBodyParams
 var j: Dictionary
@@ -36,6 +40,9 @@ var _waist_w: float
 var _waist_d: float
 var _belly_z: float
 var _chest_d: float
+var _chest_w: float
+var _bust_z: float
+var _shoulder_w: float
 
 
 static func build(params: HumanBodyParams, joints: Dictionary) -> ArrayMesh:
@@ -57,6 +64,9 @@ static func build(params: HumanBodyParams, joints: Dictionary) -> ArrayMesh:
 		b._dress()
 	else:
 		b._tunic_skirt()
+	b._belt_and_pouches()
+	if params.has_shawl:
+		b._shawl()
 	return b._commit()
 
 
@@ -65,22 +75,25 @@ static func build(params: HumanBodyParams, joints: Dictionary) -> ArrayMesh:
 func _torso() -> void:
 	var f := p.femininity
 	var m := p.maturity
-	var bw := lerpf(0.9, 1.15, p.build)
-	var belly := lerpf(0.88, 1.35, p.build)
+	var bw := lerpf(0.97, 1.22, p.build)
+	var belly := lerpf(0.92, 1.38, p.build)
 	_hip_w = lerpf(0.112, lerpf(0.088, 0.104, f) * bw, m) * H
 	_hip_d = lerpf(0.08, (0.06 + 0.006 * f) * bw, m) * H
 	_waist_w = lerpf(0.108, lerpf(0.08, 0.068, f) * belly, m) * H
 	_waist_d = lerpf(0.08, 0.05 * belly, m) * H
 	_belly_z = H * 0.014 * (belly - 1.0) * m
-	var chest_w := lerpf(0.108, lerpf(0.1, 0.088, f) * bw, m) * H
+	var chest_w := lerpf(0.108, lerpf(0.104, 0.09, f) * bw, m) * H
 	_chest_d = lerpf(0.078, (0.058 + 0.012 * f) * bw, m) * H
-	var shoulder_w := lerpf(0.11, lerpf(0.118, 0.1, f) * lerpf(0.95, 1.08, p.build), m) * H
+	var shoulder_w := lerpf(0.11, lerpf(0.124, 0.104, f) * lerpf(0.97, 1.1, p.build), m) * H
 	var bust_z := H * 0.012 * f * m
+	_chest_w = chest_w
+	_bust_z = bust_z
+	_shoulder_w = shoulder_w
 
 	var hj: float = j["hip_joint_y"]
 	var apron := p.outfit == HumanBodyParams.Outfit.DRESS
-	var low_col := p.main_color
-	var high_col := p.under_color if apron else p.main_color
+	var low_col := p.under_color if apron else p.main_color
+	var high_col := low_col
 	var rings := [
 		_ring_y(hj - 0.045 * H, _hip_w * 0.62, _hip_d * 0.7, 0.0, {S.HIPS: 1.0}, low_col),
 		_ring_y(hj, _hip_w, _hip_d, -0.004 * H, {S.HIPS: 1.0}, low_col),
@@ -94,28 +107,12 @@ func _torso() -> void:
 		_ring_y(j["shoulder_y"] - 0.03 * H, shoulder_w * 0.96, _chest_d * 0.88, -0.002 * H,
 			{S.CHEST: 1.0}, high_col),
 		_ring_y(j["shoulder_y"], shoulder_w * 0.98, _chest_d * 0.76, -0.004 * H, {S.CHEST: 1.0}, high_col),
+		_ring_y(j["shoulder_y"] + 0.012 * H, shoulder_w * 0.72, _chest_d * 0.62, -0.005 * H, {S.CHEST: 1.0},
+			p.trim_color if p.has_trim and not apron else high_col),
 		_ring_y(j["neck_base_y"] + 0.006 * H, 0.05 * H, 0.042 * H, -0.006 * H,
-			{S.CHEST: 0.5, S.NECK: 0.5}, high_col),
+			{S.CHEST: 0.5, S.NECK: 0.5}, p.trim_color if p.has_trim and not apron else high_col),
 	]
 	_loft(rings, true, true)
-
-	if apron:
-		for side in [1.0, -1.0]:
-			var y: float = j["chest_y"] + 0.035 * H
-			var front_z := lerpf(_chest_d + bust_z, _chest_d * 0.88, 0.4) * 0.93 + 0.002 * H
-			var c := Vector3(side * 0.055 * H, y, front_z)
-			_loft([
-				_ring(c, Vector3.RIGHT, Vector3.UP, 0.016 * H, 0.022 * H, 6, {S.CHEST: 1.0},
-					HumanBodyParams.BROOCH_COLOR),
-				_ring(c + Vector3(0, 0, 0.01 * H), Vector3.RIGHT, Vector3.UP, 0.01 * H, 0.014 * H, 6,
-					{S.CHEST: 1.0}, HumanBodyParams.BROOCH_COLOR),
-			], true, true)
-	else:
-		var belt := []
-		for dy in [-0.012, 0.012]:
-			belt.append(_ring_y(j["spine_y"] + dy * H, _waist_w * 1.08 + 0.002 * H,
-				_waist_d * 1.08 + 0.002 * H, _belly_z, {S.SPINE: 1.0}, p.belt_color))
-		_loft(belt, false, false)
 
 
 func _neck_and_head() -> void:
@@ -148,6 +145,7 @@ func _neck_and_head() -> void:
 		var out: Vector3 = (tri[0] + tri[1] + tri[2]) / 3.0 - mid
 		_tri(tri[0], tri[1], tri[2], w, w, w, skin, out)
 
+	_eyes()
 	for side in [1.0, -1.0]:
 		var prof_e := _head_profile(0.45)
 		var c := Vector3(side * prof_e.x * 0.9 * hh, chin + 0.45 * hh, j["head_z"] - 0.04 * hh)
@@ -158,16 +156,33 @@ func _neck_and_head() -> void:
 		], false, true)
 
 
+func _eyes() -> void:
+	var t := 0.53
+	var pr := _head_profile(t)
+	var col := Color("#2b211b")
+	for side in [1.0, -1.0]:
+		var x: float = 0.13 * hh * side
+		var surf := pr.y * hh * sqrt(maxf(0.0, 1.0 - pow(absf(x) / (pr.x * hh), 2.0)))
+		var c := Vector3(x, j["chin_y"] + t * hh, j["head_z"] + pr.z * hh + surf - 0.012 * hh)
+		var rings := [
+			_ring(c, Vector3.RIGHT, Vector3.UP, 0.04 * hh, 0.026 * hh, 6, {S.HEAD: 1.0}, col),
+			_ring(c + Vector3(0, 0, 0.018 * hh), Vector3.RIGHT, Vector3.UP, 0.03 * hh, 0.019 * hh, 6,
+				{S.HEAD: 1.0}, col),
+		]
+		rings[1]["cap"] = Vector3(0, 0, 0.004 * hh)
+		_loft(rings, false, true)
+
+
 func _hair() -> void:
 	var hair := p.hair_color
 	match p.hair_style:
 		HumanBodyParams.Hair.SHORT:
-			_hair_cap(1.08, 0.22, 0.22, 0.0, hair)
+			_hair_cap(1.1, 0.22, 0.22, 0.0, hair)
 		HumanBodyParams.Hair.LONG:
-			_hair_cap(1.08, 0.2, 0.3, 0.0, hair)
+			_hair_cap(1.12, 0.2, 0.3, 0.0, hair)
 			_hair_curtain(hair, p.femininity > 0.5)
 		HumanBodyParams.Hair.BRAID:
-			_hair_cap(1.08, 0.22, 0.28, 0.0, hair)
+			_hair_cap(1.1, 0.22, 0.28, 0.0, hair)
 			_braid(hair)
 		HumanBodyParams.Hair.BUN:
 			_hair_cap(1.08, 0.22, 0.28, 0.0, hair)
@@ -203,13 +218,15 @@ func _beard() -> void:
 	r0["pts"] = pts
 	var rings := [
 		r0,
-		_head_ring(0.2, 1.12, hair, arc),
-		_ring(Vector3(0, chin - 0.03 * hh, hz + 0.1 * hh), Vector3.RIGHT, Vector3.BACK,
-			0.2 * hh, 0.22 * hh, 0, {S.HEAD: 1.0}, hair, arc),
+		_head_ring(0.2, 1.16, hair, arc),
+		_ring(Vector3(0, chin - 0.04 * hh, hz + 0.1 * hh), Vector3.RIGHT, Vector3.BACK,
+			0.23 * hh, 0.25 * hh, 0, {S.HEAD: 1.0}, hair, arc),
 	]
 	if p.beard_style == HumanBodyParams.Beard.LONG:
-		rings.append(_ring(Vector3(0, chin - 0.32 * hh, hz + 0.2 * hh), Vector3.RIGHT, Vector3.BACK,
-			0.11 * hh, 0.1 * hh, 0, {S.HEAD: 1.0}, hair, arc))
+		rings.append(_ring(Vector3(0, chin - 0.2 * hh, hz + 0.18 * hh), Vector3.RIGHT, Vector3.BACK,
+			0.18 * hh, 0.17 * hh, 0, {S.HEAD: 0.8, S.NECK: 0.2}, hair, arc))
+		rings.append(_ring(Vector3(0, chin - 0.36 * hh, hz + 0.22 * hh), Vector3.RIGHT, Vector3.BACK,
+			0.09 * hh, 0.08 * hh, 0, {S.HEAD: 0.6, S.NECK: 0.4}, hair, arc))
 	_loft(rings, false, true, false, true)
 
 
@@ -221,12 +238,12 @@ func _leg(side: float) -> void:
 	var hip: Vector3 = j["UpperLeg" + sfx]
 	var knee: Vector3 = j["LowerLeg" + sfx]
 	var ankle: Vector3 = j["Foot" + sfx]
-	var bw := lerpf(0.9, 1.2, p.build)
+	var bw := lerpf(0.95, 1.24, p.build)
 	var dress := p.outfit == HumanBodyParams.Outfit.DRESS
-	var baggy := 1.0 if dress else 1.08
+	var baggy := 1.0 if dress else 1.22
 	var thigh := _thigh_r()
 	var knee_r := 0.028 * H * bw * baggy
-	var calf := 0.033 * H * bw
+	var calf := 0.033 * H * bw * (1.08 if p.has_wraps and not dress else 1.0)
 	var ankle_r := 0.019 * H
 	var upper := p.wrap_color if dress else p.trouser_color
 	var lower := p.wrap_color if (dress or p.has_wraps) else p.trouser_color
@@ -246,9 +263,9 @@ func _leg(side: float) -> void:
 
 
 func _thigh_r() -> float:
-	var baggy := 1.0 if p.outfit == HumanBodyParams.Outfit.DRESS else 1.08
+	var baggy := 1.0 if p.outfit == HumanBodyParams.Outfit.DRESS else 1.12
 	return lerpf(0.058, 0.05 * (1.0 + 0.06 * p.femininity), p.maturity) * H \
-		* lerpf(0.9, 1.2, p.build) * baggy
+		* lerpf(0.95, 1.24, p.build) * baggy
 
 
 ## Half width a skirt needs at the hips to cover both thighs.
@@ -287,11 +304,20 @@ func _arm(side: float) -> void:
 	var fr := _frame(d)
 	var u: Vector3 = fr[0]
 	var v: Vector3 = fr[1]
-	var ar := lerpf(0.9, 1.2, p.build) * (1.0 - 0.08 * p.femininity) * lerpf(1.1, 1.0, p.maturity)
+	var ar := lerpf(1.0, 1.3, p.build) * (1.0 - 0.1 * p.femininity) * lerpf(1.1, 1.0, p.maturity)
 	var sleeve := p.under_color if p.outfit == HumanBodyParams.Outfit.DRESS else p.main_color
 	var cuff := p.trim_color if p.has_trim else sleeve
-	_loft([
-		_ring(sh, u, v, 0.022 * H * ar, 0.024 * H * ar, 8, {ua: 0.45, S.CHEST: 0.55}, sleeve),
+	if p.has_bracers:
+		_loft([
+			_ring(el.lerp(wr, 0.42), u, v, 0.0205 * H * ar, 0.0225 * H * ar, 8, {la: 1.0}, p.bracer_color),
+			_ring(el.lerp(wr, 0.5), u, v, 0.0215 * H * ar, 0.0235 * H * ar, 8, {la: 1.0}, p.bracer_color),
+			_ring(el.lerp(wr, 0.9), u, v, 0.019 * H * ar, 0.021 * H * ar, 8, {la: 1.0}, p.bracer_color),
+			_ring(el.lerp(wr, 0.97), u, v, 0.0175 * H * ar, 0.0195 * H * ar, 8, {la: 0.9, hd: 0.1}, p.bracer_color),
+		], false, false)
+	var rings := [
+		_ring(sh - d * 0.02 * H, u, v, 0.013 * H * ar, 0.015 * H * ar, 8, {S.CHEST: 1.0}, sleeve),
+		_ring(sh - d * 0.008 * H, u, v, 0.02 * H * ar, 0.022 * H * ar, 8, {ua: 0.3, S.CHEST: 0.7}, sleeve),
+		_ring(sh, u, v, 0.023 * H * ar, 0.025 * H * ar, 8, {ua: 0.45, S.CHEST: 0.55}, sleeve),
 		_ring(sh + d * 0.02 * H, u, v, 0.025 * H * ar, 0.026 * H * ar, 8, {ua: 0.85, S.CHEST: 0.15}, sleeve),
 		_ring(sh.lerp(el, 0.5), u, v, 0.021 * H * ar, 0.021 * H * ar, 8, {ua: 1.0}, sleeve),
 		_ring(el - d * 0.02 * H, u, v, 0.0185 * H * ar, 0.0185 * H * ar, 8, {ua: 0.8, la: 0.2}, sleeve),
@@ -299,7 +325,9 @@ func _arm(side: float) -> void:
 		_ring(el.lerp(wr, 0.3), u, v, 0.019 * H * ar, 0.021 * H * ar, 8, {la: 1.0}, sleeve),
 		_ring(el.lerp(wr, 0.85), u, v, 0.0155 * H * ar, 0.017 * H * ar, 8, {la: 1.0}, cuff),
 		_ring(wr + d * 0.008 * H, u, v, 0.017 * H * ar, 0.019 * H * ar, 8, {la: 0.7, hd: 0.3}, cuff),
-	], false, true)
+	]
+	rings[0]["cap"] = -d * 0.004 * H
+	_loft(rings, true, true)
 
 
 func _hand(side: float) -> void:
@@ -343,8 +371,8 @@ func _tunic_skirt() -> void:
 		_skirt_ring(j["spine_y"] - 0.012 * H, _waist_w * 1.05, _waist_d * 1.05, _belly_z, col),
 		_skirt_ring(hj + 0.005 * H, _skirt_hip_w(), _hip_d * 1.08, 0.0, col),
 	]
-	var hem_w := _skirt_hip_w() * 1.07 + 0.01 * H
-	var hem_d := _hip_d * 1.25
+	var hem_w := _skirt_hip_w() * 1.16 + 0.014 * H
+	var hem_d := _hip_d * 1.45
 	if p.has_trim:
 		var t := 0.025 * H / maxf(hj - hem_y, 0.001)
 		rings.append(_skirt_ring(hem_y + 0.025 * H, lerpf(hem_w, _skirt_hip_w(), t),
@@ -359,31 +387,113 @@ func _dress() -> void:
 	var hem_y: float = j["ankle_y"] + 0.02 * H
 	var ys := [j["spine_y"] - 0.01 * H, hj, knee, hem_y]
 	var hw0 := _skirt_hip_w()
-	var ws := [_waist_w * 1.04, hw0, hw0 * 1.1, hw0 * 1.2]
-	var ds := [_waist_d * 1.04, _hip_d * 1.08, _hip_d * 1.28, _hip_d * 1.42]
+	var ws := [_waist_w * 1.04, hw0, hw0 * 1.12, hw0 * 1.24]
+	var ds := [_waist_d * 1.04, _hip_d * 1.08, _hip_d * 1.3, _hip_d * 1.46]
 	var zs := [_belly_z, 0.0, 0.0, 0.0]
 	var under := []
-	for i in ys.size():
+	for i in 3:
 		under.append(_skirt_ring(ys[i], ws[i], ds[i], zs[i], p.under_color))
+	# Woven bands just above the hem: [height above hem in H, colour of the strip below it].
+	for b in [[0.075, p.trim_color], [0.05, p.trim_color.darkened(0.3)], [0.035, p.under_color]]:
+		var t := 1.0 - float(b[0]) * H / (knee - hem_y)
+		under.append(_skirt_ring(lerpf(knee, hem_y, t), lerpf(ws[2], ws[3], t), lerpf(ds[2], ds[3], t),
+			0.0, b[1]))
+	under.append(_skirt_ring(hem_y, ws[3], ds[3], 0.0, p.under_color))
 	_loft(under, false, false, true, true)
 
-	var apron_hem := lerpf(knee, hem_y, 0.45)
+	var arc := Vector2(deg_to_rad(28), deg_to_rad(152))
+	var apron_hem := lerpf(knee, hem_y, 0.5)
 	var t := (knee - apron_hem) / (knee - hem_y)
-	var apron := []
-	for i in 3:
-		apron.append(_skirt_ring(ys[i], ws[i] * 1.05, ds[i] * 1.05, zs[i], p.main_color))
+	var top_y: float = j["chest_y"] + 0.045 * H
+	var col := p.main_color
+	var apron := [
+		_ring(Vector3(0, top_y, _bust_z * 0.6), Vector3.RIGHT, Vector3.BACK, _chest_w * 0.9,
+			_chest_d * 0.92 + 0.004 * H, 0, {S.CHEST: 1.0}, col, arc),
+		_ring(Vector3(0, j["chest_y"], _bust_z), Vector3.RIGHT, Vector3.BACK, _chest_w * 1.03,
+			_chest_d * 1.03 + 0.004 * H, 0, {S.CHEST: 1.0}, col, arc),
+		_ring(Vector3(0, j["spine_y"], _belly_z), Vector3.RIGHT, Vector3.BACK, _waist_w * 1.12 + 0.004 * H,
+			_waist_d * 1.12 + 0.006 * H, 0, {S.SPINE: 1.0}, col, arc),
+		_skirt_ring(hj, ws[1] * 1.05, ds[1] * 1.06, 0.0, col, arc),
+		_skirt_ring(knee, ws[2] * 1.05, ds[2] * 1.06, 0.0, col, arc),
+	]
 	var hw := lerpf(ws[2], ws[3], t) * 1.05
-	var hd := lerpf(ds[2], ds[3], t) * 1.05
+	var hd := lerpf(ds[2], ds[3], t) * 1.06
 	if p.has_trim:
-		apron.append(_skirt_ring(apron_hem + 0.025 * H, hw * 0.99, hd * 0.99, 0.0, p.trim_color))
-	apron.append(_skirt_ring(apron_hem, hw, hd, 0.0, p.main_color))
-	_loft(apron, false, false, true, true)
+		apron.append(_skirt_ring(apron_hem + 0.022 * H, hw * 0.995, hd * 0.995, 0.0, p.trim_color, arc))
+	apron.append(_skirt_ring(apron_hem, hw, hd, 0.0, col, arc))
+	_loft(apron, false, false, false, true)
+
+	for side in [1.0, -1.0]:
+		var c := Vector3(side * 0.05 * H, top_y - 0.004 * H, _bust_z * 0.6 + _chest_d * 0.92 + 0.008 * H)
+		_loft([
+			_ring(c, Vector3.RIGHT, Vector3.UP, 0.016 * H, 0.021 * H, 6, {S.CHEST: 1.0},
+				HumanBodyParams.BROOCH_COLOR),
+			_ring(c + Vector3(0, 0, 0.009 * H), Vector3.RIGHT, Vector3.UP, 0.01 * H, 0.013 * H, 6,
+				{S.CHEST: 1.0}, HumanBodyParams.BROOCH_COLOR),
+		], true, true)
+
+
+func _belt_and_pouches() -> void:
+	var dress := p.outfit == HumanBodyParams.Outfit.DRESS
+	var y: float = j["spine_y"]
+	var grow := 1.14 if dress else 1.08
+	var belt := []
+	for dy in [-0.012, 0.012]:
+		belt.append(_ring_y(y + dy * H, _waist_w * grow + 0.004 * H, _waist_d * grow + 0.006 * H,
+			_belly_z, {S.SPINE: 1.0}, p.belt_color))
+	_loft(belt, false, false)
+	if p.maturity < 0.5:
+		return
+	var front := _belly_z + _waist_d * grow + 0.006 * H
+	var buckle := HumanBodyParams.BROOCH_COLOR.darkened(0.2)
+	_loft([
+		_ring(Vector3(0, y, front), Vector3.RIGHT, Vector3.UP, 0.014 * H, 0.012 * H, 4, {S.SPINE: 1.0}, buckle),
+		_ring(Vector3(0, y, front + 0.004 * H), Vector3.RIGHT, Vector3.UP, 0.011 * H, 0.009 * H, 4,
+			{S.SPINE: 1.0}, buckle),
+	], false, true)
+	var rx := _waist_w * grow * 1.12
+	var rz := _waist_d * grow * 1.12
+	for i in p.pouches:
+		var side := 1.0 if i == 0 else -1.0
+		var a := deg_to_rad(52.0)
+		var c := Vector3(side * sin(a) * rx, y - 0.01 * H, cos(a) * rz + _belly_z)
+		var n := Vector3(side * sin(a) / rx, 0.0, cos(a) / rz).normalized()
+		var tang := Vector3.UP.cross(n).normalized()
+		var w := {S.HIPS: 0.5, S.SPINE: 0.5}
+		var col := p.pouch_color
+		var rings := [
+			_ring(c + n * 0.012 * H, tang, n, 0.02 * H, 0.009 * H, 6, w, col),
+			_ring(c + Vector3(0, -0.035 * H, 0) + n * 0.02 * H, tang, n, 0.025 * H, 0.014 * H, 6, w, col),
+			_ring(c + Vector3(0, -0.065 * H, 0) + n * 0.022 * H, tang, n, 0.02 * H, 0.012 * H, 6, w, col),
+		]
+		rings[2]["cap"] = Vector3(0, -0.006 * H, 0)
+		_loft(rings, true, true)
+
+
+## Shawl over the shoulders and back, open at the front.
+func _shawl() -> void:
+	var arc := Vector2(deg_to_rad(125), deg_to_rad(415))
+	var sx: float = j["UpperArm.L"].x
+	var col := p.shawl_color
+	var rings := [
+		_ring(Vector3(0, j["neck_base_y"] + 0.012 * H, -0.006 * H), Vector3.RIGHT, Vector3.BACK,
+			0.058 * H, 0.05 * H, 0, {S.CHEST: 0.5, S.NECK: 0.5}, col, arc),
+		_ring(Vector3(0, j["shoulder_y"] + 0.004 * H, -0.004 * H), Vector3.RIGHT, Vector3.BACK,
+			sx * 0.92 + 0.02 * H, _chest_d * 0.9 + 0.012 * H, 0, {S.CHEST: 1.0}, col, arc),
+		_ring(Vector3(0, j["shoulder_y"] - 0.04 * H, 0.0), Vector3.RIGHT, Vector3.BACK,
+			sx + 0.04 * H, _chest_d + 0.02 * H, 0, {S.CHEST: 1.0}, col, arc),
+		_ring(Vector3(0, j["chest_y"] - 0.02 * H, 0.0), Vector3.RIGHT, Vector3.BACK,
+			sx + 0.055 * H, _chest_d + 0.03 * H, 0, {S.CHEST: 0.8, S.SPINE: 0.2}, col, arc),
+		_ring(Vector3(0, j["spine_y"] - 0.03 * H, -0.004 * H), Vector3.RIGHT, Vector3.BACK,
+			sx + 0.065 * H, _chest_d + 0.035 * H, 0, {S.CHEST: 0.5, S.SPINE: 0.5}, col.darkened(0.08), arc),
+	]
+	_loft(rings, false, false, false, true)
 
 
 ## Skirt ring whose vertices follow the hips at the top and the thighs/shins lower down,
 ## so the hem moves with the legs when the person walks or sits.
-func _skirt_ring(y: float, rx: float, rz: float, z: float, col: Color) -> Dictionary:
-	var ring := _ring_y(y, rx, rz, z, {}, col, 10)
+func _skirt_ring(y: float, rx: float, rz: float, z: float, col: Color, arc := Vector2.ZERO) -> Dictionary:
+	var ring := _ring(Vector3(0, y, z), Vector3.RIGHT, Vector3.BACK, rx, rz, 10, {}, col, arc)
 	var hj: float = j["hip_joint_y"]
 	var knee: float = j["knee_y"]
 	var ankle: float = j["ankle_y"]
@@ -417,12 +527,18 @@ func _hair_cap(scale: float, front_raise: float, back_drop: float, peak: float, 
 		var r := _head_ring(ts[i], scale, col)
 		var fade := 1.0 - float(i) / float(ts.size())
 		var pts: PackedVector3Array = r["pts"]
+		# Each point follows the head surface at its raised/dropped height, so the cap
+		# never dips inside the skull at the back.
 		for k in pts.size():
-			var s := sin(TAU * (k + 0.5) / HEAD_SEGMENTS)
-			pts[k].y += (s * front_raise if s > 0.0 else s * back_drop) * hh * fade
+			var ang := TAU * (k + 0.5) / pts.size()
+			var s := sin(ang)
+			var t: float = ts[i] + (s * front_raise if s > 0.0 else s * back_drop) * fade
+			var pr := _head_profile(t)
+			pts[k] = Vector3(cos(ang) * pr.x * hh * scale, j["chin_y"] + t * hh,
+				j["head_z"] + pr.z * hh + s * pr.y * hh * scale)
 		r["pts"] = pts
 		rings.append(r)
-	rings[rings.size() - 1]["cap"] = Vector3(0, (0.03 + peak) * hh, 0)
+	rings[rings.size() - 1]["cap"] = Vector3(0, (0.06 + peak) * hh, 0)
 	_loft(rings, false, true, true, true)
 
 
@@ -438,6 +554,9 @@ func _hair_curtain(col: Color, long: bool) -> void:
 	if long:
 		rings.append(_ring(Vector3(0, j["shoulder_y"] - 0.07 * H, -0.02 * H), Vector3.RIGHT, Vector3.BACK,
 			0.28 * hh, 0.44 * hh, 0, {S.NECK: 0.4, S.CHEST: 0.6}, col, arc))
+	else:
+		rings.append(_ring(Vector3(0, j["shoulder_y"] - 0.01 * H, -0.012 * H), Vector3.RIGHT, Vector3.BACK,
+			0.36 * hh, 0.42 * hh, 0, {S.NECK: 0.3, S.CHEST: 0.7}, col, arc))
 	_loft(rings, false, false, false, true)
 
 
@@ -488,15 +607,16 @@ func _ring_y(y: float, rx: float, rz: float, z: float, w: Dictionary, col: Color
 
 
 ## Ellipse ring around c in the (u, v) plane. With an arc (start, end angle) the ring is
-## open and gets 11 points; otherwise n points, offset half a step so flat faces face u/v.
+## open and gets ARC_POINTS points; otherwise n * DETAIL points.
 func _ring(c: Vector3, u: Vector3, v: Vector3, ru: float, rv: float, n: int, w: Dictionary,
 		col: Color, arc := Vector2.ZERO) -> Dictionary:
 	var pts := PackedVector3Array()
 	if arc != Vector2.ZERO:
-		for k in 11:
-			var a := lerpf(arc.x, arc.y, k / 10.0)
+		for k in ARC_POINTS:
+			var a := lerpf(arc.x, arc.y, k / float(ARC_POINTS - 1))
 			pts.append(c + u * cos(a) * ru + v * sin(a) * rv)
 	else:
+		n = int(round(n * DETAIL))
 		for k in n:
 			var a := TAU * (k + 0.5) / n
 			pts.append(c + u * cos(a) * ru + v * sin(a) * rv)
@@ -514,23 +634,52 @@ static func _ring_w(r: Dictionary, k: int) -> Dictionary:
 
 
 func _loft(rings: Array, cap_start: bool, cap_end: bool, closed := true, double_sided := false) -> void:
+	var cnt: int = rings[0]["pts"].size()
+	var segs := cnt if closed else cnt - 1
+	var normals := []
+	for r in rings:
+		var arr := PackedVector3Array()
+		arr.resize(cnt)
+		normals.append(arr)
+	for i in rings.size() - 1:
+		var ap: PackedVector3Array = rings[i]["pts"]
+		var bp: PackedVector3Array = rings[i + 1]["pts"]
+		var mid: Vector3 = (rings[i]["c"] + rings[i + 1]["c"]) * 0.5
+		var na: PackedVector3Array = normals[i]
+		var nb: PackedVector3Array = normals[i + 1]
+		for k in segs:
+			var k2 := (k + 1) % cnt
+			var n := (bp[k2] - ap[k]).cross(bp[k] - ap[k2])
+			if n.dot((ap[k] + ap[k2] + bp[k] + bp[k2]) * 0.25 - mid) < 0.0:
+				n = -n
+			na[k] += n
+			na[k2] += n
+			nb[k] += n
+			nb[k2] += n
+		normals[i] = na
+		normals[i + 1] = nb
 	for i in rings.size() - 1:
 		var A: Dictionary = rings[i]
 		var B: Dictionary = rings[i + 1]
 		var ap: PackedVector3Array = A["pts"]
 		var bp: PackedVector3Array = B["pts"]
-		var cnt := ap.size()
+		var na: PackedVector3Array = normals[i]
+		var nb: PackedVector3Array = normals[i + 1]
 		var mid: Vector3 = (A["c"] + B["c"]) * 0.5
-		for k in (cnt if closed else cnt - 1):
+		for k in segs:
 			var k2 := (k + 1) % cnt
 			var out := (ap[k] + ap[k2] + bp[k] + bp[k2]) * 0.25 - mid
 			var wa := _ring_w(A, k)
 			var wa2 := _ring_w(A, k2)
 			var wb := _ring_w(B, k)
 			var wb2 := _ring_w(B, k2)
+			var n0 := na[k].normalized()
+			var n1 := na[k2].normalized()
+			var n2 := nb[k2].normalized()
+			var n3 := nb[k].normalized()
 			for s in ([1.0, -1.0] if double_sided else [1.0]):
-				_tri(ap[k], ap[k2], bp[k2], wa, wa2, wb2, A["col"], out * s)
-				_tri(ap[k], bp[k2], bp[k], wa, wb2, wb, A["col"], out * s)
+				_tri_smooth(ap[k], ap[k2], bp[k2], n0 * s, n1 * s, n2 * s, wa, wa2, wb2, A["col"], out * s)
+				_tri_smooth(ap[k], bp[k2], bp[k], n0 * s, n2 * s, n3 * s, wa, wb2, wb, A["col"], out * s)
 	if cap_start:
 		_cap(rings[0], rings[1], rings[0].get("cap_col", rings[0]["col"]), closed)
 	if cap_end:
@@ -550,7 +699,7 @@ func _cap(r: Dictionary, neighbour: Dictionary, col: Color, closed: bool) -> voi
 
 
 ## Godot treats clockwise triangles as front faces; orient each triangle so its front
-## faces `out`, with a flat face normal for the faceted look.
+## faces `out`, with a flat face normal.
 func _tri(a: Vector3, b: Vector3, c: Vector3, wa: Dictionary, wb: Dictionary, wc: Dictionary,
 		col: Color, out: Vector3) -> void:
 	var n := (b - a).cross(c - a)
@@ -566,6 +715,21 @@ func _tri(a: Vector3, b: Vector3, c: Vector3, wa: Dictionary, wb: Dictionary, wc
 		_vert(a, nn, col, wa)
 		_vert(b, nn, col, wb)
 		_vert(c, nn, col, wc)
+
+
+func _tri_smooth(a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3,
+		wa: Dictionary, wb: Dictionary, wc: Dictionary, col: Color, out: Vector3) -> void:
+	var n := (b - a).cross(c - a)
+	if n.length_squared() < 1e-14:
+		return
+	if n.dot(out) > 0.0:
+		_vert(a, na, col, wa)
+		_vert(c, nc, col, wc)
+		_vert(b, nb, col, wb)
+	else:
+		_vert(a, na, col, wa)
+		_vert(b, nb, col, wb)
+		_vert(c, nc, col, wc)
 
 
 func _vert(pos: Vector3, n: Vector3, col: Color, w: Dictionary) -> void:
