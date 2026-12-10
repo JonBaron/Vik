@@ -54,10 +54,14 @@ static func update_sailing_state(ship: Node3D, heading_y: float) -> void:
 		if sail_node:
 			var bulge_factor := lerpf(1.0, 0.35, t)
 			sail_node.scale.x = bulge_factor
+			if sail_node is MeshInstance3D and DisplayServer.get_name() != "headless":
+				(sail_node as MeshInstance3D).set_instance_shader_parameter("wind_load", 1.0 - t)
 	else:
 		yard_and_sail.rotation.y = 0.0
 		if sail_node:
 			sail_node.scale.x = 1.0
+			if sail_node is MeshInstance3D and DisplayServer.get_name() != "headless":
+				(sail_node as MeshInstance3D).set_instance_shader_parameter("wind_load", 0.0)
 
 
 ## Set ship to idle state: sail down, oars hidden, yard straight.
