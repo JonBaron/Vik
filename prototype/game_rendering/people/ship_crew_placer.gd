@@ -6,7 +6,7 @@ extends RefCounted
 
 const ROWER_REACH: float = 0.35  ## Rower sits this far toward the bow from his oar pivot.
 const BLADE_WATER_Y: float = 0.0   ## Blade centre at (or below) the waterline in ship space.
-const MAX_SEAT_RAISE: float = 0.08
+const MAX_SEAT_RAISE: float = 0.9
 const DECK_POSES: Array[String] = ["stand", "stand", "hands_on_hips"]
 
 
