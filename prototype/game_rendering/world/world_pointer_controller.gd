@@ -303,6 +303,8 @@ func _get_ship_hover_text(ship: Node) -> String:
 		var home_name: String = GameState.get_ai_player_name(home_idx) if home_idx >= 0 else "?"
 		lines.append("")
 		lines.append("Høvding:   '%s'" % home_name)
+		if not unit.is_outside:
+			lines.append("Mannskap:  %d / %d" % [unit.crew_ids.size(), FamilyCrew.required_count(unit.rom)])
 		lines.append("Alder:     %d år" % int(unit.age_years(GameState.tick_count)))
 		if not cargo.is_empty():
 			var cargo_parts: Array[String] = []
