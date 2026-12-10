@@ -37,8 +37,12 @@ static func play(ship: Node3D) -> void:
 	var crew := ship.get_node_or_null("Crew")
 	var figures: Array[Node3D] = []
 	if crew:
+		var animator := crew.get_node_or_null("CrewAnimator") as CrewAnimator
+		if animator:
+			animator.set_process(false)
+			animator.refresh()
 		for child in crew.get_children():
-			if child is Node3D and child.has_meta("height"):
+			if child is Node3D and child.visible and child.has_meta("height"):
 				figures.append(child)
 	var visible_count := mini(figures.size(), MAX_VISIBLE_CREW)
 	for i in visible_count:
