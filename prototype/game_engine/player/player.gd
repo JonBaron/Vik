@@ -11,6 +11,8 @@ var color_index: int = 0
 
 # --- Runtime game state ---
 var resources: Dictionary = {}
+## Private map memory; observer rendering must never populate this.
+var exploration := ExplorationKnowledge.new()
 var langhus_population: int = 0
 var active_langhus_slots: Dictionary = {}
 ## Households making up langhus_population (one Family per unit); kept in step by sync_families().
