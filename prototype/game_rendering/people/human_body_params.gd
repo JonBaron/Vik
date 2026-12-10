@@ -151,3 +151,42 @@ static func _pick_other(rng: RandomNumberGenerator, colors: Array[Color], avoid:
 	while c == avoid:
 		c = _pick(rng, colors)
 	return c
+
+
+## Stable adult baseline, with age morphs applied without consuming a different RNG stream.
+static func for_lifecycle(person_seed: int, age: float, sex: String, traits: Dictionary = {}, household_seed: int = 0) -> HumanBodyParams:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = person_seed
+	var female := sex == "female"
+	var p := random(rng, "woman" if female else "man")
+	var skin := clampf(float(traits.get("skin", 0.5)), 0.0, 1.0)
+	var hair := clampf(float(traits.get("hair", 0.5)), 0.0, 1.0)
+	if traits.has("skin"):
+		p.skin_color = SKIN_TONES[roundi(skin * (SKIN_TONES.size() - 1))]
+	if traits.has("hair"):
+		p.hair_color = HAIR_COLORS[roundi(hair * (HAIR_COLORS.size() - 1))]
+	if traits.has("height"):
+		var adult_height := clampf(float(traits.height), 0.0, 1.0)
+		p.height = lerpf(1.56, 1.76, adult_height) if female else lerpf(1.65, 1.90, adult_height)
+	if traits.has("build"):
+		p.build = lerpf(0.2, 0.9, clampf(float(traits.build), 0.0, 1.0))
+	var adult_height := p.height
+	p.maturity = clampf(age / 18.0, 0.0, 1.0)
+	if age < 18.0:
+		p.height = lerpf(0.65, adult_height, pow(p.maturity, 0.75))
+		p.femininity = lerpf(0.45, p.femininity, p.maturity)
+		p.beard_style = Beard.NONE
+		p.has_bracers = false
+		p.pouches = 0
+		p.has_shawl = false
+		if age < 4.0:
+			p.hair_style = Hair.SHORT
+	else:
+		p.height = adult_height - clampf((age - 55.0) / 40.0, 0.0, 1.0) * 0.08
+		p.hair_color = p.hair_color.lerp(Color("#b9b5ad"), clampf((age - 40.0) / 35.0, 0.0, 1.0))
+	if household_seed != 0:
+		var palette_rng := RandomNumberGenerator.new()
+		palette_rng.seed = household_seed
+		var family_color := CLOTH_COLORS[palette_rng.randi() % CLOTH_COLORS.size()]
+		p.main_color = family_color.lerp(p.main_color, rng.randf_range(0.12, 0.35))
+	return p
