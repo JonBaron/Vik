@@ -333,6 +333,9 @@ func _build_family(v: Dictionary, f: Family, spot: int) -> Node3D:
 			var record := living[member_index]
 			person = HumanGenerator.lifecycle_person(record.seed, record.age_years(GameState.tick_count), record.sex, record.traits, f.looks_seed)
 			person.set_meta("person_id", record.id)
+			if FamilyCrew.away_ids(GameState.ships).has(record.id):
+				person.free()
+				continue
 		else:
 			person = HumanGenerator.create_person(HumanBodyParams.random(rng, kind))
 		person.name = kind.capitalize().replace(" ", "")
@@ -386,5 +389,5 @@ func _family_signature(f: Family) -> String:
 	var parts: PackedStringArray = []
 	for person in f.people:
 		if person.is_alive():
-			parts.append("%s:%d" % [person.id, int(person.age_years(GameState.tick_count))])
+			parts.append("%s:%d:%s" % [person.id, int(person.age_years(GameState.tick_count)), str(FamilyCrew.away_ids(GameState.ships).has(person.id))])
 	return ",".join(parts) if not parts.is_empty() else ",".join(f.members)
