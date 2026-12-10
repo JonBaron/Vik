@@ -10,8 +10,22 @@ const Resources = preload("res://game_engine/economy/resources.gd")
 @onready var _idle_workers: Control = $CenterContainer/MainPanel/IdleWorkers
 
 
+var inspected_player_id: String = ""
+var read_only: bool = false
+var _inspection_label: Label
+
 func _ready() -> void:
 	super._ready()
+	if inspected_player_id.is_empty() and GameSession.has_human_player():
+		inspected_player_id = GameState.get_current_human_player_id()
+	var p := GameState.get_player(inspected_player_id)
+	read_only = read_only or p == null or not p.is_human or not GameSession.has_human_player()
+	_inspection_label = Label.new()
+	_inspection_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_inspection_label.add_theme_font_size_override("font_size", 20)
+	_inspection_label.position = Vector2(16, 16)
+	add_child(_inspection_label)
+	GameState.turn_advanced.connect(_on_inspection_turn)
 	gui_input.connect(_on_root_gui_input)
 	GameState.resources_changed.connect(_update_resources_bar)
 	GameState.langhus_slots_changed.connect(_refresh_slots_from_game_state)
@@ -57,7 +71,9 @@ func _connect_slots_and_sync_state() -> void:
 	for child in _artboard.get_children():
 		if not child.name in ResourceConstants.SLOT_TO_RESOURCE_ID:
 			continue
-		if child.has_signal("slot_clicked"):
+		if child.has_method("configure_player"):
+			child.configure_player(inspected_player_id, read_only)
+		if not read_only and child.has_signal("slot_clicked"):
 			child.slot_clicked.connect(_on_slot_clicked.bind(child))
 	_refresh_slots_from_game_state()
 	_update_resources_bar()
@@ -75,8 +91,8 @@ func _update_resources_bar(_resource_id: String = "", _amount: int = 0) -> void:
 			var rt = Resources.get_by_id(resource_id)
 			icon.tooltip_text = rt.name if rt else resource_id
 		if amount_label:
-			var amount: int = GameState.get_resource(resource_id)
-			var production: int = GameState.get_resource_production_per_turn(resource_id)
+			var amount: int = GameState.get_player_resource(inspected_player_id, resource_id)
+			var production: int = GameState.economy.resource_production(inspected_player_id, resource_id)
 			if production > 0:
 				amount_label.text = "%d (+%d)" % [amount, production]
 			else:
@@ -85,12 +101,13 @@ func _update_resources_bar(_resource_id: String = "", _amount: int = 0) -> void:
 	if is_instance_valid(_artboard):
 		for child in _artboard.get_children():
 			if child.name in ResourceConstants.SLOT_TO_RESOURCE_ID and child.has_method("set_active"):
-				child.set_active(GameState.is_langhus_slot_active(child.name))
+				child.set_active(_is_inspected_slot_active(child.name))
 
 
 func _on_slot_clicked(slot_node: Control) -> void:
-	var player_id: String = GameState.get_current_human_player_id()
-	GameState.perform_action(player_id, "langhus_slot_click", {"slot_id": slot_node.name})
+	if read_only or not GameSession.has_human_player() or inspected_player_id != GameState.get_current_human_player_id():
+		return
+	GameState.perform_action(inspected_player_id, "langhus_slot_click", {"slot_id": slot_node.name})
 
 
 func _refresh_slots_from_game_state() -> void:
@@ -100,16 +117,32 @@ func _refresh_slots_from_game_state() -> void:
 		if not child.name in ResourceConstants.SLOT_TO_RESOURCE_ID:
 			continue
 		if child.has_method("set_active"):
-			child.set_active(GameState.is_langhus_slot_active(child.name))
+			child.set_active(_is_inspected_slot_active(child.name))
 	_update_resources_bar()
 	_update_idle_display()
+	_update_inspection_label()
 
 
 func _update_idle_display() -> void:
 	if not is_instance_valid(_idle_workers):
 		return
-	var idle_count: int = GameState.get_langhus_idle_count()
+	var idle_count: int = GameState.economy.idle_count(inspected_player_id)
 	var idx: int = 0
 	for child in _idle_workers.get_children():
 		child.visible = idx < idle_count
 		idx += 1
+
+
+func _is_inspected_slot_active(slot_id: String) -> bool:
+	var p := GameState.get_player(inspected_player_id)
+	return p.is_slot_active(slot_id) if p else false
+
+func _on_inspection_turn(_tick: int, _season: int) -> void:
+	_refresh_slots_from_game_state()
+
+func _update_inspection_label() -> void:
+	if not is_instance_valid(_inspection_label):
+		return
+	var p := GameState.get_player(inspected_player_id)
+	if p:
+		_inspection_label.text = "%s%s | Familier: %d | Skip: %d" % [p.display_name, " (observasjon)" if read_only else "", p.langhus_population, p.ships.size()]
