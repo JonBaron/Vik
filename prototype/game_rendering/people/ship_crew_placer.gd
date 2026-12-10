@@ -10,47 +10,33 @@ const MAX_SEAT_RAISE: float = 0.9
 const DECK_POSES: Array[String] = ["stand", "stand", "hands_on_hips"]
 
 
-## Place crew on ship: creates a "Crew" node and adds people at computed positions.
+## Place the full complement (ShipCrewSpec) on the ship: helmsman at the stern, one rower pair per
+## rom on the central oar stations, men at the bow and by the mast. Every figure gets a
+## "crew_priority" (lower = manned first) used when a smaller real crew is shown.
 static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipCurveData,
 		chest_mat: Material = null) -> void:
 	var crew = Node3D.new()
 	crew.name = "Crew"
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-
+	var rom := maxi(1, design.rib_count / 2)
 	var deck_y := HullMeshGenerator.deck_surface_y(cd, design.beam)
+	var stern_x: float = cd.stern_top.x
+	var bow_x: float = cd.bow_top.x
+	var ship_length := bow_x - stern_x
+	var center_x := (stern_x + bow_x) * 0.5
+	var styrmann_x: float = lerp(stern_x + ship_length * 0.09, center_x, 0.1)
+	var bow_man_x: float = lerp(bow_x - ship_length * 0.09, center_x, 0.1)
+	var priority := 0
 
-	var dims = ShipDesignParams.calculate_dimensions(design.rib_count)
-	var deck_crew: int = dims["deck_crew"]
-
-	var stern_x = cd.stern_top.x
-	var bow_x = cd.bow_top.x
-	var ship_length = bow_x - stern_x
-	var rower_center_x = (stern_x + bow_x) * 0.5
-	# Compress crew placement 10% more toward mast (span = 90% of previous 90%)
-	var compress = 0.9 * 0.9  # 0.81
-	var rower_span = ship_length * 0.8 * compress
-	var rower_start_x = rower_center_x - rower_span * 0.5
-	var rower_end_x = rower_center_x + rower_span * 0.5
-	# Styrmann and jarl 10% toward mast from previous positions
-	var styrmann_x = lerp(stern_x + ship_length * 0.09, rower_center_x, 0.1)
-	var jarl_x = lerp(bow_x - ship_length * 0.09, rower_center_x, 0.1)
-
-	# Styrmann (captain) at stern, hand on the steering oar (starboard)
-	var styrmann := HumanGenerator.random_person(rng, "man", "steer")
-	styrmann.name = "Styrmann"
-	styrmann.position = Vector3(styrmann_x, deck_y, 0)
-	styrmann.rotation.y = deg_to_rad(90.0)
-	crew.add_child(styrmann)
-
-	# Jarl (chieftain) at bow, pointing ahead
-	var jarl_params := HumanBodyParams.random(rng, "man")
-	jarl_params.height *= 1.04
-	var jarl := HumanGenerator.create_person(jarl_params, "point")
-	jarl.name = "Jarl"
-	jarl.position = Vector3(jarl_x, deck_y, 0)
-	jarl.rotation.y = deg_to_rad(90.0)
-	crew.add_child(jarl)
+	for i in ShipCrewSpec.helmsmen(rom):
+		# Styrmann (captain) at stern, hand on the steering oar (starboard); a second one beside him.
+		var helm := HumanGenerator.random_person(rng, "man", "steer" if i == 0 else "stand")
+		helm.name = "Styrmann" if i == 0 else "Styrmann_%d" % i
+		helm.position = Vector3(styrmann_x + 0.6 * i, deck_y, -0.35 * i)
+		helm.rotation.y = deg_to_rad(90.0)
+		helm.set_meta("crew_priority", 0 if i == 0 else 3000 + i)
+		crew.add_child(helm)
 
 	if chest_mat == null:
 		var mat := StandardMaterial3D.new()
@@ -58,9 +44,18 @@ static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipC
 		mat.roughness = 0.9
 		chest_mat = mat
 
-	# Rowers on sea chests, one pair per oar station, facing the stern
+	# Rowers on sea chests, one pair per rom on the central oar stations, facing the stern.
+	# Stations keep their index so Rower_S_i / Rower_P_i still match oar pair i.
 	var stations := ShipAccessoryGenerator.oar_stations(design, cd)
-	for i in stations.size():
+	var pairs := mini(ShipCrewSpec.rower_pairs(rom), stations.size())
+	var first := (stations.size() - pairs) / 2
+	var middle := float(stations.size() - 1) * 0.5
+	var order: Array[int] = []
+	for i in range(first, first + pairs):
+		order.append(i)
+	order.sort_custom(func(a: int, b: int) -> bool: return absf(a - middle) < absf(b - middle) or (absf(a - middle) == absf(b - middle) and a < b))
+	for rank in order.size():
+		var i: int = order[rank]
 		var st: Vector3 = stations[i]
 		for side in [1.0, -1.0]:
 			var rest_pose: String = HumanPoses.REST_POSES[rng.randi() % HumanPoses.REST_POSES.size()]
@@ -70,35 +65,32 @@ static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipC
 			rower.position = Vector3(st.x + ROWER_REACH, deck_y, side * st.z * 0.55)
 			rower.rotation.y = deg_to_rad(-90.0)
 			rower.set_meta("rower", true)
+			rower.set_meta("crew_priority", 1 + rank * 2 + (0 if side > 0.0 else 1))
 			var pivot := Vector3(st.x, st.y, side * st.z)
 			var raise := _seat_raise_for_blade(rower, pivot, ShipAccessoryGenerator.oar_length_for(design))
 			rower.position.y += raise
 			crew.add_child(rower)
 			crew.add_child(_sea_chest(rower, chest_mat, raise))
 
-	# Deck crew (center, uses compressed rower range)
-	if deck_crew > 0:
-		var crew_start_x = lerp(rower_center_x, rower_start_x, 0.6)
-		var crew_end_x = lerp(rower_center_x, rower_end_x, 0.6)
-		var rows = ceil(float(deck_crew) / 2.0)
-		var per_row = 2
+	# Bow: the first man points ahead, the next stands just aft of him.
+	for i in ShipCrewSpec.bow_men(rom):
+		var bow_man := HumanGenerator.random_person(rng, "man", "point" if i == 0 else "stand")
+		bow_man.name = "Forut_%d" % i
+		bow_man.position = Vector3(bow_man_x - 0.6 * i, deck_y, 0.3 * i * (1 if i % 2 else -1))
+		bow_man.rotation.y = deg_to_rad(90.0)
+		bow_man.set_meta("crew_priority", 1000 + i)
+		crew.add_child(bow_man)
 
-		var crew_idx = 0
-		for row_i in range(int(rows)):
-			var row_t = float(row_i + 0.5) / float(rows) if rows > 1 else 0.5
-			var row_x = lerp(crew_start_x, crew_end_x, row_t)
-
-			for col_i in range(per_row):
-				if crew_idx >= deck_crew:
-					break
-				var z_offset = (col_i - 0.5) * 0.6
-				var pose: String = DECK_POSES[rng.randi() % DECK_POSES.size()]
-				var deck_fig := HumanGenerator.random_person(rng, "crew", pose)
-				deck_fig.name = "DeckCrew_%d" % crew_idx
-				deck_fig.position = Vector3(row_x, deck_y, z_offset)
-				deck_fig.rotation.y = deg_to_rad(90.0 + rng.randf_range(-35.0, 35.0))
-				crew.add_child(deck_fig)
-				crew_idx += 1
+	# Sail handlers on the centre line around the mast (at x = 0), alternating fore and aft.
+	for i in ShipCrewSpec.mast_men(rom):
+		var pose: String = DECK_POSES[rng.randi() % DECK_POSES.size()]
+		var hand := HumanGenerator.random_person(rng, "crew", pose)
+		hand.name = "Mast_%d" % i
+		var step := 0.45 + 0.5 * float(i / 2)
+		hand.position = Vector3(step if i % 2 == 0 else -step, deck_y, 0.15 if i % 2 == 0 else -0.15)
+		hand.rotation.y = deg_to_rad(90.0 + rng.randf_range(-35.0, 35.0))
+		hand.set_meta("crew_priority", 2000 + i)
+		crew.add_child(hand)
 
 	var animator := CrewAnimator.new()
 	animator.name = "CrewAnimator"
@@ -120,6 +112,7 @@ static func aim_oars_at_rowers(ship: Node3D, oar_length: float, oar_mat: Standar
 			continue
 		var grip: Vector3 = (oars as Node3D).transform.affine_inverse() * ((crew as Node3D).transform * _row_grip(rower))
 		ShipAccessoryGenerator.aim_oar(list[k] as Node3D, grip, oar_length, oar_mat)
+	_sync_oars_with_rowers(ship)
 
 
 ## Midpoint between the wrists in the rowing pose, in the rower's parent space.
@@ -195,8 +188,7 @@ static func apply_family_roster(ship: Node3D, owner: Player, ids: Array[String],
 	for child in crew.get_children():
 		if child is Node3D and child.has_meta("height"):
 			stations.append(child)
-	# Prioritize helm then rowing stations; decorative officers and extra deck crew last.
-	stations.sort_custom(func(a, b): return _crew_priority(a) < _crew_priority(b))
+	stations.sort_custom(func(a: Node3D, b: Node3D) -> bool: return int(a.get_meta("crew_priority", 9999)) < int(b.get_meta("crew_priority", 9999)))
 	for i in stations.size():
 		var old := stations[i]
 		if i >= records.size():
@@ -206,7 +198,7 @@ static func apply_family_roster(ship: Node3D, owner: Player, ids: Array[String],
 		var pose: String = old.get_meta("pose", "stand")
 		var replacement := HumanGenerator.lifecycle_person(person.seed, person.age_years(tick), person.sex, person.traits, _household_palette(owner, person.household_id), pose)
 		replacement.transform = old.transform
-		for key in ["rower", "rest_pose"]:
+		for key in ["rower", "rest_pose", "crew_priority"]:
 			if old.has_meta(key):
 				replacement.set_meta(key, old.get_meta(key))
 		replacement.set_meta("person_id", person.id)
@@ -215,16 +207,21 @@ static func apply_family_roster(ship: Node3D, owner: Player, ids: Array[String],
 		old.queue_free()
 		replacement.name = station_name
 		crew.add_child(replacement)
+	_sync_oars_with_rowers(ship)
 	var animator := crew.get_node_or_null("CrewAnimator") as CrewAnimator
 	if animator:
 		animator.refresh()
 
-static func _crew_priority(node: Node3D) -> String:
-	if node.name == "Styrmann":
-		return "0"
-	if node.has_meta("rower"):
-		return "1" + str(node.name)
-	return "2" + str(node.name)
+
+## Only oars with a visible rower are out; Oars holds a starboard/port pair per oar station.
+static func _sync_oars_with_rowers(ship: Node3D) -> void:
+	var oars := ship.get_node_or_null("Oars")
+	var crew := ship.get_node_or_null("Crew")
+	if oars == null or crew == null:
+		return
+	for k in oars.get_child_count():
+		var rower := crew.get_node_or_null("Rower_%s_%d" % ["S" if k % 2 == 0 else "P", k / 2]) as Node3D
+		(oars.get_child(k) as Node3D).visible = rower != null and rower.visible
 
 
 static func _household_palette(owner: Player, household_id: String) -> int:
