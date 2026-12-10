@@ -38,12 +38,12 @@ static func select(owner: Player, ships: Array[ShipUnit], tick: int, count: int)
 			busy_households[person.household_id] = true
 	# Selection does not allocate households or change economic state.
 	for family in owner.families:
-		if busy_households.has(family.family_id):
+		if busy_households.has(family.family_id) or _has_rescue_absence(family):
 			continue
 		var eligible: Array[FamilyPerson] = []
 		for person in family.people:
 			var age := person.age_years(tick)
-			if person.is_alive() and person.sex == "male" and age >= 18.0 and age < 65.0 and not away.has(person.id):
+			if person.is_alive() and person.return_home_tick < 0 and person.sex == "male" and age >= 18.0 and age < 65.0 and not away.has(person.id):
 				eligible.append(person)
 		eligible.sort_custom(func(a, b): return a.id < b.id)
 		if not eligible.is_empty():
@@ -62,3 +62,10 @@ static func assign(unit: ShipUnit, owner: Player, ships: Array[ShipUnit], tick: 
 
 static func release(unit: ShipUnit) -> void:
 	unit.crew_ids.clear()
+
+
+static func _has_rescue_absence(family: Family) -> bool:
+	for person in family.people:
+		if person.is_alive() and person.return_home_tick >= 0:
+			return true
+	return false

@@ -134,6 +134,7 @@ func perform_action(player_id: String, action: String, data: Dictionary = {}) ->
 
 func advance_turn() -> void:
 	clock.advance()
+	_process_rescued_crew()
 	ObserverLog.log("─── Runde %d · %s, år %d ───" % [clock.tick_count, clock.get_season_display_name(), clock.get_year()])
 
 	for tp in _turn_participants:
@@ -429,6 +430,10 @@ func wreck_ship(unit: ShipUnit) -> bool:
 	var owner := _player_at_index(unit.home_player_index)
 	if owner:
 		owner.ships.erase(unit.id)
+		var seed_value: int = int(world_grid.world_seed) if world_grid != null else 0
+		snapshot["crew_outcome"] = ShipwreckCrewOutcomes.resolve(unit, owner, clock.tick_count, seed_value)
+		var outcome: Dictionary = snapshot.crew_outcome
+		ObserverLog.log("  [Forlis] %d omkom, %d overlevde" % [outcome.died.size(), outcome.survived.size()])
 	var pid := owner.id if owner else "outside"
 	if game_log:
 		game_log.log_move(pid, "shipwreck", snapshot)
@@ -449,3 +454,12 @@ func can_crew_ship(player_index: int, rom: int) -> bool:
 	var owner := _player_at_index(player_index)
 	var required := FamilyCrew.required_count(rom)
 	return FamilyCrew.select(owner, fleet.ships, clock.tick_count, required).size() == required
+
+
+func _process_rescued_crew() -> void:
+	for pid in players.ids():
+		var owner := players.get_player(pid)
+		for person_id in ShipwreckCrewOutcomes.process_returns(owner, clock.tick_count):
+			ObserverLog.log("  [Forlis] %s kom hjem" % person_id)
+			if game_log:
+				game_log.log_move(pid, "shipwreck_survivor_return", {"person_id": person_id, "tick": clock.tick_count})
