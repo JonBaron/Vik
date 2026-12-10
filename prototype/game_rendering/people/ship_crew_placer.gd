@@ -63,8 +63,10 @@ static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipC
 	for i in stations.size():
 		var st: Vector3 = stations[i]
 		for side in [1.0, -1.0]:
-			var rower := HumanGenerator.random_person(rng, "crew", "sit")
+			var rest_pose: String = HumanPoses.REST_POSES[rng.randi() % HumanPoses.REST_POSES.size()]
+			var rower := HumanGenerator.random_person(rng, "crew", rest_pose)
 			rower.name = "Rower_%s_%d" % ["S" if side > 0.0 else "P", i]  # styrbord = +Z, babord = -Z
+			rower.set_meta("rest_pose", rest_pose)
 			rower.position = Vector3(st.x + ROWER_REACH, deck_y, side * st.z * 0.55)
 			rower.rotation.y = deg_to_rad(-90.0)
 			rower.set_meta("rower", true)
@@ -98,10 +100,12 @@ static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipC
 				crew.add_child(deck_fig)
 				crew_idx += 1
 
+	var animator := CrewAnimator.new()
+	animator.name = "CrewAnimator"
+	crew.add_child(animator)
 	ship.add_child(crew)
 
 
-## Rowers pull the oars when they are out, otherwise rest with hands on their knees.
 ## Points every oar's handle at its rower's hands in the rowing pose. Oars are children of
 ## "Oars" in pairs per station (starboard, port), matching Rower_S_i / Rower_P_i.
 static func aim_oars_at_rowers(ship: Node3D, oar_length: float, oar_mat: StandardMaterial3D) -> void:
@@ -131,6 +135,8 @@ static func _row_grip(person: Node3D) -> Vector3:
 	return person.transform * (sk.transform * (sum * 0.5))
 
 
+## Rowers pull the oars when they are out (CrewAnimator runs the stroke), otherwise rest in
+## their own relaxed seated pose.
 static func set_rowing(ship: Node3D, rowing: bool) -> void:
 	var crew := ship.get_node_or_null("Crew")
 	if crew == null or crew.get_meta("rowing", false) == rowing:
@@ -138,7 +144,7 @@ static func set_rowing(ship: Node3D, rowing: bool) -> void:
 	crew.set_meta("rowing", rowing)
 	for person in crew.get_children():
 		if person.has_meta("rower"):
-			HumanPoses.apply(person, "row" if rowing else "sit")
+			HumanPoses.apply(person, "row" if rowing else person.get_meta("rest_pose", "sit"))
 
 
 ## How much to raise a rower (on a taller chest) so the oar line from his hands through the

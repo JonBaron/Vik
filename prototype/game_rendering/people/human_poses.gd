@@ -46,10 +46,48 @@ const POSES: Dictionary = {
 		"Spine": Vector3(-12, 0, 0), "Chest": Vector3(-4, 0, 0), "Head": Vector3(14, 0, 0),
 		"UpperArm": Vector3(-62, 0, -12), "LowerArm": Vector3(-26, 0, 0),
 	},
+	# Rowing stroke keys (CrewAnimator cycles catch -> finish -> recover -> catch).
+	"row_catch": {
+		"UpperLeg": Vector3(-86, 0, 8), "LowerLeg": Vector3(78, 0, -4), "Foot": Vector3(-14, 0, 0),
+		"Spine": Vector3(18, 0, 0), "Chest": Vector3(6, 0, 0), "Head": Vector3(-14, 0, 0),
+		"UpperArm": Vector3(-122, 0, -10), "LowerArm": Vector3(-2, 0, 0),
+	},
+	"row_finish": {
+		"UpperLeg": Vector3(-72, 0, 8), "LowerLeg": Vector3(50, 0, -4), "Foot": Vector3(-6, 0, 0),
+		"Spine": Vector3(-16, 0, 0), "Chest": Vector3(-4, 0, 0), "Head": Vector3(14, 0, 0),
+		"UpperArm": Vector3(-14, 0, -30), "LowerArm": Vector3(-112, 0, 0),
+	},
+	"row_recover": {
+		"UpperLeg": Vector3(-79, 0, 8), "LowerLeg": Vector3(64, 0, -4), "Foot": Vector3(-10, 0, 0),
+		"Spine": Vector3(-2, 0, 0), "Chest": Vector3(0, 0, 0), "Head": Vector3(8, 0, 0),
+		"UpperArm": Vector3(-18, 0, -12), "LowerArm": Vector3(-58, 0, 0),
+	},
+	# Relaxed seated poses for rowers while the ship sails or lies still.
+	"sit_lean_back": {
+		"UpperLeg": Vector3(-78, 0, 9), "LowerLeg": Vector3(52, 0, -3), "Foot": Vector3(-8, 0, 0),
+		"Spine": Vector3(-12, 0, 0), "Chest": Vector3(-6, 0, 0), "Head": Vector3(8, 0, 0),
+		"UpperArm": Vector3(-12, 0, -4), "LowerArm": Vector3(-48, 0, 0),
+	},
+	"sit_elbows_on_knees": {
+		"UpperLeg": Vector3(-90, 0, 10), "LowerLeg": Vector3(84, 0, -3),
+		"Spine": Vector3(24, 0, 0), "Chest": Vector3(12, 0, 0), "Head": Vector3(-22, 0, 0),
+		"UpperArm": Vector3(-58, 0, -4), "LowerArm": Vector3(-78, 0, 0),
+	},
+	"sit_turned": {
+		"UpperLeg.L": Vector3(-88, 0, 5), "LowerLeg.L": Vector3(86, 0, -3),
+		"UpperLeg.R": Vector3(-80, 0, -8), "LowerLeg.R": Vector3(64, 0, 3),
+		"Spine": Vector3(2, 18, 0), "Chest": Vector3(0, 14, 0), "Head": Vector3(4, 26, 0),
+		"UpperArm.L": Vector3(-30, 0, -6), "LowerArm.L": Vector3(-46, 0, 0),
+		"UpperArm.R": Vector3(-8, 0, 4), "LowerArm.R": Vector3(-20, 0, 0),
+	},
 }
+## Seated poses a rower may rest in while the oars are in.
+const REST_POSES: Array[String] = ["sit", "sit_lean_back", "sit_elbows_on_knees", "sit_turned"]
 ## Seated poses lower the skeleton so the feet reach the floor; the person sits on
 ## something of height get_meta("seat_height").
-const SEATED: Array[String] = ["sit", "row"]
+const SEATED: Array[String] = [
+	"sit", "row", "row_catch", "row_finish", "row_recover", "sit_lean_back", "sit_elbows_on_knees", "sit_turned",
+]
 
 
 static func names() -> Array:
@@ -58,29 +96,48 @@ static func names() -> Array:
 
 static func apply(person: Node3D, pose: String) -> void:
 	var sk := person.get_node("Skeleton") as Skeleton3D
-	for i in sk.get_bone_count():
-		sk.set_bone_pose_rotation(i, Quaternion.IDENTITY)
-	var data: Dictionary = POSES.get(pose, POSES["stand"])
-	for key: String in data:
-		if not (key.ends_with(".L") or key.ends_with(".R")):
-			var e: Vector3 = data[key]
-			if sk.find_bone(key + ".L") >= 0:
-				_set_bone(sk, key + ".L", e)
-				_set_bone(sk, key + ".R", Vector3(e.x, -e.y, -e.z))
-			else:
-				_set_bone(sk, key, e)
-	for key: String in data:
-		if key.ends_with(".L") or key.ends_with(".R"):
-			_set_bone(sk, key, data[key])
+	apply_rotations(sk, rotations(pose))
 	sk.position.y = -float(person.get_meta("sit_drop", 0.0)) if pose in SEATED else 0.0
 	person.set_meta("pose", pose)
 
 
-static func _set_bone(sk: Skeleton3D, bone: String, deg: Vector3) -> void:
-	var idx := sk.find_bone(bone)
+static var _rotation_cache: Dictionary = {}
+
+
+## Bone rotations of a pose, indexed like HumanSkeletonBuilder.BONE_NAMES (shared, do not modify).
+static func rotations(pose: String) -> Array[Quaternion]:
+	if not POSES.has(pose):
+		pose = "stand"
+	if _rotation_cache.has(pose):
+		return _rotation_cache[pose]
+	var out: Array[Quaternion] = []
+	out.resize(HumanSkeletonBuilder.BONE_NAMES.size())
+	out.fill(Quaternion.IDENTITY)
+	var data: Dictionary = POSES[pose]
+	for key: String in data:
+		if not (key.ends_with(".L") or key.ends_with(".R")):
+			var e: Vector3 = data[key]
+			if HumanSkeletonBuilder.BONE_NAMES.has(key + ".L"):
+				_put(out, key + ".L", e)
+				_put(out, key + ".R", Vector3(e.x, -e.y, -e.z))
+			else:
+				_put(out, key, e)
+	for key: String in data:
+		if key.ends_with(".L") or key.ends_with(".R"):
+			_put(out, key, data[key])
+	_rotation_cache[pose] = out
+	return out
+
+
+static func apply_rotations(sk: Skeleton3D, rots: Array[Quaternion]) -> void:
+	for i in rots.size():
+		sk.set_bone_pose_rotation(i, rots[i])
+
+
+static func _put(out: Array[Quaternion], bone: String, deg: Vector3) -> void:
+	var idx := HumanSkeletonBuilder.BONE_NAMES.find(bone)
 	if idx < 0:
 		return
-	var q := Quaternion(Vector3.RIGHT, deg_to_rad(deg.x)) \
+	out[idx] = Quaternion(Vector3.RIGHT, deg_to_rad(deg.x)) \
 		* Quaternion(Vector3.BACK, deg_to_rad(deg.z)) \
 		* Quaternion(Vector3.UP, deg_to_rad(deg.y))
-	sk.set_bone_pose_rotation(idx, q)
