@@ -92,7 +92,7 @@ func spawn_initial_ai_ships() -> void:
 	indices.shuffle()
 	for i in range(mini(num_with_ships, indices.size())):
 		var home_idx: int = indices[i]
-		var rom: int = randi_range(4, 6)
+		var rom: int = BuildingConstants.MIN_SHIP_ROM
 		GameState.request_ship_spawn.emit(home_idx, rom, {})
 
 
