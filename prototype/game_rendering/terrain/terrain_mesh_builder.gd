@@ -16,6 +16,11 @@ const SURFACE_NOISE_FREQUENCY: float = 0.025  # 1/period; ~40m wavelength (coars
 const SURFACE_NOISE_FINE_AMP: float = 1.0    # metres; fine detail bumps
 const SURFACE_NOISE_FINE_FREQ: float = 0.08  # 1/period; ~12m wavelength (fine)
 const SURFACE_NOISE_MIN_HEIGHT: float = 0.5  # below this (near water) noise fades to 0
+## Small domain-warped jitter at roughly vertex scale; breaks up the tile lattice (plateaus/creases
+## along tile edges) that otherwise shows as a checker/stripe pattern from a distance.
+const SURFACE_NOISE_JITTER_AMP: float = 0.7  # metres
+const SURFACE_NOISE_JITTER_FREQ: float = 0.11
+const SURFACE_NOISE_WARP_AMP: float = 18.0   # metres of domain warp, so bumps don't follow the grid axes
 
 var world_grid: WorldGrid
 var height_field: TerrainHeightField
@@ -292,14 +297,9 @@ func build_seabed_expanse() -> MeshInstance3D:
 
 ## Fades to zero at and below SURFACE_NOISE_MIN_HEIGHT so the waterline stays clean.
 func _apply_surface_noise(heights: Array, n: int, sub_size: float) -> void:
-	var coarse_noise := FastNoiseLite.new()
-	coarse_noise.noise_type = FastNoiseLite.TYPE_PERLIN
-	coarse_noise.frequency = SURFACE_NOISE_FREQUENCY
-	coarse_noise.seed = world_grid.world_seed
-	var fine_noise := FastNoiseLite.new()
-	fine_noise.noise_type = FastNoiseLite.TYPE_PERLIN
-	fine_noise.frequency = SURFACE_NOISE_FINE_FREQ
-	fine_noise.seed = coarse_noise.seed + 7919
+	var coarse_noise := _surface_noise(world_grid.world_seed, SURFACE_NOISE_FREQUENCY)
+	var fine_noise := _surface_noise(world_grid.world_seed + 7919, SURFACE_NOISE_FINE_FREQ)
+	var jitter_noise := _surface_noise(world_grid.world_seed + 15887, SURFACE_NOISE_JITTER_FREQ)
 	var affected := 0
 	var max_displacement := 0.0
 	for vx in range(n):
@@ -312,11 +312,24 @@ func _apply_surface_noise(heights: Array, n: int, sub_size: float) -> void:
 			var wz := vz * sub_size
 			var coarse := coarse_noise.get_noise_2d(wx, wz) * SURFACE_NOISE_AMPLITUDE
 			var fine := fine_noise.get_noise_2d(wx, wz) * SURFACE_NOISE_FINE_AMP
-			var displacement := (coarse + fine) * fade
+			var jitter := jitter_noise.get_noise_2d(wx, wz) * SURFACE_NOISE_JITTER_AMP
+			var displacement := (coarse + fine + jitter) * fade
 			heights[vx][vz] = h + displacement
 			affected += 1
 			max_displacement = maxf(max_displacement, absf(displacement))
 	print("  Surface noise: %d/%d vertices affected, max displacement %.2fm" % [affected, n * n, max_displacement])
+
+
+static func _surface_noise(noise_seed: int, frequency: float) -> FastNoiseLite:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	noise.frequency = frequency
+	noise.seed = noise_seed
+	noise.domain_warp_enabled = true
+	noise.domain_warp_type = FastNoiseLite.DOMAIN_WARP_SIMPLEX
+	noise.domain_warp_amplitude = SURFACE_NOISE_WARP_AMP
+	noise.domain_warp_frequency = 0.01
+	return noise
 
 
 ## Laplacian smoothing over the vertex height grid, double-buffered per iteration. Interior only; edges unchanged.
