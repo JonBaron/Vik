@@ -11,6 +11,9 @@ var _settlement_markers: WorldSettlementMarkers
 var _village_people: WorldVillagePeople
 var _hud: WorldHudController
 var _pointer: WorldPointerController
+var _exploration_view := ExplorationPerspective.new()
+var _exploration_fog: WorldExplorationFog
+var _perspective_picker: OptionButton
 
 ## Synced after settlement rebuild (used by camera, modals, pointer).
 var langhus_marker: Node3D = null
@@ -240,6 +243,7 @@ func _on_terrain_generated() -> void:
 		_ship_presenter.restore_ships()
 	elif not GameSession.has_human_player():
 		GameState.spawn_initial_ai_ships()
+	_setup_exploration_view()
 	_hide_loading_screen()
 	if GameSession.has_human_player() and _ground_first_person_camera and langhus_marker and is_instance_valid(langhus_marker):
 		_ground_first_person_camera.activate_at_marker(langhus_marker)
@@ -266,6 +270,7 @@ func _on_turn_advanced(_tick_count: int, _season: int) -> void:
 		terrain_renderer.apply_season(phase, true)
 	_ship_presenter.update_ships_arrival_visibility()
 	_village_people.refresh_families()
+	_refresh_exploration_view()
 	if GameSession.has_human_player():
 		_auto_open_pending_event()
 
@@ -357,6 +362,9 @@ func _handle_key(key_event: InputEventKey) -> void:
 			help_dialog_instance.hide()
 		elif _ship_first_person_camera and _ship_first_person_camera.camera.current:
 			_ship_first_person_camera.exit_camera()
+			if _camera_controller():
+				_camera_controller().stop_follow()
+			_reset_exploration_view()
 		elif naust_instance and naust_instance.visible:
 			close_naust()
 		elif langhus_instance and langhus_instance.visible:
@@ -366,6 +374,9 @@ func _handle_key(key_event: InputEventKey) -> void:
 			_toggle_orbital_ground_camera()
 		elif _camera_controller() and _camera_controller().get_follow_target():
 			_camera_controller().stop_follow()
+			_reset_exploration_view()
+		else:
+			_reset_exploration_view()
 		get_viewport().set_input_as_handled()
 		return
 	if key_event.keycode == InputActions.KEY_HELP:
@@ -423,6 +434,7 @@ func enter_ship_first_person(ship: Node3D) -> void:
 	if _ground_first_person_camera and _ground_first_person_camera.is_active():
 		_ground_first_person_camera.deactivate()
 	print("World: Entering first-person on ship '%s' at %s" % [ship.name, ship.global_position])
+	_select_ship_perspective(ship)
 	_ship_first_person_camera.enter(ship, _exit_ship_first_person)
 
 
@@ -475,6 +487,7 @@ func _on_ship_hotkey(index: int) -> void:
 	_switch_to_overview_camera()
 	print("World: Following ship #%d '%s'" % [index + 1, ship.name])
 	cam_ctrl.follow(ship)
+	_select_ship_perspective(ship)
 
 
 func _camera_controller() -> CameraController:
@@ -783,3 +796,79 @@ func _load_saved_game() -> void:
 	_update_loading(50, "Gjenoppretter spilltilstand...")
 	await get_tree().process_frame
 	SaveSystem.apply_game_state(save_data)
+
+
+func _setup_exploration_view() -> void:
+	if not is_instance_valid(_exploration_fog):
+		_exploration_fog = WorldExplorationFog.new()
+		add_child(_exploration_fog)
+		_exploration_fog.setup(world_grid, _exploration_view)
+	var minimap = get_node_or_null("UI/Minimap")
+	if minimap:
+		minimap.perspective = _exploration_view
+	if not is_instance_valid(_perspective_picker):
+		_perspective_picker = OptionButton.new()
+		_perspective_picker.position = Vector2(10, 254)
+		_perspective_picker.size = Vector2(240, 32)
+		_perspective_picker.focus_mode = Control.FOCUS_NONE
+		$UI.add_child(_perspective_picker)
+		_perspective_picker.item_selected.connect(_on_perspective_selected)
+	_perspective_picker.clear()
+	_perspective_picker.add_item("Observer – hele verden")
+	_perspective_picker.set_item_metadata(0, "")
+	for i in GameSession.players.size():
+		var pid := GameState.get_player_id_at_index(i)
+		_perspective_picker.add_item(GameState.get_player_display_name(pid))
+		_perspective_picker.set_item_metadata(i + 1, pid)
+	_perspective_picker.visible = not GameSession.has_human_player()
+	_reset_exploration_view()
+
+func _reset_exploration_view() -> void:
+	_exploration_view.player_id = GameState.get_current_human_player_id() if GameSession.has_human_player() else ""
+	_refresh_exploration_view()
+
+func _select_ship_perspective(ship: Node3D) -> void:
+	if not GameSession.has_human_player():
+		_exploration_view.select_ship(WorldShipPresenter.get_unit_for_node(ship))
+		_refresh_exploration_view()
+
+func _on_perspective_selected(index: int) -> void:
+	if GameSession.has_human_player():
+		return
+	_switch_to_overview_camera()
+	if _camera_controller():
+		_camera_controller().stop_follow()
+	_exploration_view.player_id = str(_perspective_picker.get_item_metadata(index))
+	_refresh_exploration_view()
+
+func _refresh_exploration_view() -> void:
+	if not is_instance_valid(_exploration_fog):
+		return
+	_exploration_fog.refresh()
+	if is_instance_valid(_perspective_picker):
+		for i in _perspective_picker.item_count:
+			if str(_perspective_picker.get_item_metadata(i)) == _exploration_view.player_id:
+				_perspective_picker.select(i)
+				break
+	var minimap = get_node_or_null("UI/Minimap")
+	if minimap:
+		minimap.queue_redraw()
+	for ship in get_tree().get_nodes_in_group("world_ships"):
+		var unit := WorldShipPresenter.get_unit_for_node(ship)
+		ship.visible = _exploration_view.ship_visible(unit)
+	for child in get_children():
+		if child is Node3D and child.has_meta("exploration_settlement_index"):
+			var idx: int = child.get_meta("exploration_settlement_index")
+			child.visible = _exploration_view.tile_state(world_grid.get_settlement_tile(idx)) == 2
+
+func can_inspect_world_node(node: Node) -> bool:
+	if node is Node3D and not node.is_visible_in_tree():
+		return false
+	if _exploration_view.knowledge() == null:
+		return true
+	if node.has_meta("player_index"):
+		return GameState.get_player_id_at_index(int(node.get_meta("player_index"))) == _exploration_view.player_id
+	if node.is_in_group("world_ships"):
+		var unit := WorldShipPresenter.get_unit_for_node(node)
+		return unit != null and not unit.is_outside and GameState.get_player_id_at_index(unit.home_player_index) == _exploration_view.player_id
+	return node == naust_marker and GameSession.has_human_player()
