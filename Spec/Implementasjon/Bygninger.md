@@ -192,8 +192,27 @@ med `ok = false` og grunn i `reason`. Det skjer deterministisk.
   `settlement_index`, og er ikke klikkbare.
 - `WorldVillagePeople` plasserer ikke folk innenfor 1,5 m av noen bygning i tunet.
 
+### Arbeid i tunet (#71)
+
+Gården viser arbeidet sitt i 3D i stedet for i langhus-UI-et:
+
+- Rundt langhuset ligger 9 arbeidsplasser, én per slags yrkesplass (`SettlementWorkView.WORKPLACES`):
+  Åker, Skog, Sauekve, Myr, Smie, Vevstue, Snekker, Båtbygger og Høysete (jarlen). De står i en ring
+  utenfor familiene (`WORKPLACE_RING`), i fast rekkefølge fra en vinkel som er seedet per boplass.
+- Over hver arbeidsplass står et skilt (`Label3D`) med hvor mange som er i arbeid og hva gården har
+  på lager av det som lages der, for eksempel «Åker · 2 i arbeid / Avling 9». Tomme arbeidsplasser er
+  grå. Over langhuset står antall ledige familier.
+- Hver familie med en aktiv yrkesplass (`Family.slot_id`) sender én voksen dit: den eldste mannen
+  hjemme over 15 år, ellers den eldste kvinnen (`SettlementWorkView.worker`). Resten av familien blir
+  på tunet. Ledige familier står samlet på tunet.
+- Skilt og arbeidere oppdateres ved `langhus_slots_changed` og hver tur. Skiltene tegnes over alt
+  annet, som `?`-merket, og forsvinner lenger unna enn 260 m (`SIGN_RANGE`).
+- Lageret vises foreløpig bare som tekst. Hauger ved husene kommer senere.
+
 `tests/test_world_farmsteads.gd` laster verden og sjekker at alle boplasser har et tun innenfor de
-ryddede rutene, at bygningene ikke overlapper og at ingen står inne i et hus.
+ryddede rutene, at bygningene ikke overlapper og at ingen står inne i et hus. Den sjekker også at
+arbeidsplassene har skilt, at skiltet over langhuset viser de ledige og at det står folk i arbeid.
+`tests/test_settlement_work_view.gd` tester arbeidsplassene, tekstene og hvem som går på arbeid.
 
 ## Testscene
 

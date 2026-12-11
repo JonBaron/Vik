@@ -1,0 +1,42 @@
+extends "res://tests/test_suite.gd"
+## SettlementWorkView: workplaces, sign texts and who of a family goes to work.
+
+
+func _run_tests() -> void:
+	check_eq(SettlementWorkView.WORKPLACES.size(), 9, "one workplace per kind of slot")
+	for slot_id in ResourceConstants.SLOT_TO_RESOURCE_ID:
+		check(not SettlementWorkView.workplace_of(slot_id).is_empty(), "%s has a workplace" % slot_id)
+	check_eq(SettlementWorkView.workplace_of("SlotFarmer3"), "farm", "farms work the field")
+	check_eq(SettlementWorkView.workplace_of("SlotJarl"), "high_seat", "the jarl has the high seat")
+	check_eq(SettlementWorkView.workplace_of("NoSuchSlot"), "", "unknown slot")
+	check_eq(SettlementWorkView.slot_index("SlotFarmer"), 0, "first farm")
+	check_eq(SettlementWorkView.slot_index("SlotFarmer3"), 2, "third farm")
+	check_eq(SettlementWorkView.slot_index("SlotLumber2"), 1, "second lumber slot")
+	check_eq(SettlementWorkView.slot_index("SlotSmith"), 0, "only smith")
+
+	var active := {"SlotFarmer": true, "SlotFarmer2": true, "SlotLumber": true, "SlotSmith": false}
+	var rows := SettlementWorkView.rows(active, {"crops": 24, "iron": 3})
+	check_eq(rows.size(), 9, "a row per workplace")
+	check_eq(rows[0].id, "farm", "rows in workplace order")
+	check_eq(rows[0].workers, 2, "two at the field")
+	check_eq(rows[0].stock, 24, "crops in stock")
+	check_eq(rows[1].workers, 1, "one in the forest")
+	check_eq(rows[4].workers, 0, "inactive smith slot does not count")
+	check_eq(rows[4].stock, 3, "iron in stock")
+	check_eq(SettlementWorkView.sign_text(rows[0]), "Åker · 2 i arbeid\nAvling 24", "field sign")
+	check_eq(SettlementWorkView.sign_text(rows[4]), "Smie · ingen i arbeid\nJern 3", "empty smithy sign")
+	check_eq(SettlementWorkView.idle_text(7, active), "4 ledige familier", "idle families")
+	check_eq(SettlementWorkView.idle_text(3, active), "Ingen ledige familier", "nobody idle")
+
+	var year := TurnClock.TICKS_PER_YEAR
+	var tick := 40 * year
+	var father := FamilyPerson.create("f/0", tick - 35 * year, "male", "f", "home")
+	var mother := FamilyPerson.create("f/1", tick - 33 * year, "female", "f", "home")
+	var son := FamilyPerson.create("f/2", tick - 16 * year, "male", "f", "home")
+	var girl := FamilyPerson.create("f/3", tick - 9 * year, "female", "f", "home")
+	var family: Array[FamilyPerson] = [mother, son, father, girl]
+	check(SettlementWorkView.worker(family, tick, {}) == father, "the oldest man goes to work")
+	check(SettlementWorkView.worker(family, tick, {"f/0": true}) == son, "a grown son when the father is at sea")
+	check(SettlementWorkView.worker(family, tick, {"f/0": true, "f/2": true}) == mother, "else the mother")
+	check(SettlementWorkView.worker(family, tick, {"f/0": true, "f/1": true, "f/2": true}) == null,
+		"no child goes to work")

@@ -45,7 +45,9 @@ func _run_tests() -> void:
 			for c in range(a + 1, rects.size()):
 				check(not _overlap(buildings[a], buildings[c]), "%s and %s do not overlap" % [buildings[a].name, buildings[c].name])
 		var village := world.get_node_or_null("Village_%d" % i) as Node3D
+		check(village != null, "settlement %d has its people" % i)
 		if village:
+			_check_work(village, i)
 			for person in village.get_children():
 				var p := Vector2((person as Node3D).global_position.x, (person as Node3D).global_position.z)
 				for b in buildings.size():
@@ -54,6 +56,26 @@ func _run_tests() -> void:
 					check(not _inside_walls(buildings[b], p), "villager not inside %s" % buildings[b].name)
 	world.queue_free()
 	await get_tree().process_frame
+
+
+## Workplace signs around the house, the idle families over it, and one worker per active slot.
+func _check_work(village: Node3D, index: int) -> void:
+	var player: Player = GameState.get_player(GameSession.players[index].id)
+	var signs := 0
+	for w in SettlementWorkView.WORKPLACES:
+		if village.get_node_or_null("Workplace_%s" % w.id) is Label3D:
+			signs += 1
+	check(signs >= 7, "settlement %d has workplace signs (%d of 9)" % [index, signs])
+	var idle := village.get_node_or_null("IdleFamilies") as Label3D
+	check(idle != null and idle.text == SettlementWorkView.idle_text(player.langhus_population, player.active_langhus_slots),
+		"settlement %d shows its idle families" % index)
+	var workers := village.find_children("Worker", "", true, false).size()
+	var active := 0
+	for slot_id in player.active_langhus_slots:
+		if player.active_langhus_slots[slot_id]:
+			active += 1
+	check(active > 0 and workers > 0 and workers <= active,
+		"settlement %d has people at work (%d workers, %d active slots)" % [index, workers, active])
 
 
 ## Axis-aligned world rect around the walls (wall_size meta, rotated by the node's yaw).

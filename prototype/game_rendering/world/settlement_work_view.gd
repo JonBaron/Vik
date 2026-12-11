@@ -1,0 +1,87 @@
+class_name SettlementWorkView
+extends RefCounted
+## What a farmstead shows of its work in the world: one workplace per kind of langhus slot, with the
+## families working there and the stock of what they make, and the idle families in the yard.
+## Data in, data out: WorldVillagePeople places the workplaces and people.
+
+const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
+
+## Workplaces in their order around the longhouse: id, sign title, resource made there.
+const WORKPLACES: Array[Dictionary] = [
+	{"id": "farm", "title": "Åker", "resource": "crops"},
+	{"id": "forest", "title": "Skog", "resource": "lumber"},
+	{"id": "sheep", "title": "Sauekve", "resource": "wool"},
+	{"id": "bog", "title": "Myr", "resource": "bog_iron"},
+	{"id": "smithy", "title": "Smie", "resource": "iron"},
+	{"id": "loom", "title": "Vevstue", "resource": "cloth"},
+	{"id": "carpenter", "title": "Snekker", "resource": "planks"},
+	{"id": "boatwright", "title": "Båtbygger", "resource": "ship_parts"},
+	{"id": "high_seat", "title": "Høysete", "resource": "honor"},
+]
+## Youngest age that goes to work.
+const WORK_AGE: float = 15.0
+
+
+## Workplace id of a langhus slot ("" for an unknown slot).
+static func workplace_of(slot_id: String) -> String:
+	var rid: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(slot_id, "")
+	for w in WORKPLACES:
+		if w.resource == rid:
+			return w.id
+	return ""
+
+
+## Position of a slot among the slots of its workplace (SlotFarmer3 -> 2), so workers keep their place.
+static func slot_index(slot_id: String) -> int:
+	var workplace := workplace_of(slot_id)
+	var i := 0
+	for s in ResourceConstants.SLOT_TO_RESOURCE_ID:
+		if s == slot_id:
+			return i
+		if workplace_of(s) == workplace:
+			i += 1
+	return -1
+
+
+## One row per workplace, in WORKPLACES order: {id, title, resource, workers, stock}.
+static func rows(active_slots: Dictionary, resources: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for w in WORKPLACES:
+		var workers := 0
+		for slot_id in active_slots:
+			if active_slots[slot_id] and workplace_of(slot_id) == w.id:
+				workers += 1
+		out.append({"id": w.id, "title": w.title, "resource": w.resource, "workers": workers,
+			"stock": int(resources.get(w.resource, 0))})
+	return out
+
+
+## Sign text over a workplace: title and workers, then the stock with the resource's name.
+static func sign_text(row: Dictionary) -> String:
+	var res = Resources.get_by_id(row.resource)
+	var name: String = res.name if res else row.resource
+	var who := "ingen i arbeid" if row.workers == 0 else "%d i arbeid" % row.workers
+	return "%s · %s\n%s %d" % [row.title, who, name, row.stock]
+
+
+## Sign text over the longhouse.
+static func idle_text(population: int, active_slots: Dictionary) -> String:
+	var working := 0
+	for slot_id in active_slots:
+		if active_slots[slot_id]:
+			working += 1
+	var idle := maxi(0, population - working)
+	return "Ingen ledige familier" if idle == 0 else "%d ledige familier" % idle
+
+
+## The family member who goes to work: the oldest man of working age at home, else the oldest woman.
+## null when everyone of working age is away (at sea).
+static func worker(people: Array[FamilyPerson], tick: int, away: Dictionary) -> FamilyPerson:
+	var best: FamilyPerson = null
+	for p in people:
+		if not p.is_alive() or away.has(p.id) or p.return_home_tick >= 0 or p.age_years(tick) < WORK_AGE:
+			continue
+		if best == null or (p.sex == "male" and best.sex != "male") \
+				or (p.sex == best.sex and p.birth_tick < best.birth_tick):
+			best = p
+	return best
