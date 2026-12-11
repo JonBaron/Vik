@@ -1,12 +1,11 @@
 class_name ShipCrewPlacer
 extends RefCounted
 ## Places crew on an already-generated ship. Uses ship design/curve data for positions;
-## people are created by HumanGenerator (game-wide people system). Rowers sit on sea
-## chests facing the stern and switch between resting and rowing with set_rowing().
+## people are created by HumanGenerator (game-wide people system). Everyone stands with the
+## soles on the deck; rowers sit on their own chest (the figure's "Seat") facing the stern and
+## switch between resting and rowing with set_rowing().
 
 const ROWER_REACH: float = 0.35  ## Rower sits this far toward the bow from his oar pivot.
-const BLADE_WATER_Y: float = 0.0   ## Blade centre at (or below) the waterline in ship space.
-const MAX_SEAT_RAISE: float = 0.9
 
 
 ## Place the crew (ShipCrewSpec) on the ship: a rower pair at every oar station and the helmsman at
@@ -36,13 +35,7 @@ static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipC
 	helm.set_meta("crew_priority", 2 * pairs)
 	crew.add_child(helm)
 
-	if chest_mat == null:
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color("#6b4a30")
-		mat.roughness = 0.9
-		chest_mat = mat
-
-	# Rowers on sea chests, one pair per rom on the central oar stations, facing the stern.
+	# Rowers on their chests, one pair per rom on the central oar stations, facing the stern.
 	# Stations keep their index so Rower_S_i / Rower_P_i still match oar pair i.
 	var first := (stations.size() - pairs) / 2
 	var middle := float(stations.size() - 1) * 0.5
@@ -62,11 +55,9 @@ static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipC
 			rower.rotation.y = deg_to_rad(-90.0)
 			rower.set_meta("rower", true)
 			rower.set_meta("crew_priority", rank * 2 + (0 if side > 0.0 else 1))
-			var pivot := Vector3(st.x, st.y, side * st.z)
-			var raise := _seat_raise_for_blade(rower, pivot, ShipAccessoryGenerator.oar_length_for(design))
-			rower.position.y += raise
+			if chest_mat:
+				(rower.get_node("Seat") as MeshInstance3D).material_override = chest_mat
 			crew.add_child(rower)
-			crew.add_child(_sea_chest(rower, chest_mat, raise))
 
 	var animator := CrewAnimator.new()
 	animator.name = "CrewAnimator"
@@ -116,35 +107,6 @@ static func set_rowing(ship: Node3D, rowing: bool) -> void:
 			HumanPoses.apply(person, "row" if rowing else person.get_meta("rest_pose", "sit"))
 
 
-## How much to raise a rower (on a taller chest) so the oar line from his hands through the
-## oarlock puts the blade in the water; the sheer rises toward the ends, the deck does not.
-static func _seat_raise_for_blade(rower: Node3D, pivot: Vector3, oar_length: float) -> float:
-	var grip := _row_grip(rower)
-	var raise := 0.0
-	while raise < MAX_SEAT_RAISE:
-		var g := grip + Vector3(0.0, raise, 0.0)
-		var inboard := pivot.distance_to(g) + ShipAccessoryGenerator.OAR_HANDLE_PAST_GRIP
-		var blade := pivot + (pivot - g).normalized() * (oar_length - inboard - 0.25)
-		if blade.y <= BLADE_WATER_Y:
-			break
-		raise += 0.02
-	return raise
-
-
-static func _sea_chest(rower: Node3D, mat: Material, raise: float = 0.0) -> MeshInstance3D:
-	var h: float = maxf(0.10, float(rower.get_meta("seat_height")) + raise)
-	var chest := MeshInstance3D.new()
-	chest.name = rower.name + "_Chest"
-	var box := BoxMesh.new()
-	box.size = Vector3(0.32, h, 0.34)
-	chest.mesh = box
-	chest.material_override = mat
-	# Behind the seated rower's hips (rower faces -X, so behind is +X)
-	chest.position = rower.position + Vector3(0.06, h * 0.5 - raise, 0.0)
-	# The chest bottom must be on the deck, never at the elevated seat origin.
-	return chest
-
-
 ## Keep existing seat/pose layout, but use actual people instead of anonymous figures.
 ## Unoccupied stations are hidden. Preserve the full geometry for a later crew change.
 static func apply_family_roster(ship: Node3D, owner: Player, ids: Array[String], tick: int) -> void:
@@ -177,12 +139,9 @@ static func apply_family_roster(ship: Node3D, owner: Player, ids: Array[String],
 		old.queue_free()
 		replacement.name = station_name
 		crew.add_child(replacement)
-		var chest := crew.get_node_or_null(str(station_name) + "_Chest") as MeshInstance3D
-		if chest and chest.mesh is BoxMesh:
-			var box := chest.mesh as BoxMesh
-			var bottom := chest.position.y - box.size.y * 0.5
-			box.size.y = maxf(0.1, replacement.position.y - bottom + float(replacement.get_meta("seat_height")))
-			chest.position.y = bottom + box.size.y * 0.5
+		var seat := old.get_node_or_null("Seat") as MeshInstance3D
+		if seat and seat.material_override:
+			(replacement.get_node("Seat") as MeshInstance3D).material_override = seat.material_override
 	man_stations(ship, records.size())
 
 
@@ -199,7 +158,7 @@ static func crew_stations(ship: Node3D) -> Array[Node3D]:
 	return stations
 
 
-## Man the first `count` stations and hide the rest with their sea chests and oars, as a ship
+## Man the first `count` stations and hide the rest with their oars, as a ship
 ## sailing with that many men looks in the game (e.g. FamilyCrew.required_count).
 static func man_stations(ship: Node3D, count: int) -> void:
 	var crew := ship.get_node_or_null("Crew")
@@ -207,11 +166,7 @@ static func man_stations(ship: Node3D, count: int) -> void:
 		return
 	var stations := crew_stations(ship)
 	for i in stations.size():
-		var manned := i < count
-		stations[i].visible = manned
-		var chest := crew.get_node_or_null(str(stations[i].name) + "_Chest") as Node3D
-		if chest:
-			chest.visible = manned
+		stations[i].visible = i < count
 	_sync_oars_with_rowers(ship)
 	var animator := crew.get_node_or_null("CrewAnimator") as CrewAnimator
 	if animator:

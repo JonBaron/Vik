@@ -83,8 +83,8 @@ const POSES: Dictionary = {
 }
 ## Seated poses a rower may rest in while the oars are in.
 const REST_POSES: Array[String] = ["sit", "sit_lean_back", "sit_elbows_on_knees", "sit_turned"]
-## Seated poses lower the skeleton so the feet reach the floor; the person sits on
-## something of height get_meta("seat_height").
+## Seated poses lower the skeleton so the feet reach the floor; the person sits on its own
+## "Seat" chest (HumanGenerator), get_meta("seat_height") tall, shown only in these poses.
 const SEATED: Array[String] = [
 	"sit", "row", "row_catch", "row_finish", "row_recover", "sit_lean_back", "sit_elbows_on_knees", "sit_turned",
 ]
@@ -98,6 +98,9 @@ static func apply(person: Node3D, pose: String) -> void:
 	var sk := person.get_node("Skeleton") as Skeleton3D
 	apply_rotations(sk, rotations(pose))
 	sk.position.y = -float(person.get_meta("sit_drop", 0.0)) if pose in SEATED else 0.0
+	var seat := person.get_node_or_null("Seat") as Node3D
+	if seat:
+		seat.visible = pose in SEATED
 	person.set_meta("pose", pose)
 
 
