@@ -411,12 +411,13 @@ func dock_ship(unit: ShipUnit) -> void:
 	unit.stuck_turns = 0
 	unit.explore_target = Vector2i(-1, -1)
 	unit.last_route.clear()
-	unit.port_turns = ShipUnit.HOME_REST_TURNS
+	unit.port_turns = FishingRules.REST_TURNS if unit.task == ShipUnit.TASK_FISH else ShipUnit.HOME_REST_TURNS
 	ship_docked.emit(unit)
 
 
-## Put a docked ship back to sea at water tile `tile_pos` on a new trade voyage.
-func launch_ship(unit: ShipUnit, tile_pos: Vector2i) -> bool:
+## Put a docked ship back to sea at water tile `tile_pos` on a new voyage: trade (with cargo and a
+## known target) or fishing (empty hold, ShipUnit.TASK_FISH).
+func launch_ship(unit: ShipUnit, tile_pos: Vector2i, task: String = ShipUnit.TASK_TRADE) -> bool:
 	var owner := _player_at_index(unit.home_player_index)
 	if not unit.docked or owner == null or not VoyageRules.can_set_out(clock.season):
 		return false
@@ -428,8 +429,13 @@ func launch_ship(unit: ShipUnit, tile_pos: Vector2i) -> bool:
 	unit.port_turns = 0
 	unit.tile_pos = tile_pos
 	unit.last_route.clear()
-	unit.target_player_index = int(trade_target.get("target_idx", unit.home_player_index))
-	trade.load_ship_cargo(unit)
+	unit.task = task
+	unit.fished_turns = 0
+	if task == ShipUnit.TASK_FISH:
+		unit.target_player_index = -1
+	else:
+		unit.target_player_index = int(trade_target.get("target_idx", unit.home_player_index))
+		trade.load_ship_cargo(unit)
 	_observe_ship_route(unit, tile_pos, tile_pos)
 	return true
 

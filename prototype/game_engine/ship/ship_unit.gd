@@ -7,6 +7,9 @@ extends RefCounted
 const PORT_TURNS: int = 3
 ## Turns (months) a ship rests on land at home before the next voyage.
 const HOME_REST_TURNS: int = 4
+## What a voyage is for: trade and exploration, or fishing near home (FishingRules).
+const TASK_TRADE := "trade"
+const TASK_FISH := "fish"
 ## Distance in tiles a ship sails in one turn (month), measured along its route.
 const SAIL_TILES_PER_TURN: float = 6.0
 
@@ -24,12 +27,16 @@ var tile_pos: Vector2i = Vector2i(-1, -1)
 var heading_y: float = 0.0
 ## Corners of the last move, from the old tile to tile_pos inclusive. Not saved.
 var last_route: Array[Vector2i] = []
-## Frontier tile an exploring ship is heading for; kept across turns so it does not zigzag. (-1, -1) = none.
+## Frontier tile an exploring ship is heading for, or a fishing ship's fishing ground; kept across turns
+## so it does not zigzag. (-1, -1) = none.
 var explore_target: Vector2i = Vector2i(-1, -1)
 ## Index into GameSession.players; -1 for outside (homeless) ships.
 var home_player_index: int = -1
 var target_player_index: int = -1
 var is_outside: bool = false
+var task: String = TASK_TRADE
+## Turns spent fishing on the fishing ground this voyage.
+var fished_turns: int = 0
 var cargo: Dictionary = {}
 ## One cargo hold (lasterom) per rom, each holding this many units of cargo.
 const CARGO_PER_HOLD := 10
@@ -103,6 +110,7 @@ func to_dict() -> Dictionary:
 		"returning": returning, "event": event.duplicate(true), "event_resolved": event_resolved,
 		"stuck_turns": stuck_turns, "docked": docked, "port_turns": port_turns,
 		"explore_target": [explore_target.x, explore_target.y],
+		"task": task, "fished_turns": fished_turns,
 		"look": look.to_dict(),
 	}
 
@@ -129,6 +137,8 @@ static func from_dict(d: Dictionary) -> ShipUnit:
 	u.stuck_turns = int(d.get("stuck_turns", 0))
 	u.docked = d.get("docked", false)
 	u.port_turns = int(d.get("port_turns", 0))
+	u.task = str(d.get("task", TASK_TRADE))
+	u.fished_turns = int(d.get("fished_turns", 0))
 	var et: Array = d.get("explore_target", [-1, -1])
 	u.explore_target = Vector2i(int(et[0]), int(et[1]))
 	u.look = ShipLook.from_dict(d.get("look", {}))
