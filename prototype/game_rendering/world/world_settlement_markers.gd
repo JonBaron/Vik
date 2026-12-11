@@ -47,7 +47,9 @@ func rebuild(world_root: Node3D, world_grid: WorldGrid, terrain_renderer: Terrai
 		var mid := Vector2(center.x, center.z)
 		var seed_base: int = world_grid.world_seed + i * 101
 		var is_human: bool = (i == human_index)
-		var sea := SettlementWorkView.sea_tile(ground, mid, tile_size)
+		var sea := world_grid.sea_ring_index(tile)
+		if sea < 0:
+			sea = SettlementWorkView.sea_tile(ground, mid, tile_size)
 		var plan := SettlementWorkView.building_plan(sea)
 		var entries := SettlementGenerator.layout_tiles(seed_base, plan, ground, water, mid, tile_size,
 			SettlementWorkView.RING_TILES[sea])

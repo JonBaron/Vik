@@ -67,7 +67,11 @@ func _check_work(world: Node, village: Node3D, index: int, center: Vector2, tile
 	var village_people: WorldVillagePeople = world.get("_village_people")
 	var ground := func(x: float, z: float) -> float:
 		return (village_people.terrain as TerrainRenderer).get_terrain_surface_height_at(x, z)
-	var expected := SettlementWorkView.tile_layout(SettlementWorkView.sea_tile(ground, center, tile_size))
+	var grid: WorldGrid = GameSession.get_tile_world()
+	var sea := grid.sea_ring_index(grid.get_settlement_tile(index)) if grid else -1
+	if sea < 0:
+		sea = SettlementWorkView.sea_tile(ground, center, tile_size)
+	var expected := SettlementWorkView.tile_layout(sea)
 	var buildings := {}
 	var candidates: Array[Node] = world.get_children()
 	var farm := world.get_node_or_null("Farmstead_%d" % index)
