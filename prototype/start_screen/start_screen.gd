@@ -1,15 +1,17 @@
 extends Control
 ## Start screen / main menu. New Game, Load Game, and dev test buttons.
-## Behind the menu runs a small cached farm (TeaserWorld); the still image shows until it is ready.
+## Behind the menu runs a small farm (TeaserWorld), generated anew on every visit; a sky-blue page with
+## "Laster..." shows until it is ready. Starting a game hands a still of it to the loading screen.
 ## Dev buttons stay invisible until the mouse is over them.
 ## On startup, checks if billboard_textures exist; if not, generates them automatically.
 
 const QuaterniusBillboard = preload("res://game_rendering/terrain/quaternius_billboard.gd")
 const TEASER_SCENE := preload("res://start_screen/teaser_world.tscn")
+const LoadingOverlay := preload("res://start_screen/loading_overlay.gd")
 const DEV_REVEAL_MARGIN := 12.0
 const FADE_SECONDS := 0.8
 
-@onready var background: TextureRect = $Background
+@onready var background: ColorRect = $Background
 
 @onready var menu_buttons: Control = $MenuButtons
 @onready var new_game_btn: Button = $MenuButtons/NewGameBtn
@@ -65,8 +67,6 @@ func _ready() -> void:
 ## Menus stay hidden while the teaser builds or loads: its build borrows the game session.
 func _start_teaser() -> void:
 	_set_loading_visible(true)
-	var cached := FileAccess.file_exists(TeaserWorld.cache_path())
-	status_label.text = "" if cached else "Forbereder åpningsscenen..."
 	_teaser = TEASER_SCENE.instantiate() as TeaserWorld
 	add_child(_teaser)
 	await _teaser.start()
@@ -118,11 +118,14 @@ func _apply_theme() -> void:
 	progress_bar.add_theme_stylebox_override("fill", fill_style)
 	status_label.add_theme_font_size_override("font_size", 18)
 	status_label.add_theme_color_override("font_color", Color(0.9, 0.85, 0.75))
+	status_label.add_theme_color_override("font_outline_color", Color(0.1, 0.15, 0.25, 0.8))
+	status_label.add_theme_constant_override("outline_size", 5)
 
 
 func _set_loading_visible(loading: bool) -> void:
 	menu_buttons.visible = not loading
 	dev_buttons.visible = not loading
+	credits_label.visible = not loading
 	if loading:
 		progress_bar.value = 0.0
 		progress_bar.visible = false
@@ -158,6 +161,7 @@ func _on_new_game() -> void:
 	# Use default grid size from WorldGrid (no hardcoded 24)
 	GameSession.pending_new_game_grid_size = WorldGrid.DEFAULT_GRID_SIZE
 	GameSession.pending_action = "new_game"
+	await _capture_landscape()
 	_set_loading_visible(true)
 	await get_tree().process_frame
 	get_tree().change_scene_to_file("res://game_rendering/world/world.tscn")
@@ -169,6 +173,7 @@ func _on_load_game() -> void:
 
 func _on_ai_only() -> void:
 	GameSession.pending_action = "ai_only_game"
+	await _capture_landscape()
 	_set_loading_visible(true)
 	await get_tree().process_frame
 	get_tree().change_scene_to_file("res://game_rendering/world/world.tscn")
@@ -405,9 +410,24 @@ func _on_save_selected(save_path: String) -> void:
 	GameSession.pending_save_file = save_path
 	GameSession.pending_load_ai_observation = _load_ai_observation_check.button_pressed if _load_ai_observation_check else false
 	_hide_load_panel()
+	await _capture_landscape()
 	_set_loading_visible(true)
 	await get_tree().process_frame
 	get_tree().change_scene_to_file("res://game_rendering/world/world.tscn")
+
+
+## Still of the landscape without the menu, used as the world's loading screen background.
+func _capture_landscape() -> void:
+	if _teaser == null or _teaser.content == null or DisplayServer.get_name() == "headless":
+		return
+	for c: CanvasItem in [menu_buttons, dev_buttons, credits_label, progress_container]:
+		c.visible = false
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var image := get_viewport().get_texture().get_image()
+	if image and not image.is_empty():
+		LoadingOverlay.next_background = ImageTexture.create_from_image(image)
+	progress_container.visible = true
 
 
 func _on_save_delete(save_path: String) -> void:
