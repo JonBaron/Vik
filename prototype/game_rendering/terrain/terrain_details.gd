@@ -132,6 +132,7 @@ var _billboard_gradual_interval: float = 0.3
 ## Cleared ground (e.g. where ships are drawn up on the beach): capsules { "a": Vector2, "b": Vector2, "r": float }
 ## in world XZ. No foliage is placed there, also when chunks are reloaded.
 var _clear_zones: Array[Dictionary] = []
+var _clear_zone_keys: Dictionary = {}
 var _fog_knowledge: ExplorationKnowledge
 var _fog_texture: Texture2D
 var _fog_extent: float = 1.0
@@ -147,6 +148,7 @@ func clear_foliage_tracking() -> void:
 	willow_leaf_season_materials.clear()
 	farmland_crops.clear()
 	_clear_zones.clear()
+	_clear_zone_keys.clear()
 	_fog_knowledge = null
 	_fog_texture = null
 	_fog_discovered_count = -1
@@ -496,35 +498,52 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 ## True if tile (tx, ty) has any adjacent (4-neighbor) water tile (Coast or DeepSea).
 ## Keep the capsule from `a` to `b` (world XZ) with radius `radius` free of foliage: removes what stands
 ## there now and skips it whenever foliage is placed later.
+## Adding a zone that is already there does nothing; only foliage near the new zone is checked, so the
+## cost does not grow with the number of zones (people are re-placed often, see #91).
 func add_clear_zone(a: Vector2, b: Vector2, radius: float, foliage_root: Node3D) -> void:
-	_clear_zones.append({"a": a, "b": b, "r": radius})
+	var key := Vector4(a.x, a.y, b.x, b.y)
+	if _clear_zone_keys.get(key, -1.0) >= radius:
+		return
+	_clear_zone_keys[key] = radius
+	var zone := {"a": a, "b": b, "r": radius}
+	_clear_zones.append(zone)
 	if not foliage_root:
 		return
+	var chunk_reach := -1.0
+	if _world_grid:
+		chunk_reach = CHUNK_SIZE * _world_grid.TILE_SIZE * 0.5 * sqrt(2.0) + radius
 	# Foliage objects are direct children of the root or of its chunk containers
 	for child in foliage_root.get_children():
 		var n := child as Node3D
 		if not n:
 			continue
 		if n.name.begins_with("Chunk_"):
+			if chunk_reach > 0.0 and _zone_distance(zone, Vector2(n.position.x, n.position.z)) > chunk_reach:
+				continue
 			for obj in n.get_children():
-				_free_if_cleared(obj as Node3D)
+				_free_if_in_zone(obj as Node3D, zone)
 		else:
-			_free_if_cleared(n)
+			_free_if_in_zone(n, zone)
 
 
 func is_cleared(world_x: float, world_z: float) -> bool:
 	var p := Vector2(world_x, world_z)
 	for z in _clear_zones:
-		var a: Vector2 = z.a
-		var ab: Vector2 = z.b - a
-		var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
-		if p.distance_to(a + ab * t) < z.r:
+		if _zone_distance(z, p) < z.r:
 			return true
 	return false
 
 
-func _free_if_cleared(n: Node3D) -> void:
-	if n and n.is_inside_tree() and not n is MultiMeshInstance3D and is_cleared(n.global_position.x, n.global_position.z):
+static func _zone_distance(z: Dictionary, p: Vector2) -> float:
+	var a: Vector2 = z.a
+	var ab: Vector2 = z.b - a
+	var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0)
+	return p.distance_to(a + ab * t)
+
+
+func _free_if_in_zone(n: Node3D, zone: Dictionary) -> void:
+	if n and n.is_inside_tree() and not n is MultiMeshInstance3D \
+			and _zone_distance(zone, Vector2(n.global_position.x, n.global_position.z)) < zone.r:
 		for mi in _find_mesh_instances(n):
 			farmland_crops.erase(mi)
 		n.queue_free()

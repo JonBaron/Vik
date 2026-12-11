@@ -42,4 +42,24 @@ func _run_tests() -> void:
 	check(known.visible and unknown.visible, "Observer restores all foliage")
 	root.free()
 	world.free()
+	_test_clear_zones(details)
 	details.free()
+
+
+## #91: clearing the same spot again adds nothing; a new zone only removes foliage inside itself.
+func _test_clear_zones(details: TerrainDetails) -> void:
+	var root := Node3D.new()
+	add_child(root)
+	var near := Node3D.new()
+	var far := Node3D.new()
+	root.add_child(near)
+	root.add_child(far)
+	near.position = Vector3(10.0, 0.0, 10.0)
+	far.position = Vector3(200.0, 0.0, 200.0)
+	details.add_clear_zone(Vector2(10, 10), Vector2(10, 10), 2.0, root)
+	details.add_clear_zone(Vector2(10, 10), Vector2(10, 10), 2.0, root)
+	details.add_clear_zone(Vector2(10, 10), Vector2(10, 10), 1.0, root)
+	check_eq(details._clear_zones.size(), 1, "the same clear zone is kept once")
+	check(near.is_queued_for_deletion() and not far.is_queued_for_deletion(), "only foliage inside the zone goes")
+	check(details.is_cleared(10.5, 10.0) and not details.is_cleared(200.0, 200.0), "is_cleared follows the zones")
+	root.queue_free()
