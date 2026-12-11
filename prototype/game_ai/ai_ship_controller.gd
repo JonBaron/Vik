@@ -39,7 +39,8 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 		if launch_tile in occupied:
 			continue
 		var task := _choose_task(unit, ships)
-		if not GameState.launch_ship(unit, launch_tile, task):
+		var owner_id := GameState.get_player_id_at_index(unit.home_player_index)
+		if not GameState.perform_action(owner_id, "launch_ship", {"ship_id": unit.id, "tile": launch_tile, "task": task}):
 			continue
 		occupied.append(launch_tile)
 		if task == ShipUnit.TASK_FISH:
