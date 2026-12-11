@@ -244,6 +244,7 @@ func _on_terrain_generated() -> void:
 		_ship_presenter.restore_ships()
 	else:
 		GameState.spawn_starter_boats()
+		_ship_presenter.flush()
 	_setup_exploration_view()
 	_hide_loading_screen()
 	if GameSession.has_human_player() and _ground_first_person_camera and langhus_marker and is_instance_valid(langhus_marker):
@@ -291,6 +292,7 @@ func _process(delta: float) -> void:
 	_pointer.update_hover()
 	_apply_first_person_mouse_cursor()
 	_ship_presenter.process_wake(delta)
+	_ship_presenter.process_pending()
 	_village_people.update_signs(get_viewport().get_camera_3d())
 	_village_people.process_pending()
 	_update_controls_hint()

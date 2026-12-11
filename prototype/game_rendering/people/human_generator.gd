@@ -11,6 +11,17 @@ const SEAT_SIZE := Vector2(0.34, 0.32)  ## Width (x) and depth (z) of the seat c
 const SEAT_BACK: float = 0.06  ## The chest sits this far behind the feet, under the hips.
 
 
+## Age as far as a lifecycle figure shows it (HumanBodyParams.for_lifecycle): every year while growing
+## up, the same from 18 to 40, then in 5-year steps as hair greys and height drops. Figures of real
+## people are rebuilt only when this changes.
+static func visual_age(age: float) -> int:
+	if age < 18.0:
+		return int(age)
+	if age < 40.0:
+		return 18
+	return 40 + int((age - 40.0) / 5.0) * 5
+
+
 static func create_person(params: HumanBodyParams, pose := "stand") -> Node3D:
 	var j := HumanSkeletonBuilder.compute(params)
 	var person := Node3D.new()

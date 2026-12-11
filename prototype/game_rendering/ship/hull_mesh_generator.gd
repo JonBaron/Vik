@@ -9,6 +9,13 @@ extends RefCounted
 ## So keel, top strake (paint), and deck can have separate material overrides (e.g. cycle textures in test scene).
 ## Planking, keel and deck textures are generated per ship from design.wood_seed / wood_type.
 static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, _wood_id: int = 0) -> MeshInstance3D:
+	var mesh_instance := create_hull_mesh(design, cd)
+	apply_wood(mesh_instance, ShipWoodTextureGenerator.ship_materials(design.wood_seed, design.wood_type, design.beam))
+	return mesh_instance
+
+
+## The hull without materials. Touches no shared state, so it may run on a worker thread (ShipBuild).
+static func create_hull_mesh(design: ShipDesignParams, cd: ShipCurveData) -> MeshInstance3D:
 	var mesh_instance = MeshInstance3D.new()
 	mesh_instance.name = "UnifiedHull"
 	var rib_count = design.rib_count
@@ -210,18 +217,18 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, _wo
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr_sp)
 	
 	mesh_instance.mesh = mesh
-	var wood := ShipWoodTextureGenerator.ship_materials(design.wood_seed, design.wood_type, design.beam)
-	var keel_mat: Material = wood.keel
-	var hull_mat: Material = wood.hull
-	var deck_mat: Material = wood.deck
 	mesh_instance.set_meta("wood_type", design.wood_type)
-	mesh.surface_set_material(0, keel_mat)
-	mesh.surface_set_material(1, hull_mat)
-	mesh.surface_set_material(2, hull_mat)
-	mesh.surface_set_material(3, deck_mat)
-	mesh.surface_set_material(4, hull_mat)
-
 	return mesh_instance
+
+
+## Keel, hull, gunwale, deck and stem ornaments get the ship's wood (ShipWoodTextureGenerator.ship_materials).
+static func apply_wood(mesh_instance: MeshInstance3D, wood: Dictionary) -> void:
+	var mesh := mesh_instance.mesh as ArrayMesh
+	mesh.surface_set_material(0, wood.keel)
+	mesh.surface_set_material(1, wood.hull)
+	mesh.surface_set_material(2, wood.hull)
+	mesh.surface_set_material(3, wood.deck)
+	mesh.surface_set_material(4, wood.hull)
 
 
 ## Keel/stem post: rectangular section swept along the spine at the shared stations, one quad strip per face.

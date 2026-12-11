@@ -13,6 +13,14 @@ var village_people: WorldVillagePeople
 ## ShipUnit.id -> Node3D
 var _ship_nodes: Dictionary = {}
 var _last_age_tick: int = -1
+## ShipUnit.id -> ShipBuild for ships still being built; they get a node in the world once complete.
+var _builds: Dictionary = {}
+## ShipUnit.id -> Array of steps (one crew figure each) still to show on a ship in the world.
+var _roster_jobs: Dictionary = {}
+
+## Work per frame on ship builds and crew changes; a single step may take longer (one figure ~10 ms).
+const PENDING_BUDGET_USEC := 4000
+const ROSTER_PLANNED_META := "roster_planned"
 
 const SHIP_UNIT_ID_META := "ship_unit_id"
 const BEACH_PENDING_META := "beach_pending"
@@ -37,6 +45,62 @@ func _bind_node(unit: ShipUnit, ship: Node3D) -> void:
 	_ship_nodes[unit.id] = ship
 	_sync_aboard(unit, ship)
 	ShipAppearance.apply_hull_age(ship, unit.age_years(GameState.tick_count))
+
+
+func is_building(unit: ShipUnit) -> bool:
+	return _builds.has(unit.id)
+
+
+## Advances ship builds and crew changes within the budget (at least one step). True while work is left.
+func process_pending(budget_usec: int = PENDING_BUDGET_USEC) -> bool:
+	var start := Time.get_ticks_usec()
+	while _step_pending(false) and Time.get_ticks_usec() - start < budget_usec:
+		pass
+	return not _builds.is_empty() or not _roster_jobs.is_empty()
+
+
+## Finishes all pending builds and crew changes now (loading, tests).
+func flush() -> void:
+	while _step_pending(true):
+		pass
+
+
+## One step of the first job that can go on without waiting; false when nothing could be done.
+func _step_pending(wait: bool) -> bool:
+	for id in _builds.keys():
+		var build: ShipBuild = _builds[id]
+		if not wait and not build.is_ready():
+			continue
+		if build.step():
+			_complete_build(id, build)
+		return true
+	for id in _roster_jobs.keys():
+		var steps: Array = _roster_jobs[id]
+		var step: Callable = steps.pop_front()
+		if steps.is_empty():
+			_roster_jobs.erase(id)
+		step.call()
+		return true
+	return false
+
+
+## A built ship first gets its real crew (still off-screen), then enters the world where its unit is now.
+func _complete_build(id: int, build: ShipBuild) -> void:
+	var unit := GameState.get_ship(id)
+	if unit == null:
+		_builds.erase(id)
+		build.cancel()
+		return
+	if not build.ship.has_meta(ROSTER_PLANNED_META):
+		build.ship.set_meta(ROSTER_PLANNED_META, true)
+		var roster := _roster_steps(unit, build.ship)
+		if not roster.is_empty():
+			build.add_steps(roster)
+			return
+	_builds.erase(id)
+	build.ship.remove_meta(ROSTER_PLANNED_META)
+	_place_ship(unit, build.ship)
+	_sync_arrival(unit, build.ship)
 
 
 func _init() -> void:
@@ -71,6 +135,10 @@ func process_wake(delta: float) -> void:
 func clear_ships() -> void:
 	GameState.clear_ships()
 	_ship_nodes.clear()
+	for build: ShipBuild in _builds.values():
+		build.cancel()
+	_builds.clear()
+	_roster_jobs.clear()
 	_last_age_tick = -1
 	if world_root:
 		movement.clear_all_tweens_under_world(world_root)
@@ -79,36 +147,42 @@ func clear_ships() -> void:
 				child.queue_free()
 
 
+## The ship is built over the next frames (ShipBuild) and appears where its unit is by then.
 func on_ship_spawned(unit: ShipUnit) -> void:
-	if world_root and not get_node_for_unit(unit):
-		_bind_node(unit, _build_ship_node(unit.rom, unit.look, unit.name, unit.tile_pos, unit.heading_y))
+	if world_root and not get_node_for_unit(unit) and not _builds.has(unit.id):
+		var build := _new_build(unit)
+		build.start_async()
+		_builds[unit.id] = build
 
 
 ## Rebuild the scene nodes of a loaded fleet: same look, place and heading; ships in port or at home are
 ## drawn up on land again.
 func restore_ships() -> void:
 	for unit in GameState.ships:
-		if get_node_for_unit(unit):
+		if get_node_for_unit(unit) or _builds.has(unit.id):
 			continue
 		ShipNameGenerator.use_name(unit.name)
-		var tile: Vector2i = unit.tile_pos
-		var ship := _build_ship_node(unit.rom, unit.look, unit.name, tile, unit.heading_y)
-		_bind_node(unit, ship)
+		_builds[unit.id] = _new_build(unit)
+	flush()
 	update_ships_arrival_visibility()
 
 
-## Ship node in the world from its look, on the water at tile_pos.
-func _build_ship_node(rom: int, look: ShipLook, ship_name: String, tile_pos: Vector2i, heading_y: float = 0.0) -> Node3D:
+func _new_build(unit: ShipUnit) -> ShipBuild:
+	var look := unit.look
 	var n: int = ShipMaterials.TOP_STRAKE_COLORS.size()
 	var flag_color: Color = ShipMaterials.TOP_STRAKE_COLORS[maxi(0, look.flag_color) % n]
-	var ship := ShipGenerator.create_ship_from_rom(rom, false, true, false, 7, flag_color, false,
-		look.stem_ornament_seed, look.wood_seed, look.wood_type)
-	ship.name = ship_name
+	return ShipGenerator.build_from_rom(unit.rom, flag_color, look.stem_ornament_seed, look.wood_seed, look.wood_type)
+
+
+## Ship node from a finished build, in the world on the water at the unit's tile and heading.
+func _place_ship(unit: ShipUnit, ship: Node3D) -> void:
+	var rom := unit.rom
+	ship.name = unit.name
 	ship.set_meta("rib_count", rom * 2)
-	ship.set_meta("color_overrides", ShipAppearance.look_overrides(look))
+	ship.set_meta("color_overrides", ShipAppearance.look_overrides(unit.look))
 	ship.set_script(preload("res://game_rendering/ship/ship_motion.gd") as GDScript)
-	position_ship_at_tile(ship, tile_pos)
-	ship.rotation.y = heading_y
+	position_ship_at_tile(ship, unit.tile_pos)
+	ship.rotation.y = unit.heading_y
 	world_root.add_child(ship)
 	ship.add_to_group("world_ships")
 	WaterRenderer.tag_ship_for_reflection(ship)
@@ -123,7 +197,7 @@ func _build_ship_node(rom: int, look: ShipLook, ship_name: String, tile_pos: Vec
 	ship.set_meta("propulsion_sail", true)
 	var box_size := Vector3(dims.length, dims.beam * 1.5, dims.beam * 1.5)
 	WorldClickableUtils.add_clickable_area(ship, box_size)
-	return ship
+	_bind_node(unit, ship)
 
 
 func on_unit_moved(unit: ShipUnit, old_tile_pos: Vector2i, new_tile_pos: Vector2i) -> void:
@@ -168,13 +242,17 @@ func update_ships_arrival_visibility() -> void:
 	for unit in GameState.ships:
 		var node := get_node_for_unit(unit)
 		if node:
-			_sync_aboard(unit, node)
-		if not node or ShipBeaching.is_beached(node):
-			continue
-		if _wants_beach(unit):
-			_request_beach(node, unit)
-		else:
-			_set_ship_oars_sail_visible(node, false)
+			_sync_arrival(unit, node)
+
+
+func _sync_arrival(unit: ShipUnit, node: Node3D) -> void:
+	_sync_aboard(unit, node)
+	if ShipBeaching.is_beached(node):
+		return
+	if _wants_beach(unit):
+		_request_beach(node, unit)
+	else:
+		_set_ship_oars_sail_visible(node, false)
 
 
 func on_ship_docked(unit: ShipUnit) -> void:
@@ -260,6 +338,10 @@ func ship_event_choose_exit(ship: Node) -> void:
 func on_ship_removed(unit: ShipUnit) -> void:
 	var node := get_node_for_unit(unit)
 	_ship_nodes.erase(unit.id)
+	_roster_jobs.erase(unit.id)
+	if _builds.has(unit.id):
+		(_builds[unit.id] as ShipBuild).cancel()
+		_builds.erase(unit.id)
 	if node:
 		if village_people:
 			village_people.forget_ship(node)
@@ -279,11 +361,17 @@ func _set_ship_oars_sail_visible(ship: Node3D, at_goal: bool) -> void:
 		ShipSailingController.update_sailing_state(ship, ship.rotation.y)
 
 
-## Replace generated placeholders with actual household members; outside visitors retain anonymous crew.
-## Cargo shows as one barrel per hold in use.
+## Replace generated placeholders with actual household members (one figure per frame, see
+## process_pending); outside visitors retain anonymous crew. Cargo shows as one barrel per hold in use.
 func _sync_aboard(unit: ShipUnit, ship: Node3D) -> void:
 	ShipCargoPlacer.show_cargo(ship, unit.cargo_holds())
+	var roster := _roster_steps(unit, ship)
+	if not roster.is_empty():
+		_roster_jobs[unit.id] = roster
+
+
+func _roster_steps(unit: ShipUnit, ship: Node3D) -> Array[Callable]:
 	if unit.is_outside or unit.home_player_index < 0:
-		return
+		return []
 	var owner := GameState.get_player(GameState.get_player_id_at_index(unit.home_player_index))
-	ShipCrewPlacer.apply_family_roster(ship, owner, unit.crew_ids, GameState.tick_count)
+	return ShipCrewPlacer.roster_steps(ship, owner, unit.crew_ids, GameState.tick_count)
