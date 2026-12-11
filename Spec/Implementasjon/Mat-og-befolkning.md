@@ -68,8 +68,11 @@ Hver bygd starter med én familie på gården (`SettlementEconomy.START_FAMILIES
 - Søsken og søskenbarn gifter seg ikke, så en bygd vokser bare med folk utenfra. Halvparten av
   besøkene fra fremmede skip har med nybyggere (`Events.SETTLER_CHANCE`, hendelsen «Folk søker ly»),
   også når bygda ikke har noe å betale med. AI-en tar imot dem når den har mat for et halvt år til
-  alle familiene, nybyggerne medregnet.
+  alle familiene, nybyggerne medregnet, og minst 3 ære. Æren brukes ikke opp. Uten æren blir de
+  avvist, også om maten strekker til, og et ja fra spilleren legger ikke til en familie.
 
 Målt med `tools/simulate.sh`, seed 1, 2, 3, 42 og 777, 50 år: folk går fra 22 til 504 i snitt (mellom 385
 og 561), alle bygder vokser, og ingen sulter. Det første skipet ut over færingen bygges i år 7–23.
 Bygdene har da flere båter. De fleste er 2 rom, og noen når 3 eller 4 rom.
+
+Med terskelen på 3, samme seeds og 600 måneder: 24 av 25 bygder vokser. I seed 3 dør Yngvarr (4 → 0 innen år 5) etter at æren allerede er 4–8, så terskelen var åpen. På main uten terskelen dør Hallvarðr i samme seed. Terskelen beholdes.

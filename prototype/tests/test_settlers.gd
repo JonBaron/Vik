@@ -19,13 +19,25 @@ func _run_tests() -> void:
 	check_eq(str(ev.get("type", "")), "WorkSeekers", "settlers come even to a settlement with nothing to give")
 	var resolver := AiEventResolver.new()
 	p.langhus_population = 1
+	p.resources = {"crops": 0, "honor": 0}
 	check(not resolver._can_feed_one_more(pid), "AI turns settlers away without food")
-	p.resources = {"crops": 2 * AiDecisionEngine.FOOD_BUFFER_PER_FAMILY}
-	check(resolver._can_feed_one_more(pid), "AI takes settlers in with food for one more family")
+	p.resources = {"crops": 2 * AiDecisionEngine.FOOD_BUFFER_PER_FAMILY, "honor": 0}
+	check(resolver._can_feed_one_more(pid), "food for one more family is unchanged")
+	check(not resolver._can_receive_settlers(pid), "AI turns settlers away without honor")
 	var unit := ShipUnit.new(99, "Gjest", 2)
 	unit.event = ev
+	var crops_before: int = p.get_resource("crops")
 	Events.apply_event_choice(unit, "yes", pid)
+	check_eq(p.langhus_population, 1, "settlers stay away without honor")
+	check_eq(p.get_resource("crops"), crops_before, "a refused settler takes no goods")
+	check_eq(p.get_resource("honor"), 0, "honor stays at zero")
+	p.resources["honor"] = FamilyDemographics.NEW_HOUSEHOLD_HONOR
+	check(resolver._can_receive_settlers(pid), "AI takes settlers in with food and honor")
+	var paid := ShipUnit.new(100, "Gjest", 2)
+	paid.event = ev.duplicate(true)
+	Events.apply_event_choice(paid, "yes", pid)
 	check_eq(p.langhus_population, 2, "settlers become a new family")
+	check_eq(p.get_resource("honor"), FamilyDemographics.NEW_HOUSEHOLD_HONOR, "honor is not spent on settlers")
 	p.resources = saved
 	p.langhus_population = saved_pop
 	p.sync_families()

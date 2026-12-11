@@ -7,6 +7,9 @@ const ADULT_AGE := 18.0
 const MAX_MOTHER_AGE := 43.0
 const BIRTH_CHANCE := 0.29
 const MARRIAGE_CHANCE := 0.45
+## Collective honor required to found another household. It is not spent.
+## The founding household is exempt: lack of honor never removes a family.
+const NEW_HOUSEHOLD_HONOR := 3
 
 static func advance(players: Array, tick: int, contacts: Dictionary = {}, away: Dictionary = {}) -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
@@ -79,6 +82,10 @@ static func advance(players: Array, tick: int, contacts: Dictionary = {}, away: 
 				continue
 			if cross and not (man.home_id in contacts.get(woman.home_id, []) and woman.home_id in contacts.get(man.home_id, [])):
 				continue
+			var man_home: Player = owners[man.household_id]
+			var forms_new := not _has_dependents(households[man.household_id], man, tick)
+			if forms_new and not can_found_household(settlement_honor(man_home)):
+				continue
 			var score := (2.0 if cross else 0.0) + _roll(woman.id + man.id, tick, "match")
 			if score > best_score:
 				best_score = score
@@ -143,6 +150,14 @@ static func advance(players: Array, tick: int, contacts: Dictionary = {}, away: 
 			player.active_langhus_slots.erase(slots.back())
 		player.sync_families()
 	return events
+
+static func can_found_household(honor: int) -> bool:
+	return honor >= NEW_HOUSEHOLD_HONOR
+
+static func settlement_honor(player: Player) -> int:
+	if player == null:
+		return 0
+	return maxi(0, player.get_resource(ResourceConstants.Id.HONOR))
 
 static func _move(person: FamilyPerson, source: Family, target: Family, home: String) -> void:
 	if source == target:
