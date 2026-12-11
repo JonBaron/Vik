@@ -2,7 +2,7 @@ class_name ShipwreckCrewOutcomes
 extends RefCounted
 ## Provisional gameplay value, not a historical survival estimate.
 const SURVIVAL_CHANCE := 0.45
-const RETURN_DELAY_TICKS := 2
+const RETURN_DELAY_TICKS := 3
 
 static func resolve(unit: ShipUnit, owner: Player, tick: int, world_seed: int,
 		survival_chance: float = SURVIVAL_CHANCE) -> Dictionary:
