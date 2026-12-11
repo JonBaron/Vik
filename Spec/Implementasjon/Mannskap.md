@@ -68,8 +68,8 @@ mannskap viser altså styrmann og fire roere på de to midterste årparene. Frem
 mannskap.
 
 Skipstestscenen (`dev_tools/ship_test.tscn`) bruker samme `man_stations` (issue #47). Knappen
-«Mannskap» veksler mellom `Spill` (som et husholdningsskip i spillet, `FamilyCrew.required_count`),
-`Fullt` (alle plasser) og `AV`. Infopanelet viser `Mannskap: N i spillet (fullt: M)`.
+«Mannskap» veksler mellom `Fullt` (alle plasser, standard), `Spill` (som et husholdningsskip i
+spillet, `FamilyCrew.required_count`) og `AV`. Infopanelet viser `Mannskap: N i spillet (fullt: M)`.
 
 Naustet viser årepar med roere og `Mannskap: minste (fullt …)`.
 

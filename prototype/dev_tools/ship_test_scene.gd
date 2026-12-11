@@ -13,9 +13,9 @@ var show_bezier: bool = true
 var show_wireframe: bool = true
 var show_oars: bool = true
 var show_rigging: bool = true
-enum CrewMode { GAME, FULL, OFF }
-## GAME = the men a household ship sails with in the game (FamilyCrew.required_count), FULL = every station.
-var crew_mode: CrewMode = CrewMode.GAME
+enum CrewMode { FULL, GAME, OFF }
+## FULL = every station; GAME = the men a household ship sails with in the game (FamilyCrew.required_count).
+var crew_mode: CrewMode = CrewMode.FULL
 var show_sail: bool = true
 
 # Ship nodes
