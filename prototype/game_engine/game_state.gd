@@ -102,37 +102,33 @@ func apply_loaded_state(gs: Dictionary) -> void:
 
 
 ## Single entry point for all player actions. Both game_rendering and game_ai call this.
-## Returns true if the action was applied successfully.
+## Returns true only when PlayerCommand applied the action. A rejection changes nothing.
 func perform_action(player_id: String, action: String, data: Dictionary = {}) -> bool:
-	var ok := false
-	var log_data: Dictionary = {}
+	var result := PlayerCommand.apply(player_id, action, data)
+	var ok := bool(result.get("ok", false))
+	if ok and game_log:
+		game_log.log_move(player_id, action, _action_log(action, data))
+	return ok
+
+
+func _action_log(action: String, data: Dictionary) -> Dictionary:
 	match action:
 		"langhus_slot_toggle":
-			var slot_id: String = data.get("slot_id", "")
-			var active: bool = data.get("active", true)
-			if not slot_id.is_empty():
-				ok = economy.set_slot_active(player_id, slot_id, active)
-				log_data = {"slot_id": slot_id, "active": active}
+			return {"slot_id": str(data.get("slot_id", "")), "active": bool(data.get("active", true))}
 		"langhus_slot_click":
-			var slot_id: String = data.get("slot_id", "")
-			if not slot_id.is_empty():
-				economy.click_slot(player_id, slot_id)
-				ok = true
-				log_data = {"slot_id": slot_id}
-		"advance_turn":
-			advance_turn()
-			ok = true
+			return {"slot_id": str(data.get("slot_id", ""))}
 		"resolve_event":
 			var unit: ShipUnit = data.get("unit")
-			var choice: String = data.get("choice", "")
-			if unit and choice != "":
-				var ev_type: String = unit.event.get("type", "unknown")
-				trade.resolve_event(player_id, unit, choice, world_grid)
-				ok = true
-				log_data = {"event_type": ev_type, "choice": choice, "unit_id": unit.name}
-	if ok and game_log:
-		game_log.log_move(player_id, action, log_data)
-	return ok
+			var label := unit.name if unit != null else str(int(data.get("ship_id", 0)))
+			return {"event_type": str(unit.event.get("type", "unknown")) if unit != null else "", "choice": str(data.get("choice", "")), "unit_id": label}
+		"build_ship":
+			return {"rom": int(data.get("rom", 0))}
+		"launch_ship":
+			return {"ship_id": int(data.get("ship_id", 0)), "task": str(data.get("task", ""))}
+		"spend_resources":
+			return {"cost": data.get("cost", {})}
+		_:
+			return {}
 
 
 func advance_turn() -> void:

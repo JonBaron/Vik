@@ -1,0 +1,226 @@
+class_name PlayerCommand
+extends RefCounted
+## Shared command boundary for human and AI. A rejected command leaves the world unchanged.
+## Domain work (barter, raids, production) stays in its own services. Scrapping a ship is #118.
+
+const OK := "ok"
+const INVALID_OWNER := "invalid_owner"
+const UNKNOWN_ID := "unknown_id"
+const UNAVAILABLE := "unavailable"
+const NEGATIVE_AMOUNT := "negative_amount"
+const DUPLICATE := "duplicate"
+const INSUFFICIENT_RESOURCES := "insufficient_resources"
+const INSUFFICIENT_CREW := "insufficient_crew"
+
+## Paid ships are the naust range. A færing is spawned by the engine, not bought.
+const MAX_SHIP_ROM := 8
+
+
+static func apply(player_id: String, action: String, data: Dictionary = {}) -> Dictionary:
+	match action:
+		"langhus_slot_toggle":
+			return _slot_toggle(player_id, str(data.get("slot_id", "")), bool(data.get("active", true)))
+		"langhus_slot_click":
+			return _slot_click(player_id, str(data.get("slot_id", "")))
+		"spend_resources":
+			return _spend(player_id, data.get("cost", {}))
+		"build_ship":
+			return _build_ship(player_id, int(data.get("rom", 0)), bool(data.get("with_sail", true)), data.get("overrides", {}))
+		"launch_ship":
+			return _launch_ship(player_id, int(data.get("ship_id", -1)), data.get("tile", null), str(data.get("task", ShipUnit.TASK_TRADE)))
+		"resolve_event":
+			return _resolve_event(player_id, data)
+		"advance_turn":
+			if GameState.get_player(player_id) == null:
+				return _no(INVALID_OWNER)
+			GameState.advance_turn()
+			return _yes()
+		_:
+			return _no(UNKNOWN_ID)
+
+
+## Why a resource dictionary cannot be spent. `ok` when every amount is present.
+static func check_spend(resources: Dictionary, cost: Dictionary) -> String:
+	if cost is not Dictionary:
+		return UNKNOWN_ID
+	var short := false
+	for rid in cost:
+		var amount := int(cost[rid])
+		if amount < 0:
+			return NEGATIVE_AMOUNT
+		if amount == 0:
+			continue
+		if not resources.has(rid):
+			return UNKNOWN_ID
+		if int(resources[rid]) < amount:
+			short = true
+	return INSUFFICIENT_RESOURCES if short else OK
+
+
+static func _slot_toggle(player_id: String, slot_id: String, active: bool) -> Dictionary:
+	var gate := _known_slot(player_id, slot_id)
+	if gate != OK:
+		return _no(gate)
+	var player := GameState.get_player(player_id)
+	if active == player.is_slot_active(slot_id):
+		return _no(DUPLICATE)
+	if active and not _farm_is_open(player, slot_id):
+		return _no(UNAVAILABLE)
+	if active and player.active_langhus_slots.size() >= player.langhus_population:
+		return _no(UNAVAILABLE)
+	if not GameState.economy.set_slot_active(player_id, slot_id, active):
+		return _no(UNAVAILABLE)
+	return _yes()
+
+
+static func _slot_click(player_id: String, slot_id: String) -> Dictionary:
+	var gate := _known_slot(player_id, slot_id)
+	if gate != OK:
+		return _no(gate)
+	var player := GameState.get_player(player_id)
+	if not player.is_slot_active(slot_id) and not _farm_is_open(player, slot_id):
+		return _no(UNAVAILABLE)
+	if not GameState.economy.click_slot(player_id, slot_id):
+		return _no(UNAVAILABLE)
+	return _yes()
+
+
+static func _spend(player_id: String, cost: Variant) -> Dictionary:
+	var player := GameState.get_player(player_id)
+	if player == null:
+		return _no(INVALID_OWNER)
+	if cost is not Dictionary:
+		return _no(UNKNOWN_ID)
+	var reason := check_spend(player.resources, cost)
+	if reason != OK:
+		return _no(reason)
+	for rid in cost:
+		var amount := int(cost[rid])
+		if amount > 0:
+			GameState.remove_player_resource(player_id, rid, amount)
+	return _yes()
+
+
+static func _build_ship(player_id: String, rom: int, with_sail: bool, overrides: Variant) -> Dictionary:
+	var player := GameState.get_player(player_id)
+	if player == null:
+		return _no(INVALID_OWNER)
+	if rom < BuildingConstants.MIN_SHIP_ROM or rom > MAX_SHIP_ROM:
+		return _no(UNKNOWN_ID)
+	var cost := BuildingConstants.get_ship_cost(rom, with_sail)
+	var afford := check_spend(player.resources, cost)
+	if afford != OK:
+		return _no(afford)
+	var home_idx := _index_of(player_id)
+	if home_idx < 0:
+		return _no(INVALID_OWNER)
+	if not GameState.can_crew_ship(home_idx, rom):
+		return _no(INSUFFICIENT_CREW)
+	if not _has_berth(home_idx):
+		return _no(UNAVAILABLE)
+	var look: Dictionary = overrides if overrides is Dictionary else {}
+	var before := player.resources.duplicate()
+	var unit := GameState.spawn_ship(home_idx, rom, look)
+	if unit == null:
+		player.resources = before.duplicate()
+		return _no(UNAVAILABLE)
+	if check_spend(player.resources, cost) != OK:
+		player.resources = before.duplicate()
+		_discard_ship(unit)
+		return _no(INSUFFICIENT_RESOURCES)
+	for rid in cost:
+		var amount := int(cost[rid])
+		if amount > 0:
+			GameState.remove_player_resource(player_id, rid, amount)
+	return _yes()
+
+
+static func _launch_ship(player_id: String, ship_id: int, tile: Variant, task: String) -> Dictionary:
+	if GameState.get_player(player_id) == null:
+		return _no(INVALID_OWNER)
+	var unit := GameState.get_ship(ship_id)
+	if unit == null:
+		return _no(UNKNOWN_ID)
+	if GameState.get_player_id_at_index(unit.home_player_index) != player_id:
+		return _no(INVALID_OWNER)
+	if not unit.docked:
+		return _no(DUPLICATE)
+	if tile is not Vector2i:
+		return _no(UNKNOWN_ID)
+	if not VoyageRules.can_set_out(GameState.season):
+		return _no(UNAVAILABLE)
+	if not GameState.can_crew_ship(unit.home_player_index, unit.rom):
+		return _no(INSUFFICIENT_CREW)
+	if not GameState.launch_ship(unit, tile, task):
+		return _no(UNAVAILABLE)
+	return _yes()
+
+
+static func _resolve_event(player_id: String, data: Dictionary) -> Dictionary:
+	if GameState.get_player(player_id) == null:
+		return _no(INVALID_OWNER)
+	var unit: ShipUnit = data.get("unit")
+	if unit == null and data.has("ship_id"):
+		unit = GameState.get_ship(int(data.get("ship_id", -1)))
+	if unit == null or GameState.get_ship(unit.id) != unit:
+		return _no(UNKNOWN_ID)
+	var choice := str(data.get("choice", ""))
+	if choice != "yes" and choice != "no":
+		return _no(UNKNOWN_ID)
+	if unit.event_resolved:
+		return _no(DUPLICATE)
+	if not unit.has_pending_event():
+		return _no(UNKNOWN_ID)
+	if str(unit.event.get("target_player_id", "")) != player_id:
+		return _no(INVALID_OWNER)
+	if not GameState.trade.resolve_event(player_id, unit, choice, GameState.world_grid):
+		return _no(UNAVAILABLE)
+	return _yes()
+
+
+static func _known_slot(player_id: String, slot_id: String) -> String:
+	if GameState.get_player(player_id) == null:
+		return INVALID_OWNER
+	if slot_id.is_empty() or slot_id not in ResourceConstants.SLOT_TO_RESOURCE_ID:
+		return UNKNOWN_ID
+	if slot_id == "SlotJarl":
+		return UNAVAILABLE
+	return OK
+
+
+static func _farm_is_open(player: Player, slot_id: String) -> bool:
+	if slot_id not in ResourceConstants.FARMER_SLOTS:
+		return true
+	return slot_id in SettlementEconomy.farmer_slots(player.langhus_population)
+
+
+static func _has_berth(home_idx: int) -> bool:
+	var grid = GameState.world_grid
+	if grid == null or not grid.has_method("get_water_tiles_near_settlement"):
+		return false
+	var tiles: Array = grid.get_water_tiles_near_settlement(home_idx, 1.0, 4.0, GameState.get_occupied_tile_positions())
+	return not tiles.is_empty()
+
+
+static func _index_of(player_id: String) -> int:
+	for i in GameSession.players.size():
+		var pl: Player = GameSession.players[i]
+		if pl and pl.id == player_id:
+			return i
+	return -1
+
+
+static func _discard_ship(unit: ShipUnit) -> void:
+	var owner := GameState.get_player(GameState.get_player_id_at_index(unit.home_player_index))
+	if owner:
+		owner.ships.erase(unit.id)
+	unit.cargo.clear()
+	GameState.fleet.remove(unit)
+
+
+static func _yes() -> Dictionary:
+	return {"ok": true, "reason": OK}
+
+
+static func _no(reason: String) -> Dictionary:
+	return {"ok": false, "reason": reason}

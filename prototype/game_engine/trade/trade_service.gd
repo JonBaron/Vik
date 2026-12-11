@@ -181,9 +181,10 @@ func _log_trade_offer(unit: ShipUnit, data: Dictionary, target_name: String) -> 
 
 
 ## Apply player_id's choice to the ship's event; the ship then heads home.
-func resolve_event(player_id: String, unit: ShipUnit, choice: String, world_grid) -> void:
+## Returns false when this player has no pending event on the ship. Barter itself stays in Events.
+func resolve_event(player_id: String, unit: ShipUnit, choice: String, world_grid) -> bool:
 	if not unit.has_pending_event() or unit.event.get("target_player_id", "") != player_id:
-		return
+		return false
 	var ev_type: String = unit.event.get("type", "unknown")
 	var target_id: String = unit.event.get("target_player_id", PlayerRegistry.HUMAN_ID)
 	var home_idx: int = unit.home_player_index
@@ -193,6 +194,7 @@ func resolve_event(player_id: String, unit: ShipUnit, choice: String, world_grid
 	unit.port_turns = ShipUnit.PORT_TURNS
 	if world_grid and home_idx >= 0:
 		unit.set_heading_toward(world_grid.get_settlement_tile(home_idx))
+	return true
 
 
 func log_ship_states() -> void:

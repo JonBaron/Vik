@@ -56,7 +56,5 @@ static func try_build(player_idx: int) -> void:
 	ObserverLog.log("  [Bygg] '%s' bygger %s (rom %d) – %s" % [
 		player_name, BuildingConstants.get_ship_type_name(rom), rom,
 		", ".join(parts)])
-	if GameState.spawn_ship(player_idx, rom) == null:
+	if not GameState.perform_action(player_id, "build_ship", {"rom": rom, "with_sail": true}):
 		return
-	for rid in cost:
-		GameState.remove_player_resource(player_id, rid, cost[rid])

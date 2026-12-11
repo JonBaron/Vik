@@ -64,6 +64,13 @@ Alle hendelser har `tick`, `year` og `season`.
 5. Endre AI-policy eller regler i motoren (`game_ai/`, `game_engine/`), ikke ved å gi gratis
    ressurser. Lås forbedringen med en sjekk i `test_simulation.gd`.
 
+## Kommandoer (#132)
+
+Menneske og AI bruker `GameState.perform_action`. `PlayerCommand` avviser ugyldig eier, ukjent id,
+stengt slot, negativt beløp, duplikat, for lite ressurser og for lite mannskap, og endrer ikke
+tilstanden når den sier nei. Betalt skipsbygging og utsetting går samme vei. Byttehandel (#112) og
+opphugging (#118) blir i sine egne operasjoner.
+
 ## Tester
 
 `test_simulation.gd` spiller tre seeds i 20 år (240 turer) og sjekker motorregler hver tur (ingen negative
