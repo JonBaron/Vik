@@ -43,7 +43,7 @@ func setup_new_game_slots() -> void:
 
 ## Click active → deactivate. Click empty → activate (or swap a random active slot if at capacity).
 func click_slot(player_id: String, slot_id: String) -> void:
-	if slot_id not in ResourceConstants.SLOT_TO_RESOURCE_ID:
+	if slot_id == "SlotJarl" or slot_id not in ResourceConstants.SLOT_TO_RESOURCE_ID:
 		return
 	var p := _players.get_player(player_id)
 	if not p:
@@ -74,6 +74,8 @@ func set_slot_active(player_id: String, slot_id: String, active: bool) -> bool:
 	if not p:
 		return false
 	if active:
+		if slot_id == "SlotJarl" or slot_id not in ResourceConstants.SLOT_TO_RESOURCE_ID:
+			return false
 		if p.active_langhus_slots.size() >= p.langhus_population and not p.is_slot_active(slot_id):
 			return false
 		if slot_id in ResourceConstants.FARMER_SLOTS and slot_id not in farmer_slots(p.langhus_population):
@@ -122,7 +124,7 @@ func local_slot_production(slot_id: String) -> int:
 
 func slot_production(player_id: String, slot_id: String) -> int:
 	var p := _players.get_player(player_id)
-	if not p or not p.is_slot_active(slot_id) or not has_slot_inputs(p.id, slot_id):
+	if slot_id == "SlotJarl" or not p or not p.is_slot_active(slot_id) or not has_slot_inputs(p.id, slot_id):
 		return 0
 	return RESOURCES_PER_SLOT_PER_TURN
 
@@ -157,6 +159,7 @@ func idle_count(player_id: String) -> int:
 func process_turn(tick: int) -> void:
 	var local_id: String = _players.get_turn_trigger_id()
 	for pid in _players.ids():
+		_players.get_player(pid).set_slot_active("SlotJarl", false)
 		_close_unopened_farms(pid)
 		_produce(pid)
 		_feed(pid, pid == local_id, tick)
@@ -178,7 +181,7 @@ func _produce(pid: String) -> void:
 	var p := _players.get_player(pid)
 	for slot_id in p.active_langhus_slots:
 		var resource_id: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(slot_id, "")
-		if resource_id == "":
+		if resource_id == "" or resource_id == ResourceConstants.Id.HONOR:
 			continue
 		if not has_slot_inputs(pid, slot_id):
 			continue
@@ -251,7 +254,7 @@ func log_snapshot() -> void:
 				non_zero.append("%s:%d" % [rid, p.resources[rid]])
 		var res_str: String = ", ".join(non_zero) if not non_zero.is_empty() else "tomt"
 		ObserverLog.log("  [Ressurser] '%s' · folk=%d slots=%d · %s" % [_players.display_name(pid), p.langhus_population, p.active_langhus_slots.size(), res_str])
-	# Ære = relativ verdi, brukes ikke i handel.
-	ObserverLog.log("  [Marked] (ære/stk = relativ verdi, endres hver runde)")
+	# Relative vareverdier, ikke valuta.
+	ObserverLog.log("  [Marked] (relativ verdi/stk, endres hver runde)")
 	for pid in _players.ids():
 		ObserverLog.log("  [Marked] '%s': %s" % [_players.display_name(pid), PlayerValueModel.format_market_values(pid)])

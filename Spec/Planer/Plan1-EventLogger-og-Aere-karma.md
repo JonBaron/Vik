@@ -1,5 +1,7 @@
 # Plan 1 – EventLogger og Ære-karma
 
+> Historisk plan: delen om ære som sølv/valuta er erstattet av #103. Se Spec/Implementasjon/Aere-og-handel.md.
+
 ## Avhengigheter
 
 Ingen. Dette er grunnlaget for alle andre planer.

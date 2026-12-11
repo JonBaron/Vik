@@ -91,6 +91,9 @@ func apply_loaded_state(gs: Dictionary) -> void:
 			owner.active_langhus_slots = saved.get("slots", {}).duplicate()
 			owner.families_from_array(saved.get("families", []), int(saved.get("serial", 0)))
 			owner.departed_people_from_array(saved.get("departed", []))
+		owner.set_slot_active("SlotJarl", false)
+		var saved_honor: Dictionary = gs.get("settlement_honor", {})
+		owner.resources["honor"] = maxi(0, int(saved_honor.get(pid, 0)))
 		for family in owner.get_families():
 			family.ensure_people(owner.id, clock.tick_count)
 			family.refresh_members(clock.tick_count)
@@ -424,6 +427,9 @@ func launch_ship(unit: ShipUnit, tile_pos: Vector2i, task: String = ShipUnit.TAS
 	unit.last_route.clear()
 	unit.task = task
 	unit.fished_turns = 0
+	unit.voyage_traded = false
+	unit.voyage_discovered = false
+	unit.voyage_honor_paid = false
 	if task == ShipUnit.TASK_FISH:
 		unit.target_player_index = -1
 	else:
@@ -591,12 +597,15 @@ func _observe_ship_route(unit: ShipUnit, start: Vector2i, finish: Vector2i) -> v
 	var p := _player_at_index(unit.home_player_index)
 	if p == null:
 		return
+	var known_before := p.exploration.discovered_count()
 	var corners: Array[Vector2i] = [start, finish]
 	if unit.last_route.size() >= 2 and unit.last_route[0] == start and unit.last_route[-1] == finish:
 		corners = unit.last_route
 	for i in range(1, corners.size()):
 		for pos in ExplorationKnowledge.route_tiles(corners[i - 1], corners[i]):
 			p.exploration.reveal(world_grid, pos, ExplorationKnowledge.SHIP_RADIUS)
+	if start != finish and p.exploration.discovered_count() > known_before:
+		unit.voyage_discovered = true
 	_discover_visible_settlements(p)
 
 func _discover_visible_settlements(p: Player) -> void:

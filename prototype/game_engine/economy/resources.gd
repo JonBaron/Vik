@@ -25,7 +25,7 @@ static func _static_init() -> void:
 	list.append(ResourceType.new(I.BOG_IRON, "Myrmalm", C.METAL, "Jernoksid fra myr. Smeltes til jern i smie.", S.BOG_IRON_PIT, G.EXTRACTION))
 
 	# Produced (from slot activity)
-	list.append(ResourceType.new(I.HONOR, "Ære", C.PRESTIGE, "Ære og anseelse. Kommer av jarlens ledelse og handlinger.", "", "", "", "", B.JARL, "jarl → honor"))
+	list.append(ResourceType.new(I.HONOR, "Ære", C.PRESTIGE, "Kollektiv anseelse opptjent gjennom sjøferder. Kan ikke handles.", "", "", "", "", "", "sjøferder → honor"))
 	list.append(ResourceType.new(I.PLANKS, "Eikplanker", C.WOOD, "Planker til skipsskrog.", "", "", "", I.LUMBER, B.CARPENTER, "1 lumber → 4 planks"))
 	list.append(ResourceType.new(I.CLOTH, "Vevd stoff", C.TEXTILE, "Stoff til seil og klær.", "", "", "", I.WOOL, B.WEAVER, "2 wool → 1 cloth"))
 	list.append(ResourceType.new(I.IRON, "Jern", C.METAL, "Smeltet jern. Til nagler og verktøy.", "", "", "", I.BOG_IRON, B.SMITH, "1 bog_iron → 1 iron"))

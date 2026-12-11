@@ -6,6 +6,7 @@ const Resources = preload("res://game_engine/economy/resources.gd")
 const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
 const PlayerValueModel = preload("res://game_engine/economy/player_value_model.gd")
 const Player = preload("res://game_engine/player/player.gd")
+const ResourceValues = preload("res://game_engine/economy/resource_values.gd")
 
 
 ## Share of outside-ship visits that bring settlers (WorkSeekers): how small settlements grow.
@@ -53,7 +54,7 @@ static func _generate_trade_event(unit: ShipUnit, target_player_id: String) -> D
 	var cargo_resource: String = ""
 	var cargo_amount: int = 0
 	for rid in cargo:
-		if cargo[rid] > 0:
+		if cargo[rid] > 0 and ResourceValues.is_tradeable(rid):
 			cargo_resource = rid
 			cargo_amount = cargo[rid]
 			break
@@ -64,13 +65,16 @@ static func _generate_trade_event(unit: ShipUnit, target_player_id: String) -> D
 	if want_resource.is_empty():
 		return {}
 	var target_has: int = GameState.get_player_resource(target_player_id, want_resource)
-	var want_amount: int
-	if unit.is_outside and cargo_resource == ResourceConstants.Id.HONOR:
-		# Outside ship buys lots (50–80%) to create market dynamics
-		var pct: float = randf_range(0.5, 0.8)
-		want_amount = mini(cargo_amount, maxi(1, int(target_has * pct)))
-	else:
-		want_amount = mini(cargo_amount, maxi(1, target_has / 2))
+	# Relative commodity values determine an offer, never a currency payment.
+	var offered_value: int = ResourceValues.get_base_silver_value(cargo_resource)
+	var wanted_value: int = ResourceValues.get_base_silver_value(want_resource)
+	var want_amount: int = mini(maxi(1, target_has / 2), unit.cargo_capacity - unit.cargo_total() + cargo_amount)
+	want_amount = mini(want_amount, cargo_amount * offered_value / wanted_value)
+	if want_amount <= 0:
+		return {}
+	cargo_amount = ceili(float(want_amount * wanted_value) / float(offered_value))
+	if cargo_amount > int(cargo[cargo_resource]) or unit.cargo_total() - cargo_amount + want_amount > unit.cargo_capacity:
+		return {}
 	var name_cargo: String = _resource_name(cargo_resource)
 	var name_want: String = _resource_name(want_resource)
 	var body: String = "Fremmede tilbyr %d %s fra skipet sitt mot %d %s. Vil du bytte?" % [cargo_amount, name_cargo, want_amount, name_want]
@@ -106,7 +110,7 @@ static func _generate_work_seekers_event(target_player_id: String) -> Dictionary
 	var all_resources: Array = Resources.get_all()
 	var resource_ids: Array[String] = []
 	for rt in all_resources:
-		if rt.id not in ResourceConstants.FOOD_IDS:
+		if ResourceValues.is_tradeable(rt.id):
 			resource_ids.append(rt.id)
 	if resource_ids.is_empty():
 		return {}
@@ -148,6 +152,8 @@ static func _resource_name(resource_id: String) -> String:
 ## Apply the player's choice (yes/no) for the unit's event. Sets unit.event_resolved = true.
 ## target_player_id: the player whose base the ship arrived at (from event.target_player_id).
 static func apply_event_choice(unit: ShipUnit, choice: String, target_player_id: String = "human") -> void:
+	if unit.event_resolved or not unit.has_event():
+		return
 	unit.event_resolved = true
 	var ev: Dictionary = unit.event
 	if ev.is_empty():
@@ -169,20 +175,25 @@ static func apply_event_choice(unit: ShipUnit, choice: String, target_player_id:
 	var cargo_amt: int = int(data.get("cargo_amount", 0))
 	var want_res: String = data.get("want_resource", "")
 	var want_amt: int = int(data.get("want_amount", 0))
-	if cargo_res.is_empty() or want_res.is_empty() or cargo_amt <= 0 or want_amt <= 0:
+	if not ResourceValues.is_tradeable(cargo_res) or not ResourceValues.is_tradeable(want_res):
 		return
-	# Target must have enough to give
+	if cargo_res == want_res or cargo_amt <= 0 or want_amt <= 0:
+		return
+	if GameState.get_player(tid) == null or int(unit.cargo.get(cargo_res, 0)) < cargo_amt:
+		return
 	if GameState.get_player_resource(tid, want_res) < want_amt:
 		return
-	# Target gives want_res, receives cargo_res from ship
+	if unit.cargo_total() - cargo_amt + want_amt > unit.cargo_capacity:
+		return
+	# All checks precede mutation; partial cargo remains aboard.
 	GameState.remove_player_resource(tid, want_res, want_amt)
 	GameState.add_player_resource(tid, cargo_res, cargo_amt)
-	# Ship cargo: remove cargo_res, add want_res (capped at 10×rom)
-	unit.cargo.erase(cargo_res)
-	var added: int = unit.add_cargo(want_res, want_amt)
-	if added < want_amt:
-		GameState.add_player_resource(tid, want_res, want_amt - added)  # Return excess to target
-	ObserverLog.log("    [Handel] skip gir %d %s, tar %d %s" % [cargo_amt, cargo_res, added, want_res])
+	unit.cargo[cargo_res] -= cargo_amt
+	if unit.cargo[cargo_res] == 0:
+		unit.cargo.erase(cargo_res)
+	unit.add_cargo(want_res, want_amt)
+	unit.voyage_traded = true
+	ObserverLog.log("    [Handel] skip gir %d %s, tar %d %s" % [cargo_amt, cargo_res, want_amt, want_res])
 
 
 ## Raid: steal all resources from target, add them to the ship's cargo. Capped at 10×rom.
@@ -190,6 +201,8 @@ static func _apply_raid(unit: ShipUnit, target_player_id: String) -> void:
 	var all_resources: Array = Resources.get_all()
 	var loot_parts: Array[String] = []
 	for rt in all_resources:
+		if rt.id == ResourceConstants.Id.HONOR:
+			continue
 		var amount: int = GameState.get_player_resource(target_player_id, rt.id)
 		if amount > 0:
 			var taken: int = unit.add_cargo(rt.id, amount)
@@ -212,16 +225,16 @@ static func _apply_work_seekers(target_player_id: String, ev: Dictionary, choice
 	for entry in resources:
 		var rid: String = entry.get("id", "")
 		var amount: int = int(entry.get("amount", 0))
-		if rid.is_empty() or amount <= 0:
-			continue
+		if not ResourceValues.is_tradeable(rid) or amount <= 0:
+			return
 		var have: int = GameState.get_player_resource(target_player_id, rid)
 		if have < amount:
 			return
 	for entry in resources:
 		var rid: String = entry.get("id", "")
 		var amount: int = int(entry.get("amount", 0))
-		if rid.is_empty() or amount <= 0:
-			continue
+		if not ResourceValues.is_tradeable(rid) or amount <= 0:
+			return
 		GameState.remove_player_resource(target_player_id, rid, amount)
 	# +1 population
 	var old_pop: int = GameState.get_player_langhus_population(target_player_id)
@@ -230,7 +243,7 @@ static func _apply_work_seekers(target_player_id: String, ev: Dictionary, choice
 	var slot_ids: Array = []
 	var target_p = GameState.get_player(target_player_id)
 	for sid in ResourceConstants.SLOT_TO_RESOURCE_ID:
-		if target_p and not target_p.active_langhus_slots.has(sid):
+		if sid != "SlotJarl" and target_p and not target_p.active_langhus_slots.has(sid):
 			slot_ids.append(sid)
 	var chosen_slot: String = ""
 	if not slot_ids.is_empty():
