@@ -61,6 +61,13 @@ static func select(owner: Player, ships: Array[ShipUnit], tick: int, count: int)
 			break
 	return chosen
 
+## Households that could send a man to sea if no ship were out: the most crew the settlement can man at once.
+static func crew_households(owner: Player, tick: int) -> int:
+	if owner == null:
+		return 0
+	var no_ships: Array[ShipUnit] = []
+	return select(owner, no_ships, tick, owner.families.size()).size()
+
 static func assign(unit: ShipUnit, owner: Player, ships: Array[ShipUnit], tick: int) -> bool:
 	var count := required_count(unit.rom)
 	var selected := select(owner, ships, tick, count)

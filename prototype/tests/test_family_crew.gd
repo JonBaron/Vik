@@ -23,6 +23,7 @@ func _run_tests() -> void:
 		households[person.household_id] = true
 	check_eq(households.size(), 10, "One man per household across fleet")
 	check(FamilyCrew.select(owner, fleet, 0, 1).is_empty(), "No double booking")
+	check_eq(FamilyCrew.crew_households(owner, 0), 10, "Crew capacity counts men at sea too")
 	check(owner.langhus_population == 10, "Production unit count unchanged")
 	var loaded := ShipUnit.from_dict(a.to_dict())
 	check(loaded.crew_ids == a.crew_ids, "Roster survives save/load")
