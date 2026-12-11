@@ -13,6 +13,7 @@ func _run_tests() -> void:
 	for rom in range(1, 11):
 		_test_oars_and_hull(rom)
 	_test_stems_follow_length()
+	_test_large_ships_slender()
 	_test_info_panels()
 	_test_world_ship_cargo()
 
@@ -38,6 +39,23 @@ func _test_stems_follow_length() -> void:
 		check(cd.stem_height_bow >= last, "rom %d: stems never lower than a shorter ship's" % rom)
 		check(cd.stem_height_bow < dims.length * 0.5, "rom %d: stem %.1f m on a %.1f m hull" % [rom, cd.stem_height_bow, dims.length])
 		last = cd.stem_height_bow
+
+
+## #73: small boats keep their beam, ships from 9 rom are 20 % narrower than the karv ratio.
+func _test_large_ships_slender() -> void:
+	var ratio := func(rom: int) -> float:
+		var d := ShipDesignParams.calculate_dimensions(rom * 2)
+		return d.beam / d.length
+	check(is_equal_approx(ratio.call(2), 0.27), "færing keeps its beam")
+	check(is_equal_approx(ratio.call(4), 0.233), "4 rom keeps the karv ratio")
+	for rom in range(9, 26):
+		check(is_equal_approx(ratio.call(rom), 0.233 * 0.8), "rom %d: 20 %% narrower" % rom)
+	var last := 1.0
+	for rom in range(3, 26):
+		check(ratio.call(rom) <= last + 0.0001, "rom %d: never wider for its length than a smaller ship" % rom)
+		last = ratio.call(rom)
+	var big := ShipDesignParams.calculate_dimensions(30)
+	check(absf(big.beam - 4.0) < 0.05, "15 rom ≈ 21.5 m x 4.0 m (%.2f m)" % big.beam)
 
 
 func _test_info_panels() -> void:

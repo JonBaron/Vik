@@ -14,9 +14,16 @@ extends RefCounted
 ## - Skuldelev 2 (langskip): 29.4m x 3.8m, 30 årepar, ratio 12.9%
 ##
 ## Generator calibration:
-## - Karver (allsidige skip): ~23% bredde/lengde ratio
+## - Karver (allsidige skip): ~23% bredde/lengde ratio opp til 4 rom, smalnet lineært til 80 % av det
+##   (~18.6%) fra og med 9 rom, mellom karv og langskip (#73)
 ## - 1 rom = 2 spant (ribs). Minimum 1 rom. 1 rom = 1 lasterom.
 ## - 1 rom = 1 årepar = ca. 1.2 m skrog
+
+const SMALL_BOAT_BEAM_RATIO: float = 0.27
+const KARV_BEAM_RATIO: float = 0.233
+const SLENDER_START_ROM: int = 4
+const SLENDER_FROM_ROM: int = 9
+const SLENDER_FACTOR: float = 0.8
 
 # Base dimensions
 var length: float = 10.0
@@ -95,12 +102,12 @@ func get_stem_curl(is_bow: bool) -> float:
 
 ## Length and beam from rib count (spant); rib_count = rom * 2.
 ## One rom is about a metre of hull with one oar pair, plus the stems:
-## length = 3.5 + 1.2 * rom. Færing (2 rom) ≈ 5.9 m, Oseberg (15 rom) ≈ 21.5 m x 5.0 m.
+## length = 3.5 + 1.2 * rom. Færing (2 rom) ≈ 5.9 m; from SLENDER_FROM_ROM rom the beam is
+## SLENDER_FACTOR of the karv ratio, e.g. 15 rom ≈ 21.5 m x 4.0 m.
 static func calculate_dimensions(p_rib_count: int) -> Dictionary:
 	var rom: int = maxi(1, p_rib_count / 2)
 	var ship_length: float = clampf(3.5 + 1.2 * float(p_rib_count) * 0.5, 3.0, 80.0)
-	# Small boats are wider for stability (25-28%); karv ratio from Oseberg 5.0 / 21.5.
-	var ship_beam: float = clampf(ship_length * (0.27 if rom <= 2 else 0.233), 1.0, 18.0)
+	var ship_beam: float = clampf(ship_length * beam_ratio(rom), 1.0, 18.0)
 	return {
 		"length": ship_length,
 		"beam": ship_beam,
@@ -111,6 +118,15 @@ static func calculate_dimensions(p_rib_count: int) -> Dictionary:
 		"rowers": 2 * ShipCrewSpec.rower_pairs(rom),
 		"total_crew": ShipCrewSpec.crew(rom),
 	}
+
+
+## Beam / length. Small boats are wider for stability; from 3 rom the karv ratio (Oseberg 5.0 / 21.5),
+## narrowing linearly from SLENDER_START_ROM to SLENDER_FACTOR of it at SLENDER_FROM_ROM and up.
+static func beam_ratio(rom: int) -> float:
+	if rom <= 2:
+		return SMALL_BOAT_BEAM_RATIO
+	var t := clampf(float(rom - SLENDER_START_ROM) / float(SLENDER_FROM_ROM - SLENDER_START_ROM), 0.0, 1.0)
+	return KARV_BEAM_RATIO * lerpf(1.0, SLENDER_FACTOR, t)
 
 
 ## One oar pair per rom; every oar hole is manned (ShipCrewSpec).
