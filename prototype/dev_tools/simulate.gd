@@ -5,17 +5,22 @@ extends Node
 ## Options:
 ##   --seed N[,N...]  world seed(s); several seeds print a summary per seed (default: random)
 ##   --turns N        turns per game (default 200, 4 turns per year)
-##   --grid N         grid size; players = grid / 10 - 1 (default WorldGrid.DEFAULT_GRID_SIZE)
+##   --grid N         grid size (default WorldGrid.DEFAULT_GRID_SIZE)
+##   --players N      AI settlements (default grid / 10 - 1; fewer if the map has no room)
 ##   --csv PATH       write one row per player and turn to PATH (seed is added to the name for several seeds)
+##   --events PATH    write events and a summary per settlement as JSON lines (GameSimulation.write_jsonl)
 ##   --log            echo the observer log (every AI action) to the console
 ## Exit code 1 when an engine rule was broken (GameSimulation.violations) in any game.
 
+const STALL_TURNS := 40
 const RESOURCE_COLUMNS: Array[String] = ["crops", "lumber", "planks", "iron", "cloth", "ship_parts", "honor"]
 
 var _seeds: Array[int] = []
 var _turns: int = 200
 var _grid: int = 0
+var _players: int = 0
 var _csv_path: String = ""
+var _events_path: String = ""
 
 
 func _ready() -> void:
@@ -29,7 +34,7 @@ func _ready() -> void:
 	for world_seed in _seeds:
 		var sim := GameSimulation.new()
 		var t0 := Time.get_ticks_msec()
-		sim.start(self, world_seed, _grid)
+		sim.start(self, world_seed, _grid, _players)
 		_print_header(sim)
 		var year: int = sim.stats[0].year
 		for t in _turns:
@@ -41,8 +46,15 @@ func _ready() -> void:
 		_print_row(sim.stats.back())
 		var ms := Time.get_ticks_msec() - t0
 		_print_footer(sim, ms)
+		_print_settlements(sim)
 		if not _csv_path.is_empty():
-			_write_csv(sim, _csv_file_for(world_seed))
+			_write_csv(sim, _per_seed(_csv_path, world_seed))
+		if not _events_path.is_empty():
+			var events_file := _per_seed(_events_path, world_seed)
+			if sim.write_jsonl(events_file) == OK:
+				print("   Events: %s (%d)" % [events_file, sim.events.size()])
+			else:
+				printerr("Could not write %s" % events_file)
 		totals.append(_summary(sim, ms))
 		failed = failed or not sim.violations.is_empty()
 		sim.finish()
@@ -67,6 +79,12 @@ func _parse_args(args: PackedStringArray) -> bool:
 				i += 1
 			"--grid":
 				_grid = int(v)
+				i += 1
+			"--players":
+				_players = maxi(1, int(v))
+				i += 1
+			"--events":
+				_events_path = v
 				i += 1
 			"--csv":
 				_csv_path = v
@@ -139,10 +157,24 @@ func _print_summary(totals: Array[Dictionary]) -> void:
 			t.violations, "yes" if t.game_over else "-", t.ms / 1000.0])
 
 
-func _csv_file_for(world_seed: int) -> String:
+## One line per settlement over the whole game; STILLE = nothing changed in the last STALL_TURNS turns.
+func _print_settlements(sim: GameSimulation) -> void:
+	var stalled := sim.stalled_players(STALL_TURNS)
+	var fmt := "   %-6s %-10s %-16s %-12s %-12s %6s %6s %8s %7s %s"
+	print(fmt % ["", "", "folk (min)", "familier", "skip bygd/nå", "forlis", "kart", "kontakt", "første", ""])
+	for row in sim.summary():
+		print(fmt % [row.player, row.name.substr(0, 10),
+			"%d→%d (%d)" % [row.people_start, row.people_end, row.people_min],
+			"%d (-%d +%d)" % [row.families_end, row.families_lost, row.families_gained],
+			"%d/%d" % [row.ships_built, row.ships_end], row.ships_wrecked, row.explored_tiles, row.contacts,
+			"-" if row.first_contact_tick < 0 else "t%d" % row.first_contact_tick,
+			"STILLE" if row.player in stalled else ""])
+
+
+func _per_seed(path: String, world_seed: int) -> String:
 	if _seeds.size() == 1:
-		return _csv_path
-	return "%s_%d.%s" % [_csv_path.get_basename(), world_seed, _csv_path.get_extension()]
+		return path
+	return "%s_%d.%s" % [path.get_basename(), world_seed, path.get_extension()]
 
 
 func _write_csv(sim: GameSimulation, path: String) -> void:

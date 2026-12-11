@@ -73,6 +73,8 @@ Godot 4.7 / GDScript project in `prototype/`. Specs live in `Spec/`, game data i
   ```
 
   Compare runs before and after a rule change; options are listed in `prototype/dev_tools/simulate.gd`.
+  `--events PATH` writes events and a summary per settlement as JSON lines; how to read them is in
+  `Spec/Implementasjon/Simulering.md`.
 - Visual work: add or extend a scene in `dev_tools/` and attach screenshots to the PR.
 
 ## GDScript

@@ -8,6 +8,7 @@ extends RefCounted
 ##   sim.start(parent_node, 42)
 ##   sim.run(200)
 ##   print(sim.violations, sim.stats.back())
+##   sim.write_jsonl("user://sim.jsonl")   # events + summary for analysis, see Spec/Implementasjon/Simulering.md
 ##
 ## Turn participants (game_ai) must be registered with GameState, as the GameAi autoload does.
 
@@ -22,21 +23,28 @@ var violations: Array[String] = []
 var ships_spawned: int = 0
 var ships_wrecked: int = 0
 var game_over_reason: String = ""
+## What happened, in order: {"type", "tick", "year", "season", ...}. Types: ship_built, shipwrecked,
+## population (change in families), contact (first contact), game_over, log (observer log line).
+var events: Array[Dictionary] = []
+var _contacts: Dictionary = {}
 
 
-## New AI-only game on a fresh world. grid_size 0 = WorldGrid.DEFAULT_GRID_SIZE.
-func start(parent: Node, p_world_seed: int, grid_size: int = 0) -> void:
+## New AI-only game on a fresh world. grid_size 0 = WorldGrid.DEFAULT_GRID_SIZE;
+## player_count 0 = from the grid size (fewer if the map has no room for more settlements).
+func start(parent: Node, p_world_seed: int, grid_size: int = 0, player_count: int = 0) -> void:
 	world_seed = p_world_seed
 	grid = WorldGrid.new()
 	grid.name = "SimulationWorld"
 	parent.add_child(grid)
 	GameSession.pending_new_game_grid_size = grid_size if grid_size > 0 else WorldGrid.DEFAULT_GRID_SIZE
+	GameSession.pending_player_count = player_count
 	ShipNameGenerator.reset()
 	GameState.tick_count = 0
 	GameState.season = 0
 	GameState.ship_spawned.connect(_on_ship_spawned)
 	GameState.shipwrecked.connect(_on_shipwrecked)
 	GameState.game_over.connect(_on_game_over)
+	ObserverLog.message_logged.connect(_on_log)
 	GameSession.create_ai_only_session(grid, world_seed)
 	GameState.spawn_initial_ai_ships()
 	stats.append(snapshot())
@@ -51,6 +59,7 @@ func run(turns: int) -> void:
 func step() -> void:
 	GameState.advance_turn()
 	stats.append(snapshot())
+	_record_changes(stats[stats.size() - 2], stats.back())
 	check_invariants()
 
 
@@ -59,6 +68,7 @@ func finish() -> void:
 		GameState.ship_spawned.disconnect(_on_ship_spawned)
 		GameState.shipwrecked.disconnect(_on_shipwrecked)
 		GameState.game_over.disconnect(_on_game_over)
+		ObserverLog.message_logged.disconnect(_on_log)
 	GameState.clear_ships()
 	GameSession.clear_tile_world()
 	grid = null
@@ -148,17 +158,142 @@ func yearly_stats() -> Array[Dictionary]:
 	return out
 
 
-func _on_ship_spawned(_unit: ShipUnit) -> void:
+## Per player over the whole game: people, families, ships, contacts, exploration and resources.
+func summary() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var first: Dictionary = stats[0]
+	var last: Dictionary = stats.back()
+	for i in last.players.size():
+		var row: Dictionary = last.players[i]
+		var pid: String = row.id
+		var min_people: int = row.people
+		var max_resources := {}
+		for s in stats:
+			min_people = mini(min_people, s.players[i].people)
+			for rid in s.players[i].resources:
+				max_resources[rid] = maxi(int(max_resources.get(rid, 0)), int(s.players[i].resources[rid]))
+		var counts := {"ship_built": 0, "shipwrecked": 0, "families_lost": 0, "families_gained": 0}
+		for e in events:
+			if e.get("player", "") != pid:
+				continue
+			match e.type:
+				"population":
+					if e.change < 0:
+						counts.families_lost -= e.change
+					else:
+						counts.families_gained += e.change
+				_:
+					if counts.has(e.type):
+						counts[e.type] += 1
+		out.append({
+			"player": pid,
+			"name": row.name,
+			"people_start": first.players[i].people,
+			"people_end": row.people,
+			"people_min": min_people,
+			"families_end": row.population,
+			"families_lost": counts.families_lost,
+			"families_gained": counts.families_gained,
+			"ships_built": counts.ship_built,
+			"ships_wrecked": counts.shipwrecked,
+			"ships_end": row.ships,
+			"explored_tiles": row.explored_tiles,
+			"contacts": row.contacts,
+			"first_contact_tick": row.first_contact_tick,
+			"resources_end": row.resources,
+			"resources_max": max_resources,
+		})
+	return out
+
+
+## Players whose whole state (people, ships, resources, exploration) has not changed in the last `turns` turns.
+func stalled_players(turns: int) -> Array[String]:
+	var out: Array[String] = []
+	if stats.size() <= turns:
+		return out
+	var last: Dictionary = stats.back()
+	for i in last.players.size():
+		var stalled := true
+		for t in range(stats.size() - 1 - turns, stats.size() - 1):
+			if _player_state(stats[t].players[i]) != _player_state(last.players[i]):
+				stalled = false
+				break
+		if stalled:
+			out.append(last.players[i].id)
+	return out
+
+
+## Events and summary as JSON lines: {"type":"game",...}, every event, then one {"type":"summary"} per player.
+func write_jsonl(path: String) -> Error:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f == null:
+		return FileAccess.get_open_error()
+	var last: Dictionary = stats.back()
+	f.store_line(JSON.stringify({"type": "game", "seed": world_seed, "grid": grid.grid_size if grid else 0,
+		"players": last.players.size(), "turns": stats.size() - 1, "year": last.year,
+		"ships_spawned": ships_spawned, "ships_wrecked": ships_wrecked, "violations": violations,
+		"game_over": game_over_reason}))
+	for e in events:
+		f.store_line(JSON.stringify(e))
+	for row in summary():
+		var line := row.duplicate()
+		line["type"] = "summary"
+		f.store_line(JSON.stringify(line))
+	return OK
+
+
+static func _player_state(row: Dictionary) -> Array:
+	return [row.population, row.people, row.ships, row.resources, row.explored_tiles, row.contacts]
+
+
+func _event(type: String, data: Dictionary = {}) -> void:
+	var e := {"type": type, "tick": GameState.tick_count, "year": GameState.get_year(), "season": GameState.season}
+	e.merge(data)
+	events.append(e)
+
+
+func _owner_id(unit: ShipUnit) -> String:
+	if unit.is_outside or unit.home_player_index < 0:
+		return "outside"
+	return GameState.get_player_id_at_index(unit.home_player_index)
+
+
+## Events read from two snapshots: families gained or lost, first contact between players.
+func _record_changes(before: Dictionary, after: Dictionary) -> void:
+	for i in after.players.size():
+		var row: Dictionary = after.players[i]
+		var change: int = int(row.population) - int(before.players[i].population)
+		if change != 0:
+			_event("population", {"player": row.id, "change": change, "families": row.population,
+				"crops": int(row.resources.get("crops", 0))})
+	for pid in GameState.players.ids():
+		var player := GameState.get_player(pid)
+		for other_id in player.exploration.known_contacts():
+			var key := "%s>%s" % [pid, other_id]
+			if not _contacts.has(key):
+				_contacts[key] = true
+				_event("contact", {"player": pid, "other": other_id})
+
+
+func _on_ship_spawned(unit: ShipUnit) -> void:
 	ships_spawned += 1
+	_event("ship_built", {"player": _owner_id(unit), "ship": unit.name, "rom": unit.rom})
 
 
-func _on_shipwrecked(_unit: ShipUnit, _snapshot: Dictionary) -> void:
+func _on_shipwrecked(unit: ShipUnit, _snapshot: Dictionary) -> void:
 	ships_wrecked += 1
+	_event("shipwrecked", {"player": _owner_id(unit), "ship": unit.name, "rom": unit.rom})
 
 
 func _on_game_over(reason: String) -> void:
 	if game_over_reason.is_empty():
 		game_over_reason = "tick %d: %s" % [GameState.tick_count, reason]
+	_event("game_over", {"reason": reason})
+
+
+func _on_log(text: String) -> void:
+	_event("log", {"text": text.strip_edges()})
 
 
 static func _first_contact_tick(knowledge: ExplorationKnowledge) -> int:

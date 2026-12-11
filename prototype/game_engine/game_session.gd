@@ -15,6 +15,8 @@ var players: Array = []
 
 # Set by start screen when user clicks New Game. Default from WorldGrid; set once in start_new_game.
 var pending_new_game_grid_size: int = WorldGrid.DEFAULT_GRID_SIZE
+## Settlements in the next new game; 0 = from the grid size (grid / 10 - 1). Reset when a game starts.
+var pending_player_count: int = 0
 # Screen flow: set by start screen before switching to loading, read by World in _ready().
 # "new_game" | "ai_only_game" | "load_game" | ""
 var pending_action: String = ""
@@ -78,7 +80,8 @@ func _start_session(tile_world_node: Node, human_index: int, world_seed: int = 0
 		push_error("GameSession: expects a tile world node (set_grid_size, generate_world)")
 		return
 	set_tile_world(tile_world_node)
-	var player_count := maxi(1, (pending_new_game_grid_size / 10) - 1)
+	var player_count := pending_player_count if pending_player_count > 0 else maxi(1, (pending_new_game_grid_size / 10) - 1)
+	pending_player_count = 0
 	print("GameSession: new game grid size = ", pending_new_game_grid_size, ", players = ", player_count)
 	tile_world_node.set_grid_size(pending_new_game_grid_size)
 	tile_world_node.generate_world(world_seed, {}, player_count)
