@@ -190,8 +190,7 @@ static func _strip(node: Node) -> void:
 static func _is_interactive(node: Node) -> bool:
 	return node is CollisionObject3D or node is CollisionShape3D or node is Label3D \
 		or node is Camera3D or node is Viewport or node is AudioStreamPlayer3D \
-		or node is AudioListener3D or node is Timer or node is Control \
-		or node.name == WorldClickableUtils.CLICKABLE_HINT_NAME
+		or node is AudioListener3D or node is Timer or node is Control
 
 
 ## Water binds the live reflection viewport; it does not exist in the teaser.

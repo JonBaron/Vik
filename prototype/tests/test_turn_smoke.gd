@@ -37,5 +37,7 @@ func _run_tests() -> void:
 		if String(v.name).begins_with("Village_"):
 			villages += 1
 	check(villages > 0, "no villages rendered")
+	var labels := world.find_children("*", "Label3D", true, false)
+	check(labels.all(func(l: Label3D) -> bool: return l.text != "?"), "no question-mark labels in the world (#90)")
 	world.queue_free()
 	await get_tree().process_frame

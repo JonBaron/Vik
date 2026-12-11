@@ -38,21 +38,6 @@ func sync_markers(p_langhus: Node3D, p_naust: Node3D) -> void:
 	naust_marker = p_naust
 
 
-func update_clickable_hint_visibility(langhus_opened_once: bool, scene_tree: SceneTree) -> void:
-	if langhus_marker and is_instance_valid(langhus_marker):
-		var hint = langhus_marker.get_node_or_null(WorldClickableUtils.CLICKABLE_HINT_NAME)
-		if hint:
-			hint.visible = not langhus_opened_once
-			if hint.visible:
-				hint.modulate = _pulse_green_color()
-	for ship in scene_tree.get_nodes_in_group("world_ships"):
-		if not is_instance_valid(ship):
-			continue
-		var shint = ship.get_node_or_null(WorldClickableUtils.CLICKABLE_HINT_NAME)
-		if shint:
-			shint.visible = false
-
-
 func update_hover() -> void:
 	_host.fp_show_cursor_for_clickable = false
 	var camera = _host.get_viewport().get_camera_3d()
@@ -272,15 +257,6 @@ func _apply_hover_effect(node, enter: bool) -> void:
 			n3d.scale = Vector3.ONE * WorldClickableUtils.HOVER_SCALE
 		else:
 			n3d.scale = Vector3.ONE
-
-
-func _pulse_green_color() -> Color:
-	var t = Time.get_ticks_msec() / 1000.0
-	var s = (sin(t * 2.0) + 1.0) * 0.5
-	var r = lerpf(0.25, 0.5, s)
-	var g = lerpf(0.82, 1.0, s)
-	var b = lerpf(0.28, 0.45, s)
-	return Color(r, g, b)
 
 
 func _get_ship_hover_text(ship: Node) -> String:
