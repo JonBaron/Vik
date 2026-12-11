@@ -89,6 +89,7 @@ func snapshot() -> Dictionary:
 			"name": p.display_name,
 			"population": p.langhus_population,
 			"families": p.families.size(),
+			"slots": p.active_langhus_slots.size(),
 			"people": people,
 			"ships": GameState.get_player_ships(i).size(),
 			"resources": p.resources.duplicate(),
