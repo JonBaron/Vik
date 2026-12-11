@@ -33,9 +33,17 @@ const SKAER_SCATTER_RANGE: float = 2.5   ## Distance beyond main edge (multiplie
 
 # ── Height ─────────────────────────────────────────────────────────────────────
 const SHORE_THRESHOLD: float = 0.3      ## Field value at waterline
-const HEIGHT_LAND_MAX: float = 100.0      ## Metres at island centre
+## Metres of height per tile inland from the shore, so an island's height follows its size
+## (a 60-tile map gives about 100 m at the centre of a main island, a 16-tile map about 27 m).
+const LAND_RISE: float = 11.5
+## Each world is flatter or more rugged than LAND_RISE by up to this fraction (from the seed).
+const LAND_RISE_VARIATION: float = 0.3
+## Sea depths are for a SEA_REFERENCE_GRID map and scale with map size, like the islands do.
 const HEIGHT_SEA_DEEP: float = -25.0     ## Open sea floor (far from all islands)
 const HEIGHT_SEA_EDGE: float = -50.0    ## At map boundary
+const SEA_REFERENCE_GRID: float = 60.0
+## Land peaks where islands overlap are capped at this many main island radii of rise.
+const LAND_PEAK_RADII: float = 1.25
 const EDGE_FALLOFF_START: float = 0.25   ## Edge fade begins at this fraction of max_dist
 
 # ── Shape noise ────────────────────────────────────────────────────────────────
@@ -79,7 +87,8 @@ static func get_default_config() -> Dictionary:
 		"skaer_radius_max": SKAER_RADIUS_MAX,
 		"skaer_scatter_range": SKAER_SCATTER_RANGE,
 		"shore_threshold": SHORE_THRESHOLD,
-		"height_land_max": HEIGHT_LAND_MAX,
+		"land_rise": LAND_RISE,
+		"land_rise_variation": LAND_RISE_VARIATION,
 		"height_sea_deep": HEIGHT_SEA_DEEP,
 		"height_sea_edge": HEIGHT_SEA_EDGE,
 		"edge_falloff_start": EDGE_FALLOFF_START,
@@ -124,7 +133,8 @@ static func generate_heightmap(grid_size: int, world_seed: int, config: Dictiona
 	var skaer_r_max: float       = _cfg(config, "skaer_radius_max",    SKAER_RADIUS_MAX)
 	var skaer_scatter: float     = _cfg(config, "skaer_scatter_range", SKAER_SCATTER_RANGE)
 	var shore_t: float           = _cfg(config, "shore_threshold",     SHORE_THRESHOLD)
-	var h_land: float            = _cfg(config, "height_land_max",     HEIGHT_LAND_MAX)
+	var land_rise: float         = _cfg(config, "land_rise",           LAND_RISE)
+	var rise_var: float          = _cfg(config, "land_rise_variation", LAND_RISE_VARIATION)
 	var h_sea: float             = _cfg(config, "height_sea_deep",     HEIGHT_SEA_DEEP)
 	var h_edge: float            = _cfg(config, "height_sea_edge",     HEIGHT_SEA_EDGE)
 	var edge_start: float        = _cfg(config, "edge_falloff_start",  EDGE_FALLOFF_START)
@@ -150,8 +160,14 @@ static func generate_heightmap(grid_size: int, world_seed: int, config: Dictiona
 	var warp_noise  = _make_warp(world_seed + 1)
 	var ridged      = _make_ridged(world_seed + 2, ridged_freq)
 
-	# Height scale: land→metres, sea→metres (both anchored at shore_threshold = 0m)
-	var land_scale: float = h_land / maxf(0.001, main_radius - shore_t)
+	# Height scale: land→metres, sea→metres (both anchored at shore_threshold = 0m). Own RNG so the
+	# variation does not shift the global sequence that places islands and settlements.
+	var rise_rng := RandomNumberGenerator.new()
+	rise_rng.seed = world_seed + 3
+	var land_scale: float = land_rise * (1.0 + rise_rng.randf_range(-rise_var, rise_var))
+	var land_peak: float = land_scale * (main_radius * LAND_PEAK_RADII - shore_t)
+	h_sea *= grid_size / SEA_REFERENCE_GRID
+	h_edge *= grid_size / SEA_REFERENCE_GRID
 	var sea_scale: float  = absf(h_sea) / maxf(0.001, shore_t)
 
 	var cx: float = grid_size * 0.5
@@ -272,7 +288,7 @@ static func generate_heightmap(grid_size: int, world_seed: int, config: Dictiona
 			# Field → height
 			var h: float
 			if combined >= shore_t:
-				h = minf((combined - shore_t) * land_scale, h_land)
+				h = minf((combined - shore_t) * land_scale, land_peak)
 			else:
 				h = (combined - shore_t) * sea_scale  # negative: deeper further from islands
 

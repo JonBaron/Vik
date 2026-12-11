@@ -12,19 +12,22 @@ const USE_CACHE := false
 const CACHE_VERSION := 2
 ## Many random worlds put the farm near the map edge; try this many seeds, then use FALLBACK_SEED.
 const MAX_SEED_ATTEMPTS := 8
-const FALLBACK_SEED := 182137
+const FALLBACK_SEED := 4
 const CACHE_DIR := "user://teaser"
 const GRID_SIZE := 16
 const ORBIT_RADIUS := 58.0
 const ORBIT_HEIGHT := 20.0
 const ORBIT_SPEED := 0.035  # radians per second
 const LOOK_HEIGHT := 4.0
+## The orbit is raised so the camera clears the land (and its trees) it passes over on the way round.
+const TREE_CLEARANCE := 26.0  # tallest trees: 18 m billboard height × 1.3
 const SUMMER_PHASE := 4  # SeasonPhase: early summer
 
 @onready var camera: Camera3D = $Camera3D
 
 var content: Node3D = null
 var _focus := Vector3.ZERO
+var _camera_y := 0.0
 var _angle := 0.6
 
 
@@ -54,13 +57,14 @@ func _show(node: Node3D) -> void:
 	if node.get_parent() != self:
 		add_child(node)
 	_focus = node.get_meta("focus", Vector3.ZERO)
+	_camera_y = node.get_meta("camera_y", _focus.y + ORBIT_HEIGHT)
 	_place_camera()
 	camera.make_current()
 	shown.emit()
 
 
 func _place_camera() -> void:
-	camera.position = _focus + Vector3(cos(_angle) * ORBIT_RADIUS, ORBIT_HEIGHT, sin(_angle) * ORBIT_RADIUS)
+	camera.position = Vector3(_focus.x + cos(_angle) * ORBIT_RADIUS, _camera_y, _focus.z + sin(_angle) * ORBIT_RADIUS)
 	camera.look_at(_focus + Vector3.UP * LOOK_HEIGHT)
 
 
@@ -128,7 +132,9 @@ func build(world_seed: int) -> Node3D:
 	village.setup(build_root, terrain)
 	village.rebuild(grid)
 	if markers.langhus_marker:
-		build_root.set_meta("focus", markers.langhus_marker.global_position)
+		var focus := markers.langhus_marker.global_position
+		build_root.set_meta("focus", focus)
+		build_root.set_meta("camera_y", orbit_camera_y(terrain.height_field, focus))
 	await get_tree().process_frame
 
 	remove_child(build_root)
@@ -139,6 +145,18 @@ func build(world_seed: int) -> Node3D:
 	GameSession.clear_tile_world()
 	GameState.players.rebuild_from_session()
 	return build_root
+
+
+## Camera height for the whole orbit: ORBIT_HEIGHT above the farm, or higher where the land between
+## the farm and the orbit rises so the view would pass through hills or trees.
+static func orbit_camera_y(heights: TerrainHeightField, focus: Vector3) -> float:
+	var y := focus.y + ORBIT_HEIGHT
+	for i in 48:
+		var dir := Vector2.from_angle(TAU * i / 48.0)
+		for r: float in [0.5, 0.7, 0.85, 1.0]:
+			var p := Vector2(focus.x, focus.z) + dir * ORBIT_RADIUS * r
+			y = maxf(y, maxf(0.0, heights.height_at(p.x, p.y)) + TREE_CLEARANCE)
+	return y
 
 
 func save_cache(node: Node3D) -> void:

@@ -9,6 +9,9 @@ func _run_tests() -> void:
 
 	var fallback := await teaser.build(TeaserWorld.FALLBACK_SEED)
 	check(TeaserWorld.is_centered(fallback), "Fallback seed puts the farm inside the map")
+	var farm: Vector3 = fallback.get_meta("focus")
+	check(float(fallback.get_meta("camera_y", -INF)) >= farm.y + TeaserWorld.ORBIT_HEIGHT,
+		"Camera orbits at least ORBIT_HEIGHT above the farm")
 	fallback.free()
 
 	# A new random world on every visit: each must give the camera a farm inside the map.
