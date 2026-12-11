@@ -336,11 +336,10 @@ func spawn_initial_ai_ships() -> void:
 		spawn_ship(indices[i], BuildingConstants.MIN_SHIP_ROM)
 
 
-## Look for a new ship: wood near the owner's preferred finish; colors from the naust overrides or else
+## Look for a new ship: light new wood (ShipLook.create_new); colors from the naust overrides or else
 ## the owner's color (home_idx -1 = outside visitor, random colors), with random stripes on the top strake.
 func _new_ship_look(home_idx: int, overrides: Dictionary) -> ShipLook:
-	var owner: Player = _player_at_index(home_idx) if home_idx >= 0 else null
-	var look := ShipLook.create_random(owner.preferred_wood_type if owner else -1)
+	var look := ShipLook.create_new()
 	# AI-only games: every ship gets its own bow/stern ornament; -1 = standard shape by ship size.
 	look.stem_ornament_seed = -1 if GameSession.has_human_player() else randi() & 0x7fffffff
 	var n: int = ShipLook.PAINT_COLOR_COUNT

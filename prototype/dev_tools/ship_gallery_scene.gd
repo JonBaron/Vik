@@ -1,8 +1,9 @@
 extends Node3D
-## Showcase for the procedural ship generator (ShipGenerator), three modes:
-##   "Størrelser" - one ship per size from 1 to 25 rom side by side, rowing with a full load
-##   "Tilfeldige" - 4x4 grid of random ships (size, wood, paint, stripes, ornaments, sail or oars),
-##                  smallest first, like new ships in an AI game
+## Showcase for the procedural ship generator (ShipGenerator), four modes:
+##   "Størrelser" - one ship per size from 1 to 25 rom side by side, new, rowing with a full load
+##   "Tilfeldige" - 4x4 grid of random ships (size, age, paint, stripes, ornaments, sail or oars),
+##                  smallest first, like ships in an AI game: built light, darker with age
+##   "Alder"      - the same new-built 4-rom ship at 0 to 25 years (3x3 grid)
 ##   "Treverk"    - the same 4-rom ship in every wood finish (3x3 grid), light varnish to black tar
 ## Seed controls change the variant in every mode. The detailed single-ship view is "Skipstest".
 
@@ -15,10 +16,12 @@ const CELL_X: float = 30.0
 const CELL_Z: float = 18.0
 const WOOD_ROM: int = 4
 const WOOD_CELL: Vector2 = Vector2(15.0, 12.0)
+const AGES: Array[int] = [0, 3, 6, 9, 12, 15, 18, 21, 25]
+const MAX_AGE: int = 25
 const SIDE_GAP: float = 3.0
 const LABEL_FONT_SIZE_UI: int = 18
 
-enum Mode { SIZES_MODE, RANDOM_MODE, WOOD_MODE }
+enum Mode { SIZES_MODE, RANDOM_MODE, AGE_MODE, WOOD_MODE }
 
 var _mode: Mode = Mode.SIZES_MODE
 var _seed: int = 1
@@ -73,10 +76,10 @@ func _create_sea() -> void:
 
 # --- Ships ---------------------------------------------------------------------------------------
 
-## Look for a ship like _new_ship_look in GameState gives AI ships: own ornaments, one paint color
-## with random stripes, flag and sail colors. Uses the global RNG (seeded by the caller).
+## Look for a ship like _new_ship_look in GameState gives AI ships: light new wood, own ornaments,
+## one paint color with random stripes, flag and sail colors. Uses the global RNG (seeded by the caller).
 static func random_look() -> ShipLook:
-	var look := ShipLook.create_random()
+	var look := ShipLook.create_new()
 	look.stem_ornament_seed = randi() & 0x7fffffff
 	var n := ShipLook.PAINT_COLOR_COUNT
 	look.top_strake_color = randi() % n
@@ -130,6 +133,10 @@ func _rebuild() -> void:
 			_title.text = "Skipsgenerator – tilfeldige skip (minst til størst)"
 			_build_random_grid()
 			_set_camera(Vector3.ZERO, 85.0, 50.0, Vector2(CELL_X * GRID * 0.5, CELL_Z * GRID * 0.5))
+		Mode.AGE_MODE:
+			_title.text = "Skipsgenerator – alder (%d rom, nybygd lyst, mørkere hvert år)" % WOOD_ROM
+			_build_ages()
+			_set_camera(Vector3.ZERO, 42.0, 45.0, WOOD_CELL * 2.0, 15.0)
 		Mode.WOOD_MODE:
 			_title.text = "Skipsgenerator – treverk (%d rom, lys lakk til svart tjære)" % WOOD_ROM
 			_build_wood()
@@ -173,21 +180,35 @@ func _build_wood() -> void:
 		_label(ship, "%d: %s" % [wood_type, ShipLook.wood_type_name(wood_type)], Vector3(0.0, _mast_height(ship) + 0.5, 0.0))
 
 
+func _build_ages() -> void:
+	var look := random_look()
+	look.top_strake_stripes = []
+	for i in AGES.size():
+		var ship := build_ship(WOOD_ROM, look, true, WOOD_ROM)
+		ShipAppearance.apply_hull_age(ship, AGES[i])
+		ship.set_meta("age_years", AGES[i])
+		ship.position = Vector3((i % 3 - 1) * WOOD_CELL.x, 0.0, (i / 3 - 1) * WOOD_CELL.y)
+		_ships.add_child(ship)
+		_label(ship, "%d år" % AGES[i], Vector3(0.0, _mast_height(ship) + 0.5, 0.0))
+
+
 func _build_random_grid() -> void:
 	var specs: Array = []
 	for i in GRID * GRID:
-		specs.append({"rom": randi_range(1, 15), "look": random_look(), "rowing": randf() < 0.5})
+		specs.append({"rom": randi_range(1, 15), "look": random_look(), "rowing": randf() < 0.5,
+			"age": randi_range(0, MAX_AGE)})
 	specs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rom < b.rom)
 	for i in specs.size():
 		var s: Dictionary = specs[i]
 		var holds := randi_range(0, s.rom)
 		var ship := build_ship(s.rom, s.look, s.rowing, holds)
+		ShipAppearance.apply_hull_age(ship, s.age)
+		ship.set_meta("age_years", s.age)
 		ship.position = Vector3(((i % GRID) - (GRID - 1) * 0.5) * CELL_X, 0.0, ((i / GRID) - (GRID - 1) * 0.5) * CELL_Z)
 		_ships.add_child(ship)
-		var look: ShipLook = s.look
 		var dims := ShipGenerator.get_ship_dimensions_from_rom(s.rom)
-		_label(ship, "%d: %s, %d rom\n%s, %s, %d/%d tønner" % [i + 1, ShipGenerator.get_ship_type_name(dims.length), s.rom,
-			ShipLook.wood_type_name(look.wood_type), "årer" if s.rowing else "seil", holds, s.rom],
+		_label(ship, "%d: %s, %d rom\n%d år, %s, %d/%d tønner" % [i + 1, ShipGenerator.get_ship_type_name(dims.length), s.rom,
+			s.age, "årer" if s.rowing else "seil", holds, s.rom],
 			Vector3(0.0, _mast_height(ship) + 0.5, 0.0))
 
 
@@ -241,7 +262,7 @@ func _create_ui() -> void:
 	bar.position = Vector2(20, 56)
 	bar.add_theme_constant_override("separation", 8)
 	container.add_child(bar)
-	for m in [[Mode.SIZES_MODE, "Størrelser"], [Mode.RANDOM_MODE, "Tilfeldige"], [Mode.WOOD_MODE, "Treverk"]]:
+	for m in [[Mode.SIZES_MODE, "Størrelser"], [Mode.RANDOM_MODE, "Tilfeldige"], [Mode.AGE_MODE, "Alder"], [Mode.WOOD_MODE, "Treverk"]]:
 		bar.add_child(_button(m[1], func():
 			_mode = m[0]
 			_rebuild()))
