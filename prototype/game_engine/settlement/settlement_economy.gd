@@ -46,12 +46,14 @@ func setup_new_game_slots() -> void:
 
 
 ## Click active → deactivate. Click empty → activate (or swap a random active slot if at capacity).
-func click_slot(player_id: String, slot_id: String) -> void:
+func click_slot(player_id: String, slot_id: String) -> bool:
 	if slot_id not in ResourceConstants.SLOT_TO_RESOURCE_ID:
-		return
+		return false
 	var p := _players.get_player(player_id)
 	if not p:
-		return
+		return false
+	if not p.is_slot_active(slot_id) and (p.langhus_population <= 0 or (slot_id in ResourceConstants.FARMER_SLOTS and slot_id not in farmer_slots(p.langhus_population))):
+		return false
 	if p.is_slot_active(slot_id):
 		p.set_slot_active(slot_id, false)
 	elif p.active_langhus_slots.size() < p.langhus_population:
@@ -62,6 +64,7 @@ func click_slot(player_id: String, slot_id: String) -> void:
 			p.set_slot_active(candidates[randi() % candidates.size()], false)
 			p.set_slot_active(slot_id, true)
 	slots_changed.emit()
+	return true
 
 
 ## Farms open for a population: enough to feed every family (one farm feeds
@@ -74,6 +77,8 @@ static func farmer_slots(population: int) -> Array[String]:
 
 ## Returns false if activating would exceed population or the farm is not open yet.
 func set_slot_active(player_id: String, slot_id: String, active: bool) -> bool:
+	if slot_id not in ResourceConstants.SLOT_TO_RESOURCE_ID:
+		return false
 	var p := _players.get_player(player_id)
 	if not p:
 		return false
