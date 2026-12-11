@@ -1,7 +1,8 @@
 extends RefCounted
 class_name Resources
 ## Static registry of resource types. Aligned with langhus slots (SlotLumber → lumber, etc.).
-## Raw: lumber, crops, fish, wool, bog_iron. Produced: honor, planks, cloth, iron, ship_parts.
+## Raw: lumber, crops, fish, wool, bog_iron. Produced: planks, cloth, iron, ship_parts.
+## Honor is collective prestige from voyages, not a produced or traded good.
 
 static var _by_id: Dictionary = {}
 static var _all: Array = []
