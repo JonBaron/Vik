@@ -26,22 +26,18 @@ func _init(players: PlayerRegistry) -> void:
 	_players = players
 
 
+## Families every settlement starts with. More come by marriage and as settlers on visiting ships.
+const START_FAMILIES := 1
+
 ## Population counts families; each active slot is worked by one whole family (Player.sync_families).
-## Human: 3 families + two farmers + lumber (two on crops for enough food).
-## AI: 6 families + slots covering all ship-building materials.
+## Every settlement starts with START_FAMILIES on the farm (and a færing, GameState.spawn_starter_boats).
 func setup_new_game_slots() -> void:
 	var Slot = PlayerConstants.LanghusSlot
 	for pid in _players.ids():
 		var p: Player = _players.get_player(pid)
 		p.active_langhus_slots.clear()
-		if p.is_human:
-			for sid in [Slot.FARMER, Slot.FARMER2, Slot.LUMBER]:
-				p.set_slot_active(sid, true)
-			p.langhus_population = 3
-		else:
-			for sid in [Slot.FARMER, Slot.FARMER2, Slot.CARPENTER, Slot.SMITH, Slot.WEAVER, Slot.SHIPBUILDER]:
-				p.set_slot_active(sid, true)
-			p.langhus_population = 6
+		p.set_slot_active(Slot.FARMER, true)
+		p.langhus_population = START_FAMILIES
 	slots_changed.emit()
 
 

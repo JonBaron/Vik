@@ -321,17 +321,10 @@ func spawn_outside_ship(target_idx: int, rom: int) -> ShipUnit:
 	return unit
 
 
-## AI-only games start with a small ship at half of the settlements (at least one).
-func spawn_initial_ai_ships() -> void:
-	var count: int = GameSession.players.size()
-	if count == 0:
-		return
-	var indices: Array[int] = []
-	for i in count:
-		indices.append(i)
-	indices.shuffle()
-	for i in range(mini(maxi(1, count / 2), indices.size())):
-		spawn_ship(indices[i], BuildingConstants.MIN_SHIP_ROM)
+## Every settlement starts with a færing (FamilyCrew.STARTER_BOAT_ROM) that its one family can sail.
+func spawn_starter_boats() -> void:
+	for i in GameSession.players.size():
+		spawn_ship(i, FamilyCrew.STARTER_BOAT_ROM)
 
 
 ## Look for a new ship: light new wood (ShipLook.create_new); colors from the naust overrides or else
