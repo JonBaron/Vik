@@ -31,15 +31,20 @@ terreng, bygninger eller folk, øk `CACHE_VERSION`; eldre cachefiler slettes.
 
 ## Lasteskjerm
 
-Når man velger «Nytt spill», «Auto AI-play» eller laster et spill, skjules menyen og det tas et
+Når man velger «Start», «Nytt spill» eller laster et spill, skjules menyen og det tas et
 stillbilde av landskapet (`_capture_landscape`). Bildet legges i `LoadingOverlay.next_background`
 og brukes én gang som bakgrunn for lasteskjermen i spillet. Uten stillbilde (f.eks. headless) er
 lasteskjermen himmelblå (`LoadingOverlay.SKY_COLOR`).
 
 ## Meny
 
-- Hovedknappene har mørk, halvgjennomsiktig bakgrunn og lys tekst, så de er lesbare over 3D-scenen.
-- Dev-knappene oppe til venstre er usynlige til musen er over dem.
+Foreløpig er fokus på spill der bare AI-spillere spiller. Det kommer ingen menneskespiller før det
+meste av spillet er på plass.
+
+- Hovedmenyen har én knapp, «Start», som starter et AI-spill (`ai_only_game`). Den har mørk,
+  halvgjennomsiktig bakgrunn og lys tekst, så den er lesbar over 3D-scenen.
+- «Nytt spill» (med menneskespiller) og «Last spill» ligger sammen med dev-knappene oppe til venstre,
+  som er usynlige til musen er over dem.
 
 ## Test
 
@@ -49,6 +54,9 @@ lasteskjermen himmelblå (`LoadingOverlay.SKY_COLOR`).
 - det finnes mesher, men ingen klikkbare noder, tekst eller skript;
 - `GameSession` er tømt etterpå;
 - scenen kan pakkes og pakkes ut med alle mesher og kamerafokus.
+
+`tests/test_start_screen_menu.gd` sjekker at hovedmenyen bare har «Start», og at «Nytt spill» og
+«Last spill» ligger blant dev-knappene.
 
 `tests/test_loading_overlay.gd` sjekker at det gamle stillbildet er borte, at lasteskjermen er
 himmelblå uten stillbilde, og at stillbildet fra startskjermen brukes én gang.
