@@ -16,7 +16,13 @@ func _run_tests() -> void:
 	fleet.append(a)
 	check(FamilyCrew.assign(b, owner, fleet, 0), "Crew B assigned")
 	fleet.append(b)
-	var dead_id := a.crew_ids[0]
+	var dead_id := ""
+	for cid in a.crew_ids:
+		var candidate := FamilyCrew.find_person(owner, str(cid))
+		if candidate != null and not candidate.partner_id.is_empty():
+			dead_id = str(cid)
+			break
+	check(not dead_id.is_empty(), "Crew includes a partnered person")
 	var dead := FamilyCrew.find_person(owner, dead_id)
 	var spouse := FamilyCrew.find_person(owner, dead.partner_id)
 	var dead_outcome := ShipwreckCrewOutcomes.resolve(a, owner, 10, 42, 0.0)
@@ -30,11 +36,16 @@ func _run_tests() -> void:
 	var alive_outcome := ShipwreckCrewOutcomes.resolve(b, owner, 10, 42, 1.0)
 	check_eq(alive_outcome.survived.size(), crew_size, "Forced survival")
 	fleet.erase(b)
-	check(FamilyCrew.select(owner, fleet, 10, 6).is_empty(), "No premature crew availability")
+	var blocked := FamilyCrew.select(owner, fleet, 10, 40)
+	for sid in survivors:
+		check(not blocked.has(sid), "Survivor is still on the way home")
+	check(not blocked.is_empty(), "Other people over 13 can still row")
 	var rescued := FamilyCrew.find_person(owner, survivors[0])
 	check(FamilyPerson.from_dict(rescued.to_dict()).return_home_tick == 10 + ShipwreckCrewOutcomes.RETURN_DELAY_TICKS, "Rescue state persists")
 	check(ShipwreckCrewOutcomes.process_returns(owner, 12).is_empty(), "Not returned early")
 	check_eq(ShipwreckCrewOutcomes.process_returns(owner, 13).size(), crew_size, "Survivors return")
 	check(ShipwreckCrewOutcomes.process_returns(owner, 13).is_empty(), "Return occurs once")
-	check(FamilyCrew.select(owner, fleet, 13, crew_size) == survivors, "Same survivors available")
+	var home := FamilyCrew.select(owner, fleet, 13, 40)
+	for sid in survivors:
+		check(home.has(sid), "Survivor can row after returning")
 	check(owner.langhus_population == 10, "Family production capacity unchanged")

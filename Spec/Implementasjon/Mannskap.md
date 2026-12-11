@@ -40,21 +40,22 @@ Seilet håndteres av roerne. Det finnes ingen egne plasser forut eller ved maste
 
 ## Fra husholdningene
 
-Et skip legger ut med hele mannskapet. Mennene hentes fra husholdningene (`FamilyCrew`, #16/#24):
+Et skip legger ut med hele mannskapet. Folk hentes fra husholdningene (`FamilyCrew`, #16/#24):
 
-- Én voksen mann (18–65 år) per husholdning, på tvers av alle skip som er ute.
-- Mennene er borte mens skipet er ute og frigjøres når det kommer hjem. Produksjonen på gården går
-  som før.
-- Mangler det menn, blir ikke skipet bygget av AI-en, og menneskespilleren kan ikke bygge det i
-  naustet. Det sjekkes før ressursene trekkes.
+- Alle over 13 år kan ro, kvinner og menn, flere fra samme husholdning. Det er ingen øvre alder.
+- En person som allerede er ute, eller på vei hjem etter forlis, tas ikke ut på nytt. De frigjøres
+  når skipet kommer hjem. Produksjonen på gården går som før.
+- En færing (1 rom) seiles av én person. Større skip bruker fortsatt `2 × rom + 1`.
+- Mangler det folk som kan ro, blir ikke skipet bygget av AI-en, og menneskespilleren kan ikke bygge
+  det i naustet. Det sjekkes før ressursene trekkes.
 
 **Ferder og vinter** (`VoyageRules`, #10): skip settes ikke ut om vinteren. En ferd kan vare gjennom
 én vinter; når høsten kommer igjen, snur skipet hjem. Mannskapet er altså aldri borte to vintre. En
-mann som har vært borte et helt år, gifter seg ikke og får ikke barn det året
+person som har vært borte et helt år, gifter seg ikke det året, og en mor som er borte føder ikke
 (`FamilyCrew.away_all_year_ids`). Se `Mat-og-befolkning.md`.
 
-Det er altså antall husholdninger som begrenser hvor mange skip som kan være ute samtidig. En landsby
-med 10 husholdninger kan ha to båter på 2 rom ute samtidig (5 + 5), eller én på 4 rom (9).
+Det er altså antall personer over 13 år som begrenser hvor mange skip som kan være ute samtidig. Ti
+slike personer kan ha to båter på 2 rom ute samtidig (5 + 5), eller én på 4 rom (9).
 
 ## Hva som vises
 

@@ -116,6 +116,8 @@ static func advance(players: Array, tick: int, contacts: Dictionary = {}, away: 
 		var father: FamilyPerson = by_id.get(mother.partner_id)
 		if father == null or not father.is_alive() or father.household_id != mother.household_id or away.has(father.id) or father.return_home_tick >= 0:
 			continue
+		if away.has(mother.id) or mother.return_home_tick >= 0:
+			continue
 		var family: Family = households[mother.household_id]
 		var recent := false
 		for child in family.people:

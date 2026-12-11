@@ -34,8 +34,8 @@ Nå gjelder `VoyageRules`:
 
 - Skip settes ikke ut, og AI-en bygger ikke nye skip, om vinteren.
 - En ferd kan vare gjennom én vinter. Når høsten kommer igjen, snur skipet hjem.
-- En mann som har vært borte et helt år (`FamilyCrew.away_all_year_ids`), gifter seg ikke og får ikke
-  barn det året. Er han hjemme en del av året, teller han som hjemme.
+- En person over 13 år som har vært borte et helt år (`FamilyCrew.away_all_year_ids`), gifter seg ikke
+  det året. En mor som er borte, føder ikke. Er de hjemme en del av året, teller de som hjemme.
 
 ## Målt effekt
 
@@ -63,13 +63,13 @@ Taket på åtte gårder løses ikke med flere gårder, men med fiske: se `Fiske.
 Hver bygd starter med én familie på gården (`SettlementEconomy.START_FAMILIES`) og en færing på ett rom
 (`GameState.spawn_starter_boats`). Det gjelder også spilleren.
 
-- En færing seiles av én mann (`FamilyCrew.STARTER_BOAT_ROM`), så familien kan fiske og lete etter
-  naboer. Større skip krever fortsatt én mann fra hver familie per plass om bord.
+- En færing seiles av én person (`FamilyCrew.STARTER_BOAT_ROM`), så familien kan fiske og lete etter
+  naboer. Alle over 13 år kan ro, flere fra samme husstand. Større skip krever fortsatt `2 × rom + 1`.
 - Søsken og søskenbarn gifter seg ikke, så en bygd vokser bare med folk utenfra. Halvparten av
   besøkene fra fremmede skip har med nybyggere (`Events.SETTLER_CHANCE`, hendelsen «Folk søker ly»),
   også når bygda ikke har noe å betale med. AI-en tar imot dem når den har mat for et halvt år til
   alle familiene, nybyggerne medregnet.
 
-Målt med `tools/simulate.sh`, seed 1, 2, 3, 42 og 777, 50 år: folk går fra 22 til 327 i snitt (mellom 258
-og 367 i de enkelte spillene), alle bygder vokser, og ingen sulter. De første 10–20 årene har bygdene 1–2
-familier, og det første skipet ut over færingen bygges etter 18–40 år.
+Målt med `tools/simulate.sh`, seed 1, 2, 3, 42 og 777, 50 år: folk går fra 22 til 504 i snitt (mellom 385
+og 561), alle bygder vokser, og ingen sulter. Det første skipet ut over færingen bygges i år 7–23.
+Bygdene har da flere båter. De fleste er 2 rom, og noen når 3 eller 4 rom.

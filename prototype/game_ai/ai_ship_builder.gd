@@ -45,6 +45,7 @@ static func try_build(player_idx: int) -> void:
 	var crew_households := FamilyCrew.crew_households(p, GameState.tick_count)
 	var rom := BuildingConstants.choose_ai_ship_rom(max_affordable, elapsed_years, owned_roms, crew_households)
 	if rom == 0:
+		ObserverLog.log("  [VenterPåMannskap] '%s' – %d kan ro, for lite til et skip til" % [player_name, crew_households])
 		return
 	if not GameState.can_crew_ship(player_idx, rom):
 		return
