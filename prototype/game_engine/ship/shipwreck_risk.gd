@@ -1,14 +1,16 @@
 class_name ShipwreckRisk
 extends RefCounted
 ## Provisional game balance, not historical ship-loss statistics.
-## Probability is per exposed simulation tick (currently half a season).
-const BASE_RISK := 0.0005
-const AGE_RISK_AT_30 := 0.012
-const MAX_RISK := 0.05
+## Risk is set per year at sea and spread over the ticks (months) of the year.
+const BASE_RISK_PER_YEAR := 0.004
+const AGE_RISK_AT_30_PER_YEAR := 0.096
+const MAX_RISK_PER_YEAR := 0.4
 
+## Probability per exposed simulation tick.
 static func probability(age_years: float) -> float:
 	var relative_age := maxf(age_years, 0.0) / 30.0
-	return minf(MAX_RISK, BASE_RISK + AGE_RISK_AT_30 * relative_age * relative_age)
+	var per_year := minf(MAX_RISK_PER_YEAR, BASE_RISK_PER_YEAR + AGE_RISK_AT_30_PER_YEAR * relative_age * relative_age)
+	return per_year / TurnClock.TICKS_PER_YEAR
 
 static func is_exposed(unit: ShipUnit) -> bool:
 	return not unit.docked and unit.port_turns <= 0 and not unit.has_pending_event() and unit.tile_pos.x >= 0 and unit.tile_pos.y >= 0

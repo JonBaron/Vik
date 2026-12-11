@@ -20,6 +20,32 @@ func _test_seasons() -> void:
 	check(not VoyageRules.can_set_out(VoyageRules.WINTER), "No ship sets out in winter")
 	for season in [1, 2, 3]:
 		check(VoyageRules.can_set_out(season), "Ships set out in season %d" % season)
+	_test_months()
+
+
+## One turn is one month; the game starts in March.
+func _test_months() -> void:
+	check_eq(TurnClock.TICKS_PER_YEAR, 12, "Twelve turns a year")
+	check_eq(TurnClock.month_at(0), 2, "Tick 0 is March")
+	check_eq(TurnClock.season_at(0), 1, "The game starts in spring")
+	check_eq(TurnClock.season_at(9), VoyageRules.WINTER, "December is winter")
+	check_eq(TurnClock.season_at(11), VoyageRules.WINTER, "February is winter")
+	check_eq(TurnClock.season_at(12), 1, "March of the second year is spring again")
+	check_eq(TurnClock.display_name_at(9), "desember (vinter)", "Month and season shown together")
+	var clock := TurnClock.new()
+	clock.set_tick(10)
+	check_eq(clock.season, VoyageRules.WINTER, "Restored tick sets the season")
+	for tick in TurnClock.TICKS_PER_YEAR:
+		var season := TurnClock.season_at(tick)
+		check_eq(SeasonPhase.phase_to_season(TurnClock.phase_at(tick)), season,
+			"Displayed season matches the rules at tick %d" % tick)
+		check(TurnClock.display_name_at(tick).ends_with("(%s)" % SeasonPhase.SEASON_NAMES[season].to_lower()),
+			"Season name matches the rules at tick %d" % tick)
+	for families in [1, 5, 7, 24]:
+		var eaten := 0
+		for tick in range(5, 5 + TurnClock.TICKS_PER_YEAR):
+			eaten += SettlementEconomy.food_needed(families, tick)
+		check_eq(eaten, families * SettlementEconomy.FOOD_PER_FAMILY_PER_YEAR, "%d families eat a year's food over twelve months" % families)
 
 
 func _test_turn_home() -> void:
@@ -70,9 +96,9 @@ func _test_farmer_slots() -> void:
 		var farms := SettlementEconomy.farmer_slots(pop)
 		check(farms.size() >= last, "Farms never close as population grows (%d)" % pop)
 		last = farms.size()
-		var food: int = farms.size() * SettlementEconomy.RESOURCES_PER_SLOT_PER_TURN
+		var food_per_year: int = farms.size() * SettlementEconomy.RESOURCES_PER_SLOT_PER_TURN * TurnClock.TICKS_PER_YEAR
 		if farms.size() < ResourceConstants.FARMER_SLOTS.size():
-			check(food >= pop * SettlementEconomy.FOOD_PER_FAMILY, "%d families can be fed by %d farms" % [pop, farms.size()])
+			check(food_per_year >= pop * SettlementEconomy.FOOD_PER_FAMILY_PER_YEAR, "%d families can be fed by %d farms" % [pop, farms.size()])
 		for sid in farms:
 			check_eq(ResourceConstants.SLOT_TO_RESOURCE_ID.get(sid, ""), ResourceConstants.Id.CROPS, "%s grows crops" % sid)
 

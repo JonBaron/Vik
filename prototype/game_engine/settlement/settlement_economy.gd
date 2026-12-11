@@ -6,10 +6,10 @@ const ResourceConstants = preload("res://game_engine/economy/resource_constants.
 const PlayerConstants = preload("res://game_engine/player/player_constants.gd")
 const PlayerValueModel = preload("res://game_engine/economy/player_value_model.gd")
 
-## Resources produced per active slot per turn (single source of truth for UI and production)
-const RESOURCES_PER_SLOT_PER_TURN := 3
-## Crops one family eats per turn.
-const FOOD_PER_FAMILY := 1
+## Resources produced per active slot per turn (one month; single source of truth for UI and production)
+const RESOURCES_PER_SLOT_PER_TURN := 2
+## Crops one family eats per year, spread evenly over the months (food_needed).
+const FOOD_PER_FAMILY_PER_YEAR := 8
 ## Farms open from the start; more open as the settlement grows (farmer_slots).
 const BASE_FARMER_SLOTS := 3
 
@@ -64,10 +64,10 @@ func click_slot(player_id: String, slot_id: String) -> void:
 	slots_changed.emit()
 
 
-## Farms open for a population: enough to feed every family (one farm feeds
-## RESOURCES_PER_SLOT_PER_TURN / FOOD_PER_FAMILY families), at least BASE_FARMER_SLOTS.
+## Farms open for a population: enough to feed every family (one farm feeds a year's
+## production / FOOD_PER_FAMILY_PER_YEAR families), at least BASE_FARMER_SLOTS.
 static func farmer_slots(population: int) -> Array[String]:
-	var families_per_farm := RESOURCES_PER_SLOT_PER_TURN / FOOD_PER_FAMILY
+	var families_per_farm := RESOURCES_PER_SLOT_PER_TURN * TurnClock.TICKS_PER_YEAR / FOOD_PER_FAMILY_PER_YEAR
 	var count := clampi(ceili(population / float(families_per_farm)), BASE_FARMER_SLOTS, ResourceConstants.FARMER_SLOTS.size())
 	return ResourceConstants.FARMER_SLOTS.slice(0, count)
 
@@ -158,12 +158,12 @@ func idle_count(player_id: String) -> int:
 
 
 ## Production + food consumption for ALL players, then game-over check for the human.
-func process_turn() -> void:
+func process_turn(tick: int) -> void:
 	var local_id: String = _players.get_turn_trigger_id()
 	for pid in _players.ids():
 		_close_unopened_farms(pid)
 		_produce(pid)
-		_feed(pid, pid == local_id)
+		_feed(pid, pid == local_id, tick)
 	if GameSession.has_human_player() and get_population(_players.get_human_id()) <= 0:
 		all_starved.emit("Alle er døde av sult")
 
@@ -192,20 +192,27 @@ func _produce(pid: String) -> void:
 		_players.add_resource(pid, resource_id, RESOURCES_PER_SLOT_PER_TURN)
 
 
-func _feed(pid: String, is_local: bool) -> void:
+## Crops `families` eat in the month at `tick`; the months of a year add up to FOOD_PER_FAMILY_PER_YEAR each.
+static func food_needed(families: int, tick: int) -> int:
+	var month := posmod(tick, TurnClock.TICKS_PER_YEAR)
+	var per_year := maxi(families, 0) * FOOD_PER_FAMILY_PER_YEAR
+	return per_year * (month + 1) / TurnClock.TICKS_PER_YEAR - per_year * month / TurnClock.TICKS_PER_YEAR
+
+
+func _feed(pid: String, is_local: bool, tick: int) -> void:
 	var p := _players.get_player(pid)
 	var crops_id: String = ResourceConstants.Id.CROPS
 	var slots: Dictionary = p.active_langhus_slots
 	var pop: int = p.langhus_population
-	var food_needed: int = pop * FOOD_PER_FAMILY
-	var food_consumed: int = mini(food_needed, _players.get_resource(pid, crops_id))
+	var needed: int = food_needed(pop, tick)
+	var food_consumed: int = mini(needed, _players.get_resource(pid, crops_id))
 	if food_consumed > 0:
 		_players.remove_resource(pid, crops_id, food_consumed)
-	if food_consumed >= food_needed or pop <= 0:
+	if food_consumed >= needed or pop <= 0:
 		return
 	p.langhus_population = pop - 1
 	ObserverLog.log("    [Sult] '%s': ikke nok mat (hadde %d, trengte %d) – 1 familie døde, familier %d → %d" % [
-		_players.display_name(pid), food_consumed, food_needed, pop, pop - 1])
+		_players.display_name(pid), food_consumed, needed, pop, pop - 1])
 	# Drop slots if over population. Prefer dropping non-crop slots to preserve food production.
 	while slots.size() > maxi(0, pop - 1):
 		var crop_slots: Array[String] = []

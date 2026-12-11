@@ -6,8 +6,10 @@ class_name OutsidePlayerController
 ## Called once per turn from GameState.advance_turn().
 ## Spawns through GameState.spawn_outside_ship.
 
-## Chance (0–1) each turn that an outside ship spawns. Independent of how many are already at sea.
-const SPAWN_CHANCE := 0.25
+## Outside ships expected per year; the chance each turn is this spread over the turns of a year.
+## Independent of how many are already at sea.
+const SPAWNS_PER_YEAR := 2.0
+const SPAWN_CHANCE := SPAWNS_PER_YEAR / TurnClock.TICKS_PER_YEAR
 ## Outside ships are mostly small; larger visitors become possible much later.
 
 
