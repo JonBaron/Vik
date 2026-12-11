@@ -6,17 +6,17 @@ extends RefCounted
 
 const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
 
-## Workplaces in their order around the longhouse: id, sign title, resource made there.
+## Workplaces: id, sign title, resource made there and the building (BuildingGenerator function) it has.
 const WORKPLACES: Array[Dictionary] = [
-	{"id": "farm", "title": "Åker", "resource": "crops"},
-	{"id": "forest", "title": "Skog", "resource": "lumber"},
-	{"id": "sheep", "title": "Sauekve", "resource": "wool"},
-	{"id": "bog", "title": "Myr", "resource": "bog_iron"},
-	{"id": "smithy", "title": "Smie", "resource": "iron"},
-	{"id": "loom", "title": "Vevstue", "resource": "cloth"},
-	{"id": "carpenter", "title": "Snekker", "resource": "planks"},
-	{"id": "boatwright", "title": "Båtbygger", "resource": "ship_parts"},
-	{"id": "high_seat", "title": "Høysete", "resource": "honor"},
+	{"id": "farm", "title": "Åker", "resource": "crops", "building": "bur"},
+	{"id": "forest", "title": "Skog", "resource": "lumber", "building": "bur"},
+	{"id": "sheep", "title": "Sauekve", "resource": "wool", "building": "fjos"},
+	{"id": "bog", "title": "Myr", "resource": "bog_iron", "building": "smie"},
+	{"id": "smithy", "title": "Smie", "resource": "iron", "building": "smie"},
+	{"id": "loom", "title": "Vevstue", "resource": "cloth", "building": "stue"},
+	{"id": "carpenter", "title": "Snekker", "resource": "planks", "building": "stue"},
+	{"id": "boatwright", "title": "Båtbygger", "resource": "ship_parts", "building": "naust"},
+	{"id": "high_seat", "title": "Høysete", "resource": "honor", "building": "langhus"},
 ]
 ## Youngest age that goes to work.
 const WORK_AGE: float = 15.0
@@ -36,6 +36,29 @@ static func tile_layout(sea_tile: int) -> Dictionary:
 			continue
 		out[w.id] = RING_TILES[posmod(sea_tile + k, RING_TILES.size())]
 		k += 1
+	return out
+
+
+## Ring tile (index into RING_TILES) toward the lowest ground two tiles out from the middle: the sea side.
+static func sea_tile(ground: Callable, center: Vector2, tile_size: float) -> int:
+	var sea := 0
+	var lowest := INF
+	for k in RING_TILES.size():
+		var p := center + Vector2(RING_TILES[k]) * tile_size * 2.0
+		var h: float = ground.call(p.x, p.y)
+		if h < lowest:
+			lowest = h
+			sea = k
+	return sea
+
+
+## Buildings of the farm for SettlementGenerator.layout_tiles: [{function, tile, workplace}] in
+## WORKPLACES order.
+static func building_plan(sea_tile: int) -> Array:
+	var tiles := tile_layout(sea_tile)
+	var out: Array = []
+	for w in WORKPLACES:
+		out.append({"function": w.building, "tile": tiles[w.id], "workplace": w.id})
 	return out
 
 

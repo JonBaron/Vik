@@ -36,8 +36,6 @@ func _run_tests() -> void:
 		for b in buildings:
 			var r := _wall_rect(b)
 			rects.append(r)
-			if b.name == "NaustMarker":
-				continue  # may stand on the shore beyond the cleared tiles
 			for corner in [r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y)]:
 				check(absf(corner.x - center.x) <= tile_size * 1.5 and absf(corner.y - center.y) <= tile_size * 1.5,
 					"%s of settlement %d inside the cleared tiles" % [b.name, i])
@@ -47,7 +45,7 @@ func _run_tests() -> void:
 		var village := world.get_node_or_null("Village_%d" % i) as Node3D
 		check(village != null, "settlement %d has its people" % i)
 		if village:
-			_check_work(village, i, center, tile_size)
+			_check_work(world, village, i, center, tile_size)
 			for person in village.get_children():
 				var p := Vector2((person as Node3D).global_position.x, (person as Node3D).global_position.z)
 				for b in buildings.size():
@@ -60,29 +58,52 @@ func _run_tests() -> void:
 	await get_tree().process_frame
 
 
-## A workplace sign in each of the 3x3 tiles, the idle families over the house, and one worker per active slot.
-func _check_work(village: Node3D, index: int, center: Vector2, tile_size: float) -> void:
+## One workplace building in each of the 3x3 tiles where SettlementWorkView puts it, its sign over the
+## roof, the longhouse sign, and the workers by their buildings.
+func _check_work(world: Node, village: Node3D, index: int, center: Vector2, tile_size: float) -> void:
 	var player: Player = GameState.get_player(GameSession.players[index].id)
+	var village_people: WorldVillagePeople = world.get("_village_people")
+	var ground := func(x: float, z: float) -> float:
+		return (village_people.terrain as TerrainRenderer).get_terrain_surface_height_at(x, z)
+	var expected := SettlementWorkView.tile_layout(SettlementWorkView.sea_tile(ground, center, tile_size))
+	var buildings := {}
+	var candidates: Array[Node] = world.get_children()
+	var farm := world.get_node_or_null("Farmstead_%d" % index)
+	if farm:
+		candidates.append_array(farm.get_children())
+	for node in candidates:
+		if node.has_meta("workplace") and node.get_meta("settlement_index", -1) == index:
+			buildings[node.get_meta("workplace")] = node
 	var tiles := {}
 	for w in SettlementWorkView.WORKPLACES:
-		var sign := village.get_node_or_null("Signs/Workplace_%s" % w.id) as Label3D
-		if sign == null:
+		var b := buildings.get(w.id) as Node3D
+		check(b != null, "settlement %d has a building for %s" % [index, w.id])
+		if b == null:
 			continue
-		var off := (Vector2(sign.global_position.x, sign.global_position.z) - center) / tile_size
+		var off := (Vector2(b.global_position.x, b.global_position.z) - center) / tile_size
 		var tile := Vector2i(roundi(off.x), roundi(off.y))
-		check(absi(tile.x) <= 1 and absi(tile.y) <= 1, "%s of settlement %d inside the 3x3 tiles" % [w.id, index])
+		check_eq(tile, expected[w.id], "%s of settlement %d in its tile" % [w.id, index])
 		tiles[tile] = true
-	check(tiles.size() >= 8, "settlement %d has workplaces in their own tiles (%d of 9)" % [index, tiles.size()])
+		var sign_name := "Signs/HouseSign" if w.id == "high_seat" else "Signs/Workplace_%s" % w.id
+		var sign := village.get_node_or_null(sign_name) as Label3D
+		check(sign != null and Vector2(sign.global_position.x - b.global_position.x, sign.global_position.z - b.global_position.z).length() < 0.1
+			and sign.global_position.y > b.global_position.y, "%s sign of settlement %d over its building" % [w.id, index])
+	check_eq(tiles.size(), 9, "settlement %d has a building in each of its 3x3 tiles" % index)
 	var house := village.get_node_or_null("Signs/HouseSign") as Label3D
-	check(house != null and house.text == SettlementWorkView.house_text(player.display_name, player.langhus_population,
-		player.active_langhus_slots), "settlement %d shows its chieftain and idle families" % index)
-	var workers := village.find_children("Worker", "", true, false).size()
+	check(house != null and house.text.begins_with(SettlementWorkView.house_text(player.display_name,
+		player.langhus_population, player.active_langhus_slots)), "settlement %d shows its chieftain and idle families" % index)
+	var workers := village.find_children("Worker", "", true, false)
 	var active := 0
 	for slot_id in player.active_langhus_slots:
 		if player.active_langhus_slots[slot_id]:
 			active += 1
-	check(active > 0 and workers > 0 and workers <= active,
-		"settlement %d has people at work (%d workers, %d active slots)" % [index, workers, active])
+	check(active > 0 and workers.size() > 0 and workers.size() <= active,
+		"settlement %d has people at work (%d workers, %d active slots)" % [index, workers.size(), active])
+	for worker: Node3D in workers:
+		var near := 999.0
+		for b: Node3D in buildings.values():
+			near = minf(near, Vector2(worker.global_position.x - b.global_position.x, worker.global_position.z - b.global_position.z).length())
+		check(near < 16.0, "worker of settlement %d by a workplace building (%.1f m)" % [index, near])
 
 
 ## A family that loses its work leaves the yard and stands outside the 3x3 tiles.

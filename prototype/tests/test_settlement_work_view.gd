@@ -23,6 +23,16 @@ func _run_tests() -> void:
 		check_eq(layout.high_seat, Vector2i.ZERO, "the high seat is in the middle by the longhouse")
 		check_eq(layout.boatwright, SettlementWorkView.RING_TILES[sea], "the boatwright is toward the sea")
 	check_eq(SettlementWorkView.tile_layout(2).farm, SettlementWorkView.RING_TILES[3], "the field follows clockwise")
+	var plan := SettlementWorkView.building_plan(5)
+	check_eq(plan.size(), 9, "a building per workplace")
+	for item in plan:
+		check(BuildingGenerator.FUNCTIONS.has(item.function) or item.function in ["langhus", "naust"],
+			"%s has a known building (%s)" % [item.workplace, item.function])
+	check_eq(plan[8].function, "langhus", "the high seat is the longhouse")
+	check_eq(plan[7].function, "naust", "the boatwright works in the naust")
+	check_eq(plan[7].tile, SettlementWorkView.RING_TILES[5], "the naust toward the sea")
+	var slope := func(x: float, z: float) -> float: return x * 0.1 + absf(z) * 0.01
+	check_eq(SettlementWorkView.sea_tile(slope, Vector2.ZERO, 32.0), 6, "the sea lies where the ground is lowest (west)")
 
 	var active := {"SlotFarmer": true, "SlotFarmer2": true, "SlotLumber": true, "SlotSmith": false}
 	var rows := SettlementWorkView.rows(active, {"crops": 24, "iron": 3})
