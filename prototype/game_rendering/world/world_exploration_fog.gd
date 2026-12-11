@@ -33,6 +33,7 @@ func refresh() -> void:
 	for mat in materials:
 		mat.set_shader_parameter("exploration_enabled", enabled)
 		mat.set_shader_parameter("exploration_extent", float(n) * _grid.TILE_SIZE)
+		mat.set_shader_parameter("exploration_cloud_plane_y", terrain.get_water_level())
 		if enabled:
 			mat.set_shader_parameter("exploration_map", _texture)
 	if terrain.terrain_details:

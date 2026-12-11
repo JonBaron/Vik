@@ -110,6 +110,13 @@ nabosøkingen.
 
 - Uoppdaget land og sjø dekkes av et ubelyst skydekke som er generert med støy og driver sakte. Det
   skjuler både relieff og silhuett, og erstatter den svarte flaten.
+- Skymønsteret ligger på et flatt dekke i havnivå (#86). Hver piksel henter mønster og opasitet der
+  synslinjen fra kameraet krysser dekket, ikke der den treffer bakken. En ås og havet bak den får
+  dermed nøyaktig samme farge, så verken åsrygger, kystlinje eller skråninger med strukket støy
+  vises. Dekket tones ut i himmelen mellom 1700 og 2300 m fra kameraet, før kameraets `far` på 2500 m,
+  og fjerne åser står derfor ikke som silhuett mot himmelen.
+- Støyen bruker en hash uten `sin()`, som ellers mister presisjon på noen GPU-er og gir striper. Hver
+  oktav er rotert, så rutenettet i verdistøyen ikke danner firkanter.
 - Oppdagede ruter som ingen ser nå, er dempet til 55 % lysstyrke og litt avfarget.
 - Teksturen filtreres lineært mellom rutene, og kanten forskyves med skystøyen. Overgangene blir
   derfor myke og ujevne i stedet for firkantede. Skykanten ligger på den uoppdagede siden, så
