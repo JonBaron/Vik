@@ -1,7 +1,8 @@
 # Åpningsskjerm
 
 Issue #23. Åpningsskjermen viser en liten levende spillverden bak menyen i stedet for et stillbilde: en
-gård ved kysten med langhus, naust, røyk, folk, skog og hav. Kameraet sirkler sakte rundt langhuset.
+gård ved kysten med langhus, naust, røyk, folk, skog og hav. Kameraet sirkler sakte rundt langhuset. Det går 20 m over gården, eller høyere der landet innenfor
+sirkelen stiger, slik at det alltid går klar av høyder og trær (`orbit_camera_y`).
 Verden er bare kulisse: ingen tekst, ingen meny og ingenting klikkbart fra spillet.
 
 ## Bygging
@@ -15,6 +16,10 @@ Issue #48: det lages en ny verden hver gang man går inn i åpningsmenyen.
   `FALLBACK_SEED`
 - `TerrainRenderer` med terreng, vann og vegetasjon, i tidlig sommer
 - `WorldSettlementMarkers` (langhus, naust, røyk) og `WorldVillagePeople` (familiene)
+
+Høydene følger kartstørrelsen (`HeightmapGenerator.LAND_RISE`): landet stiger et fast antall meter
+per rute innover fra stranden, så øyene på det lille kartet blir lave åser (ca. 25–40 m) og ikke
+100 m høye kupler.
 
 Etterpå fjernes alt som ikke tegnes: skript, kollisjon og klikkflater, tekst (`Label3D`), kamera,
 lyd og refleksjons-viewport. Byggingen tar ca. 2 s per forsøk.
