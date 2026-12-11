@@ -288,6 +288,7 @@ func _get_ship_hover_text(ship: Node) -> String:
 		if not unit.is_outside:
 			lines.append("Mannskap:  %d / %d" % [unit.crew_ids.size(), FamilyCrew.required_count(unit.rom)])
 		lines.append("Alder:     %d år" % int(unit.age_years(GameState.tick_count)))
+		lines.append("Fyll:      %d / %d" % [unit.cargo_total(), unit.cargo_capacity])
 		if not cargo.is_empty():
 			var cargo_parts: Array[String] = []
 			for rid in cargo:

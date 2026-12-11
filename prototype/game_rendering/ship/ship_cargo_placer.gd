@@ -1,7 +1,8 @@
 class_name ShipCargoPlacer
 extends RefCounted
-## Cargo is shown as barrels on the deck, one per cargo hold in use (ShipUnit.cargo_holds), at most
-## one per rom. Barrels are plain wooden cylinders about half the crew's height, put in a row along the
+## Cargo is shown as barrels on the deck. There is still one barrel spot per rom; how many are
+## visible follows ShipUnit.cargo_holds (fill spread over those spots, not one node per good).
+## Barrels are plain wooden cylinders about half the crew's height, put in a row along the
 ## centre line where the deck is free of crew and mast, midships first. Place after the crew (ShipCrewPlacer).
 
 const BARREL_RADIUS: float = 0.27
