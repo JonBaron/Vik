@@ -101,9 +101,12 @@ func _draw() -> void:
 			draw_rect(rect, col)
 	var dot_r = maxf(3.0, minf(cell_w, cell_h) * 0.4)
 	# Hvit prikk for alle langhus-baser (settlements)
-	for sc in world_grid.settlement_tiles:
-		if perspective and perspective.tile_state(sc) == 0:
-			continue
+	for i in world_grid.settlement_tiles.size():
+		var sc: Vector2i = world_grid.settlement_tiles[i]
+		if perspective and perspective.knowledge() != null:
+			var pid := GameState.get_player_id_at_index(i)
+			if pid != perspective.player_id and not perspective.knowledge().known_settlements().has(pid):
+				continue
 		if sc.x >= 0 and sc.x < gs and sc.y >= 0 and sc.y < gs:
 			var cx = (sc.x + 0.5) * cell_w
 			var cy = (sc.y + 0.5) * cell_h
