@@ -213,7 +213,7 @@ Plasser prøves i et rutenett med 2 m mellomrom, nærmest ønsket side først, o
   i ruta, settes det ved siden av langhuset, og hus som står i veien fjernes.
 - De andre bygningene ligger i `Farmstead_<i>`. De er i gruppen `farmstead_buildings` og er ikke
   klikkbare.
-- `WorldVillagePeople` plasserer ikke folk innenfor 1,5 m av noen bygning i tunet.
+- `WorldVillagePeople` plasserer ikke folk innenfor 1,5 m av noen bygning i tunet. Ledige familier står utenfor 3×3-tunet. Landet like utenfor gården jevnes til samme terrasse, så det finnes tørr og slak grunn der selv om kysten er bratt.
 
 ### Arbeid i tunet (#71)
 
