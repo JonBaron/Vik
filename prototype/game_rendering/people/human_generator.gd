@@ -2,9 +2,13 @@ class_name HumanGenerator
 extends RefCounted
 ## Creates a procedurally modelled, posable person (Node3D "Person" with a Skeleton3D and
 ## one skinned, softly shaded mesh). The node's origin is on the floor between the feet, facing +Z.
+## Seated poses show the figure's own "Seat", a plain chest from the soles to the seat.
 ## Usable anywhere in the game: ship crews, villages, buildings.
 
 static var _material: StandardMaterial3D
+static var _seat_material: StandardMaterial3D
+const SEAT_SIZE := Vector2(0.34, 0.32)  ## Width (x) and depth (z) of the seat chest.
+const SEAT_BACK: float = 0.06  ## The chest sits this far behind the feet, under the hips.
 
 
 static func create_person(params: HumanBodyParams, pose := "stand") -> Node3D:
@@ -25,12 +29,29 @@ static func create_person(params: HumanBodyParams, pose := "stand") -> Node3D:
 	person.set_meta("height", H)
 	person.set_meta("sit_drop", j["hip_joint_y"] - j["knee_y"])
 	person.set_meta("seat_height", j["knee_y"] - thigh * 0.9)
+	person.add_child(_seat(person.get_meta("seat_height")))
 	HumanPoses.apply(person, pose)
 	return person
 
 
 static func random_person(rng: RandomNumberGenerator, kind: String, pose := "stand") -> Node3D:
 	return create_person(HumanBodyParams.random(rng, kind), pose)
+
+
+static func _seat(height: float) -> MeshInstance3D:
+	var seat := MeshInstance3D.new()
+	seat.name = "Seat"
+	var box := BoxMesh.new()
+	box.size = Vector3(SEAT_SIZE.x, height, SEAT_SIZE.y)
+	seat.mesh = box
+	seat.position = Vector3(0.0, height * 0.5, -SEAT_BACK)
+	if _seat_material == null:
+		_seat_material = StandardMaterial3D.new()
+		_seat_material.albedo_color = Color("#6b4a30")
+		_seat_material.roughness = 0.9
+	seat.material_override = _seat_material
+	seat.visible = false
+	return seat
 
 
 static func _shared_material() -> StandardMaterial3D:

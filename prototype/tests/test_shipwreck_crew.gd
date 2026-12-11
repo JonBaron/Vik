@@ -4,14 +4,14 @@ extends "res://tests/test_suite.gd"
 
 func _run_tests() -> void:
 	var owner := Player.new("test")
-	owner.langhus_population = 6
+	owner.langhus_population = 10
 	owner.sync_families()
 	for f in owner.families:
 		f.ensure_people(owner.id, 0)
 	var fleet: Array[ShipUnit] = []
 	var a := ShipUnit.new(1, "A", 2)
 	var b := ShipUnit.new(2, "B", 2)
-	var crew_size := ShipCrewSpec.minimum_crew(2)
+	var crew_size := ShipCrewSpec.crew(2)
 	check(FamilyCrew.assign(a, owner, fleet, 0), "Crew A assigned")
 	fleet.append(a)
 	check(FamilyCrew.assign(b, owner, fleet, 0), "Crew B assigned")
@@ -37,4 +37,4 @@ func _run_tests() -> void:
 	check_eq(ShipwreckCrewOutcomes.process_returns(owner, 12).size(), crew_size, "Survivors return")
 	check(ShipwreckCrewOutcomes.process_returns(owner, 12).is_empty(), "Return occurs once")
 	check(FamilyCrew.select(owner, fleet, 12, crew_size) == survivors, "Same survivors available")
-	check(owner.langhus_population == 6, "Family production capacity unchanged")
+	check(owner.langhus_population == 10, "Family production capacity unchanged")

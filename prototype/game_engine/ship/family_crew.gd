@@ -1,9 +1,8 @@
 class_name FamilyCrew
 extends RefCounted
-## A sailing crew uses one adult man per household. A ship sails with its minimum crew
-## (ShipCrewSpec.minimum_crew), not the full complement of every station.
+## A sailing crew uses one adult man per household; a ship sails with ShipCrewSpec.crew.
 static func required_count(rom: int) -> int:
-	return ShipCrewSpec.minimum_crew(rom)
+	return ShipCrewSpec.crew(rom)
 
 static func away_ids(ships: Array[ShipUnit]) -> Dictionary:
 	var out := {}

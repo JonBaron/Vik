@@ -88,10 +88,9 @@ static func create_ship(length: float, beam: float, rib_count: int,
 		ship.add_child(curves)
 	
 	var oar_mat := ShipWoodTextureGenerator.oar_material(wood_seed, wood_type)
-	if rib_count >= 4:
-		hull.add_child(ShipAccessoryGenerator.create_oarlocks(design, cd, unified_mesh.mesh.surface_get_material(1)))
+	hull.add_child(ShipAccessoryGenerator.create_oarlocks(design, cd, unified_mesh.mesh.surface_get_material(1)))
 	# Always generate oars (for rowing when sailing into the wind)
-	if rib_count >= 4 and not preview_only:
+	if not preview_only:
 		var oars = ShipAccessoryGenerator.create_oars(design, cd, oar_mat)
 		oars.visible = false
 		ship.add_child(oars)
@@ -110,13 +109,14 @@ static func create_ship(length: float, beam: float, rib_count: int,
 	# Place crew (game-wide people system; figures added after ship is built)
 	ShipCrewPlacer.place_crew_on_ship(ship, design, cd, oar_mat)
 	ShipCrewPlacer.aim_oars_at_rowers(ship, ShipAccessoryGenerator.oar_length_for(design), oar_mat)
+	ShipCargoPlacer.place_cargo(ship, design, cd, oar_mat)
 	
 	# Wake/foam meshes removed – water shader handles all foam via:
 	# - Shoreline foam (depth-based in fragment shader)
 	# - Ship hull foam + short stern wake (ship_data[] uniform via WorldWaterWakeSync)
 	# - Wave crest foam
 	if not preview_only:
-		if enable_oar_wakes and rib_count >= 4:
+		if enable_oar_wakes:
 			var oar_wakes = ShipWakeGenerator.create_oar_wakes(design, cd)
 			ship.add_child(oar_wakes)
 		if enable_hull_waterline_wake:

@@ -35,7 +35,7 @@ func get_node_for_unit(unit: ShipUnit) -> Node3D:
 func _bind_node(unit: ShipUnit, ship: Node3D) -> void:
 	ship.set_meta(SHIP_UNIT_ID_META, unit.id)
 	_ship_nodes[unit.id] = ship
-	_sync_family_crew(unit, ship)
+	_sync_aboard(unit, ship)
 	ShipAppearance.apply_hull_age(ship, unit.age_years(GameState.tick_count))
 
 
@@ -134,7 +134,7 @@ func on_unit_moved(unit: ShipUnit, old_tile_pos: Vector2i, new_tile_pos: Vector2
 	var node := get_node_for_unit(unit)
 	if not node:
 		return
-	_sync_family_crew(unit, node)
+	_sync_aboard(unit, node)
 	var from_pos = tile_to_world_position(old_tile_pos)
 	var to_pos = tile_to_world_position(new_tile_pos)
 	node.remove_meta(BEACH_FAILED_META)
@@ -167,7 +167,7 @@ func update_ships_arrival_visibility() -> void:
 	for unit in GameState.ships:
 		var node := get_node_for_unit(unit)
 		if node:
-			_sync_family_crew(unit, node)
+			_sync_aboard(unit, node)
 		if not node or ShipBeaching.is_beached(node):
 			continue
 		if _wants_beach(unit):
@@ -230,7 +230,7 @@ func _on_ship_launching(ship: Node3D) -> void:
 		village_people.send_crew_aboard(ship)
 	var unit := get_unit_for_node(ship)
 	if unit:
-		_sync_family_crew(unit, ship)
+		_sync_aboard(unit, ship)
 
 
 func ship_event_choose_exit(ship: Node) -> void:
@@ -279,7 +279,9 @@ func _set_ship_oars_sail_visible(ship: Node3D, at_goal: bool) -> void:
 
 
 ## Replace generated placeholders with actual household members; outside visitors retain anonymous crew.
-func _sync_family_crew(unit: ShipUnit, ship: Node3D) -> void:
+## Cargo shows as one barrel per hold in use.
+func _sync_aboard(unit: ShipUnit, ship: Node3D) -> void:
+	ShipCargoPlacer.show_cargo(ship, unit.cargo_holds())
 	if unit.is_outside or unit.home_player_index < 0:
 		return
 	var owner := GameState.get_player(GameState.get_player_id_at_index(unit.home_player_index))

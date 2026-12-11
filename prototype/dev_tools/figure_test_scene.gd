@@ -105,7 +105,6 @@ func _create_figures() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = _seed
 	var pose: String = HumanPoses.names()[_pose_index]
-	var seated := pose in HumanPoses.SEATED
 	for r in ROWS.size():
 		var z := (r - (ROWS.size() - 1) * 0.5) * ROW_SPACING
 		var row_label := Label3D.new()
@@ -121,14 +120,6 @@ func _create_figures() -> void:
 			var person := HumanGenerator.random_person(rng, ROWS[r], pose)
 			person.position = Vector3((c - (PER_ROW - 1) * 0.5) * SPACING, 0.0, z)
 			figures_container.add_child(person)
-			if seated:
-				var seat := MeshInstance3D.new()
-				var box := BoxMesh.new()
-				var h: float = person.get_meta("seat_height")
-				box.size = Vector3(0.5, h, 0.38)
-				seat.mesh = box
-				seat.position = person.position + Vector3(0.0, h * 0.5, -0.06)
-				figures_container.add_child(seat)
 
 
 func _create_ui() -> void:

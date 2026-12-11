@@ -233,8 +233,8 @@ func _create_ui() -> void:
 	# Crew toggle button
 	crew_btn = Button.new()
 	crew_btn.name = "CrewBtn"
-	crew_btn.text = "Mannskap: PÅ"
-	crew_btn.custom_minimum_size = Vector2(120, 50)
+	crew_btn.text = _crew_label()
+	crew_btn.custom_minimum_size = Vector2(160, 50)
 	crew_btn.focus_mode = Control.FOCUS_NONE
 	crew_btn.pressed.connect(_on_crew_toggle)
 	top_panel.add_child(crew_btn)
@@ -466,8 +466,12 @@ func _on_rigging_toggle() -> void:
 
 func _on_crew_toggle() -> void:
 	show_crew = not show_crew
-	crew_btn.text = "Mannskap: " + ("PÅ" if show_crew else "AV")
+	crew_btn.text = _crew_label()
 	_update_crew_visibility()
+
+
+func _crew_label() -> String:
+	return "Mannskap: " + ("PÅ" if show_crew else "AV")
 
 
 func _on_sail_toggle() -> void:
@@ -607,6 +611,7 @@ func _create_ships() -> void:
 	
 	# Update UI
 	rib_label.text = str(current_rom) + " rom"
+	crew_btn.text = _crew_label()
 	info_label.text = """Skipstype: %s
 Lengde: %.1f m
 Bredde: %.1f m
@@ -656,6 +661,7 @@ Mast: %s""" % [
 	_update_oars_visibility()
 	_update_rigging_visibility()
 	_update_crew_visibility()
+	ShipCargoPlacer.show_cargo(ship_final, current_rom)  # full load: a barrel in every hold
 	_update_sail_visibility()
 	if show_sail:
 		_apply_random_sail_colors()
@@ -685,6 +691,7 @@ Mast: %s""" % [
 	ship_wireframe.visible = show_wireframe
 	_apply_wireframe_material(ship_wireframe)
 	ships_container.add_child(ship_wireframe)
+	ShipCargoPlacer.show_cargo(ship_wireframe, current_rom)
 	
 	# Add labels for wireframe view: view title + reference
 	_add_view_reference_label(ship_wireframe, ship_name, "WIREFRAME", "Bak", length)

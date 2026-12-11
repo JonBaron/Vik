@@ -344,13 +344,12 @@ func _update_ship_info() -> void:
 Bredde: %.1f m
 Lasterom: %d
 Årepar: %d
-Mannskap: %d (fullt %d)
+Mannskap: %d
 Mast: %.1f m""" % [
 		dims.length,
 		dims.beam,
 		dims.lasterom,
-		ShipCrewSpec.rower_pairs(_selected_rom),
-		ShipCrewSpec.minimum_crew(_selected_rom),
+		dims.oar_pairs,
 		dims.total_crew,
 		mast_height_m
 	]
