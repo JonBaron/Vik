@@ -208,6 +208,8 @@ func _adjust_slots_for_market_value(player_id: String) -> void:
 	var rid_to_slots: Dictionary = {}
 	for sid in ResourceConstants.SLOT_TO_RESOURCE_ID:
 		var rid: String = ResourceConstants.SLOT_TO_RESOURCE_ID[sid]
+		if rid == ResourceConstants.Id.HONOR:
+			continue
 		if not rid_to_slots.has(rid):
 			rid_to_slots[rid] = []
 		rid_to_slots[rid].append(sid)

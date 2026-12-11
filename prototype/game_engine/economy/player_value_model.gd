@@ -87,7 +87,7 @@ static func get_buy_value(player_id: String, resource_id: String) -> float:
 
 
 ## Returns resource ID with lowest sell value (player most wants to sell).
-## Excludes food, honor (currency), and any in exclude_ids. Returns empty string if none.
+## Excludes food, honor (prestige), and any in exclude_ids. Returns empty string if none.
 static func get_best_to_sell(player_id: String, min_amount: int = 1, exclude_ids: Array = []) -> String:
 	var tradeable: Array = ResourceValues.get_tradeable_resources()
 	var best_rid: String = ""
@@ -121,7 +121,7 @@ static func get_best_to_buy(player_id: String, exclude_ids: Array = []) -> Strin
 	return best_rid
 
 
-## Returns formatted string of resource values (ære/stk) for logging. Ære = relative value, not used in trade.
+## Returns relative commodity values for logging, not currency.
 static func format_market_values(player_id: String) -> String:
 	var tradeable: Array = ResourceValues.get_tradeable_resources()
 	var parts: Array[String] = []
@@ -132,7 +132,7 @@ static func format_market_values(player_id: String) -> String:
 		var v: float = get_subjective_value(player_id, rid)
 		var rt = Resources.get_by_id(rid)
 		var name: String = rt.name if rt else rid
-		parts.append("%s:%d@%.1fæ" % [name, amt, v])
+		parts.append("%s:%d@%.1f" % [name, amt, v])
 	if parts.is_empty():
 		return "tomt"
 	return ", ".join(parts)

@@ -152,14 +152,17 @@ static func _serialize_game_state() -> Dictionary:
 		"exploration": GameState.serialize_exploration(),
 	}
 	var family_states := {}
+	var settlement_honor := {}
 	for pid in GameState.players.ids():
 		var owner: Player = GameState.get_player(pid)
 		owner.sync_families()
+		settlement_honor[pid] = owner.get_resource("honor")
 		family_states[pid] = {"population": owner.langhus_population,
 			"slots": owner.active_langhus_slots.duplicate(),
 			"families": owner.families_to_array(), "serial": owner.family_serial,
 			"departed": owner.departed_people_to_array()}
 	data["family_states"] = family_states
+	data["settlement_honor"] = settlement_honor
 	if player:
 		data.resources = player.resources.duplicate()
 		data.langhus_population = player.langhus_population

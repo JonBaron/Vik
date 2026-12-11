@@ -37,6 +37,9 @@ var is_outside: bool = false
 var task: String = TASK_TRADE
 ## Turns spent fishing on the fishing ground this voyage.
 var fished_turns: int = 0
+var voyage_traded: bool = false
+var voyage_discovered: bool = false
+var voyage_honor_paid: bool = false
 var cargo: Dictionary = {}
 ## One cargo hold (lasterom) per rom, each holding this many units of cargo.
 const CARGO_PER_HOLD := 10
@@ -73,6 +76,20 @@ func has_pending_event() -> bool:
 	return has_event() and not event_resolved
 
 
+## Consume the one-time homecoming reward before unloading the cargo.
+func complete_voyage_honor() -> int:
+	if voyage_honor_paid or docked or is_outside:
+		return 0
+	voyage_honor_paid = true
+	if voyage_traded:
+		return 3
+	if voyage_discovered:
+		return 2
+	if task == TASK_FISH and fished_turns > 0 and int(cargo.get("fish", 0)) > 0:
+		return 1
+	return 0
+
+
 func cargo_total() -> int:
 	var total := 0
 	for rid in cargo:
@@ -87,6 +104,8 @@ func cargo_holds() -> int:
 
 ## Add to cargo, clamped to cargo_capacity. Returns amount actually added.
 func add_cargo(resource_id: String, amount: int) -> int:
+	if resource_id == "honor":
+		return 0
 	var add: int = mini(amount, maxi(0, cargo_capacity - cargo_total()))
 	if add <= 0:
 		return 0
@@ -111,6 +130,8 @@ func to_dict() -> Dictionary:
 		"stuck_turns": stuck_turns, "docked": docked, "port_turns": port_turns,
 		"explore_target": [explore_target.x, explore_target.y],
 		"task": task, "fished_turns": fished_turns,
+		"voyage_traded": voyage_traded, "voyage_discovered": voyage_discovered,
+		"voyage_honor_paid": voyage_honor_paid,
 		"look": look.to_dict(),
 	}
 
@@ -129,7 +150,8 @@ static func from_dict(d: Dictionary) -> ShipUnit:
 	u.is_outside = d.get("is_outside", false)
 	var cargo_in: Dictionary = d.get("cargo", {})
 	for rid in cargo_in:
-		u.cargo[rid] = int(cargo_in[rid])
+		if rid != "honor":
+			u.cargo[rid] = int(cargo_in[rid])
 	u.cargo_capacity = int(d.get("cargo_capacity", u.cargo_capacity))
 	u.returning = d.get("returning", false)
 	u.event = _ints_from_json(d.get("event", {}))
@@ -139,6 +161,9 @@ static func from_dict(d: Dictionary) -> ShipUnit:
 	u.port_turns = int(d.get("port_turns", 0))
 	u.task = str(d.get("task", TASK_TRADE))
 	u.fished_turns = int(d.get("fished_turns", 0))
+	u.voyage_traded = bool(d.get("voyage_traded", false))
+	u.voyage_discovered = bool(d.get("voyage_discovered", false))
+	u.voyage_honor_paid = bool(d.get("voyage_honor_paid", true))
 	var et: Array = d.get("explore_target", [-1, -1])
 	u.explore_target = Vector2i(int(et[0]), int(et[1]))
 	u.look = ShipLook.from_dict(d.get("look", {}))
