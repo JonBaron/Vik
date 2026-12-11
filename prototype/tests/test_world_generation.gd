@@ -95,11 +95,16 @@ func _validate(wg: WorldGrid, player_count: int) -> String:
 		if sea < 0:
 			return "Settlement %s has no open sea beside the boathouse" % str(pos)
 		var terrace := wg.get_sea_level_offset() + WorldGrid.SETTLEMENT_TERRACE
-		for dx in range(-1, 2):
-			for dy in range(-1, 2):
-				var h := wg.get_height_at(Vector2i(pos.x + dx, pos.y + dy))
+		for dx in range(-WorldGrid.SETTLEMENT_BEACH_REACH, WorldGrid.SETTLEMENT_BEACH_REACH + 1):
+			for dy in range(-WorldGrid.SETTLEMENT_BEACH_REACH, WorldGrid.SETTLEMENT_BEACH_REACH + 1):
+				var t := Vector2i(pos.x + dx, pos.y + dy)
+				if t.x < 0 or t.y < 0 or t.x >= wg.grid_size or t.y >= wg.grid_size:
+					continue
+				if wg.get_terrain_at(t) in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
+					continue
+				var h := wg.get_height_at(t)
 				if absf(h - terrace) > 0.02:
-					return "Settlement %s tile is %.2f m, expected terrace %.2f" % [str(pos), h, terrace]
+					return "Settlement %s land %s is %.2f m, expected terrace %.2f" % [str(pos), str(t), h, terrace]
 		var beach_err := _boathouse_beach(wg, pos, sea)
 		if beach_err != "":
 			return beach_err

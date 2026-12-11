@@ -210,19 +210,24 @@ func set_settlements(_positions: Array[Vector2i], human_index: int = 0) -> void:
 
 
 ## Flatten the 3x3 to a low terrace and raise the water in front of it to a beach, so the boathouse
-## gable meets shallow water instead of a cliff. Meadow ring, Farmland center.
+## gable meets shallow water instead of a cliff. Land just outside the farm is terraced too, so
+## idle families have dry, gentle ground beyond the yard. Meadow ring, Farmland center.
 func _flatten_to_settlement(center: Vector2i) -> void:
 	var sea_level := get_sea_level_offset()
 	var flat := sea_level + SETTLEMENT_TERRACE
-	for dx in range(-1, 2):
-		for dy in range(-1, 2):
-			var p := Vector2i(center.x + dx, center.y + dy)
-			if _is_valid_pos(p) and not _is_water(p):
-				heightmap[p.x][p.y] = flat
-				if dx == 0 and dy == 0:
-					terrain[p.x][p.y] = Tiles.Farmland.Id
-				else:
-					terrain[p.x][p.y] = Tiles.Meadow.Id
+	for dx in range(-SETTLEMENT_BEACH_REACH, SETTLEMENT_BEACH_REACH + 1):
+		for dy in range(-SETTLEMENT_BEACH_REACH, SETTLEMENT_BEACH_REACH + 1):
+			var p := center + Vector2i(dx, dy)
+			if not _is_valid_pos(p) or _is_water(p):
+				continue
+			heightmap[p.x][p.y] = flat
+			var inside := maxi(absi(dx), absi(dy)) <= 1
+			if not inside:
+				continue
+			if dx == 0 and dy == 0:
+				terrain[p.x][p.y] = Tiles.Farmland.Id
+			else:
+				terrain[p.x][p.y] = Tiles.Meadow.Id
 	var beach := sea_level - SETTLEMENT_BEACH_DEPTH
 	for dx in range(-SETTLEMENT_BEACH_REACH, SETTLEMENT_BEACH_REACH + 1):
 		for dy in range(-SETTLEMENT_BEACH_REACH, SETTLEMENT_BEACH_REACH + 1):
