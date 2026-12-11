@@ -5,9 +5,7 @@ uniform sampler2D tree_texture : source_color, filter_linear_mipmap;
 uniform vec4 fallback_color : source_color = vec4(0.24, 0.38, 0.22, 1.0);
 uniform float alpha_scissor : hint_range(0.0, 1.0) = 0.4;
 uniform bool use_texture = true;
-uniform bool exploration_enabled = false;
-uniform sampler2D exploration_map : filter_nearest, repeat_disable;
-uniform float exploration_extent = 1.0;
+#include "res://game_rendering/shaders/exploration_fog.gdshaderinc"
 varying flat vec2 foliage_origin;
 
 void vertex() {
@@ -33,12 +31,13 @@ void vertex() {
 }
 
 void fragment() {
+	float memory = 1.0;
 	if (exploration_enabled) {
-		vec2 fog_uv = foliage_origin / max(exploration_extent, 1.0);
-		float known = texture(exploration_map, fog_uv).r;
-		if (known < 0.25) {
+		vec2 fog = exploration_amounts(exploration_known(foliage_origin), 0.5);
+		if (fog.x > 0.5) {
 			discard;
 		}
+		memory = mix(1.0, exploration_memory_brightness, fog.y);
 	}
 	vec3 color;
 	float alpha = 1.0;
@@ -50,7 +49,7 @@ void fragment() {
 		color = fallback_color.rgb;
 	}
 	// Boost brightness slightly to counteract shading on flat billboards
-	ALBEDO = color * 1.15;
+	ALBEDO = color * 1.15 * memory;
 	ALPHA = alpha;
 	ALPHA_SCISSOR_THRESHOLD = alpha_scissor;
 	ROUGHNESS = 0.85;
