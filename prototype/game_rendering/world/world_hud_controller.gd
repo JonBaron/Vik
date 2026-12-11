@@ -217,9 +217,15 @@ func _on_log_toggle() -> void:
 	toggle_log_panel()
 
 
+## Appends without re-parsing the whole text, and keeps only ObserverLog's last lines so long games do
+## not slow down (#91).
 func _on_observer_log_message(msg: String) -> void:
-	if _log_label:
-		_log_label.text += msg + "\n"
+	if not _log_label:
+		return
+	if _log_label.get_paragraph_count() > ObserverLog.MAX_LINES * 2:
+		_log_label.text = ObserverLog.get_all() + "\n"
+	else:
+		_log_label.append_text(msg + "\n")
 
 
 func _on_auto_tick() -> void:

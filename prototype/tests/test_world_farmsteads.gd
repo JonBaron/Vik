@@ -52,6 +52,7 @@ func _run_tests() -> void:
 					if b == 0:
 						continue
 					check(not _inside_walls(buildings[b], p), "villager not inside %s" % buildings[b].name)
+	_check_spread_rebuild(world)
 	await _check_idle_outside(world, grid)
 	_check_signs_near_only(world, grid)
 	world.queue_free()
@@ -119,6 +120,7 @@ func _check_idle_outside(world: Node, grid: WorldGrid) -> void:
 		return
 	player.set_slot_active(family.slot_id, false)
 	GameState.langhus_slots_changed.emit()
+	(world.get("_village_people") as WorldVillagePeople).flush()
 	await get_tree().process_frame
 	check(family.slot_id.is_empty(), "the family is idle")
 	var node := world.get_node_or_null("Village_0/Family_%d" % family.looks_seed) as Node3D
@@ -185,3 +187,23 @@ func _overlap(a: Node3D, b: Node3D) -> bool:
 				if _inside_walls(y, Vector2(w.x, w.z)):
 					return true
 	return false
+
+
+## #91: changed families are rebuilt a few per frame, not all in the turn; old figures stay meanwhile.
+func _check_spread_rebuild(world: Node) -> void:
+	var vp: WorldVillagePeople = world.get("_village_people")
+	var queued := 0
+	for v: Dictionary in vp._villages.values():
+		for entry: Dictionary in v.families.values():
+			entry.signature = ""
+			queued += 1
+	vp.refresh_families()
+	check_eq(vp._pending.size(), queued, "every changed family is queued, none built in the turn")
+	var shown := world.find_children("Family_*", "", true, false).size()
+	check(shown >= queued, "old figures stay until rebuilt (%d shown)" % shown)
+	check_eq(vp.process_pending(0), queued - 1, "one family per frame when over budget")
+	vp.flush()
+	check_eq(vp._pending.size(), 0, "flush builds the rest")
+	check_eq(WorldVillagePeople._visual_age(25.0), WorldVillagePeople._visual_age(39.0), "adults look the same 18-40")
+	check(WorldVillagePeople._visual_age(7.0) != WorldVillagePeople._visual_age(8.0), "children change every year")
+	check(WorldVillagePeople._visual_age(44.0) != WorldVillagePeople._visual_age(46.0), "greying in 5-year steps")

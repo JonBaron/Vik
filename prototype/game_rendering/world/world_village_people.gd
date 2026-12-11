@@ -48,6 +48,8 @@ const SIGN_SHOW_DISTANCE: float = 70.0
 const SIGN_IDLE_COLOR := Color(0.75, 0.75, 0.72, 0.75)
 
 const ASHORE_META := "ashore_crew"
+## Time per frame for building queued families (one family is always built).
+const PENDING_BUDGET_USEC: int = 4000
 
 var world_root: Node3D
 var terrain: TerrainRenderer
@@ -58,6 +60,9 @@ var terrain: TerrainRenderer
 var _villages: Dictionary = {}
 ## ship instance id -> { ship: Node3D, village: int, group: Node3D, spots: Array[int] }
 var _crews: Dictionary = {}
+## Families waiting to be (re)built: [village_index, looks_seed], oldest first.
+var _pending: Array = []
+var _pending_keys: Dictionary = {}
 
 
 func setup(p_world_root: Node3D, p_terrain: TerrainRenderer) -> void:
@@ -76,6 +81,8 @@ func rebuild(world_grid: WorldGrid) -> void:
 		if is_instance_valid(v.root):
 			v.root.queue_free()
 	_villages.clear()
+	_pending.clear()
+	_pending_keys.clear()
 	if not world_grid or not terrain:
 		return
 	var tile_size: float = world_grid.TILE_SIZE
@@ -105,9 +112,12 @@ func rebuild(world_grid: WorldGrid) -> void:
 		_villages[i] = v
 		_place_workplaces(v, Vector2(cx, cz), i)
 	refresh_families()
+	flush()
 
 
 ## Bring every village's families in step with its player's population (families come and go).
+## Families whose figures must change are queued and built by process_pending() a few per frame, so a
+## turn does not freeze the game (#91); their old figures stay until the new ones are built.
 func refresh_families() -> void:
 	for i in _villages:
 		var v: Dictionary = _villages[i]
@@ -130,26 +140,67 @@ func refresh_families() -> void:
 				var entry: Dictionary = v.families[f.looks_seed]
 				if entry.get("signature", "") == signature:
 					continue
-				var old_node: Node3D = entry.node
-				if is_instance_valid(old_node):
-					old_node.get_parent().remove_child(old_node)
-					old_node.queue_free()
 				if entry.idle != idle:
 					v.used.erase(entry.spot)
 					entry.spot = _take_family_spot(v, f.looks_seed, idle)
 					entry.idle = idle
 				if entry.spot < 0:
+					if is_instance_valid(entry.node):
+						entry.node.queue_free()
 					v.families.erase(f.looks_seed)
 					continue
-				entry.node = _build_family(v, f, int(entry.spot))
 				entry.signature = signature
+				_queue(i, f.looks_seed)
 				continue
 			var spot := _take_family_spot(v, f.looks_seed, idle)
 			if spot < 0:
 				continue
-			v.families[f.looks_seed] = {"node": _build_family(v, f, spot), "spot": spot, "signature": signature,
-				"idle": idle}
+			v.families[f.looks_seed] = {"node": null, "spot": spot, "signature": signature, "idle": idle}
+			_queue(i, f.looks_seed)
 		_refresh_signs(v, player)
+
+
+## Build queued families until `budget_usec` is spent (at least one per call). Returns how many remain.
+func process_pending(budget_usec: int = PENDING_BUDGET_USEC) -> int:
+	var start := Time.get_ticks_usec()
+	while not _pending.is_empty():
+		var job: Array = _pending.pop_front()
+		_pending_keys.erase(job)
+		_build_queued(int(job[0]), int(job[1]))
+		if Time.get_ticks_usec() - start >= budget_usec:
+			break
+	return _pending.size()
+
+
+## Build everything queued now (loading, tests).
+func flush() -> void:
+	process_pending(1 << 62)
+
+
+func _queue(village_index: int, looks_seed: int) -> void:
+	var job := [village_index, looks_seed]
+	if _pending_keys.has(job):
+		return
+	_pending_keys[job] = true
+	_pending.append(job)
+
+
+func _build_queued(village_index: int, looks_seed: int) -> void:
+	var v: Dictionary = _villages.get(village_index, {})
+	if v.is_empty() or not v.families.has(looks_seed):
+		return
+	var player := _player_at(village_index)
+	if player == null:
+		return
+	for f in player.get_families():
+		if f.looks_seed == looks_seed:
+			var entry: Dictionary = v.families[looks_seed]
+			var old_node: Node3D = entry.node
+			if is_instance_valid(old_node):
+				old_node.get_parent().remove_child(old_node)
+				old_node.queue_free()
+			entry.node = _build_family(v, f, int(entry.spot))
+			return
 
 
 ## Each workplace is the yard in front of its building (WorldSettlementMarkers tags them "workplace"),
@@ -604,6 +655,18 @@ func _family_signature(f: Family) -> String:
 	var parts: PackedStringArray = []
 	for person in f.people:
 		if person.is_alive():
-			parts.append("%s:%d:%s" % [person.id, int(person.age_years(GameState.tick_count)), str(person.return_home_tick >= 0 or FamilyCrew.away_ids(GameState.ships).has(person.id))])
+			parts.append("%s:%d:%s" % [person.id, _visual_age(person.age_years(GameState.tick_count)),
+				str(person.return_home_tick >= 0 or FamilyCrew.away_ids(GameState.ships).has(person.id))])
 	var people := ",".join(parts) if not parts.is_empty() else ",".join(f.members)
 	return "%s|%s" % [people, f.slot_id]
+
+
+## Age as far as the figure shows it (HumanBodyParams.for_lifecycle): every year while growing up, the
+## same from 18 to 40, then in 5-year steps as hair greys and height drops. A family is rebuilt only
+## when this or anything else in its signature changes.
+static func _visual_age(age: float) -> int:
+	if age < 18.0:
+		return int(age)
+	if age < 40.0:
+		return 18
+	return 40 + int((age - 40.0) / 5.0) * 5
