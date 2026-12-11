@@ -31,6 +31,9 @@ static func create_person(params: HumanBodyParams, pose := "stand") -> Node3D:
 	person.set_meta("seat_height", j["knee_y"] - thigh * 0.9)
 	person.add_child(_seat(person.get_meta("seat_height")))
 	HumanPoses.apply(person, pose)
+	var idle := HumanIdleMotion.new()
+	idle.name = "IdleMotion"
+	person.add_child(idle)
 	return person
 
 
