@@ -42,6 +42,16 @@ func _run_tests() -> void:
 	scene._rebuild()
 	check(_looks(ships) != first, "next seed, new ships")
 
+	check(_ships(ships).all(func(s: Node3D) -> bool: return int(s.get_meta("wood_type")) == ShipLook.NEW_WOOD_TYPE),
+		"random ships are built light, like in the game")
+
+	scene._mode = scene.Mode.AGE_MODE
+	scene._rebuild()
+	var ages: Array = _ships(ships).map(func(s: Node3D) -> int: return s.get_meta("age_years"))
+	check_eq(ages, Array(scene.AGES), "one ship per age")
+	var hull_r: Array = _ships(ships).map(func(s: Node3D) -> float: return _hull_color(s).r)
+	check(hull_r[hull_r.size() - 1] < hull_r[0] * 0.5, "old hull much darker than new")
+
 	scene._mode = scene.Mode.WOOD_MODE
 	scene._rebuild()
 	var wood: Array = _ships(ships).map(func(s: Node3D) -> int: return s.get_meta("wood_type"))
@@ -59,6 +69,14 @@ func _ships(root: Node3D) -> Array[Node3D]:
 
 func _looks(root: Node3D) -> Array:
 	return _ships(root).map(func(s: Node3D) -> Array: return [s.get_meta("rom"), s.get_meta("wood_seed")])
+
+
+func _hull_color(ship: Node3D) -> Color:
+	var hull := ship.get_node("Hull/UnifiedHull") as MeshInstance3D
+	var mat := hull.get_surface_override_material(0) as StandardMaterial3D
+	if mat == null:
+		mat = hull.mesh.surface_get_material(0) as StandardMaterial3D
+	return mat.albedo_color
 
 
 func _barrels(ship: Node3D) -> int:
