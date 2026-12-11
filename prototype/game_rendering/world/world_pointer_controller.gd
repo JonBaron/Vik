@@ -1,6 +1,7 @@
 class_name WorldPointerController
 extends RefCounted
-## 3D raycast hover, tooltips, and clickable hint on langhus.
+## 3D raycast hover, tooltips (ships, naust), and clickable hint on langhus. Farmsteads show their
+## state in the world (WorldVillagePeople signs) instead of a tooltip.
 
 
 var _host: Node3D
@@ -111,8 +112,6 @@ func update_hover() -> void:
 				tooltip_text = _get_ship_hover_text(hovered)
 			elif naust_marker and hovered == naust_marker:
 				tooltip_text = " ~ Naust ~\n\nKlikk for å bygge skip"
-			else:
-				tooltip_text = _get_langhus_hover_text(hovered)
 			if not tooltip_text.is_empty():
 				_tooltip_label.text = tooltip_text
 				_tooltip_panel.reset_size()
@@ -184,8 +183,6 @@ func _update_hover_first_person(camera: Camera3D) -> void:
 					tooltip_text = _get_ship_hover_text(hovered)
 				elif naust_marker and hovered == naust_marker:
 					tooltip_text = " ~ Naust ~\n\nKlikk for å bygge skip"
-				else:
-					tooltip_text = _get_langhus_hover_text(hovered)
 				if not tooltip_text.is_empty():
 					_tooltip_label.text = tooltip_text
 					_tooltip_panel.reset_size()
@@ -328,57 +325,3 @@ func _get_ship_hover_text(ship: Node) -> String:
 			lines.append("Status:    ⚓ venter på hendelse")
 	return "\n".join(lines)
 
-
-func _get_langhus_hover_text(node: Node) -> String:
-	var player_idx: int = node.get_meta("player_index", -1)
-	if player_idx < 0 and node.name.begins_with("LanghusMarkerAI_"):
-		var suffix: String = node.name.trim_prefix("LanghusMarkerAI_")
-		if suffix.is_valid_int():
-			player_idx = int(suffix)
-	if player_idx < 0 and node is Node3D and world_grid:
-		var node_xz := Vector2((node as Node3D).global_position.x, (node as Node3D).global_position.z)
-		var best_dist := 999.0
-		for i in GameSession.players.size():
-			var spos: Vector2i = world_grid.get_settlement_tile(i)
-			if spos.x < 0:
-				continue
-			var tile_size: float = world_grid.TILE_SIZE
-			var sxz := Vector2((spos.x + 0.5) * tile_size, (spos.y + 0.5) * tile_size)
-			var d := node_xz.distance_to(sxz)
-			if d < best_dist:
-				best_dist = d
-				player_idx = i
-	var player_name: String
-	var player_id: String = ""
-	if player_idx >= 0 and player_idx < GameSession.players.size():
-		var p = GameSession.players[player_idx]
-		player_id = p.id if p else ""
-		player_name = p.display_name if p else player_id
-	else:
-		player_name = "Ukjent"
-	var lines: Array[String] = [
-		" ~ Langhus ~",
-		"",
-		"Høvding:   '%s'" % player_name,
-	]
-	if not player_id.is_empty():
-		var pop: int = GameState.get_player_langhus_population(player_id)
-		lines.append("Befolkning: %d" % pop)
-		var player_data = GameState.get_player(player_id)
-		var slots: Dictionary = player_data.active_langhus_slots if player_data else {}
-		var slot_names: Array[String] = []
-		for sid in slots:
-			if slots[sid]:
-				slot_names.append(sid.trim_prefix("Slot"))
-		lines.append("Aktive slots: %s" % (", ".join(slot_names) if not slot_names.is_empty() else "ingen"))
-		var res: Dictionary = player_data.resources if player_data else {}
-		var res_parts: Array[String] = []
-		for rid in res:
-			if res[rid] > 0:
-				res_parts.append("%d %s" % [res[rid], rid])
-		if not res_parts.is_empty():
-			lines.append("")
-			lines.append("Lager:")
-			for part in res_parts:
-				lines.append("  %s" % part)
-	return "\n".join(lines)

@@ -20,6 +20,13 @@ const ENTRANCE_DEPTH: float = 3.0
 const DRY_MARGIN: float = 0.3
 ## A naust stands on the shore slope with its sea gable raised on taller stones.
 const NAUST_MAX_DROP: float = 2.0
+## layout_tiles keeps buildings this far inside their tile, tries spots this far apart and doors
+## turned this much (radians) from facing the yard, and allows this drop under the walls (the
+## farm's tiles may slope).
+const TILE_EDGE_MARGIN: float = 1.5
+const TILE_SAMPLE_STEP: float = 2.0
+const TILE_YAW_OFFSETS: Array[float] = [0.0, 0.3, -0.3]
+const TILE_MAX_DROP: float = 2.5
 ## Functions for ids 1, 2, ... (id 0 is always the langhus)
 const ORDER: Array = ["stue", "bur", "fjos", "smie", "bur", "stue", "fjos", "bur", "smie"]
 
@@ -57,6 +64,72 @@ static func layout(seed: int, count: int, ground: Callable, water_level: float =
 	return out
 
 
+## One building per tile of a 3x3 farm centred on `center` (tile offsets -1..1), forming a yard
+## (tun): the middle building stands in the middle with its door toward `front` (a ring tile), the
+## others on the side of their tile nearest the middle with their doors to the yard, except a naust,
+## which stands on the far side of its tile with its gable door outward. plan: Array of
+## {"function", "tile": Vector2i}. Returns layout() entries in plan order, each with its "tile".
+static func layout_tiles(seed: int, plan: Array, ground: Callable, water_level: float, center: Vector2,
+		tile_size: float, front := Vector2i(0, 1)) -> Array:
+	var out: Array = []
+	var placed: Array = []
+	for id in plan.size():
+		var item: Dictionary = plan[id]
+		var function: String = item.function
+		var tile: Vector2i = item.tile
+		var spec := BuildingGenerator.params(function, hash([seed, id]))
+		var entry := {"id": id, "function": function, "method": spec.method, "params": spec.params, "tile": tile,
+			"position": Vector3.ZERO, "yaw": 0.0, "size": BuildingGenerator.footprint(spec.method, spec.params),
+			"ok": false, "reason": ""}
+		_place_in_tile(entry, ground, water_level, center, tile_size, front, placed)
+		if entry.ok:
+			placed.append(entry)
+		out.append(entry)
+	return out
+
+
+static func _place_in_tile(e: Dictionary, ground: Callable, water: float, center: Vector2, tile_size: float,
+		front: Vector2i, placed: Array) -> void:
+	var q := BuildingGenerator.validated(e.method, e.params)
+	var tile: Vector2i = e.tile
+	var mid := center + Vector2(tile) * tile_size
+	var half := tile_size * 0.5 - TILE_EDGE_MARGIN
+	var tile_rect := Rect2(mid - Vector2(half, half), Vector2(half, half) * 2.0)
+	var bounds := {"center": center, "radius": INF}
+	var size: Vector2 = e.size
+	var gable: bool = q.door_wall == "gable"
+	var facing: Vector2
+	var anchor: Vector2
+	if tile == Vector2i.ZERO:
+		facing = Vector2(front).normalized()
+		anchor = mid
+	else:
+		var inward := (center - mid).normalized()
+		var naust: bool = e.function == "naust"
+		facing = -inward if naust else inward
+		# Nearest the middle (far side for a naust), so the buildings close around a yard.
+		anchor = mid + (-inward if naust else inward) * tile_size * 0.5
+	var candidates: Array[Vector2] = []
+	var steps := int(half / TILE_SAMPLE_STEP)
+	for ix in range(-steps, steps + 1):
+		for iz in range(-steps, steps + 1):
+			candidates.append(mid + Vector2(ix, iz) * TILE_SAMPLE_STEP)
+	candidates.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.distance_squared_to(anchor) < b.distance_squared_to(anchor))
+	for pos in candidates:
+		for turn in TILE_YAW_OFFSETS:
+			var yaw := _yaw_facing(facing.rotated(turn), gable)
+			if _inside(tile_rect, pos, yaw, size) and _try(e, q, pos, yaw, ground, water, placed, bounds, TILE_MAX_DROP):
+				return
+	e.reason = "no room in tile %s" % tile
+
+
+static func _inside(r: Rect2, pos: Vector2, yaw: float, size: Vector2) -> bool:
+	for corner in _rect(pos, yaw, size):
+		if not r.grow(0.01).has_point(corner):
+			return false
+	return true
+
+
 ## Builds the placed buildings as children of a new Node3D (entries with ok = false are skipped).
 static func build_nodes(entries: Array, ground: Callable) -> Node3D:
 	var root := Node3D.new()
@@ -74,6 +147,7 @@ static func build_nodes(entries: Array, ground: Callable) -> Node3D:
 		node.transform = Transform3D(basis, pos)
 		node.set_meta("function", e.function)
 		node.set_meta("method", e.method)
+		node.set_meta("layout_id", e.id)
 		root.add_child(node)
 	return root
 
@@ -134,7 +208,7 @@ static func _yaw_facing(dir: Vector2, gable_door: bool) -> float:
 
 
 static func _try(e: Dictionary, q: Dictionary, pos: Vector2, yaw: float, ground: Callable, water: float, placed: Array,
-		bounds: Dictionary) -> bool:
+		bounds: Dictionary, max_drop: float = -1.0) -> bool:
 	var size: Vector2 = e.size
 	for corner in _rect(pos, yaw, size):
 		if corner.distance_to(bounds.center) > bounds.radius:
@@ -143,7 +217,8 @@ static func _try(e: Dictionary, q: Dictionary, pos: Vector2, yaw: float, ground:
 	var local := func(x: float, z: float) -> float:
 		var w: Vector3 = Vector3(pos.x, 0.0, pos.y) + basis * Vector3(x, 0.0, z)
 		return float(ground.call(w.x, w.z))
-	var max_drop := NAUST_MAX_DROP if e.function == "naust" else BuildingSite.DEFAULT_MAX_DROP
+	if max_drop < 0.0:
+		max_drop = NAUST_MAX_DROP if e.function == "naust" else BuildingSite.DEFAULT_MAX_DROP
 	var site := BuildingSite.evaluate(local, q.length, q.width, max_drop)
 	if not site.ok or site.low_y < water + DRY_MARGIN:
 		return false

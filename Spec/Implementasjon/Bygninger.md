@@ -172,6 +172,13 @@ Hver bygning får RNG fra `(seed, id)`. `layout(seed, n + k, existing = layout(s
 derfor de første n bygningene uendret. Får en bygning ikke plass etter 40 forsøk, returneres den
 med `ok = false` og grunn i `reason`. Det skjer deterministisk.
 
+`layout_tiles(seed, plan, ground, water_level, center, tile_size, front)` setter én bygning i hver rute
+av et 3 × 3-tun (`plan`: `[{function, tile}]`). Midtbygningen står midt i midtruta med døra mot
+`front`. De andre står på siden av ruta nærmest midten, med døra mot tunet, slik at de til sammen
+lukker et tun rundt midtbygningen. Et naust står på yttersiden av sin rute med gavldøra utover.
+Plasser prøves i et rutenett med 2 m mellomrom, nærmest ønsket side først, og døra kan dreies
+±0,3 rad. Siden gårdsrutene kan helle, tillates 2,5 m fall under veggene (`TILE_MAX_DROP`).
+
 `GameState` og `GameSession` er ikke endret. Tunet er bare grafikk; det gir ingen nye bygge- eller
 økonomiregler.
 
@@ -180,20 +187,52 @@ med `ok = false` og grunn i `reason`. Det skjer deterministisk.
 `WorldSettlementMarkers` bygger et gårdstun ved hver boplass:
 
 - Seed er `world_seed + 101 × boplassindeks`.
-- Tunet har 4–6 bygninger inkludert langhus og naust (`FARMSTEAD_MIN` + seed % `FARMSTEAD_SPREAD`).
-- Alt holdes innenfor `FARMSTEAD_RADIUS` (44 m) fra midten av boplassruta, det vil si innenfor de
-  3 × 3 rutene som er ryddet for trær og åkre.
-- Langhuset (id 0) er den klikkbare markøren (`LanghusMarker` / `LanghusMarkerAI_<i>`) med røyk. Det kan
+- Tunet har 9 bygninger, én i hver av gårdens 3 × 3 ruter og én for hver arbeidsplass
+  (`SettlementWorkView.building_plan`, `SettlementGenerator.layout_tiles`):
+
+  | Arbeidsplass | Bygning | Rute |
+  |---|---|---|
+  | Høysete (jarl) | langhus | midten |
+  | Båtbygger | naust | mot sjøen (laveste terreng to ruter ut) |
+  | Åker, Skog | bur | med klokka fra naustet |
+  | Sauekve | fjøs | |
+  | Myr, Smie | smie | |
+  | Vevstue, Snekker | stue | |
+
+  Hver bygning har metadata `workplace` og `settlement_index`.
+- Langhuset er den klikkbare markøren (`LanghusMarker` / `LanghusMarkerAI_<i>`) med røyk. Det kan
   være laftet eller stolpebygd.
-- Spillerens naust er `NaustMarker`, som åpner naust-UI-et. Finnes det ingen strandplass innenfor
-  radiusen, prøves stranda utenfor. Som siste utvei settes naustet ved siden av langhuset, og hus som
-  står i veien fjernes.
-- De andre bygningene ligger i `Farmstead_<i>`. De er i gruppen `farmstead_buildings` med metadata
-  `settlement_index`, og er ikke klikkbare.
+- Spillerens naust (båtbyggerens bygning) er `NaustMarker`, som åpner naust-UI-et. Får det ikke plass
+  i ruta, settes det ved siden av langhuset, og hus som står i veien fjernes.
+- De andre bygningene ligger i `Farmstead_<i>`. De er i gruppen `farmstead_buildings` og er ikke
+  klikkbare.
 - `WorldVillagePeople` plasserer ikke folk innenfor 1,5 m av noen bygning i tunet.
 
+### Arbeid i tunet (#71)
+
+Gården viser arbeidet sitt i 3D i stedet for i 2D-paneler. Hover-panelet over langhuset er fjernet.
+
+- Hver arbeidsplass er tunet foran sin bygning (se tabellen over), 4 m foran veggen mot midten.
+- Over taket på hver bygning står et skilt (`Label3D`) med hvor mange som er i arbeid og hva gården
+  har på lager av det som lages der, for eksempel «Åker · 2 i arbeid / Avling 9». Tomme arbeidsplasser
+  er grå. Over langhuset står høvdingen, antall familier, hvor mange av dem som er ledige, og høysetet.
+- Skiltene vises bare når kameraet er zoomet inn på gården, nærmere enn 70 m fra midten
+  (`SIGN_SHOW_DISTANCE`). De tegnes over alt annet, som `?`-merket.
+- Hver familie med en aktiv yrkesplass (`Family.slot_id`) sender én voksen til bygningen sin: den eldste mannen
+  hjemme over 15 år, ellers den eldste kvinnen (`SettlementWorkView.worker`). Resten av familien står
+  på tunet rundt langhuset.
+- Ledige familier står samlet i ringer like utenfor gårdens 3 × 3 ruter (`IDLE_RINGS`). Mister en
+  familie arbeidet, flytter den ut. Får den arbeid, flytter den inn.
+- Skilt og folk oppdateres ved `langhus_slots_changed` og hver tur.
+- Lageret vises foreløpig bare som tekst. Hauger ved husene kommer senere.
+
 `tests/test_world_farmsteads.gd` laster verden og sjekker at alle boplasser har et tun innenfor de
-ryddede rutene, at bygningene ikke overlapper og at ingen står inne i et hus.
+ryddede rutene, at bygningene ikke overlapper og at ingen står inne i et hus. Den sjekker også at
+hver arbeidsplass har sin bygning i riktig rute med skiltet over taket, at skiltet over langhuset
+stemmer, at det står folk i arbeid ved bygningene,
+at en familie som mister arbeidet flytter ut av gårdsområdet, og at skiltene bare vises når man er
+zoomet inn.
+`tests/test_settlement_work_view.gd` tester arbeidsplassene, tekstene og hvem som går på arbeid.
 
 ## Testscene
 

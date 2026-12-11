@@ -1,17 +1,13 @@
 class_name WorldSettlementMarkers
 extends RefCounted
-## Farmsteads (gårdstun) at settlement tiles: SettlementGenerator lays out a longhouse, a few other
-## buildings around an open yard and a naust by the shore, seeded by world seed + settlement index.
-## The longhouse (and the human player's naust) are the clickable markers; the other buildings are
-## scenery in a "Farmstead_<i>" node, tagged with the settlement index for WorldVillagePeople.
+## Farmsteads (gårdstun) at settlement tiles: one building per tile of the farm's 3x3 tiles, one for
+## each workplace (SettlementWorkView.building_plan, SettlementGenerator.layout_tiles), around a yard
+## with the longhouse in the middle and the naust toward the sea; seeded by world seed + settlement
+## index. Every building has metadata "workplace" and "settlement_index". The longhouse (and the human
+## player's naust) are the clickable markers; the other buildings are scenery in a "Farmstead_<i>" node.
 
 const NAUST_OFFSET: float = 22.0   # metres from the longhouse centre, towards the lowest ground
 const NAUST_MIN_GROUND: float = 0.8  # pulled back towards the house until the ground is this dry
-## Buildings stay inside the settlement's 3x3 tiles, which are kept free of trees and crops.
-const FARMSTEAD_RADIUS: float = 44.0
-## Buildings per farmstead incl. longhouse and naust: FARMSTEAD_MIN + (seed % FARMSTEAD_SPREAD).
-const FARMSTEAD_MIN: int = 4
-const FARMSTEAD_SPREAD: int = 3
 const SCENERY_GROUP := "farmstead_buildings"
 
 var langhus_marker: Node3D = null
@@ -48,15 +44,13 @@ func rebuild(world_root: Node3D, world_grid: WorldGrid, terrain_renderer: Terrai
 		if tile.x < 0 or tile.y < 0:
 			continue
 		var center := Vector3((tile.x + 0.5) * tile_size, 0.0, (tile.y + 0.5) * tile_size)
+		var mid := Vector2(center.x, center.z)
 		var seed_base: int = world_grid.world_seed + i * 101
 		var is_human: bool = (i == human_index)
-		var count := FARMSTEAD_MIN + absi(seed_base) % FARMSTEAD_SPREAD
-		var entries := SettlementGenerator.layout(seed_base, count, ground, water, Vector2(center.x, center.z), [],
-			FARMSTEAD_RADIUS)
-		if is_human and not entries.any(func(e: Dictionary) -> bool: return e.ok and e.function == "naust"):
-			# The naust UI needs one: try the shore beyond the cleared tiles (coast has no trees).
-			entries = SettlementGenerator.layout(seed_base, count + 1, ground, water, Vector2(center.x, center.z),
-				entries)
+		var sea := SettlementWorkView.sea_tile(ground, mid, tile_size)
+		var plan := SettlementWorkView.building_plan(sea)
+		var entries := SettlementGenerator.layout_tiles(seed_base, plan, ground, water, mid, tile_size,
+			SettlementWorkView.RING_TILES[sea])
 		var farm := SettlementGenerator.build_nodes(entries, ground)
 		farm.name = "Farmstead_%d" % i
 		farm.set_meta("exploration_settlement_index", i)
@@ -65,6 +59,7 @@ func rebuild(world_root: Node3D, world_grid: WorldGrid, terrain_renderer: Terrai
 		var naust: Node3D = null
 		for b: Node3D in farm.get_children():
 			b.set_meta("settlement_index", i)
+			b.set_meta("workplace", plan[int(b.get_meta("layout_id"))].workplace)
 			b.add_to_group(SCENERY_GROUP)
 			var function: String = b.get_meta("function")
 			if function == "langhus" and node == null:
@@ -76,6 +71,8 @@ func rebuild(world_root: Node3D, world_grid: WorldGrid, terrain_renderer: Terrai
 		else:
 			node = _build_on_ground(LogBuildingGenerator.params_for("langhus", {"seed": seed_base}), center, 0.0,
 				terrain_renderer)
+			node.set_meta("workplace", "high_seat")
+			node.set_meta("settlement_index", i)
 		node.name = "LanghusMarker" if is_human else "LanghusMarkerAI_%d" % i
 		node.set_meta("player_index", i)
 		node.set_meta("exploration_settlement_index", i)
@@ -94,9 +91,10 @@ func rebuild(world_root: Node3D, world_grid: WorldGrid, terrain_renderer: Terrai
 				WorldClickableUtils.add_clickable_area(naust, Vector3(naust.get_meta("footprint").x,
 					float(naust.get_meta("ridge_height")) * 2.0, naust.get_meta("footprint").y))
 			else:
-				# No shore spot at all: place it beside the longhouse and drop scenery buildings in its way.
+				# No room in its tile: place it beside the longhouse and drop scenery buildings in its way.
 				naust = _create_naust_marker(node.position, seed_base + 7, terrain_renderer)
 				naust.set_meta("settlement_index", i)
+				naust.set_meta("workplace", "boatwright")
 				naust.add_to_group(SCENERY_GROUP)
 				for b: Node3D in farm.get_children():
 					if _footprints_overlap(b, naust):
