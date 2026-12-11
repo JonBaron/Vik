@@ -6,6 +6,8 @@ const BuildingConstants = preload("res://game_engine/buildings/building_constant
 
 
 static func build_for_all_ai_players() -> void:
+	if not VoyageRules.can_set_out(GameState.season):
+		return
 	for idx in range(GameSession.players.size()):
 		var sp: Player = GameSession.players[idx]
 		if sp and sp.is_human:
