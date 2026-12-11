@@ -1,0 +1,19 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://dev_tools/ship_gallery_scene.gd" id="1_main"]
+[ext_resource type="Script" path="res://game_rendering/camera/camera_controller.gd" id="2_camera"]
+
+[node name="ShipGalleryScene" type="Node3D"]
+script = ExtResource("1_main")
+
+[node name="CameraController" type="Node3D" parent="."]
+script = ExtResource("2_camera")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+light_color = Color(1, 0.95, 0.88, 1)
+light_energy = 1.3
+shadow_enabled = true
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+
+[node name="Ships" type="Node3D" parent="."]

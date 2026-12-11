@@ -86,12 +86,23 @@ kan krysses av. Resten deles i egne oppgaver:
 4. **Flåteoversikt.** Liste over gårdens skip (navn, rom, mannskap, last, hvor de er) i langhuset
    eller naustet.
 
+## Testscener
+
+- «Skipstest» (`dev_tools/ship_test.tscn`): ett skip i detalj, med kurver, trådmodell og knapper
+  for rom, farger, pynt, årer, seil og mannskap.
+- «Skipsgenerator» (`dev_tools/ship_gallery.tscn`) viser frem generatoren, som bygningstesten og
+  figurtesten. Den har tre visninger: «Størrelser» (1–25 rom side om side, roende og fullt lastet),
+  «Tilfeldige» (4×4 skip med tilfeldig størrelse og utseende, som nye skip i et AI-spill) og
+  «Treverk» (samme 4-roms skip i alle ni treverktyper). Seed-knappene gir nye varianter.
+
 ## Tester
 
 - `test_ship_crew`, `test_ship_cargo`: rom → lengde, årepar, mannskap, lasterom og tønner.
 - `test_ship_rom_model`: flate årer, ripa ikke for høy, stavnhøyde etter lengde, samme tall i
   testscenen og naustet, og at verdensskipene viser én tønne per lasterom i bruk.
 - `test_sea_chest`: sittende figurer har egen kiste, og mannskapet står på dekk.
+- `test_ship_gallery`: alle visningene i skipsgeneratoren bygges, skipene overlapper ikke, og samme
+  seed gir samme skip.
 - `test_ship_progression`: AI-ens opplåsing av skipsstørrelser.
 - `test_engine_ships`, `test_simulation`: AI bygger, seiler og handler.
 - `test_ship_age`, `test_family_crew`: skip lagres og lastes med alder og mannskap.

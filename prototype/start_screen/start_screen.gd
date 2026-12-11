@@ -21,6 +21,7 @@ const FADE_SECONDS := 0.8
 @onready var dev_buttons: Control = $DevButtons
 @onready var terrain_gen_test_btn: Button = $DevButtons/TerrainGenTestBtn
 @onready var ship_test_btn: Button = $DevButtons/ShipTestBtn
+@onready var ship_gallery_btn: Button = $DevButtons/ShipGalleryBtn
 @onready var figure_test_btn: Button = $DevButtons/FigureTestBtn
 @onready var building_test_btn: Button = $DevButtons/BuildingTestBtn
 @onready var ship_movement_test_btn: Button = $DevButtons/ShipMovementTestBtn
@@ -49,6 +50,7 @@ func _ready() -> void:
 	ai_only_btn.pressed.connect(_on_ai_only)
 	terrain_gen_test_btn.pressed.connect(_on_terrain_gen_test)
 	ship_test_btn.pressed.connect(_on_ship_test)
+	ship_gallery_btn.pressed.connect(_on_ship_gallery)
 	figure_test_btn.pressed.connect(_on_figure_test)
 	building_test_btn.pressed.connect(_on_building_test)
 	ship_movement_test_btn.pressed.connect(_on_ship_movement_test)
@@ -186,6 +188,10 @@ func _on_terrain_gen_test() -> void:
 
 func _on_ship_test() -> void:
 	get_tree().change_scene_to_file("res://dev_tools/ship_test.tscn")
+
+
+func _on_ship_gallery() -> void:
+	get_tree().change_scene_to_file("res://dev_tools/ship_gallery.tscn")
 
 
 func _on_figure_test() -> void:
