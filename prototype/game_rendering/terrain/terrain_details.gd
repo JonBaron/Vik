@@ -132,6 +132,9 @@ var _billboard_gradual_interval: float = 0.3
 ## Cleared ground (e.g. where ships are drawn up on the beach): capsules { "a": Vector2, "b": Vector2, "r": float }
 ## in world XZ. No foliage is placed there, also when chunks are reloaded.
 var _clear_zones: Array[Dictionary] = []
+var _fog_knowledge: ExplorationKnowledge
+var _fog_texture: Texture2D
+var _fog_extent: float = 1.0
 
 
 ## Clear material/crop lists and chunk state (call before regenerating foliage).
@@ -143,6 +146,8 @@ func clear_foliage_tracking() -> void:
 	willow_leaf_season_materials.clear()
 	farmland_crops.clear()
 	_clear_zones.clear()
+	_fog_knowledge = null
+	_fog_texture = null
 	_chunk_mode = false
 	set_process(false)
 	_chunks.clear()
@@ -298,6 +303,7 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 			if not tile_type:
 				continue
 			# One list per land tile: trees, crops, and scatter share it so they do not stack at the same XZ.
+			var tile_rng := TileFoliageRandom.for_tile(world_grid.world_seed, Vector2i(x, y))
 			var tile_occupied_xz: Array[Vector2] = []
 			var fol_margin: float = tile_size * (FOLIAGE_COAST_MARGIN if _has_adjacent_water(world_grid, x, y) else 0.05)
 			var foliage_list = tile_type.Foliage
@@ -306,20 +312,20 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 			if not foliage_list.is_empty() and density > 0:
 				var trees_per_tile: int = 0
 				if terrain_type == Tiles.SoftWoodForest.Id:
-					trees_per_tile = randi_range(8, 14) # Fewer; birch adds variety
+					trees_per_tile = tile_rng.randi_range(8, 14) # Fewer; birch adds variety
 				elif terrain_type == Tiles.HardWoodForest.Id:
-					trees_per_tile = randi_range(10, 20)
+					trees_per_tile = tile_rng.randi_range(10, 20)
 				elif terrain_type == Tiles.Meadow.Id:
-					trees_per_tile = randi_range(1, 5)
+					trees_per_tile = tile_rng.randi_range(1, 5)
 				elif terrain_type == Tiles.Farmland.Id:
-					trees_per_tile = randi_range(0, 2)
+					trees_per_tile = tile_rng.randi_range(0, 2)
 				elif terrain_type == Tiles.Bog.Id:
-					trees_per_tile = randi_range(2, 5)
+					trees_per_tile = tile_rng.randi_range(2, 5)
 				elif terrain_type == Tiles.Rocks.Id:
 					trees_per_tile = 0
 				else:
-					if randf() < density:
-						trees_per_tile = randi_range(0, 4)
+					if tile_rng.randf() < density:
+						trees_per_tile = tile_rng.randi_range(0, 4)
 
 				trees_per_tile = max(0, int(round(trees_per_tile * density_scale * FOLIAGE_DENSITY_FACTOR)))
 				trees_per_tile = maxi(1, trees_per_tile) if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id] else trees_per_tile
@@ -344,8 +350,8 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 					filtered_list = foliage_list
 
 				for _i in range(trees_per_tile):
-					var foliage_type: String = filtered_list[randi() % filtered_list.size()]
-					var sample_xz: Vector2 = _sample_tile_xz_avoiding_overlap(tile_occupied_xz, tile_size, fol_margin, FOLIAGE_MIN_PLACEMENT_SEPARATION_M, FOLIAGE_PLACEMENT_MAX_ATTEMPTS)
+					var foliage_type: String = filtered_list[tile_rng.randi() % filtered_list.size()]
+					var sample_xz: Vector2 = _sample_tile_xz_avoiding_overlap(tile_occupied_xz, tile_size, fol_margin, FOLIAGE_MIN_PLACEMENT_SEPARATION_M, FOLIAGE_PLACEMENT_MAX_ATTEMPTS, tile_rng)
 					if is_inf(sample_xz.x):
 						continue
 					var local_x: float = sample_xz.x
@@ -370,26 +376,28 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 							continue
 						pos = pos_val
 					tile_occupied_xz.append(Vector2(local_x, local_z))
-					var size_scale: float = randf_range(0.7, 1.3)
+					var size_scale: float = tile_rng.randf_range(0.7, 1.3)
 					var is_deciduous: bool = foliage_type in ["oak_tree", "ash_tree", "birch_tree"]
-					var scene_name: String = _QUATERNIUS_DECIDUOUS_SCENES[randi() % _QUATERNIUS_DECIDUOUS_SCENES.size()] if is_deciduous else _QUATERNIUS_CONIFEROUS_SCENES[randi() % _QUATERNIUS_CONIFEROUS_SCENES.size()]
-					var data: Dictionary = {"pos": pos, "scale": size_scale, "rotation_y": randf() * TAU, "scene_name": scene_name}
-					if is_deciduous:
-						deciduous_data.append(data)
-					else:
-						coniferous_data.append(data)
+					var scene_name: String = _QUATERNIUS_DECIDUOUS_SCENES[tile_rng.randi() % _QUATERNIUS_DECIDUOUS_SCENES.size()] if is_deciduous else _QUATERNIUS_CONIFEROUS_SCENES[tile_rng.randi() % _QUATERNIUS_CONIFEROUS_SCENES.size()]
+					var data: Dictionary = {"tile": Vector2i(x, y), "pos": pos, "scale": size_scale, "rotation_y": tile_rng.randf() * TAU, "scene_name": scene_name}
+					if foliage_type in tree_types:
+						if is_deciduous:
+							deciduous_data.append(data)
+						else:
+							coniferous_data.append(data)
 					if create_meshes:
 						var local_pos: Vector3 = pos - billboard_origin
-						var foliage_obj = _create_placeholder_foliage(foliage_type, local_pos, size_scale, scene_name)
+						var foliage_obj: Node3D = _create_placeholder_foliage(foliage_type, local_pos, size_scale, scene_name, tile_rng, data.rotation_y)
 						if foliage_obj:
+							_tag_tile_object(foliage_obj, Vector2i(x, y))
 							container.add_child(foliage_obj)
 							_apply_visibility_range(foliage_obj, BILLBOARD_START_DISTANCE, true)
 							placed += 1
 
 				if create_meshes and terrain_type == Tiles.Farmland.Id:
-					var crops_count: int = maxi(1, int(round(randi_range(2, 5) * density_scale * FOLIAGE_DENSITY_FACTOR)))
+					var crops_count: int = maxi(1, int(round(tile_rng.randi_range(2, 5) * density_scale * FOLIAGE_DENSITY_FACTOR)))
 					for _c in range(crops_count):
-						var crop_sample: Vector2 = _sample_tile_xz_avoiding_overlap(tile_occupied_xz, tile_size, fol_margin, FOLIAGE_MIN_PLACEMENT_SEPARATION_M, FOLIAGE_PLACEMENT_MAX_ATTEMPTS)
+						var crop_sample: Vector2 = _sample_tile_xz_avoiding_overlap(tile_occupied_xz, tile_size, fol_margin, FOLIAGE_MIN_PLACEMENT_SEPARATION_M, FOLIAGE_PLACEMENT_MAX_ATTEMPTS, tile_rng)
 						if is_inf(crop_sample.x):
 							continue
 						var local_x: float = crop_sample.x
@@ -413,19 +421,20 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 								continue
 							pos = pos_val
 						tile_occupied_xz.append(Vector2(local_x, local_z))
-						var scene_name: String = _QUATERNIUS_CROP_SCENES[randi() % _QUATERNIUS_CROP_SCENES.size()]
+						var scene_name: String = _QUATERNIUS_CROP_SCENES[tile_rng.randi() % _QUATERNIUS_CROP_SCENES.size()]
 						var crop_local: Vector3 = pos - billboard_origin
-						var crop_obj = _instantiate_quaternius_decoration(scene_name, crop_local, randf_range(0.7, 1.3))
+						var crop_obj = _instantiate_quaternius_decoration(scene_name, crop_local, tile_rng.randf_range(0.7, 1.3), tile_rng.randf() * TAU)
 						if crop_obj:
+							_tag_tile_object(crop_obj, Vector2i(x, y))
 							container.add_child(crop_obj)
 							_apply_visibility_range(crop_obj, SCATTER_VISIBILITY_DISTANCE)
 							_track_farmland_crop(crop_obj)
 							placed += 1
 
 			if create_meshes:
-				var num_scatter: int = maxi(1, int(round(randi_range(QUATERNIUS_RANDOM_PER_TILE_MIN, QUATERNIUS_RANDOM_PER_TILE_MAX) * density_scale * FOLIAGE_DENSITY_FACTOR)))
+				var num_scatter: int = maxi(1, int(round(tile_rng.randi_range(QUATERNIUS_RANDOM_PER_TILE_MIN, QUATERNIUS_RANDOM_PER_TILE_MAX) * density_scale * FOLIAGE_DENSITY_FACTOR)))
 				for _k in range(num_scatter):
-					var sc_sample: Vector2 = _sample_tile_xz_avoiding_overlap(tile_occupied_xz, tile_size, fol_margin, FOLIAGE_MIN_PLACEMENT_SEPARATION_M, FOLIAGE_PLACEMENT_MAX_ATTEMPTS)
+					var sc_sample: Vector2 = _sample_tile_xz_avoiding_overlap(tile_occupied_xz, tile_size, fol_margin, FOLIAGE_MIN_PLACEMENT_SEPARATION_M, FOLIAGE_PLACEMENT_MAX_ATTEMPTS, tile_rng)
 					if is_inf(sc_sample.x):
 						continue
 					var local_x: float = sc_sample.x
@@ -450,10 +459,11 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 						pos = pos_val
 					tile_occupied_xz.append(Vector2(local_x, local_z))
 					var scatter_scenes: Array = _QUATERNIUS_FOREST_SCATTER_SCENES if terrain_type in [Tiles.SoftWoodForest.Id, Tiles.HardWoodForest.Id] else _QUATERNIUS_OTHER_SCENES
-					var scene_name: String = scatter_scenes[randi() % scatter_scenes.size()]
+					var scene_name: String = scatter_scenes[tile_rng.randi() % scatter_scenes.size()]
 					var scatter_local: Vector3 = pos - billboard_origin
-					var scatter_obj = _instantiate_quaternius_decoration(scene_name, scatter_local, randf_range(0.7, 1.3))
+					var scatter_obj = _instantiate_quaternius_decoration(scene_name, scatter_local, tile_rng.randf_range(0.7, 1.3), tile_rng.randf() * TAU)
 					if scatter_obj:
+						_tag_tile_object(scatter_obj, Vector2i(x, y))
 						container.add_child(scatter_obj)
 						_apply_visibility_range(scatter_obj, SCATTER_VISIBILITY_DISTANCE)
 						placed += 1
@@ -548,9 +558,10 @@ func _slope_from_normal(normal: Vector3) -> float:
 ## Pick a random (local_x, local_z) inside one tile, at least min_sep meters from existing samples.
 ## Does not modify occupied — caller appends after terrain height/slope checks succeed.
 ## On failure returns (INF, INF).
-func _sample_tile_xz_avoiding_overlap(occupied: Array[Vector2], tile_size: float, margin: float, min_sep: float, max_attempts: int) -> Vector2:
+func _sample_tile_xz_avoiding_overlap(occupied: Array[Vector2], tile_size: float, margin: float, min_sep: float, max_attempts: int, rng: RandomNumberGenerator) -> Vector2:
+	margin = clampf(margin, 0.0, tile_size * 0.49)
 	for _a in range(max_attempts):
-		var p := Vector2(randf_range(margin, tile_size - margin), randf_range(margin, tile_size - margin))
+		var p := Vector2(rng.randf_range(margin, tile_size - margin), rng.randf_range(margin, tile_size - margin))
 		var ok := true
 		for q in occupied:
 			if p.distance_to(q) < min_sep:
@@ -756,6 +767,7 @@ func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_dat
 		# Explicit AABB covering all instances + billboard size padding to prevent frustum culling
 		var bb_pad := Vector3(QuaterniusBillboard.BILLBOARD_SIZE.x, QuaterniusBillboard.BILLBOARD_SIZE.y, QuaterniusBillboard.BILLBOARD_SIZE.x)
 		mmi.custom_aabb = AABB(aabb_min - bb_pad, (aabb_max - aabb_min) + bb_pad * 2.0)
+		_apply_billboard_fog(mat)
 		billboard_foliage_materials.append(mat)
 		billboard_foliage_variants.append(variant)
 		mmi.visibility_range_begin = BILLBOARD_LOD_BEGIN
@@ -778,14 +790,14 @@ func _apply_visibility_range(node: Node3D, distance: float, use_distance_fade: b
 			gic.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 
 
-func _instantiate_quaternius_decoration(scene_name: String, pos: Vector3, size_scale: float) -> Node3D:
+func _instantiate_quaternius_decoration(scene_name: String, pos: Vector3, size_scale: float, rotation_y: float = 0.0) -> Node3D:
 	var path = QUATERNIUS_FBX_BASE.path_join(scene_name)
 	var scene = _get_cached_scene(path)
 	if not scene:
 		return null
 	var instance = scene.instantiate()
 	instance.position = pos
-	instance.rotation.y = randf() * TAU
+	instance.rotation.y = rotation_y
 	var total_scale: float = size_scale * QuaterniusScale.ASSET_SCALE
 	instance.scale = Vector3(total_scale, total_scale, total_scale)
 	QuaterniusNaturalColors.apply(instance, true)
@@ -809,34 +821,32 @@ func _create_quaternius_tree(scene_name: String, pos: Vector3, size_scale: float
 	return instance
 
 
-func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale: float, scene_name_override: String = "") -> Node3D:
-	var rotation_y = randf() * TAU
-
+func _create_placeholder_foliage(foliage_type: String, pos: Vector3, size_scale: float, scene_name_override: String, rng: RandomNumberGenerator, rotation_y: float) -> Node3D:
 	match foliage_type:
 		"oak_tree", "ash_tree", "birch_tree":
-			var scene_name: String = scene_name_override if scene_name_override else _QUATERNIUS_DECIDUOUS_SCENES[randi() % _QUATERNIUS_DECIDUOUS_SCENES.size()]
+			var scene_name: String = scene_name_override if scene_name_override else _QUATERNIUS_DECIDUOUS_SCENES[rng.randi() % _QUATERNIUS_DECIDUOUS_SCENES.size()]
 			return _create_quaternius_tree(scene_name, pos, size_scale, rotation_y, true)
 
 		"pine_tree", "spruce_tree":
-			var scene_name: String = scene_name_override if scene_name_override else _QUATERNIUS_CONIFEROUS_SCENES[randi() % _QUATERNIUS_CONIFEROUS_SCENES.size()]
+			var scene_name: String = scene_name_override if scene_name_override else _QUATERNIUS_CONIFEROUS_SCENES[rng.randi() % _QUATERNIUS_CONIFEROUS_SCENES.size()]
 			return _create_quaternius_tree(scene_name, pos, size_scale, rotation_y, false)
 
 		"rocks", "boulders":
-			var scene_name = _QUATERNIUS_ROCK_SCENES[randi() % _QUATERNIUS_ROCK_SCENES.size()]
-			return _instantiate_quaternius_decoration(scene_name, pos, size_scale)
+			var scene_name = _QUATERNIUS_ROCK_SCENES[rng.randi() % _QUATERNIUS_ROCK_SCENES.size()]
+			return _instantiate_quaternius_decoration(scene_name, pos, size_scale, rotation_y)
 
 		"grass_tufts":
-			var scene_name = _QUATERNIUS_GRASS_SCENES[randi() % _QUATERNIUS_GRASS_SCENES.size()]
-			return _instantiate_quaternius_decoration(scene_name, pos, size_scale)
+			var scene_name = _QUATERNIUS_GRASS_SCENES[rng.randi() % _QUATERNIUS_GRASS_SCENES.size()]
+			return _instantiate_quaternius_decoration(scene_name, pos, size_scale, rotation_y)
 		"flowers":
-			return _instantiate_quaternius_decoration(_QUATERNIUS_FLOWERS_SCENE, pos, size_scale)
+			return _instantiate_quaternius_decoration(_QUATERNIUS_FLOWERS_SCENE, pos, size_scale, rotation_y)
 		"reeds", "undergrowth":
-			var scene_name: String = _QUATERNIUS_GRASS_SCENES[randi() % _QUATERNIUS_GRASS_SCENES.size()] if randi() % 2 == 0 else _QUATERNIUS_PLANT_SCENES[randi() % _QUATERNIUS_PLANT_SCENES.size()]
-			return _instantiate_quaternius_decoration(scene_name, pos, size_scale)
+			var scene_name: String = _QUATERNIUS_GRASS_SCENES[rng.randi() % _QUATERNIUS_GRASS_SCENES.size()] if rng.randi() % 2 == 0 else _QUATERNIUS_PLANT_SCENES[rng.randi() % _QUATERNIUS_PLANT_SCENES.size()]
+			return _instantiate_quaternius_decoration(scene_name, pos, size_scale, rotation_y)
 
 		"dead_tree", "stumps":
-			var scene_name = _QUATERNIUS_DEAD_TREE_STUMP_SCENES[randi() % _QUATERNIUS_DEAD_TREE_STUMP_SCENES.size()]
-			return _instantiate_quaternius_decoration(scene_name, pos, size_scale)
+			var scene_name = _QUATERNIUS_DEAD_TREE_STUMP_SCENES[rng.randi() % _QUATERNIUS_DEAD_TREE_STUMP_SCENES.size()]
+			return _instantiate_quaternius_decoration(scene_name, pos, size_scale, rotation_y)
 
 		_:
 			return null
@@ -941,3 +951,33 @@ const FARMLAND_CROP_SEASON_COLORS: Array[Color] = [
 ## Farmland crop color for phase 0-7 (lerp between seasons).
 func get_farmland_crop_season_color_for_phase(phase: int) -> Color:
 	return SeasonPalette.color_for_phase(FARMLAND_CROP_SEASON_COLORS, phase)
+
+
+## Full meshes belong to a tile; distant instances derive tile from their fixed world origin.
+func _tag_tile_object(node: Node3D, tile: Vector2i) -> void:
+	node.set_meta("foliage_tile", tile)
+	node.visible = _fog_knowledge == null or _fog_knowledge.is_discovered(tile)
+
+func set_exploration_fog(knowledge: ExplorationKnowledge, texture: Texture2D, extent: float, root: Node3D) -> void:
+	_fog_knowledge = knowledge
+	_fog_texture = texture
+	_fog_extent = extent
+	for mat in billboard_foliage_materials:
+		if is_instance_valid(mat):
+			_apply_billboard_fog(mat)
+	if root:
+		_update_tile_objects(root)
+
+func _update_tile_objects(root: Node) -> void:
+	for child in root.get_children():
+		if child is Node3D and child.has_meta("foliage_tile"):
+			var tile: Vector2i = child.get_meta("foliage_tile")
+			child.visible = _fog_knowledge == null or _fog_knowledge.is_discovered(tile)
+		elif child is Node3D and not child is MultiMeshInstance3D:
+			_update_tile_objects(child)
+
+func _apply_billboard_fog(mat: ShaderMaterial) -> void:
+	mat.set_shader_parameter("exploration_enabled", _fog_knowledge != null)
+	if _fog_knowledge != null and _fog_texture != null:
+		mat.set_shader_parameter("exploration_map", _fog_texture)
+		mat.set_shader_parameter("exploration_extent", _fog_extent)
