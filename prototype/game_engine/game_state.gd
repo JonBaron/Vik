@@ -368,6 +368,7 @@ func register_ship(ship_name: String, rom: int, tile_pos: Vector2i, heading_y: f
 		target_player_index: int = -1, look: ShipLook = null) -> ShipUnit:
 	var unit := fleet.create(ship_name, rom, tile_pos, heading_y, target_player_index)
 	unit.built_tick = clock.tick_count
+	unit.launched_tick = clock.tick_count
 	unit.home_player_index = home_player_index
 	var owner := _player_at_index(home_player_index)
 	if owner and not FamilyCrew.assign(unit, owner, fleet.ships, clock.tick_count):
@@ -418,8 +419,11 @@ func dock_ship(unit: ShipUnit) -> void:
 ## Put a docked ship back to sea at water tile `tile_pos` on a new trade voyage.
 func launch_ship(unit: ShipUnit, tile_pos: Vector2i) -> bool:
 	var owner := _player_at_index(unit.home_player_index)
-	if not unit.docked or owner == null or not FamilyCrew.assign(unit, owner, fleet.ships, clock.tick_count):
+	if not unit.docked or owner == null or not VoyageRules.can_set_out(clock.season):
 		return false
+	if not FamilyCrew.assign(unit, owner, fleet.ships, clock.tick_count):
+		return false
+	unit.launched_tick = clock.tick_count
 	var trade_target: Dictionary = trade.pick_ai_ship_trade_target(unit.home_player_index)
 	unit.docked = false
 	unit.port_turns = 0
@@ -503,7 +507,8 @@ func _advance_families(run_year: bool = true) -> void:
 				family.ensure_people(player.id, clock.tick_count)
 		return
 	# Discovery/contact integration is deliberately deferred: no hidden map access.
-	for event in FamilyDemographics.advance(all_players, clock.tick_count, {}, FamilyCrew.away_ids(fleet.ships)):
+	for event in FamilyDemographics.advance(all_players, clock.tick_count, {},
+			FamilyCrew.away_all_year_ids(fleet.ships, clock.tick_count)):
 		ObserverLog.log("  [Familie] %s" % JSON.stringify(event))
 		if game_log:
 			game_log.log_move(str(event.home_id), "family_" + str(event.type), event)

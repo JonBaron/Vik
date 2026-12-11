@@ -3,25 +3,33 @@ extends "res://tests/test_suite.gd"
 
 
 func _run_tests() -> void:
+	check(not TeaserWorld.USE_CACHE, "Start screen builds a new world every time (#48)")
 	var teaser := (load("res://start_screen/teaser_world.tscn") as PackedScene).instantiate() as TeaserWorld
 	add_child(teaser)
-	var content := await teaser.build()
 
-	check(content.has_meta("focus"), "Teaser has a farm to look at")
-	var focus: Vector3 = content.get_meta("focus", Vector3.ZERO)
-	var probe := WorldGrid.new()
-	var span := TeaserWorld.GRID_SIZE * probe.TILE_SIZE
-	probe.free()
-	check(focus.x > span * 0.25 and focus.x < span * 0.75 and focus.z > span * 0.25 and focus.z < span * 0.75,
-		"Farm lies inside the map so the orbit stays over land and sea")
-	var counts := {"mesh": 0, "interactive": 0, "scripted": 0}
-	_census(content, content, counts)
-	check(counts.mesh > 50, "Teaser has terrain, buildings, trees and people")
-	check_eq(counts.interactive, 0, "Nothing clickable, no text, viewports or sound")
-	check_eq(counts.scripted, 0, "No game scripts left in the teaser")
+	var fallback := await teaser.build(TeaserWorld.FALLBACK_SEED)
+	check(TeaserWorld.is_centered(fallback), "Fallback seed puts the farm inside the map")
+	fallback.free()
 
-	check(GameSession.get_tile_world() == null, "Session tile world released after build")
-	check(GameSession.players.is_empty(), "Session players released after build")
+	# A new random world on every visit: each must give the camera a farm inside the map.
+	var content: Node3D = null
+	var counts := {}
+	var focus := Vector3.ZERO
+	for world in range(1, 4):
+		if content:
+			content.free()
+		content = await teaser.build_random()
+		check(content.has_meta("focus"), "World %d: teaser has a farm to look at" % world)
+		focus = content.get_meta("focus", Vector3.ZERO)
+		check(TeaserWorld.is_centered(content),
+			"World %d: farm lies inside the map so the orbit stays over land and sea" % world)
+		counts = {"mesh": 0, "interactive": 0, "scripted": 0}
+		_census(content, content, counts)
+		check(counts.mesh > 50, "World %d: teaser has terrain, buildings, trees and people" % world)
+		check_eq(counts.interactive, 0, "World %d: nothing clickable, no text, viewports or sound" % world)
+		check_eq(counts.scripted, 0, "World %d: no game scripts left in the teaser" % world)
+		check(GameSession.get_tile_world() == null, "World %d: session tile world released after build" % world)
+		check(GameSession.players.is_empty(), "World %d: session players released after build" % world)
 
 	teaser.remove_child(content)
 	TeaserWorld._own(content, content)

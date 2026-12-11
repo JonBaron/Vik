@@ -1,6 +1,5 @@
 [gd_scene format=3 uid="uid://d18wrqkqtnhoy"]
 
-[ext_resource type="Texture2D" uid="uid://bj8x07vchhffb" path="res://start_screen/vik_start.jpg" id="loading_bg"]
 [ext_resource type="Script" uid="uid://dhvdqiseiknct" path="res://start_screen/start_screen.gd" id="start_script"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_btn_normal"]
@@ -60,16 +59,14 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("start_script")
 
-[node name="Background" type="TextureRect" parent="." unique_id=1970016144]
+[node name="Background" type="ColorRect" parent="." unique_id=1970016144]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-texture = ExtResource("loading_bg")
-expand_mode = 1
-stretch_mode = 6
+color = Color(0.55, 0.76, 0.93, 1)
 
 [node name="MenuButtons" type="VBoxContainer" parent="." unique_id=500543220]
 layout_mode = 1

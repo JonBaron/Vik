@@ -14,6 +14,16 @@ static func away_ids(ships: Array[ShipUnit]) -> Dictionary:
 			out[pid] = true
 	return out
 
+## Crew of ships that have been at sea a whole year: they neither marry nor father children this year.
+static func away_all_year_ids(ships: Array[ShipUnit], tick: int) -> Dictionary:
+	var out := {}
+	for ship in ships:
+		if ship.docked or ship.is_outside or tick - ship.voyage_start_tick() < TurnClock.TICKS_PER_YEAR:
+			continue
+		for pid in ship.crew_ids:
+			out[pid] = true
+	return out
+
 static func find_person(owner: Player, person_id: String) -> FamilyPerson:
 	if owner == null:
 		return null
