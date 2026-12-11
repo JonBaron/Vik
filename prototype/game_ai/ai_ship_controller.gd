@@ -23,6 +23,8 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 		if unit.port_turns > 0:
 			unit.port_turns -= 1
 			continue
+		if not VoyageRules.can_set_out(GameState.season):
+			continue
 		if not world_grid.has_method("get_water_tiles_near_settlement"):
 			continue
 		var launch_tiles: Array = world_grid.get_water_tiles_near_settlement(unit.home_player_index, 1.0, 4.0, occupied)
@@ -34,6 +36,12 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 		occupied.append(launch_tile)
 		var target_pl = GameSession.players[unit.target_player_index] if unit.target_player_index >= 0 and unit.target_player_index < GameSession.players.size() else null
 		ObserverLog.log("  [Skip] '%s' settes på sjøen igjen → mål '%s'" % [unit.name, target_pl.display_name if target_pl else "?"])
+
+	# A voyage may last through one winter; by the next autumn the ship heads home.
+	for unit in ships:
+		if VoyageRules.should_turn_home(unit, GameState.tick_count) and not unit.has_pending_event():
+			unit.returning = true
+			ObserverLog.log("  [Skip] '%s' har vært ute i %d turer – snur hjem" % [unit.name, GameState.tick_count - unit.voyage_start_tick()])
 
 	# Ships that have reached home (dock on land) or, for outside ships, the map edge (leave).
 	var to_exit: Array[ShipUnit] = []

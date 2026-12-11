@@ -41,6 +41,11 @@ Et skip trenger **minste mannskap** for å legge ut: én styrmann og én mann pe
 - Mangler det menn, blir ikke skipet bygget av AI-en, og menneskespilleren kan ikke bygge det i
   naustet. Det sjekkes før ressursene trekkes.
 
+**Ferder og vinter** (`VoyageRules`, #10): skip settes ikke ut om vinteren. En ferd kan vare gjennom
+én vinter; når høsten kommer igjen, snur skipet hjem. Mannskapet er altså aldri borte to vintre. En
+mann som har vært borte et helt år, gifter seg ikke og får ikke barn det året
+(`FamilyCrew.away_all_year_ids`). Se `Mat-og-befolkning.md`.
+
 Det er altså antall husholdninger som begrenser hvor mange skip som kan være ute samtidig. En landsby
 med 6 husholdninger kan ha to båter på 2 rom ute samtidig (3 + 3), eller én på 5 rom.
 

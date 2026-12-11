@@ -43,6 +43,12 @@ func _check_game(sim: GameSimulation) -> void:
 		if s.cargo > 0:
 			with_cargo += 1
 	check(with_cargo > TURNS / 4, "%s: ships carry cargo (%d of %d turns)" % [tag, with_cargo, sim.stats.size()])
+	var people_start := 0
+	var people_end := 0
+	for i in last.players.size():
+		people_start += int(sim.stats[0].players[i].people)
+		people_end += int(last.players[i].people)
+	check(people_end >= people_start, "%s: settlements do not shrink over %d turns (%d -> %d people)" % [tag, TURNS, people_start, people_end])
 	check(sim.stalled_players(40).is_empty(), "%s: no AI stands still for 10 years (%s)" % [tag, sim.stalled_players(40)])
 
 
