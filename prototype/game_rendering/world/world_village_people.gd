@@ -71,6 +71,7 @@ func rebuild(world_grid: WorldGrid) -> void:
 		var center := Vector3(cx, terrain.get_terrain_surface_height_at(cx, cz), cz)
 		var root := Node3D.new()
 		root.name = "Village_%d" % i
+		root.set_meta("exploration_settlement_index", i)
 		world_root.add_child(root)
 		var house := _house_footprint(i, center)
 		var spots := _find_spots(house, _farmstead_rects(i), i)

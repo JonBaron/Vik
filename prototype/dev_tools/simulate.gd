@@ -187,7 +187,7 @@ func _write_csv(sim: GameSimulation, path: String) -> void:
 	for r in Resources.get_all():
 		rids.append(r.id)
 	var header: Array[String] = ["seed", "tick", "year", "season", "ships", "outside_ships", "cargo", "ships_spawned",
-		"ships_wrecked", "player", "population", "families", "people", "player_ships"]
+		"ships_wrecked", "player", "population", "families", "people", "player_ships", "explored_tiles", "known_settlements", "contacts", "first_contact_tick"]
 	for rid in rids:
 		header.append(rid)
 	f.store_line(",".join(header))
@@ -195,7 +195,8 @@ func _write_csv(sim: GameSimulation, path: String) -> void:
 		for row in s.players:
 			var cells: Array[String] = [str(sim.world_seed), str(s.tick), str(s.year), str(s.season), str(s.ships),
 				str(s.outside_ships), str(s.cargo), str(s.ships_spawned), str(s.ships_wrecked), row.id,
-				str(row.population), str(row.families), str(row.people), str(row.ships)]
+				str(row.population), str(row.families), str(row.people), str(row.ships),
+				str(row.explored_tiles), str(row.known_settlements), str(row.contacts), str(row.first_contact_tick)]
 			for rid in rids:
 				cells.append(str(int(row.resources.get(rid, 0))))
 			f.store_line(",".join(cells))

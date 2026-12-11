@@ -85,6 +85,10 @@ func update_hover() -> void:
 	if result_clickable and result_clickable.collider is StaticBody3D:
 		var body = result_clickable.collider as StaticBody3D
 		var hovered = body.get_parent()
+		if not _host.can_inspect_world_node(hovered):
+			_clear_hover_tracking_for_first_person()
+			_set_cursor_hand(false)
+			return
 		var treat_as_clickable := false
 		if hovered.is_in_group("world_ships"):
 			treat_as_clickable = true
@@ -162,6 +166,9 @@ func _update_hover_first_person(camera: Camera3D) -> void:
 	if result_clickable and result_clickable.collider is StaticBody3D:
 		var body := result_clickable.collider as StaticBody3D
 		var hovered := body.get_parent()
+		if not _host.can_inspect_world_node(hovered):
+			_clear_hover_tracking_for_first_person()
+			return
 		var treat_as_clickable := hovered.is_in_group("world_ships") or hovered.has_meta("player_index") or (GameSession.has_human_player() and hovered == naust_marker)
 		if treat_as_clickable:
 			_host.fp_show_cursor_for_clickable = true
@@ -213,7 +220,7 @@ func handle_mouse_click(event: InputEvent) -> bool:
 		return false
 	if _modals_open():
 		return false
-	if current_hover_clickable and is_instance_valid(current_hover_clickable):
+	if current_hover_clickable and is_instance_valid(current_hover_clickable) and _host.can_inspect_world_node(current_hover_clickable):
 		if naust_marker and current_hover_clickable == naust_marker:
 			if _host.has_method("open_naust"):
 				_host.open_naust()

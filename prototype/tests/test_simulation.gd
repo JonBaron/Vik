@@ -17,6 +17,7 @@ func _run_tests() -> void:
 		await get_tree().process_frame
 	await _check_reproducible()
 	await _check_events_and_summary()
+	await _check_long_exploration()
 
 
 func _check_game(sim: GameSimulation) -> void:
@@ -112,5 +113,24 @@ func _check_events_and_summary() -> void:
 	check_eq(types.get("game", 0), 1, "One game line")
 	check_eq(types.get("summary", 0), 3, "Three summary lines")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	sim.finish()
+	await get_tree().process_frame
+
+
+## Longer run reuses the headless engine and validates exploration every turn.
+func _check_long_exploration() -> void:
+	var sim := GameSimulation.new()
+	sim.start(self, 1, 0, 3)
+	sim.run(400)
+	check(sim.violations.is_empty(), "400-turn exploration invariants: %s" % "; ".join(sim.violations.slice(0, 5)))
+	var last: Dictionary = sim.stats.back()
+	var growth := 0
+	var contacts := 0
+	for i in last.players.size():
+		growth += int(last.players[i].explored_tiles) - int(sim.stats[0].players[i].explored_tiles)
+		contacts += int(last.players[i].contacts)
+	check(growth > 0, "Long game discovers terrain")
+	check(contacts % 2 == 0, "Contact totals are reciprocal")
+	print("Exploration seed 1, 400 turns: growth=%d, contacts=%d" % [growth, contacts])
 	sim.finish()
 	await get_tree().process_frame
