@@ -37,108 +37,26 @@ static func create_ship(length: float, beam: float, rib_count: int,
 						stem_ornament_seed: int = -1,
 						wood_seed: int = -1,
 						wood_type: int = -1) -> Node3D:
-	var ship = Node3D.new()
-	ship.name = "Ship"
-	# Read by buoyancy (ShipMotion) and the ocean shader's calm zone around the hull
-	ship.set_meta("hull_extent", Vector2(length, beam))
-	if stem_ornament_seed >= 0:
-		ship.set_meta("stem_ornament_seed", stem_ornament_seed)
-	if wood_seed < 0:
-		wood_seed = randi() & 0x7fffffff
-	if wood_type < 0:
-		wood_type = ShipLook.random_wood_type()
-	ship.set_meta("wood_seed", wood_seed)
-	ship.set_meta("wood_type", wood_type)
-
-	# Calculate strake count based on ship size
-	var strake_count = ShipDesignParams.calculate_strake_count(rib_count)
-	
-	# Create design parameters
-	var params = {
-		"length": length,
-		"beam": beam,
-		"rib_count": rib_count,
-		"depth": beam * 0.45,
-		"strake_count": strake_count,
+	return ShipBuild.new(length, beam, rib_count, {
+		"show_debug_curves": show_debug_curves,
+		"curves_only": curves_only,
+		"flag_color": flag_color,
+		"preview_only": preview_only,
+		"enable_oar_wakes": enable_oar_wakes,
+		"enable_hull_waterline_wake": enable_hull_waterline_wake,
+		"enable_stern_wake": enable_stern_wake,
 		"stem_curl": stem_curl,
 		"stem_ornament_seed": stem_ornament_seed,
 		"wood_seed": wood_seed,
 		"wood_type": wood_type,
-	}
-	
-	var design = ShipDesignParams.new(params)
-	var cd = ShipCurveData.calculate(design)
-	
-	# Curves only mode - just show design curves
-	if curves_only:
-		var curves = ShipCurveVisualizer.create_design_curves(design, cd)
-		ship.add_child(curves)
-		return ship
-	
-	# Generate hull mesh
-	var hull = Node3D.new()
-	hull.name = "Hull"
-	var unified_mesh = HullMeshGenerator.create_unified_hull(design, cd)
-	hull.add_child(unified_mesh)
-	ship.add_child(hull)
-	
-	# Add debug curves overlay if requested
-	if show_debug_curves:
-		var curves = ShipCurveVisualizer.create_design_curves(design, cd)
-		ship.add_child(curves)
-	
-	var oar_mat := ShipWoodTextureGenerator.oar_material(wood_seed, wood_type)
-	hull.add_child(ShipAccessoryGenerator.create_oarlocks(design, cd, unified_mesh.mesh.surface_get_material(1)))
-	# Always generate oars (for rowing when sailing into the wind)
-	if not preview_only:
-		var oars = ShipAccessoryGenerator.create_oars(design, cd, oar_mat)
-		oars.visible = false
-		ship.add_child(oars)
-	
-	# Always generate mast, yard, and sail; start with sail hidden
-	var mast = MastRiggingGenerator.create_mast(design, cd, flag_color)
-	ship.add_child(mast)
-	var sail_node = mast.find_child("Sail", true, false)
-	if sail_node:
-		sail_node.visible = false
-	
-	# Steering oar (styrror) at stern starboard (all ships)
-	var steering_oar = ShipAccessoryGenerator.create_steering_oar(design, cd, oar_mat)
-	ship.add_child(steering_oar)
-	
-	# Place crew (game-wide people system; figures added after ship is built)
-	ShipCrewPlacer.place_crew_on_ship(ship, design, cd, oar_mat)
-	ShipCrewPlacer.aim_oars_at_rowers(ship, ShipAccessoryGenerator.oar_length_for(design), oar_mat)
-	ShipCargoPlacer.place_cargo(ship, design, cd, oar_mat)
-	
-	# Wake/foam meshes removed – water shader handles all foam via:
-	# - Shoreline foam (depth-based in fragment shader)
-	# - Ship hull foam + short stern wake (ship_data[] uniform via WorldWaterWakeSync)
-	# - Wave crest foam
-	if not preview_only:
-		if enable_oar_wakes:
-			var oar_wakes = ShipWakeGenerator.create_oar_wakes(design, cd)
-			ship.add_child(oar_wakes)
-		if enable_hull_waterline_wake:
-			var waterline_wake = ShipWakeGenerator.create_hull_waterline_wake(design, cd)
-			ship.add_child(waterline_wake)
-		if enable_stern_wake:
-			var stern_wake = ShipWakeGenerator.create_stern_wake(design, cd)
-			ship.add_child(stern_wake)
+	}).run()
 
-	if not preview_only:
-		var ocean_stream = load("res://game_rendering/ship/assets/audio/ocean_loop.wav") as AudioStream
-		if ocean_stream:
-			var ocean_player = AudioStreamPlayer3D.new()
-			ocean_player.name = "OceanAudio"
-			ocean_player.stream = ocean_stream
-			ocean_player.volume_db = 15.0
-			ocean_player.max_distance = 600.0
-			ocean_player.unit_size = 30.0
-			ocean_player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
-			ship.add_child(ocean_player)
-	
-	return ship
+
+## create_ship_from_rom as a ShipBuild, to build over several frames (see ShipBuild).
+static func build_from_rom(rom: int, flag_color: Color, stem_ornament_seed: int, wood_seed: int, wood_type: int) -> ShipBuild:
+	var dims = ShipDesignParams.calculate_dimensions(rom * 2)
+	return ShipBuild.new(dims.length, dims.beam, rom * 2, {"flag_color": flag_color,
+		"stem_ornament_seed": stem_ornament_seed, "wood_seed": wood_seed, "wood_type": wood_type})
 
 
 ## Create a ship from rib count only (auto-calculates dimensions)

@@ -31,6 +31,8 @@ func _run_tests() -> void:
 	check_eq(GameState.tick_count - start_tick, TURNS, "ticks advanced")
 	check(not GameState.ships.is_empty(), "no ships after %d turns" % TURNS)
 	check(moves[0] > 0, "no ship moved in %d turns" % TURNS)
+	# Ships are built over later frames (#91); finish them before comparing nodes to units.
+	(world.get("_ship_presenter") as WorldShipPresenter).flush()
 	check_eq(get_tree().get_nodes_in_group("world_ships").size(), GameState.ships.size(), "ship nodes match ships")
 	var villages := 0
 	for v in world.get_children():

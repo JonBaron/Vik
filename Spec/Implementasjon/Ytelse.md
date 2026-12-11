@@ -44,8 +44,9 @@ Selve motoren (økonomi, AI, skip og familier) brukte 15–120 ms per tur. Reste
   - Rettet: bare vegetasjon i chunker nær den nye sonen sjekkes, og bare mot den nye sonen.
 - **Familier bygd på nytt for ofte.** Familiens signatur inneholdt alderen i hele år. Hver bursdag
   bygde derfor hele familien på nytt, og hver figur koster ca. 10 ms å generere. Nå brukes en
-  «visuell alder» (`_visual_age`): hvert år til 18, samme verdi fra 18 til 40, deretter trinn på 5 år.
-  Det følger hvordan `HumanBodyParams.for_lifecycle` endrer figuren.
+  «visuell alder» (`HumanGenerator.visual_age`): hvert år til 18, samme verdi fra 18 til 40, deretter
+  trinn på 5 år. Det følger hvordan `HumanBodyParams.for_lifecycle` endrer figuren. Samme nøkkel
+  brukes for mannskapet om bord, så en bursdag som ikke synes, bytter ingen figur.
 - **Alt ble bygd i samme frame.** `refresh_families()` legger nå familier som skal endres, i kø.
   `process_pending()` bygger dem fra `World._process` med 4 ms budsjett per frame
   (`PENDING_BUDGET_USEC`), én person om gangen og minst én per frame. Den nye familien bygges skjult
@@ -55,14 +56,19 @@ Selve motoren (økonomi, AI, skip og familier) brukte 15–120 ms per tur. Reste
 - **Loggpanelet.** Det la hver linje til med `text +=`, og hele teksten ble da tolket på nytt hver
   gang uten noen grense. Nå brukes `append_text`, og panelet beholder bare de siste linjene.
 
-Gjenstår. Turen selv blokkerer i median 50 ms, med p95 på ca. 340 ms. Det fordeler seg slik:
+- **Nye skip.** Et skip kostet ca. 175 ms i én operasjon: mest treteksturene (ca. 75 ms) og
+  mannskapsfigurene (ca. 10 ms hver). `ShipBuild` legger trebildene på en arbeidstråd. Skrog, rigg og
+  én figur legges til per steg på hovedtråden, innenfor samme 4 ms-budsjett
+  (`WorldShipPresenter.process_pending`). Skipet kommer inn i verden først når det er ferdig, der
+  enheten er da. Ekte mannskap byttes også én figur per steg. Ved lasting bygges flåten ferdig med
+  `flush()` før lasteskjermen tas bort.
+
+Gjenstår. Turen selv blokkerer i median 50 ms, med p95 på ca. 340 ms:
 
 - AI-ens `on_turn_start` tar ca. 130 ms. Det er motor og AI, som også kjører headless.
-- Et nytt skip bygges synkront i `WorldShipPresenter.on_ship_spawned`. Det tar ca. 175 ms og skjer
-  sjelden, omtrent hver 6. tur.
 - `on_unit_moved` tar opptil 60 ms.
-- Foreslått budsjett: under 50 ms blokkering av hovedtråden per frame. Byggingen av folk holder det
-  nå. Neste steg er å bygge skip over flere frames og profilere AI-en.
+- Skrogets mesh lages i ett steg på hovedtråden (ca. 15 ms for en færing, opp mot 50 ms for de
+  største skipene). Det skjer én gang per skip.
 
 Test: `test_world_farmsteads` (kø og budsjett, visuell alder) og `test_tile_foliage` (rydding uten
 duplikater og bare lokalt).

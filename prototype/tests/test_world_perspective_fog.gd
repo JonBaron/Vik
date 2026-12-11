@@ -16,7 +16,16 @@ func _run_tests() -> void:
 	var pid := GameState.get_player_id_at_index(0)
 	check_eq(view.player_id, pid, "picker selects player 1")
 	check(mat.get_shader_parameter("exploration_enabled"), "fog on for player 1")
-	check(GameState.spawn_outside_ship(0, 2) != null, "a foreign ship sails in")
+	var visitor := GameState.spawn_outside_ship(0, 2)
+	check(visitor != null, "a foreign ship sails in")
+	var presenter := world.get("_ship_presenter") as WorldShipPresenter
+	check(presenter.is_building(visitor), "a new ship is queued, not built in the turn (#91)")
+	var ships_before := get_tree().get_nodes_in_group("world_ships").size()
+	for _step in 4:
+		presenter.process_pending(0)
+	check(presenter.is_building(visitor), "four frames do not finish the ship (#91)")
+	check_eq(get_tree().get_nodes_in_group("world_ships").size(), ships_before, "the ship stays out of the world while it is built")
+	presenter.flush()
 	for i in 5:
 		await get_tree().process_frame
 	var ships := get_tree().get_nodes_in_group("world_ships")

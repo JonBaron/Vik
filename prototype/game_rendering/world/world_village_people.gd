@@ -696,18 +696,8 @@ func _family_signature(f: Family) -> String:
 	var parts: PackedStringArray = []
 	for person in f.people:
 		if person.is_alive():
-			parts.append("%s:%d:%s" % [person.id, _visual_age(person.age_years(GameState.tick_count)),
+			parts.append("%s:%d:%s" % [person.id, HumanGenerator.visual_age(person.age_years(GameState.tick_count)),
 				str(person.return_home_tick >= 0 or FamilyCrew.away_ids(GameState.ships).has(person.id))])
 	var people := ",".join(parts) if not parts.is_empty() else ",".join(f.members)
 	return "%s|%s" % [people, f.slot_id]
 
-
-## Age as far as the figure shows it (HumanBodyParams.for_lifecycle): every year while growing up, the
-## same from 18 to 40, then in 5-year steps as hair greys and height drops. A family is rebuilt only
-## when this or anything else in its signature changes.
-static func _visual_age(age: float) -> int:
-	if age < 18.0:
-		return int(age)
-	if age < 40.0:
-		return 18
-	return 40 + int((age - 40.0) / 5.0) * 5

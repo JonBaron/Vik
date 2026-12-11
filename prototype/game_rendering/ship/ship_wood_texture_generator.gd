@@ -51,12 +51,30 @@ const BUTT_DARKEN: float = 0.45
 
 ## { hull, keel, deck, oar: StandardMaterial3D, finish: float } for one ship.
 static func ship_materials(seed: int, wood_type: int, beam: float) -> Dictionary:
+	return materials_from_images(ship_images(seed, wood_type, beam))
+
+
+## The pixel work of ship_materials (most of a ship's build time). Uses only its own images and noise,
+## so it may run on a worker thread; materials_from_images then makes the materials.
+static func ship_images(seed: int, wood_type: int, beam: float) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var finish := clampf(type_finish(wood_type) + rng.randf_range(-FINISH_JITTER, FINISH_JITTER), 0.0, 1.0)
-	var images := _plank_images(rng, finish_color(finish), finish)
-	var albedo := _texture(images.albedo)
-	var normal := _texture(images.normal)
+	var planks := _plank_images(rng, finish_color(finish), finish)
+	var deck_finish := finish * DECK_FINISH_FACTOR
+	var boards := clampi(roundi(beam / DECK_BOARD_WIDTH_M), 4, 14)
+	var deck := _deck_images(rng, finish_color(deck_finish), deck_finish, boards)
+	var oar := _oar_image(seed, wood_type)
+	for img: Image in [planks.albedo, planks.normal, deck.albedo, deck.normal, oar]:
+		img.generate_mipmaps()
+	return {"finish": finish, "deck_finish": deck_finish, "planks": planks, "deck": deck, "oar": oar,
+		"oar_roughness": finish_roughness(type_finish(wood_type) * OAR_FINISH_FACTOR)}
+
+
+static func materials_from_images(images: Dictionary) -> Dictionary:
+	var finish: float = images.finish
+	var albedo := ImageTexture.create_from_image(images.planks.albedo)
+	var normal := ImageTexture.create_from_image(images.planks.normal)
 	var roughness := finish_roughness(finish)
 
 	var hull := _material(albedo, normal, roughness)
@@ -67,24 +85,32 @@ static func ship_materials(seed: int, wood_type: int, beam: float) -> Dictionary
 	keel.albedo_color = Color(0.85, 0.85, 0.85)
 	keel.uv1_scale = Vector3(1.0 / PLANKS_ACROSS, 1.0 / SPACINGS_ALONG, 1.0)
 
-	var deck_finish := finish * DECK_FINISH_FACTOR
-	var boards := clampi(roundi(beam / DECK_BOARD_WIDTH_M), 4, 14)
-	var deck_images := _deck_images(rng, finish_color(deck_finish), deck_finish, boards)
-	var deck := _material(_texture(deck_images.albedo), _texture(deck_images.normal), finish_roughness(deck_finish))
+	var deck := _material(ImageTexture.create_from_image(images.deck.albedo), ImageTexture.create_from_image(images.deck.normal),
+		finish_roughness(images.deck_finish))
 	deck.uv1_scale = Vector3(1.0 / DECK_SPACINGS, 1.0, 1.0)
 
-	return {"hull": hull, "keel": keel, "deck": deck, "oar": oar_material(seed, wood_type), "finish": finish}
+	return {"hull": hull, "keel": keel, "deck": deck, "oar": _oar_material(images.oar, images.oar_roughness), "finish": finish}
 
 
 ## Oars and steering oar: the ship's finish, lighter, with grain only (no planks). Grain runs along V.
 ## Albedo only: oar UVs come from primitive meshes or are procedural, so tangent space is not reliable.
 static func oar_material(seed: int, wood_type: int) -> StandardMaterial3D:
+	var img := _oar_image(seed, wood_type)
+	img.generate_mipmaps()
+	return _oar_material(img, finish_roughness(type_finish(wood_type) * OAR_FINISH_FACTOR))
+
+
+static func _oar_image(seed: int, wood_type: int) -> Image:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed ^ 0x0a75
 	var finish := type_finish(wood_type) * OAR_FINISH_FACTOR
+	return _grain_image(rng, finish_color(finish), finish)
+
+
+static func _oar_material(img: Image, roughness: float) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = _texture(_grain_image(rng, finish_color(finish), finish))
-	mat.roughness = finish_roughness(finish)
+	mat.albedo_texture = ImageTexture.create_from_image(img)
+	mat.roughness = roughness
 	mat.metallic = 0.0
 	return mat
 
@@ -117,11 +143,6 @@ static func _gradient(finish: float, colors: Array[Color]) -> Color:
 			var t := (f - FINISH_STOPS[i]) / (FINISH_STOPS[i + 1] - FINISH_STOPS[i])
 			return colors[i].lerp(colors[i + 1], t)
 	return colors[colors.size() - 1]
-
-
-static func _texture(img: Image) -> ImageTexture:
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
 
 
 static func _material(albedo: Texture2D, normal: Texture2D, roughness: float) -> StandardMaterial3D:
