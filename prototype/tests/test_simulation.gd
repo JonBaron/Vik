@@ -4,7 +4,7 @@ extends "res://tests/test_suite.gd"
 ## are built, sail and trade. The CI runner also fails on any SCRIPT ERROR during the turns.
 
 const SEEDS: Array[int] = [1, 42, 182137]
-const TURNS: int = 160
+const TURNS: int = 20 * TurnClock.TICKS_PER_YEAR
 
 
 func _run_tests() -> void:
@@ -50,7 +50,8 @@ func _check_game(sim: GameSimulation) -> void:
 		people_start += int(sim.stats[0].players[i].people)
 		people_end += int(last.players[i].people)
 	check(people_end >= people_start, "%s: settlements do not shrink over %d turns (%d -> %d people)" % [tag, TURNS, people_start, people_end])
-	check(sim.stalled_players(40).is_empty(), "%s: no AI stands still for 10 years (%s)" % [tag, sim.stalled_players(40)])
+	var stalled := sim.stalled_players(5 * TurnClock.TICKS_PER_YEAR)
+	check(stalled.is_empty(), "%s: no AI stands still for 5 years (%s)" % [tag, stalled])
 	var idle := 0
 	var rows := 0
 	for s in sim.stats:
