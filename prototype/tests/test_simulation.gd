@@ -51,6 +51,14 @@ func _check_game(sim: GameSimulation) -> void:
 		people_end += int(last.players[i].people)
 	check(people_end >= people_start, "%s: settlements do not shrink over %d turns (%d -> %d people)" % [tag, TURNS, people_start, people_end])
 	check(sim.stalled_players(40).is_empty(), "%s: no AI stands still for 10 years (%s)" % [tag, sim.stalled_players(40)])
+	var idle := 0
+	var rows := 0
+	for s in sim.stats:
+		for row in s.players:
+			idle += maxi(0, int(row.population) - int(row.slots))
+			rows += 1
+	var idle_avg := float(idle) / maxi(rows, 1)
+	check(idle_avg < 1.0, "%s: AI puts idle families to work (%.1f idle per settlement and turn)" % [tag, idle_avg])
 
 
 ## Same seed, same game: equal snapshots turn by turn.
