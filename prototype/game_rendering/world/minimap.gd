@@ -2,6 +2,8 @@ extends Control
 ## In-game minimap: terrain colors, white dots for langhus bases, yellow dots for ships.
 ## V marker shows camera focus position and look direction.
 
+var perspective: ExplorationPerspective
+
 var world_grid: WorldGrid = null:
 	set(v):
 		if world_grid != null and world_grid.terrain_generated.is_connected(_on_terrain_generated):
@@ -85,14 +87,23 @@ func _draw() -> void:
 	# North up: grid y=0 at top (matches heightmap dev tool, tile views).
 	for x in range(gs):
 		for y in range(gs):
-			var terrain_id = world_grid.terrain[x][y]
+			var pos := Vector2i(x, y)
+			var state: int = perspective.tile_state(pos) if perspective else 2
+			var k: ExplorationKnowledge = perspective.knowledge() if perspective else null
+			var terrain_id: String = k.terrain_at(pos) if k else world_grid.terrain[x][y]
 			var col: Color = _TERRAIN_COLORS[terrain_id] if terrain_id in _TERRAIN_COLORS else Color(0.3, 0.3, 0.3)
+			if state == 0:
+				col = Color(0.025, 0.03, 0.04)
+			elif state == 1:
+				col = col.darkened(0.5)
 			var screen_y = y * cell_h
 			var rect = Rect2(x * cell_w, screen_y, cell_w, cell_h)
 			draw_rect(rect, col)
 	var dot_r = maxf(3.0, minf(cell_w, cell_h) * 0.4)
 	# Hvit prikk for alle langhus-baser (settlements)
 	for sc in world_grid.settlement_tiles:
+		if perspective and perspective.tile_state(sc) == 0:
+			continue
 		if sc.x >= 0 and sc.x < gs and sc.y >= 0 and sc.y < gs:
 			var cx = (sc.x + 0.5) * cell_w
 			var cy = (sc.y + 0.5) * cell_h
@@ -102,7 +113,7 @@ func _draw() -> void:
 	var ship_r = maxf(4.0, minf(cell_w, cell_h) * 0.55)
 	if GameState:
 		for unit in GameState.ships:
-			if unit.docked:
+			if unit.docked or (perspective and not perspective.ship_visible(unit)):
 				continue
 			var pos: Vector2i = unit.tile_pos
 			if pos.x >= 0 and pos.x < gs and pos.y >= 0 and pos.y < gs:
