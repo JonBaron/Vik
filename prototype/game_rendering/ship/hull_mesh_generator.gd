@@ -190,7 +190,7 @@ static func create_unified_hull(design: ShipDesignParams, cd: ShipCurveData, _wo
 	var norm_d = PackedVector3Array()
 	var uv_d = PackedVector2Array()
 	var idx_d = PackedInt32Array()
-	_add_deck_mesh(vert_d, norm_d, uv_d, idx_d, deck_edges, deck_y, beam, cd, rib_count)
+	mesh_instance.set_meta("deck_outline", _add_deck_mesh(vert_d, norm_d, uv_d, idx_d, deck_edges, deck_y, beam, cd, rib_count))
 	var arr_d = []
 	arr_d.resize(Mesh.ARRAY_MAX)
 	arr_d[Mesh.ARRAY_VERTEX] = vert_d
@@ -670,7 +670,7 @@ static func deck_surface_y(cd: ShipCurveData, beam: float) -> float:
 
 
 ## Flat deck at deck_y reaching out to the inside of the planking, and fore and aft until it meets the keel/stems.
-## deck_edges comes from _add_clinker_strakes.
+## deck_edges comes from _add_clinker_strakes. Returns the deck outline as (x, half width) from stern to bow.
 static func _add_deck_mesh(
 	vertices: PackedVector3Array,
 	normals: PackedVector3Array,
@@ -681,7 +681,8 @@ static func _add_deck_mesh(
 	beam: float,
 	cd: ShipCurveData,
 	rib_count: int
-) -> void:
+) -> PackedVector2Array:
+	var outline := PackedVector2Array()
 	var edge_s: Array = deck_edges[0][0]
 	var edge_p: Array = deck_edges[1][0]
 	var keel_s: PackedVector3Array = deck_edges[0][1]
@@ -703,7 +704,7 @@ static func _add_deck_mesh(
 			best_a = a
 			best_b = j
 	if best_a < 0:
-		return
+		return outline
 
 	var deck_s: Array = []
 	var deck_p: Array = []
@@ -744,6 +745,9 @@ static func _add_deck_mesh(
 		var p1 := s0 + 3
 		indices.append_array([s0, p0, p1, s0, p1, s1])
 		indices.append_array([s0 + n_top, p1 + n_top, p0 + n_top, s0 + n_top, s1 + n_top, p1 + n_top])
+	for i in range(deck_s.size()):
+		outline.append(Vector2((deck_s[i] as Vector3).x, minf(absf((deck_s[i] as Vector3).z), absf((deck_p[i] as Vector3).z))))
+	return outline
 
 
 ## Point between two keel corners where it passes deck_y; `above` is the one higher than the deck.

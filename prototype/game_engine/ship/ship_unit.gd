@@ -25,7 +25,9 @@ var home_player_index: int = -1
 var target_player_index: int = -1
 var is_outside: bool = false
 var cargo: Dictionary = {}
-var cargo_capacity: int = 10
+## One cargo hold (lasterom) per rom, each holding this many units of cargo.
+const CARGO_PER_HOLD := 10
+var cargo_capacity: int = CARGO_PER_HOLD
 var returning: bool = false
 ## Ship-arrived event; empty when none has been generated.
 var event: Dictionary = {}
@@ -43,7 +45,7 @@ func _init(p_id: int = 0, p_name: String = "", p_rom: int = 4) -> void:
 	id = p_id
 	name = p_name
 	rom = p_rom
-	cargo_capacity = maxi(1, rom * 10)
+	cargo_capacity = maxi(1, rom * CARGO_PER_HOLD)
 
 
 func voyage_start_tick() -> int:
@@ -63,6 +65,11 @@ func cargo_total() -> int:
 	for rid in cargo:
 		total += cargo[rid]
 	return total
+
+
+## Cargo holds in use: one per started CARGO_PER_HOLD units, at most one per rom (shown as barrels).
+func cargo_holds() -> int:
+	return mini(ceili(float(cargo_total()) / float(CARGO_PER_HOLD)), maxi(rom, 1))
 
 
 ## Add to cargo, clamped to cargo_capacity. Returns amount actually added.

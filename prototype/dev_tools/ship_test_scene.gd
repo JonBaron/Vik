@@ -661,6 +661,7 @@ Mast: %s""" % [
 	_update_oars_visibility()
 	_update_rigging_visibility()
 	_update_crew_visibility()
+	ShipCargoPlacer.show_cargo(ship_final, current_rom)  # full load: a barrel in every hold
 	_update_sail_visibility()
 	if show_sail:
 		_apply_random_sail_colors()
@@ -690,6 +691,7 @@ Mast: %s""" % [
 	ship_wireframe.visible = show_wireframe
 	_apply_wireframe_material(ship_wireframe)
 	ships_container.add_child(ship_wireframe)
+	ShipCargoPlacer.show_cargo(ship_wireframe, current_rom)
 	
 	# Add labels for wireframe view: view title + reference
 	_add_view_reference_label(ship_wireframe, ship_name, "WIREFRAME", "Bak", length)
