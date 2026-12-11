@@ -275,7 +275,7 @@ func _record_changes(before: Dictionary, after: Dictionary) -> void:
 		var change: int = int(row.population) - int(before.players[i].population)
 		if change != 0:
 			_event("population", {"player": row.id, "change": change, "families": row.population,
-				"crops": int(row.resources.get("crops", 0))})
+				"crops": int(row.resources.get("crops", 0)), "fish": int(row.resources.get("fish", 0))})
 	for pid in GameState.players.ids():
 		var player := GameState.get_player(pid)
 		for other_id in player.exploration.known_contacts():

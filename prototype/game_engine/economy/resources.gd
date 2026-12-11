@@ -1,7 +1,7 @@
 extends RefCounted
 class_name Resources
 ## Static registry of resource types. Aligned with langhus slots (SlotLumber → lumber, etc.).
-## Raw: lumber, crops, wool, bog_iron. Produced: honor, planks, cloth, iron, ship_parts.
+## Raw: lumber, crops, fish, wool, bog_iron. Produced: honor, planks, cloth, iron, ship_parts.
 
 static var _by_id: Dictionary = {}
 static var _all: Array = []
@@ -20,6 +20,7 @@ static func _static_init() -> void:
 	var list: Array = []
 	list.append(ResourceType.new(I.LUMBER, "Tømmer", C.WOOD, "Eik tømmer og kroker fra skog. Grunnlag for planker og skip.", S.FOREST, G.LOGGING))
 	list.append(ResourceType.new(I.CROPS, "Avling", C.TEXTILE, "Lin og korn fra gård. Brukes til tau og mat.", S.FARMING, G.HARVESTING))
+	list.append(ResourceType.new(I.FISH, "Fisk", C.FOOD, "Fisk fra havet, fanget av fiskeskip. Mat.", S.SEA, G.FISHING))
 	list.append(ResourceType.new(I.WOOL, "Rå ull", C.TEXTILE, "Ull fra sau. Spinnes og veves til stoff.", S.SHEEP, G.SHEARING))
 	list.append(ResourceType.new(I.BOG_IRON, "Myrmalm", C.METAL, "Jernoksid fra myr. Smeltes til jern i smie.", S.BOG_IRON_PIT, G.EXTRACTION))
 

@@ -99,7 +99,7 @@ static func _generate_work_seekers_event(target_player_id: String) -> Dictionary
 	var all_resources: Array = Resources.get_all()
 	var resource_ids: Array[String] = []
 	for rt in all_resources:
-		if rt.id != ResourceConstants.Id.CROPS:
+		if rt.id not in ResourceConstants.FOOD_IDS:
 			resource_ids.append(rt.id)
 	if resource_ids.is_empty():
 		return {}

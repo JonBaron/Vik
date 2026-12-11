@@ -87,13 +87,13 @@ static func get_buy_value(player_id: String, resource_id: String) -> float:
 
 
 ## Returns resource ID with lowest sell value (player most wants to sell).
-## Excludes crops (food), honor (currency), and any in exclude_ids. Returns empty string if none.
+## Excludes food, honor (currency), and any in exclude_ids. Returns empty string if none.
 static func get_best_to_sell(player_id: String, min_amount: int = 1, exclude_ids: Array = []) -> String:
 	var tradeable: Array = ResourceValues.get_tradeable_resources()
 	var best_rid: String = ""
 	var best_value: float = INF
 	for rid in tradeable:
-		if rid == ResourceConstants.Id.CROPS or rid in exclude_ids:
+		if rid in ResourceConstants.FOOD_IDS or rid in exclude_ids:
 			continue
 		var amt: int = GameState.get_player_resource(player_id, rid)
 		if amt < min_amount:
@@ -106,13 +106,13 @@ static func get_best_to_sell(player_id: String, min_amount: int = 1, exclude_ids
 
 
 ## Returns resource ID with highest buy value (player most wants to buy).
-## Excludes crops and honor. Returns empty string if none needed.
+## Excludes food and honor. Returns empty string if none needed.
 static func get_best_to_buy(player_id: String, exclude_ids: Array = []) -> String:
 	var tradeable: Array = ResourceValues.get_tradeable_resources()
 	var best_rid: String = ""
 	var best_value: float = -INF
 	for rid in tradeable:
-		if rid == ResourceConstants.Id.CROPS or rid in exclude_ids:
+		if rid in ResourceConstants.FOOD_IDS or rid in exclude_ids:
 			continue
 		var v: float = get_buy_value(player_id, rid)
 		if v > best_value:
