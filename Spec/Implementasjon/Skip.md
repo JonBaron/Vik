@@ -98,6 +98,20 @@ nabosøkingen.
 - Ruten planlegges bare over vann eieren kjenner (`ExplorationNavigation.plan_route`), og strammes inn
   til så få rette etapper som mulig. Skipet oppdager alt det passerer, ikke bare der det stopper.
   Etappene ligger i `ShipUnit.last_route`, og visningen seiler skipet gjennom hjørnene.
+- Et skip eieren ser, eller et eget skip, kan gjøre at ruten stopper før. Et skip utenfor synsvidde
+  er ikke med i planleggingen. Ligger det likevel på stoppet, avvises turen. Ruten søkes ikke på
+  nytt i det ekte kartet, og avvisningen skrives ikke inn i kunnskapen. Samme regel gjelder
+  avgangsruten ved gården og valg av fiskefelt. Et ukjent samfunn er ikke et seilingsmål. Kontakt
+  gir identitet og oppgitt hjem, ikke den andres kart.
+
+### Kontaktdekning (#133)
+
+`tools/simulate.sh --seed 1,2,3,42,777 --turns 600` på denne endringen. Motorreglene holdt.
+#113 har ikke et innskrevet baseline ennå. Tabellen i `Fiske.md` hadde i snitt 0,6 av 5 bygder
+uten kontakt etter 50 år. Her er snittet 0,2. Seed 42 er den dårligste: Ragnarr utforsker 1352
+ruter og møter ingen. Seed 3 møtes alt i de første turene, fordi bygdene ligger nær hverandre.
+Blant bygder som møter noen, er første kontakt i snitt tur 194 og senest tur 541. Geografien
+kan fortsatt hindre kontakt. Fremmede skip beholder den gamle navigasjonen (#116).
 - Mål for utforskning (`choose_frontier`): kjent vann der skipet vil se ukjente ruter. Skipet holder
   på målet (`ShipUnit.explore_target`) til det er utforsket, i stedet for å velge nærmeste kant på
   nytt hver tur. Mål langt fra hjemmet foretrekkes (`OUTWARD_WEIGHT`), og skip fra samme bygd unngår
@@ -160,6 +174,8 @@ ikke lenger noe eget foretrukket treverk. Testscenene kan fortsatt vise alle tre
 - `test_ship_age`: nye skip er lyse, og skrog og dekk mørkner med alderen.
 - `test_ship_progression`: AI-ens opplåsing av skipsstørrelser.
 - `test_engine_ships`, `test_simulation`: AI bygger, seiler og handler.
-- `test_exploration_navigation`: ruter med svinger, fart per tur, stopp før opptatte ruter, at en
-  avkortet rute ikke går over land, og valg av utforskningsmål.
+- `test_exploration_navigation`: ruter med svinger, fart per tur, stopp før et skip i sikte, at et
+  skjult skip ikke forkorter ruten, at en avkortet rute ikke går over land, og valg av utforskningsmål.
+- `test_exploration_knowledge`: to isolerte kart, lagring uten å blande dem, kontakt som ikke blir
+  terreng, og observatør som ikke endrer noen av kartene.
 - `test_ship_age`, `test_family_crew`: skip lagres og lastes med alder og mannskap.

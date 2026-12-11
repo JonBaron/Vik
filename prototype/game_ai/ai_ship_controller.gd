@@ -27,10 +27,17 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 			continue
 		if not world_grid.has_method("get_water_tiles_near_settlement"):
 			continue
-		var launch_tiles: Array = world_grid.get_water_tiles_near_settlement(unit.home_player_index, 1.0, 4.0, occupied)
+		var owner := GameState.get_player(GameState.get_player_id_at_index(unit.home_player_index))
+		if owner == null:
+			continue
+		var launch_tiles: Array = world_grid.get_water_tiles_near_settlement(unit.home_player_index, 1.0, 4.0,
+			_known_blockers(unit, ships, occupied, owner.exploration))
 		if launch_tiles.is_empty():
 			continue
 		var launch_tile: Vector2i = launch_tiles[randi() % launch_tiles.size()]
+		# A ship the settlement cannot see may still be there. Refuse this departure; do not try the next tile.
+		if launch_tile in occupied:
+			continue
 		var task := _choose_task(unit, ships)
 		if not GameState.launch_ship(unit, launch_tile, task):
 			continue
@@ -87,7 +94,8 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 				continue
 			if unit.task == ShipUnit.TASK_FISH and not unit.returning:
 				var home_tile: Vector2i = world_grid.get_settlement_tile(home_idx)
-				unit.explore_target = AiFishing.choose_ground(owner.exploration, old_pos, home_tile, occupied, unit.explore_target)
+				unit.explore_target = AiFishing.choose_ground(owner.exploration, old_pos, home_tile,
+					_known_blockers(unit, ships, occupied, owner.exploration), unit.explore_target)
 				if unit.explore_target == ExplorationNavigation.INVALID:
 					unit.returning = true
 				elif unit.explore_target == old_pos:
@@ -158,20 +166,21 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 ## else toward an unexplored frontier. Clears target / explore_target when nothing is left to sail to.
 static func _plan_owned_route(world_grid: Node, unit: ShipUnit, owner: Player, ships: Array[ShipUnit], occupied: Array) -> Array[Vector2i]:
 	var knowledge := owner.exploration
+	var blockers := _known_blockers(unit, ships, occupied, knowledge)
 	var home_tile: Vector2i = world_grid.get_settlement_tile(unit.home_player_index)
 	if unit.returning:
 		unit.explore_target = ExplorationNavigation.INVALID
-		return _clear_route(world_grid, ExplorationNavigation.plan_route(knowledge, unit.tile_pos, occupied, home_tile, 4, ShipUnit.SAIL_TILES_PER_TURN))
+		return _authorize(world_grid, ExplorationNavigation.plan_route(knowledge, unit.tile_pos, blockers, home_tile, 4, ShipUnit.SAIL_TILES_PER_TURN), occupied)
 	if unit.task == ShipUnit.TASK_FISH:
-		return _clear_route(world_grid, ExplorationNavigation.plan_route(knowledge, unit.tile_pos, occupied, unit.explore_target, 0, ShipUnit.SAIL_TILES_PER_TURN))
+		return _authorize(world_grid, ExplorationNavigation.plan_route(knowledge, unit.tile_pos, blockers, unit.explore_target, 0, ShipUnit.SAIL_TILES_PER_TURN), occupied)
 	var target_id := GameState.get_player_id_at_index(unit.target_player_index)
 	var known := knowledge.known_settlements()
 	if unit.target_player_index >= 0 and known.has(target_id):
 		var record: Dictionary = known[target_id]
-		var route := ExplorationNavigation.plan_route(knowledge, unit.tile_pos, occupied, Vector2i(int(record.x), int(record.y)), 4, ShipUnit.SAIL_TILES_PER_TURN)
+		var route := ExplorationNavigation.plan_route(knowledge, unit.tile_pos, blockers, Vector2i(int(record.x), int(record.y)), 4, ShipUnit.SAIL_TILES_PER_TURN)
 		if not route.is_empty():
 			unit.explore_target = ExplorationNavigation.INVALID
-			return _clear_route(world_grid, route)
+			return _authorize(world_grid, route, occupied)
 	# No reachable known trade route: explore.
 	unit.target_player_index = -1
 	var avoid: Array = []
@@ -181,7 +190,29 @@ static func _plan_owned_route(world_grid: Node, unit: ShipUnit, owner: Player, s
 	unit.explore_target = ExplorationNavigation.choose_frontier(knowledge, unit.tile_pos, world_grid.grid_size, home_tile, unit.explore_target, avoid)
 	if unit.explore_target == ExplorationNavigation.INVALID:
 		return []
-	return _clear_route(world_grid, ExplorationNavigation.plan_route(knowledge, unit.tile_pos, occupied, unit.explore_target, 0, ShipUnit.SAIL_TILES_PER_TURN))
+	return _authorize(world_grid, ExplorationNavigation.plan_route(knowledge, unit.tile_pos, blockers, unit.explore_target, 0, ShipUnit.SAIL_TILES_PER_TURN), occupied)
+
+
+## Ships from the same settlement, plus any ship standing on water the owner can see right now.
+static func _known_blockers(unit: ShipUnit, ships: Array[ShipUnit], occupied: Array, knowledge: ExplorationKnowledge) -> Array:
+	var out: Array = ExplorationNavigation.known_blockers(knowledge, occupied)
+	for other in ships:
+		if other == unit or other.is_outside or other.docked or other.home_player_index != unit.home_player_index:
+			continue
+		if other.tile_pos.x < 0 or other.tile_pos in out:
+			continue
+		out.append(other.tile_pos)
+	return out
+
+
+## Keep the route when the real sea is open and the stop is free. A hidden ship or a hidden shoal
+## refuses the move; the route is not searched again on the authoritative map.
+static func _authorize(world_grid: Node, route: Array[Vector2i], occupied: Array) -> Array[Vector2i]:
+	var clear := _clear_route(world_grid, route)
+	if ExplorationNavigation.collides(clear, occupied):
+		var none: Array[Vector2i] = []
+		return none
+	return clear
 
 
 ## Fish or trade, for a docked ship about to set out (AiFishing.choose_task).

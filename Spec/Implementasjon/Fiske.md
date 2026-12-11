@@ -20,8 +20,8 @@ Gårdene har et tak på åtte (24 familier, se `Mat-og-befolkning.md`).
   fanger på et år, er mindre enn ett års forbruk (`choose_task`). Ellers handler og utforsker
   skipet.
 - Fiskefeltet (`choose_ground`) er det nærmeste kjente vannet innen avstanden. Åpent hav
-  foretrekkes framfor kyst, og et felt et annet skip ligger på, velges ikke. Skipet holder på
-  feltet (`ShipUnit.explore_target`) gjennom turen.
+  foretrekkes framfor kyst, og et felt et synlig skip ligger på, velges ikke. Et skjult skip
+  flytter ikke feltet. Skipet holder på feltet (`ShipUnit.explore_target`) gjennom turen.
 
 ## Målt effekt
 
