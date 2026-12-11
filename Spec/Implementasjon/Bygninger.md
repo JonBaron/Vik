@@ -193,11 +193,18 @@ Plasser prøves i et rutenett med 2 m mellomrom, nærmest ønsket side først, o
   | Arbeidsplass | Bygning | Rute |
   |---|---|---|
   | Høysete (jarl) | langhus | midten |
-  | Båtbygger | naust | mot sjøen (`WorldGrid.sea_ring_index`: neste rute ut er åpent hav). Gården ligger på en lav terrasse, og vannet foran er hevet til en strand, så naustet står på slak grunn. |
-  | Åker, Skog | bur | med klokka fra naustet |
-  | Sauekve | fjøs | |
-  | Myr, Smie | smie | |
+  | Båtbygger | naust, med kjøl på bukker og plankestabel på innsiden (mot tunet). Gavldøra mot sjøen er fortsatt der båtene ligger. | mot sjøen (`WorldGrid.sea_ring_index`: neste rute ut er åpent hav). Gården ligger på en lav terrasse, og vannet foran er hevet til en strand, så naustet står på slak grunn. |
+  | Åker | åker (`WorkArea`, rader som følger bakken, vekst etter årstid) | med klokka fra naustet |
+  | Skog | hogstplass (trær, stubber, stokker, tømmerstabel) | |
+  | Sauekve | kve med gjerde, sauer og et lite fjøs | |
+  | Myr | myrmalmplass (groper og malmhaug, ikke et smiehus) | |
+  | Smie | smie | |
   | Vevstue, Snekker | stue | |
+
+  Åker, hogst, sauekve og myr bygges av `WorkArea`. Kapasitet 1 er det lille steget, 2 det store
+  (flere rader, trær, sauer eller groper). Samme seed gir samme grunnflate og arbeidsposisjoner.
+  Arbeidsposisjonene ligger i kanten mot tunet, og folk står der. Åkeren bygges på nytt når
+  årstiden skifter: stubb om vinteren og etter innhøsting, høyere og grønnere utover sommeren.
 
   Hver bygning har metadata `workplace` og `settlement_index`.
 - Langhuset er den klikkbare markøren (`LanghusMarker` / `LanghusMarkerAI_<i>`) med røyk. Det kan
@@ -212,7 +219,9 @@ Plasser prøves i et rutenett med 2 m mellomrom, nærmest ønsket side først, o
 
 Gården viser arbeidet sitt i 3D i stedet for i 2D-paneler. Hover-panelet over langhuset er fjernet.
 
-- Hver arbeidsplass er tunet foran sin bygning (se tabellen over), 4 m foran veggen mot midten.
+- Hver arbeidsplass er tunet foran sin bygning (se tabellen over). Åker, hogst, sauekve og myr
+  har egne arbeidsposisjoner like foran området. Båtbyggeren står bak naustet, mot tunet,
+  utenfor gavlveggen og ved kjølen. De andre står 4 m foran veggen mot midten.
 - Over taket på hver bygning står et skilt (`Label3D`) med hvor mange som er i arbeid og hva gården
   har på lager av det som lages der, for eksempel «Åker · 2 i arbeid / Avling 9». Tomme arbeidsplasser
   er grå. Over langhuset står høvdingen, antall familier, hvor mange av dem som er ledige, og høysetet.
@@ -237,13 +246,16 @@ zoomet inn.
 ## Testscene
 
 Start spillet, velg **Bygningstest** på startskjermen. Scenen ligger i
-`prototype/dev_tools/building_test.tscn`. Den har tre moduser:
+`prototype/dev_tools/building_test.tscn`. Den har fire moduser:
 
 - **Byggemåter:** laftet stue, stolpebygd langhus, plankestavhus, leirklint hus, naust og bur på
   steinpunkter. Raden foran står på flat grunn, raden bak på skrånende grunn.
 - **Tilfeldige:** 4 × 4 tilfeldige bygninger.
 - **Gårdstun:** tun på en skråning ned mot sjøen. «+ bygning» og «− bygning» endrer tunet og
   beholder de eksisterende bygningene.
+- **Arbeidsområder:** åker, hogstplass, sauekve, myrmalm og båtbyggerens plass ved naustet.
+  Raden foran er det lille steget, raden bak det store. Den lille åkeren er sommergrønn, den
+  store er stubb etter innhøsting.
 
 ◀/▶ bytter seed og «Regenerer» velger en tilfeldig seed. Kameraet styres som i verden.
 

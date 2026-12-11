@@ -8,10 +8,10 @@ const ResourceConstants = preload("res://game_engine/economy/resource_constants.
 
 ## Workplaces: id, sign title, resource made there and the building (BuildingGenerator function) it has.
 const WORKPLACES: Array[Dictionary] = [
-	{"id": "farm", "title": "Åker", "resource": "crops", "building": "bur"},
-	{"id": "forest", "title": "Skog", "resource": "lumber", "building": "bur"},
-	{"id": "sheep", "title": "Sauekve", "resource": "wool", "building": "fjos"},
-	{"id": "bog", "title": "Myr", "resource": "bog_iron", "building": "smie"},
+	{"id": "farm", "title": "Åker", "resource": "crops", "building": "aker"},
+	{"id": "forest", "title": "Skog", "resource": "lumber", "building": "hogst"},
+	{"id": "sheep", "title": "Sauekve", "resource": "wool", "building": "sauekve"},
+	{"id": "bog", "title": "Myr", "resource": "bog_iron", "building": "myrmalm"},
 	{"id": "smithy", "title": "Smie", "resource": "iron", "building": "smie"},
 	{"id": "loom", "title": "Vevstue", "resource": "cloth", "building": "stue"},
 	{"id": "carpenter", "title": "Snekker", "resource": "planks", "building": "stue"},

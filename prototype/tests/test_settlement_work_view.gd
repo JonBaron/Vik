@@ -27,7 +27,7 @@ func _run_tests() -> void:
 	var plan := SettlementWorkView.building_plan(5)
 	check_eq(plan.size(), 9, "a building per workplace")
 	for item in plan:
-		check(BuildingGenerator.FUNCTIONS.has(item.function) or item.function in ["langhus", "naust"],
+		check(BuildingGenerator.FUNCTIONS.has(item.function) or WorkArea.is_area(item.function),
 			"%s has a known building (%s)" % [item.workplace, item.function])
 	check_eq(plan[8].function, "langhus", "the high seat is the longhouse")
 	check_eq(plan[7].function, "naust", "the boatwright works in the naust")

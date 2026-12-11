@@ -130,6 +130,7 @@ func _create_naust_marker(house_center: Vector3, building_seed: int, terrain_ren
 		dist -= 2.0
 	var node := _build_on_ground(LogBuildingGenerator.params_for("naust", {"seed": building_seed}),
 		house_center + best_dir * dist, yaw, terrain_renderer)
+	WorkArea.attach_boatyard(node, building_seed)
 	node.name = "NaustMarker"
 	var fp: Vector2 = node.get_meta("footprint")
 	WorldClickableUtils.add_clickable_area(node, Vector3(fp.x, float(node.get_meta("ridge_height")) * 2.0, fp.y))

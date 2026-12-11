@@ -237,6 +237,7 @@ func _on_terrain_generated() -> void:
 			if olistener:
 				olistener.make_current()
 	terrain_renderer.apply_season(GameState.get_phase(), false)
+	WorkArea.apply_phase_under(self, GameState.get_phase())
 	_prev_phase = GameState.get_phase()
 	_update_loading(98, "Ferdig!")
 	await get_tree().create_timer(0.3).timeout
@@ -270,6 +271,7 @@ func _on_turn_advanced(_tick_count: int, _season: int) -> void:
 	if terrain_renderer and terrain_renderer.terrain_mesh_instance and phase != _prev_phase:
 		_prev_phase = phase
 		terrain_renderer.apply_season(phase, true)
+		WorkArea.apply_phase_under(self, phase)
 	_ship_presenter.update_ships_arrival_visibility()
 	_village_people.refresh_families()
 	_refresh_exploration_view()

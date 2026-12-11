@@ -77,10 +77,16 @@ static func layout_tiles(seed: int, plan: Array, ground: Callable, water_level: 
 		var item: Dictionary = plan[id]
 		var function: String = item.function
 		var tile: Vector2i = item.tile
-		var spec := BuildingGenerator.params(function, hash([seed, id]))
-		var entry := {"id": id, "function": function, "method": spec.method, "params": spec.params, "tile": tile,
-			"position": Vector3.ZERO, "yaw": 0.0, "size": BuildingGenerator.footprint(spec.method, spec.params),
-			"ok": false, "reason": ""}
+		var entry: Dictionary
+		if WorkArea.is_area(function):
+			var area := WorkArea.layout_spec(function, hash([seed, id]), int(item.get("capacity", 1)))
+			entry = {"id": id, "function": function, "method": "work", "params": area.params, "tile": tile,
+				"position": Vector3.ZERO, "yaw": 0.0, "size": area.size, "ok": false, "reason": ""}
+		else:
+			var spec := BuildingGenerator.params(function, hash([seed, id]))
+			entry = {"id": id, "function": function, "method": spec.method, "params": spec.params, "tile": tile,
+				"position": Vector3.ZERO, "yaw": 0.0, "size": BuildingGenerator.footprint(spec.method, spec.params),
+				"ok": false, "reason": ""}
 		_place_in_tile(entry, ground, water_level, center, tile_size, front, placed)
 		if entry.ok:
 			placed.append(entry)
@@ -90,7 +96,7 @@ static func layout_tiles(seed: int, plan: Array, ground: Callable, water_level: 
 
 static func _place_in_tile(e: Dictionary, ground: Callable, water: float, center: Vector2, tile_size: float,
 		front: Vector2i, placed: Array) -> void:
-	var q := BuildingGenerator.validated(e.method, e.params)
+	var q := _validated(e)
 	var tile: Vector2i = e.tile
 	var mid := center + Vector2(tile) * tile_size
 	var half := tile_size * 0.5 - TILE_EDGE_MARGIN
@@ -142,7 +148,13 @@ static func build_nodes(entries: Array, ground: Callable) -> Node3D:
 		var local := func(x: float, z: float) -> float:
 			var w: Vector3 = pos + basis * Vector3(x, 0.0, z)
 			return float(ground.call(w.x, w.z)) - pos.y
-		var node := BuildingGenerator.generator_build(e.method, e.params, local)
+		var node: Node3D
+		if e.method == "work":
+			node = WorkArea.build(e.function, int(e.params.seed), int(e.params.capacity), local, int(e.params.get("phase", 4)))
+		else:
+			node = BuildingGenerator.generator_build(e.method, e.params, local)
+			if e.function == "naust":
+				WorkArea.attach_boatyard(node, int(e.params.get("seed", e.id)))
 		node.name = "%s_%d" % [e.function, e.id]
 		node.transform = Transform3D(basis, pos)
 		node.set_meta("function", e.function)
@@ -150,6 +162,12 @@ static func build_nodes(entries: Array, ground: Callable) -> Node3D:
 		node.set_meta("layout_id", e.id)
 		root.add_child(node)
 	return root
+
+
+static func _validated(e: Dictionary) -> Dictionary:
+	if str(e.method) == "work":
+		return e.params
+	return BuildingGenerator.validated(e.method, e.params)
 
 
 static func _place_around_yard(e: Dictionary, rng: RandomNumberGenerator, ground: Callable, water: float,
@@ -227,7 +245,7 @@ static func _try(e: Dictionary, q: Dictionary, pos: Vector2, yaw: float, ground:
 	for other: Dictionary in placed:
 		var o_pos := Vector2(other.position.x, other.position.z)
 		var o_rect := _rect(o_pos, other.yaw, (other.size as Vector2) + Vector2(PADDING, PADDING))
-		if _overlap(rect, o_rect) or _overlap(rect, _entrance(o_pos, other.yaw, BuildingGenerator.validated(other.method, other.params))):
+		if _overlap(rect, o_rect) or _overlap(rect, _entrance(o_pos, other.yaw, _validated(other))):
 			return false
 		if _overlap(entrance, o_rect):
 			return false
