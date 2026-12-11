@@ -123,10 +123,6 @@ func _build_ship_node(rom: int, look: ShipLook, ship_name: String, tile_pos: Vec
 	ship.set_meta("propulsion_sail", true)
 	var box_size := Vector3(dims.length, dims.beam * 1.5, dims.beam * 1.5)
 	WorldClickableUtils.add_clickable_area(ship, box_size)
-	var ship_hint := WorldClickableUtils.create_clickable_hint_label()
-	ship_hint.position = Vector3(0, dims.beam * 1.2, 0)
-	ship_hint.visible = false
-	ship.add_child(ship_hint)
 	return ship
 
 

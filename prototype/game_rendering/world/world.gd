@@ -37,7 +37,6 @@ var loading_screen: CanvasLayer = null
 var _spawn_initial_ship: bool = true
 var _terrain_generating: bool = false
 
-var _langhus_opened_once: bool = false
 
 var _ship_hover_panel: PanelContainer = null
 var _ship_hover_label: Label = null
@@ -289,7 +288,6 @@ func advance_turn_from_hud() -> void:
 
 
 func _process(delta: float) -> void:
-	_pointer.update_clickable_hint_visibility(_langhus_opened_once, get_tree())
 	_pointer.update_hover()
 	_apply_first_person_mouse_cursor()
 	_ship_presenter.process_wake(delta)
@@ -585,8 +583,6 @@ func open_langhus(player_index: int = -1) -> void:
 		return
 	if langhus_instance:
 		return
-	_langhus_opened_once = true
-	_pointer.update_clickable_hint_visibility(_langhus_opened_once, get_tree())
 	langhus_instance = langhus_scene.instantiate()
 	langhus_instance.set("inspected_player_id", player_id)
 	langhus_instance.set("read_only", not p.is_human or not GameSession.has_human_player())
@@ -665,7 +661,6 @@ func open_ship_event_modal(ship: Node) -> void:
 		return
 	var ev: Dictionary = unit.event
 	ship.set_meta("event_modal_opened_once", true)
-	_pointer.update_clickable_hint_visibility(_langhus_opened_once, get_tree())
 	_event_modal_is_no_food = false
 	_set_event_pause(true)
 	event_modal_instance = event_modal_scene.instantiate()
@@ -758,7 +753,6 @@ func _show_game_over_dialog(reason: String) -> void:
 func new_game() -> void:
 	print("World: Starting new game...")
 	_spawn_initial_ship = true
-	_langhus_opened_once = false
 	GameState.tick_count = 0
 	ShipNameGenerator.reset()
 	_show_loading_screen()

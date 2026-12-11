@@ -82,9 +82,6 @@ func rebuild(world_root: Node3D, world_grid: WorldGrid, terrain_renderer: Terrai
 		WorldClickableUtils.add_clickable_area(node, Vector3(fp.x, ridge * 2.0, fp.y))
 		if is_human:
 			langhus_marker = node
-			var hint = WorldClickableUtils.create_clickable_hint_label()
-			hint.position = Vector3(0, ridge + 4.0, 0)
-			node.add_child(hint)
 			if naust:
 				farm.remove_child(naust)
 				naust.name = "NaustMarker"
