@@ -26,11 +26,11 @@ const BEACHED_SHIP_CLEARANCE: float = 12.0
 ## People are not drawn beyond this distance from the camera.
 const VISIBILITY_RANGE: float = 450.0
 
-const ADULT_POSES: Array[String] = ["stand", "stand", "hands_on_hips", "hands_on_hips", "wave", "point"]
-const CHILD_POSES: Array[String] = ["stand", "stand", "walk", "wave"]
+const ADULT_POSES: Array[String] = ["stand", "stand", "stand", "hands_on_hips"]
+const CHILD_POSES: Array[String] = ["stand"]
 const TODDLER_POSES: Array[String] = ["stand"]
 const ELDER_POSES: Array[String] = ["stand", "hands_on_hips"]
-const CREW_POSES: Array[String] = ["stand", "stand", "hands_on_hips", "point", "wave"]
+const CREW_POSES: Array[String] = ["stand", "stand", "hands_on_hips"]
 
 const ASHORE_META := "ashore_crew"
 
