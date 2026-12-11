@@ -37,6 +37,13 @@ var _fly_from_pitch: float = 0.0
 var _fly_to_pitch: float = 0.0
 var _fly_lift: float = 0.0              # extra distance at the top of the arc
 
+## Mouse wheel: each notch moves a share of the current distance, so it feels the same close up
+## and over the whole map; the camera then eases towards the target instead of jumping.
+const WHEEL_ZOOM_STEP: float = 0.12     # share of the distance per notch
+const ZOOM_SMOOTHING: float = 12.0      # 1/s; ~95 % of the way in 0.25 s
+const ZOOM_MAX_RATE: float = 1.4        # max change of ln(distance) per second (~4x/s), caps fast scrolling
+var _zoom_target: float = -1.0          # < 0: no wheel zoom in progress
+
 
 func _ready() -> void:
 	# Create camera as child
@@ -69,6 +76,7 @@ func _process(delta: float) -> void:
 	if not camera or not camera.current:
 		return
 	_handle_input(delta)
+	_update_wheel_zoom(delta)
 	_update_follow(delta)
 	_update_camera_position()
 
@@ -113,8 +121,10 @@ func _handle_input(delta: float) -> void:
 	
 	# R/F: zoom in/out
 	if Input.is_key_pressed(KEY_R):
+		_zoom_target = -1.0
 		distance = max(min_distance, distance - zoom_speed * 3.0 * delta)
 	if Input.is_key_pressed(KEY_F):
+		_zoom_target = -1.0
 		distance = min(max_distance, distance + zoom_speed * 3.0 * delta)
 	
 	# Z/X: pitch camera up/down
@@ -127,12 +137,14 @@ func _handle_input(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if not camera or not camera.current:
 		return
-	# Mouse wheel for zoom
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			distance = max(min_distance, distance - zoom_speed)
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			distance = min(max_distance, distance + zoom_speed)
+	# Mouse wheel for zoom (each notch also sends a release event, which must not count)
+	if event is InputEventMouseButton and event.pressed:
+		var button := event as InputEventMouseButton
+		var notches: float = button.factor if button.factor > 0.0 else 1.0
+		if button.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_wheel_zoom(-notches)
+		elif button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_wheel_zoom(notches)
 	
 	# Middle mouse drag for rotation
 	if event is InputEventMouseMotion:
@@ -143,6 +155,38 @@ func _input(event: InputEvent) -> void:
 		elif Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
 			yaw -= event.relative.x * rotation_speed
 			pitch = clamp(pitch + event.relative.y * rotation_speed, 15.0, 85.0)
+
+
+func _wheel_zoom(notches: float) -> void:
+	if _fly_elapsed >= 0.0:
+		_fly_to_distance = wheel_zoom_target(_fly_to_distance, notches, min_distance, max_distance)
+		return
+	var from: float = _zoom_target if _zoom_target >= 0.0 else distance
+	_zoom_target = wheel_zoom_target(from, notches, min_distance, max_distance)
+
+
+func _update_wheel_zoom(delta: float) -> void:
+	if _zoom_target < 0.0:
+		return
+	distance = smooth_zoom(distance, _zoom_target, delta)
+	if absf(distance - _zoom_target) < 0.01:
+		distance = _zoom_target
+		_zoom_target = -1.0
+
+
+## Target distance after `notches` wheel notches (negative = in), clamped to [min_d, max_d].
+static func wheel_zoom_target(from: float, notches: float, min_d: float, max_d: float) -> float:
+	return clampf(from * pow(1.0 + WHEEL_ZOOM_STEP, notches), min_d, max_d)
+
+
+## Frame-rate independent ease from `current` towards `target` in log space (equal feel near and
+## far), with the speed capped so many quick notches glide instead of jumping.
+static func smooth_zoom(current: float, target: float, delta: float) -> float:
+	if current <= 0.0 or target <= 0.0:
+		return target
+	var step: float = (log(target) - log(current)) * (1.0 - exp(-ZOOM_SMOOTHING * delta))
+	step = clampf(step, -ZOOM_MAX_RATE * delta, ZOOM_MAX_RATE * delta)
+	return current * exp(step)
 
 
 func _update_camera_position() -> void:
@@ -197,6 +241,7 @@ func get_follow_target() -> Node3D:
 
 
 func _start_flight(to: Vector3, to_distance: float, to_pitch: float) -> void:
+	_zoom_target = -1.0
 	_fly_from = focus_point
 	_fly_to = to
 	_fly_from_distance = distance
