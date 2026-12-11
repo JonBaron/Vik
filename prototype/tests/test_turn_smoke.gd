@@ -13,6 +13,13 @@ func _run_tests() -> void:
 	add_child(world)
 	for i in 60:
 		await get_tree().process_frame
+	# This integration test owns the clock; real-time auto ticks must not race manual turns.
+	var timer := world.get_node_or_null("AutoTickTimer") as Timer
+	check(timer != null, "world auto-tick timer initialized")
+	if timer == null:
+		world.queue_free()
+		return
+	timer.stop()
 	check(GameState.get_local_player() != null, "no local player")
 	var start_tick: int = GameState.tick_count
 	var moves := [0]

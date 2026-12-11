@@ -5,8 +5,13 @@ uniform sampler2D tree_texture : source_color, filter_linear_mipmap;
 uniform vec4 fallback_color : source_color = vec4(0.24, 0.38, 0.22, 1.0);
 uniform float alpha_scissor : hint_range(0.0, 1.0) = 0.4;
 uniform bool use_texture = true;
+uniform bool exploration_enabled = false;
+uniform sampler2D exploration_map : filter_nearest, repeat_disable;
+uniform float exploration_extent = 1.0;
+varying flat vec2 foliage_origin;
 
 void vertex() {
+	foliage_origin = MODEL_MATRIX[3].xz;
 	// Fixed-Y billboard: face camera but keep Y axis upright. Preserves per-instance scale.
 	mat4 mv = VIEW_MATRIX * MODEL_MATRIX;
 	vec4 pos = mv[3];
@@ -28,6 +33,13 @@ void vertex() {
 }
 
 void fragment() {
+	if (exploration_enabled) {
+		vec2 fog_uv = foliage_origin / max(exploration_extent, 1.0);
+		float known = texture(exploration_map, fog_uv).r;
+		if (known < 0.25) {
+			discard;
+		}
+	}
 	vec3 color;
 	float alpha = 1.0;
 	if (use_texture) {

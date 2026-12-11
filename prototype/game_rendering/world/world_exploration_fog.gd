@@ -35,7 +35,5 @@ func refresh() -> void:
 		mat.set_shader_parameter("exploration_extent", float(n) * _grid.TILE_SIZE)
 		if enabled:
 			mat.set_shader_parameter("exploration_map", _texture)
-	# Foliage is partly batched across tiles. Hide it in restricted mode rather than leak
-	# unknown trees or crops; a future per-instance foliage shader can restore known foliage.
-	if terrain.foliage_container:
-		terrain.foliage_container.visible = not enabled
+	if terrain.terrain_details:
+		terrain.terrain_details.set_exploration_fog(k, _texture, float(n) * _grid.TILE_SIZE, terrain.foliage_container)
