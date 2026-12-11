@@ -88,6 +88,21 @@ kan krysses av. Resten deles i egne oppgaver:
 4. **Flåteoversikt.** Liste over gårdens skip (navn, rom, mannskap, last, hvor de er) i langhuset
    eller naustet.
 
+## Seiling og utforskning
+
+Gjelder spillernes egne skip, styrt av AI-en. Utenlandske skip bruker fortsatt den gamle
+nabosøkingen.
+
+- Et skip seiler `ShipUnit.SAIL_TILES_PER_TURN` (6) ruter per tur (måned), målt langs ruten. En rute
+  kan svinge, så skipet kommer seg rundt nes og ut av fjorder på én tur.
+- Ruten planlegges bare over vann eieren kjenner (`ExplorationNavigation.plan_route`), og strammes inn
+  til så få rette etapper som mulig. Skipet oppdager alt det passerer, ikke bare der det stopper.
+  Etappene ligger i `ShipUnit.last_route`, og visningen seiler skipet gjennom hjørnene.
+- Mål for utforskning (`choose_frontier`): kjent vann der skipet vil se ukjente ruter. Skipet holder
+  på målet (`ShipUnit.explore_target`) til det er utforsket, i stedet for å velge nærmeste kant på
+  nytt hver tur. Mål langt fra hjemmet foretrekkes (`OUTWARD_WEIGHT`), og skip fra samme bygd unngår
+  hverandres mål (`SPREAD_PENALTY`), så de sprer seg.
+
 ## Testscener
 
 - «Skipstest» (`dev_tools/ship_test.tscn`): ett skip i detalj, med kurver, trådmodell og knapper
@@ -116,4 +131,6 @@ ikke lenger noe eget foretrukket treverk. Testscenene kan fortsatt vise alle tre
 - `test_ship_age`: nye skip er lyse, og skrog og dekk mørkner med alderen.
 - `test_ship_progression`: AI-ens opplåsing av skipsstørrelser.
 - `test_engine_ships`, `test_simulation`: AI bygger, seiler og handler.
+- `test_exploration_navigation`: ruter med svinger, fart per tur, stopp før opptatte ruter, at en
+  avkortet rute ikke går over land, og valg av utforskningsmål.
 - `test_ship_age`, `test_family_crew`: skip lagres og lastes med alder og mannskap.
