@@ -11,10 +11,10 @@ Alt om et skip følger av antall **rom** (#47). Motoren eier tallene; rendering 
 | Rom | Lengde | Årepar | Mannskap | Lasterom | Last (enheter) | Kostnad (planker/jern/skipsdeler/duk) |
 |---|---|---|---|---|---|---|
 | 1 | 4,7 m | 1 | 3 | 1 | 10 | 8 / 6 / 4 / 3 |
-| 2 | 5,9 m | 2 | 5 | 2 | 20 | 16 / 12 / 8 / 6 |
-| 4 | 8,3 m | 4 | 9 | 4 | 40 | 32 / 24 / 16 / 12 |
-| 6 | 10,7 m | 6 | 13 | 6 | 60 | 48 / 36 / 24 / 18 |
-| 8 | 13,1 m | 8 | 17 | 8 | 80 | 64 / 48 / 32 / 24 |
+| 2 | 5,9 m | 2 | 5 | 2 | 28 | 16 / 12 / 8 / 6 |
+| 4 | 8,3 m | 4 | 9 | 4 | 80 | 32 / 24 / 16 / 12 |
+| 6 | 10,7 m | 6 | 13 | 6 | 147 | 48 / 36 / 24 / 18 |
+| 8 | 13,1 m | 8 | 17 | 8 | 226 | 64 / 48 / 32 / 24 |
 
 - Skrog: `ShipDesignParams.calculate_dimensions` (lengde `3,5 + 1,2 × rom`, 2 spant per rom).
   Stavnhøyden, og dermed ripa, følger lengden (`ShipCurveData.calculate`: laveste stavn opp til
@@ -24,8 +24,10 @@ Alt om et skip følger av antall **rom** (#47). Motoren eier tallene; rendering 
   Roerne sitter på egen kiste med føttene på dekk, så åren går flatt fra hendene gjennom
   åregaffelen (under 50°, i praksis 10–43°).
 - Mannskap: `ShipCrewSpec` (`2 × rom + 1`), hentet fra husholdningene (`FamilyCrew`). Se `Mannskap.md`.
-- Last: `ShipUnit.cargo_capacity = rom × CARGO_PER_HOLD` (10). Et påbegynt lasterom vises som én
-  tønne på dekk, på rad langs midtlinjen (`ShipUnit.cargo_holds`, `ShipCargoPlacer`, #54).
+- Last: `ShipUnit.cargo_capacity_for(rom)` = round(10 × rom^1,5). Færingen er 10, 2 rom er 28,
+  4 er 80 og 8 er 226. Fisk, handel og AI leser `cargo_capacity` på skipet. Dekket har fortsatt
+  ett tønnefeste per rom; synlige tønner følger fyllingsgraden (`cargo_holds`), ikke én node per
+  vare (#114). Den fulle 3D-visningen av last hører til #136.
 - Kostnad: `BuildingConstants.get_ship_cost(rom, with_sail)`, lineær i rom. Seil koster duk.
 
 **Avvik fra issue-teksten:** issue #11 nevner 1–20 rom, ca. 5 personer per mannskapsrom og

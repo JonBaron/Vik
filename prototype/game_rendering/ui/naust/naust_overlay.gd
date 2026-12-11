@@ -343,12 +343,14 @@ func _update_ship_info() -> void:
 	_info_label.text = """Lengde: %.1f m
 Bredde: %.1f m
 Lasterom: %d
+Last: %d
 Årepar: %d
 Mannskap: %d
 Mast: %.1f m""" % [
 		dims.length,
 		dims.beam,
 		dims.lasterom,
+		ShipUnit.cargo_capacity_for(_selected_rom),
 		dims.oar_pairs,
 		dims.total_crew,
 		mast_height_m

@@ -1,5 +1,6 @@
 extends "res://tests/test_suite.gd"
-## Issue #54: cargo shows as barrels on deck, one per cargo hold (10 units), at most one per rom.
+## Cargo capacity is round(10 × rom^1.5). Barrels on deck are one spot per rom; how many show
+## follows the fill, never one node per good.
 ## Run: godot --headless --path prototype res://tests/test_runner.tscn -- res://tests/test_ship_cargo.gd
 
 const TEST_SCENE := preload("res://dev_tools/ship_test.tscn")
@@ -13,17 +14,30 @@ func _run_tests() -> void:
 
 
 func _test_holds() -> void:
-	var unit := ShipUnit.new(1, "L", 3)
-	check_eq(unit.cargo_capacity, 3 * ShipUnit.CARGO_PER_HOLD, "capacity is one hold per rom")
+	check_eq(ShipUnit.cargo_capacity_for(1), 10, "a færing still holds 10")
+	check_eq(ShipUnit.cargo_capacity_for(2), 28, "two rom hold 28")
+	check_eq(ShipUnit.cargo_capacity_for(4), 80, "four rom hold 80")
+	check_eq(ShipUnit.cargo_capacity_for(8), 226, "eight rom hold 226")
+	var unit := ShipUnit.new(1, "L", 4)
+	check_eq(unit.cargo_capacity, 80, "the ship uses the shared capacity")
 	check_eq(unit.cargo_holds(), 0, "empty ship has no barrels")
-	unit.add_cargo("timber", 1)
-	check_eq(unit.cargo_holds(), 1, "a started hold shows a barrel")
-	unit.add_cargo("fish", 9)
-	check_eq(unit.cargo_holds(), 1, "10 units fill one hold")
-	unit.add_cargo("fish", 11)
-	check_eq(unit.cargo_holds(), 3, "21 units use three holds")
-	unit.cargo["fish"] = 500
-	check_eq(unit.cargo_holds(), 3, "never more barrels than rom")
+	check_eq(unit.add_cargo("fish", 1), 1, "a little cargo is taken")
+	check_eq(unit.cargo_holds(), 1, "any cargo shows one barrel")
+	unit.add_cargo("fish", 39)
+	check_eq(unit.cargo_total(), 40, "half a four-rom hold")
+	check_eq(unit.cargo_holds(), 2, "half full shows half the barrels")
+	check(is_equal_approx(unit.cargo_fill(), 0.5), "fill is the share of capacity")
+	unit.add_cargo("fish", 1000)
+	check_eq(unit.cargo_total(), 80, "cargo stops at capacity")
+	check_eq(unit.cargo_holds(), 4, "a full ship shows one barrel per rom")
+	var old := {
+		"id": 7, "name": "Gamle", "rom": 4, "cargo_capacity": 40,
+		"cargo": {"fish": 40, "honor": 9},
+	}
+	var loaded := ShipUnit.from_dict(old)
+	check_eq(loaded.cargo_capacity, 80, "an old save takes the new capacity")
+	check_eq(int(loaded.cargo.get("fish", 0)), 40, "an old save keeps its cargo")
+	check(not loaded.cargo.has("honor"), "honor is still not cargo")
 
 
 func _test_barrels(rom: int) -> void:

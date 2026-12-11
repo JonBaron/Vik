@@ -41,9 +41,9 @@ var voyage_traded: bool = false
 var voyage_discovered: bool = false
 var voyage_honor_paid: bool = false
 var cargo: Dictionary = {}
-## One cargo hold (lasterom) per rom, each holding this many units of cargo.
-const CARGO_PER_HOLD := 10
-var cargo_capacity: int = CARGO_PER_HOLD
+## Scale in `cargo_capacity_for`: round(CARGO_BASE × rom^1.5). A færing stays at 10.
+const CARGO_BASE := 10
+var cargo_capacity: int = CARGO_BASE
 var returning: bool = false
 ## Ship-arrived event; empty when none has been generated.
 var event: Dictionary = {}
@@ -61,7 +61,7 @@ func _init(p_id: int = 0, p_name: String = "", p_rom: int = 4) -> void:
 	id = p_id
 	name = p_name
 	rom = p_rom
-	cargo_capacity = maxi(1, rom * CARGO_PER_HOLD)
+	cargo_capacity = cargo_capacity_for(rom)
 
 
 func voyage_start_tick() -> int:
@@ -97,9 +97,27 @@ func cargo_total() -> int:
 	return total
 
 
-## Cargo holds in use: one per started CARGO_PER_HOLD units, at most one per rom (shown as barrels).
+## Authoritative cargo capacity. 1 → 10, 2 → 28, 4 → 80, 8 → 226.
+static func cargo_capacity_for(rom_count: int) -> int:
+	var r := maxi(rom_count, 1)
+	return maxi(1, roundi(float(CARGO_BASE) * pow(float(r), 1.5)))
+
+
+## Share of the hold that is full, from 0 to 1.
+func cargo_fill() -> float:
+	if cargo_capacity <= 0:
+		return 0.0
+	return clampf(float(cargo_total()) / float(cargo_capacity), 0.0, 1.0)
+
+
+## Barrels to show: the fill spread over the existing holds, never more than one per rom.
 func cargo_holds() -> int:
-	return mini(ceili(float(cargo_total()) / float(CARGO_PER_HOLD)), maxi(rom, 1))
+	var total := cargo_total()
+	if total <= 0:
+		return 0
+	var holds := maxi(rom, 1)
+	var shown := ceili(cargo_fill() * float(holds))
+	return clampi(shown, 1, holds)
 
 
 ## Add to cargo, clamped to cargo_capacity. Returns amount actually added.
@@ -152,7 +170,7 @@ static func from_dict(d: Dictionary) -> ShipUnit:
 	for rid in cargo_in:
 		if rid != "honor":
 			u.cargo[rid] = int(cargo_in[rid])
-	u.cargo_capacity = int(d.get("cargo_capacity", u.cargo_capacity))
+	u.cargo_capacity = cargo_capacity_for(u.rom)
 	u.returning = d.get("returning", false)
 	u.event = _ints_from_json(d.get("event", {}))
 	u.event_resolved = d.get("event_resolved", false)

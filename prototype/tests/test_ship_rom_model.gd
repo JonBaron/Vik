@@ -76,6 +76,7 @@ func _test_info_panels() -> void:
 		check(text.contains("Årepar: %d\n" % rom), "naust %d rom: oar pairs" % rom)
 		check(text.contains("Mannskap: %d\n" % (2 * rom + 1)), "naust %d rom: crew" % rom)
 		check(text.contains("Lasterom: %d\n" % rom), "naust %d rom: holds" % rom)
+		check(text.contains("Last: %d\n" % ShipUnit.cargo_capacity_for(rom)), "naust %d rom: cargo capacity" % rom)
 	naust.free()
 
 
@@ -89,5 +90,11 @@ func _test_world_ship_cargo() -> void:
 	var shown := 0
 	for b in ship.get_node("Cargo").get_children():
 		shown += 1 if (b as Node3D).visible else 0
-	check_eq(shown, 3, "world ship shows a barrel per hold in use")
+	check_eq(shown, 2, "25 of 80 shows two of four barrels")
+	unit.add_cargo("fish", 100)
+	presenter._sync_aboard(unit, ship)
+	shown = 0
+	for b in ship.get_node("Cargo").get_children():
+		shown += 1 if (b as Node3D).visible else 0
+	check_eq(shown, 4, "a full hold shows one barrel per rom")
 	ship.free()

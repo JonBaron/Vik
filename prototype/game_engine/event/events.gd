@@ -196,7 +196,7 @@ static func apply_event_choice(unit: ShipUnit, choice: String, target_player_id:
 	ObserverLog.log("    [Handel] skip gir %d %s, tar %d %s" % [cargo_amt, cargo_res, want_amt, want_res])
 
 
-## Raid: steal all resources from target, add them to the ship's cargo. Capped at 10×rom.
+## Raid: steal all resources from target, add them to the ship's cargo. Capped at cargo_capacity.
 static func _apply_raid(unit: ShipUnit, target_player_id: String) -> void:
 	var all_resources: Array = Resources.get_all()
 	var loot_parts: Array[String] = []

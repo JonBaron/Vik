@@ -87,7 +87,7 @@ func load_ship_cargo(unit: ShipUnit) -> void:
 	var load_amount: int = mini(mini(maxi(1, excess / 2), unit.cargo_capacity), excess)
 	_players.remove_resource(player_id, best_rid, load_amount)
 	unit.cargo[best_rid] = load_amount
-	ObserverLog.log("  [Last] '%s' sitt skip laster %d %s (overskudd, rom %d)" % [owner_name, load_amount, best_rid, unit.cargo_capacity])
+	ObserverLog.log("  [Last] '%s' sitt skip laster %d %s (overskudd, kapasitet %d)" % [owner_name, load_amount, best_rid, unit.cargo_capacity])
 
 
 ## Outside visitors bring physical goods, not currency.
