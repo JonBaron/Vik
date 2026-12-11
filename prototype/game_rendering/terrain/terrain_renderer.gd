@@ -29,6 +29,8 @@ var season := TerrainSeason.new()
 # Raycast onto terrain mesh (e.g. for foliage placement and surface queries)
 const FOLIAGE_RAY_ORIGIN_HEIGHT: float = 200.0
 const FOLIAGE_RAY_END_HEIGHT: float = -50.0
+## Collision layer of the terrain mesh (TerrainMeshBuilder); clickables use layer 2.
+const TERRAIN_COLLISION_LAYER: int = 1
 
 
 func _ready() -> void:
@@ -224,12 +226,13 @@ func get_terrain_surface_height_at(world_x: float, world_z: float) -> float:
 
 
 ## Terrain surface at (world_x, world_z) via raycast: { "position": Vector3, "normal": Vector3 } or empty if no hit.
-## Used by TerrainDetails for slope/placement.
+## Used by TerrainDetails for slope/placement. Only the terrain's collision layer counts: ship and building
+## click boxes would otherwise raise the ground where they stand.
 func get_terrain_surface_at(world_x: float, world_z: float) -> Dictionary:
 	var space_state = get_world_3d().direct_space_state
 	var from = Vector3(world_x, FOLIAGE_RAY_ORIGIN_HEIGHT, world_z)
 	var to = Vector3(world_x, FOLIAGE_RAY_END_HEIGHT, world_z)
-	var result = space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to))
+	var result = space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, TERRAIN_COLLISION_LAYER))
 	if not result or not result.has("position"):
 		return {}
 	if not result.has("normal"):

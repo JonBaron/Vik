@@ -52,6 +52,7 @@ func _run_tests() -> void:
 					if b == 0:
 						continue
 					check(not _inside_walls(buildings[b], p), "villager not inside %s" % buildings[b].name)
+	await _check_ground_ignores_clickables(world, grid)
 	_check_spread_rebuild(world)
 	await _check_idle_outside(world, grid)
 	_check_signs_near_only(world, grid)
@@ -187,6 +188,25 @@ func _overlap(a: Node3D, b: Node3D) -> bool:
 				if _inside_walls(y, Vector2(w.x, w.z)):
 					return true
 	return false
+
+
+## Ground height under a ship's click box is still the terrain, so the sea side of a farm (sampled two
+## tiles out, where every settlement's starter boat lies) does not move when a ship is there.
+func _check_ground_ignores_clickables(world: Node, grid: WorldGrid) -> void:
+	var terrain := world.get_node("TerrainRenderer") as TerrainRenderer
+	var tile := grid.get_settlement_tile(0)
+	var p := Vector2((tile.x + 0.5) * grid.TILE_SIZE, (tile.y + 2.5) * grid.TILE_SIZE)
+	var before := terrain.get_terrain_surface_height_at(p.x, p.y)
+	var box := Node3D.new()
+	world.add_child(box)
+	box.global_position = Vector3(p.x, before, p.y)
+	WorldClickableUtils.add_clickable_area(box, Vector3(10.0, 6.0, 10.0))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(is_equal_approx(terrain.get_terrain_surface_height_at(p.x, p.y), before),
+		"a click box does not raise the ground (%.2f)" % terrain.get_terrain_surface_height_at(p.x, p.y))
+	box.queue_free()
+	await get_tree().physics_frame
 
 
 ## #91: changed families are rebuilt one person per frame, not all in the turn; old figures stay meanwhile.
