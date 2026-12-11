@@ -23,6 +23,11 @@ func ship_visible(unit: ShipUnit) -> bool:
 		return true
 	return not unit.docked and k.is_visible(unit.tile_pos)
 
+## Perspective a new or loaded game starts in: the human player, or in AI-only games the first
+## settlement (player 1). Observer mode is only ever an explicit choice.
+static func start_player_id(has_human: bool, human_id: String, first_id: String) -> String:
+	return human_id if has_human else first_id
+
 ## Switches to the owner's knowledge. Foreign or unknown ships keep the current perspective: only an
 ## explicit observer choice may reveal the whole map.
 func select_ship(unit: ShipUnit) -> void:
