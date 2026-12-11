@@ -243,8 +243,8 @@ func _on_terrain_generated() -> void:
 	await get_tree().create_timer(0.3).timeout
 	if not GameState.ships.is_empty():
 		_ship_presenter.restore_ships()
-	elif not GameSession.has_human_player():
-		GameState.spawn_initial_ai_ships()
+	else:
+		GameState.spawn_starter_boats()
 	_setup_exploration_view()
 	_hide_loading_screen()
 	if GameSession.has_human_player() and _ground_first_person_camera and langhus_marker and is_instance_valid(langhus_marker):

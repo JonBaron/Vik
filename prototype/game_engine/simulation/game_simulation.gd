@@ -45,7 +45,7 @@ func start(parent: Node, p_world_seed: int, grid_size: int = 0, player_count: in
 	GameState.game_over.connect(_on_game_over)
 	ObserverLog.message_logged.connect(_on_log)
 	GameSession.create_ai_only_session(grid, world_seed)
-	GameState.spawn_initial_ai_ships()
+	GameState.spawn_starter_boats()
 	stats.append(snapshot())
 	check_invariants()
 

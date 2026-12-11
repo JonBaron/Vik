@@ -23,11 +23,19 @@ func resolve_event(unit: ShipUnit, target_player_id: String) -> String:
 		"Raiders":
 			choice = "no"  # AI refuses; raid happens regardless
 		"WorkSeekers":
-			choice = "yes"  # AI usually accepts more population
+			choice = "yes" if _can_feed_one_more(target_player_id) else "no"
 		_:
 			choice = "no"
 	_log_event_effect(ev_type, ev.get("data", {}), choice, target_player_id)
 	return choice
+
+
+## Food for half a year for every family, the newcomers included.
+func _can_feed_one_more(player_id: String) -> bool:
+	var p = GameState.get_player(player_id)
+	if p == null:
+		return false
+	return SettlementEconomy.food_in(p.resources) >= (p.langhus_population + 1) * AiDecisionEngine.FOOD_BUFFER_PER_FAMILY
 
 
 func _resolve_trade(unit: ShipUnit, target_player_id: String) -> String:

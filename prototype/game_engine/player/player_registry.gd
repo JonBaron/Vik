@@ -124,10 +124,8 @@ func init_default() -> void:
 	human.init_ship_colors_random()
 	human.resources["stone"] = 20
 	human.resources[ResourceConstants.Id.CROPS] = 10
-	human.langhus_population = 3
+	human.langhus_population = SettlementEconomy.START_FAMILIES
 	human.set_slot_active(PlayerConstants.LanghusSlot.FARMER, true)
-	human.set_slot_active(PlayerConstants.LanghusSlot.FARMER2, true)
-	human.set_slot_active(PlayerConstants.LanghusSlot.LUMBER, true)
 	_players[HUMAN_ID] = human
 
 
@@ -154,7 +152,7 @@ func rebuild_from_session() -> void:
 			player.resources[ResourceConstants.Id.CROPS] = 10
 		else:
 			_randomize_ai_start_resources(player.resources)
-		player.langhus_population = p.langhus_population if p.langhus_population > 0 else 3
+		player.langhus_population = p.langhus_population if p.langhus_population > 0 else SettlementEconomy.START_FAMILIES
 		_players[p.id] = player
 
 

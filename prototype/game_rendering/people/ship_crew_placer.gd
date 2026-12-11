@@ -160,13 +160,15 @@ static func crew_stations(ship: Node3D) -> Array[Node3D]:
 
 ## Man the first `count` stations and hide the rest with their oars, as a ship
 ## sailing with that many men looks in the game (e.g. FamilyCrew.required_count).
+## A lone man (a færing) sits at the helm and sails rather than rowing one oar.
 static func man_stations(ship: Node3D, count: int) -> void:
 	var crew := ship.get_node_or_null("Crew")
 	if crew == null:
 		return
 	var stations := crew_stations(ship)
+	var alone := count == 1 and stations.size() > 1 and crew.get_node_or_null("Styrmann") != null
 	for i in stations.size():
-		stations[i].visible = i < count
+		stations[i].visible = stations[i].name == "Styrmann" if alone else i < count
 	_sync_oars_with_rowers(ship)
 	var animator := crew.get_node_or_null("CrewAnimator") as CrewAnimator
 	if animator:
