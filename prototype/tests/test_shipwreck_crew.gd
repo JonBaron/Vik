@@ -11,7 +11,7 @@ func _run_tests() -> void:
 	var fleet: Array[ShipUnit] = []
 	var a := ShipUnit.new(1, "A", 2)
 	var b := ShipUnit.new(2, "B", 2)
-	var crew_size := ShipCrewSpec.minimum_crew(2)
+	var crew_size := ShipCrewSpec.crew(2)
 	check(FamilyCrew.assign(a, owner, fleet, 0), "Crew A assigned")
 	fleet.append(a)
 	check(FamilyCrew.assign(b, owner, fleet, 0), "Crew B assigned")

@@ -9,33 +9,16 @@ extends RefCounted
 static func create_oar_wakes(design: ShipDesignParams, cd: ShipCurveData) -> Node3D:
 	var wakes_root = Node3D.new()
 	wakes_root.name = "OarWakes"
-	var dims = ShipDesignParams.calculate_dimensions(design.rib_count)
-	var oar_pairs: int = dims["oar_pairs"]
 	var oar_length = design.beam * 1.5
-	var oar_inboard = oar_length * 0.3
-	var outboard = oar_length - oar_inboard  # tip distance from gunwale edge
-	var stern_x = cd.stern_top.x
-	var bow_x = cd.bow_top.x
-	var center_x = (stern_x + bow_x) * 0.5
-	var oar_start_x = lerp(stern_x * 0.85, center_x, 0.1)
-	var oar_end_x = lerp(bow_x * 0.85, center_x, 0.1)
+	var outboard = oar_length - oar_length * 0.3  # tip distance from gunwale edge
 	var wake_mat = _create_wake_material()
 	var water_y = -0.1
 	var wake_radius = 0.15 + design.rib_count * 0.01
-	for i in range(oar_pairs):
-		var t = float(i + 0.5) / float(oar_pairs)
-		var x = lerp(oar_start_x, oar_end_x, t)
-		var ship_t = lerp(0.15, 0.85, t)
-		var gunwale = cd.get_gunwale_at_t(ship_t)
-		var half_width = gunwale.z
-		var starboard_tip_z = half_width + outboard
-		var port_tip_z = -(half_width + outboard)
-		var starboard_wake = _create_wake_circle(wake_radius, wake_mat)
-		starboard_wake.position = Vector3(x, water_y, starboard_tip_z)
-		wakes_root.add_child(starboard_wake)
-		var port_wake = _create_wake_circle(wake_radius, wake_mat)
-		port_wake.position = Vector3(x, water_y, port_tip_z)
-		wakes_root.add_child(port_wake)
+	for p: Vector3 in ShipAccessoryGenerator.oar_rest_points(design, cd):
+		for side in [1.0, -1.0]:
+			var wake = _create_wake_circle(wake_radius, wake_mat)
+			wake.position = Vector3(p.x, water_y, side * (p.z + outboard))
+			wakes_root.add_child(wake)
 	return wakes_root
 
 

@@ -7,13 +7,11 @@ extends RefCounted
 const ROWER_REACH: float = 0.35  ## Rower sits this far toward the bow from his oar pivot.
 const BLADE_WATER_Y: float = 0.0   ## Blade centre at (or below) the waterline in ship space.
 const MAX_SEAT_RAISE: float = 0.9
-const DECK_POSES: Array[String] = ["stand", "stand", "hands_on_hips"]
 
 
-## Place the full complement (ShipCrewSpec) on the ship: helmsman at the stern, one rower pair per
-## rom on the central oar stations, men at the bow and by the mast. Every figure gets a
-## "crew_priority" (lower = manned first, oars before the helm, ShipCrewSpec.stations) used when a
-## smaller real crew is shown.
+## Place the crew (ShipCrewSpec) on the ship: a rower pair at every oar station and the helmsman at
+## the stern. Every figure gets a "crew_priority" (lower = manned first, oars before the helm,
+## ShipCrewSpec.stations) used when a smaller real crew is shown.
 static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipCurveData,
 		chest_mat: Material = null) -> void:
 	var crew = Node3D.new()
@@ -27,18 +25,16 @@ static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipC
 	var ship_length := bow_x - stern_x
 	var center_x := (stern_x + bow_x) * 0.5
 	var styrmann_x: float = lerp(stern_x + ship_length * 0.09, center_x, 0.1)
-	var bow_man_x: float = lerp(bow_x - ship_length * 0.09, center_x, 0.1)
 	var stations := ShipAccessoryGenerator.oar_stations(design, cd)
 	var pairs := mini(ShipCrewSpec.rower_pairs(rom), stations.size())
 
-	for i in ShipCrewSpec.helmsmen(rom):
-		# Styrmann (captain) at stern, hand on the steering oar (starboard); a second one beside him.
-		var helm := HumanGenerator.random_person(rng, "man", "steer" if i == 0 else "stand")
-		helm.name = "Styrmann" if i == 0 else "Styrmann_%d" % i
-		helm.position = Vector3(styrmann_x + 0.6 * i, deck_y, -0.35 * i)
-		helm.rotation.y = deg_to_rad(90.0)
-		helm.set_meta("crew_priority", 2 * pairs if i == 0 else 3000 + i)
-		crew.add_child(helm)
+	# Styrmann (captain) at the stern, hand on the steering oar (starboard).
+	var helm := HumanGenerator.random_person(rng, "man", "steer")
+	helm.name = "Styrmann"
+	helm.position = Vector3(styrmann_x, deck_y, 0.0)
+	helm.rotation.y = deg_to_rad(90.0)
+	helm.set_meta("crew_priority", 2 * pairs)
+	crew.add_child(helm)
 
 	if chest_mat == null:
 		var mat := StandardMaterial3D.new()
@@ -71,26 +67,6 @@ static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipC
 			rower.position.y += raise
 			crew.add_child(rower)
 			crew.add_child(_sea_chest(rower, chest_mat, raise))
-
-	# Bow: the first man points ahead, the next stands just aft of him.
-	for i in ShipCrewSpec.bow_men(rom):
-		var bow_man := HumanGenerator.random_person(rng, "man", "point" if i == 0 else "stand")
-		bow_man.name = "Forut_%d" % i
-		bow_man.position = Vector3(bow_man_x - 0.6 * i, deck_y, 0.3 * i * (1 if i % 2 else -1))
-		bow_man.rotation.y = deg_to_rad(90.0)
-		bow_man.set_meta("crew_priority", 1000 + i)
-		crew.add_child(bow_man)
-
-	# Sail handlers on the centre line around the mast (at x = 0), alternating fore and aft.
-	for i in ShipCrewSpec.mast_men(rom):
-		var pose: String = DECK_POSES[rng.randi() % DECK_POSES.size()]
-		var hand := HumanGenerator.random_person(rng, "crew", pose)
-		hand.name = "Mast_%d" % i
-		var step := 0.45 + 0.5 * float(i / 2)
-		hand.position = Vector3(step if i % 2 == 0 else -step, deck_y, 0.15 if i % 2 == 0 else -0.15)
-		hand.rotation.y = deg_to_rad(90.0 + rng.randf_range(-35.0, 35.0))
-		hand.set_meta("crew_priority", 2000 + i)
-		crew.add_child(hand)
 
 	var animator := CrewAnimator.new()
 	animator.name = "CrewAnimator"
@@ -210,7 +186,7 @@ static func apply_family_roster(ship: Node3D, owner: Player, ids: Array[String],
 	man_stations(ship, records.size())
 
 
-## Crew figures in the order they are manned (crew_priority): helmsman, rowers pair by pair, bow, mast.
+## Crew figures in the order they are manned (crew_priority): rowers pair by pair, then the helmsman.
 static func crew_stations(ship: Node3D) -> Array[Node3D]:
 	var stations: Array[Node3D] = []
 	var crew := ship.get_node_or_null("Crew")

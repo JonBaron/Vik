@@ -1,6 +1,6 @@
 extends "res://tests/test_suite.gd"
 ## Run: godot --headless --path prototype res://tests/test_runner.tscn -- res://tests/test_ship_test_scene_crew.gd
-## Issue #47: the ship test scene shows the full crew, and in "Spill" mode the same crew as a household ship in the game.
+## Issue #47: the ship test scene shows the same crew as a household ship in the game.
 
 const TEST_SCENE := preload("res://dev_tools/ship_test.tscn")
 
@@ -24,8 +24,6 @@ func _run_tests() -> void:
 		check_eq(ids.size(), FamilyCrew.required_count(rom), "%d rom: households supply the crew" % rom)
 		ShipCrewPlacer.apply_family_roster(game_ship, owner, ids, 0)
 
-		check_eq(_manned(test_ship).size(), ShipCrewSpec.full_complement(rom), "%d rom: test scene starts with the full crew" % rom)
-		scene.call("_on_crew_toggle")
 		var in_game := _manned(game_ship)
 		check_eq(_manned(test_ship), in_game, "%d rom: test scene mans the same stations as the game" % rom)
 		check_eq(_rowers(test_ship), _rowers(game_ship), "%d rom: same rowers" % rom)

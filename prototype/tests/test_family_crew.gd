@@ -15,7 +15,7 @@ func _run_tests() -> void:
 	fleet.append(a)
 	check(FamilyCrew.assign(b, owner, fleet, 0), "Second boat can be crewed")
 	fleet.append(b)
-	check_eq(FamilyCrew.away_ids(fleet).size(), 2 * ShipCrewSpec.minimum_crew(2), "Unique sailors")
+	check_eq(FamilyCrew.away_ids(fleet).size(), 2 * ShipCrewSpec.crew(2), "Unique sailors")
 	var households := {}
 	for pid in FamilyCrew.away_ids(fleet):
 		var person := FamilyCrew.find_person(owner, str(pid))

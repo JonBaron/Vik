@@ -13,9 +13,7 @@ var show_bezier: bool = true
 var show_wireframe: bool = true
 var show_oars: bool = true
 var show_rigging: bool = true
-enum CrewMode { FULL, GAME, OFF }
-## FULL = every station; GAME = the men a household ship sails with in the game (FamilyCrew.required_count).
-var crew_mode: CrewMode = CrewMode.FULL
+var show_crew: bool = true
 var show_sail: bool = true
 
 # Ship nodes
@@ -467,18 +465,13 @@ func _on_rigging_toggle() -> void:
 
 
 func _on_crew_toggle() -> void:
-	crew_mode = ((crew_mode + 1) % CrewMode.size()) as CrewMode
+	show_crew = not show_crew
 	crew_btn.text = _crew_label()
 	_update_crew_visibility()
 
 
 func _crew_label() -> String:
-	match crew_mode:
-		CrewMode.GAME:
-			return "Mannskap: Spill (%d)" % FamilyCrew.required_count(current_rom)
-		CrewMode.FULL:
-			return "Mannskap: Fullt (%d)" % ShipCrewSpec.full_complement(current_rom)
-	return "Mannskap: AV"
+	return "Mannskap: " + ("PÅ" if show_crew else "AV")
 
 
 func _on_sail_toggle() -> void:
@@ -555,9 +548,7 @@ func _update_crew_visibility() -> void:
 		if ship:
 			var crew_node = ship.find_child("Crew", true, false)
 			if crew_node:
-				crew_node.visible = crew_mode != CrewMode.OFF
-			var manned := FamilyCrew.required_count(current_rom) if crew_mode == CrewMode.GAME else ShipCrewSpec.full_complement(current_rom)
-			ShipCrewPlacer.man_stations(ship, manned)
+				crew_node.visible = show_crew
 
 
 func _create_ships() -> void:
@@ -626,7 +617,7 @@ Lengde: %.1f m
 Bredde: %.1f m
 Rom: %d (lasterom: %d)
 Årepar: %d
-Mannskap: %d i spillet (fullt: %d)
+Mannskap: %d
 Mast: %s""" % [
 		ship_name,
 		length,
@@ -634,7 +625,6 @@ Mast: %s""" % [
 		current_rom,
 		lasterom,
 		oar_pairs,
-		FamilyCrew.required_count(current_rom),
 		total_crew,
 		"%.1f m" % mast_height_m
 	]
