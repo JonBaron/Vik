@@ -8,6 +8,7 @@ func _run_tests() -> void:
 	_test_route_turns_corners()
 	_test_diagonal_route()
 	_test_frontier_choice()
+	_test_hidden_occupancy()
 
 
 func _knowledge(water: Array[Vector2i], size: int) -> ExplorationKnowledge:
@@ -85,3 +86,26 @@ func _test_frontier_choice() -> void:
 	for y in range(0, 6):
 		all_known.append_array(_row(0, 5, y))
 	check_eq(ExplorationNavigation.choose_frontier(_knowledge(all_known, 6), Vector2i(2, 2), 6, Vector2i.ZERO), INVALID, "nothing left to explore")
+
+
+class SightMap extends Node:
+	var grid_size := 40
+	func get_terrain_at(_pos: Vector2i) -> String:
+		return "coast"
+
+
+func _test_hidden_occupancy() -> void:
+	var k := _knowledge(_row(2, 14, 5), 40)
+	var start := Vector2i(2, 5)
+	var hidden := [Vector2i(8, 5)]
+	var planned := ExplorationNavigation.plan_route(k, start, ExplorationNavigation.known_blockers(k, hidden), Vector2i(14, 5), 0, 6.0)
+	check_eq(planned[-1], Vector2i(8, 5), "a hidden ship does not shorten the route")
+	check(ExplorationNavigation.collides(planned, hidden), "a real ship still refuses that stop")
+	var world := SightMap.new()
+	k.reveal(world, Vector2i(8, 5), 0)
+	var seen := ExplorationNavigation.plan_route(k, start, ExplorationNavigation.known_blockers(k, hidden), Vector2i(14, 5), 0, 6.0)
+	check_eq(seen[-1], Vector2i(7, 5), "a ship in sight still blocks the stop")
+	var frontier := ExplorationNavigation.choose_frontier(k, start, 40, start)
+	check(k.is_discovered(frontier), "exploration aims at water the sailor already knows")
+	check(ExplorationNavigation.plan_route(k, start, [], Vector2i(30, 30), 4, 6.0).is_empty(), "an unknown settlement is not a route")
+	world.free()

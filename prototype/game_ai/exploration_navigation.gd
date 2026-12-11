@@ -15,6 +15,20 @@ static func is_water(knowledge: ExplorationKnowledge, pos: Vector2i) -> bool:
 	return knowledge.terrain_at(pos) in ["coast", "deep_sea"]
 
 
+## Occupied tiles the sailor can see. A ship outside current sight is not a planning obstacle.
+static func known_blockers(knowledge: ExplorationKnowledge, occupied: Array) -> Array:
+	var out: Array = []
+	for pos in occupied:
+		if pos is Vector2i and knowledge.is_visible(pos):
+			out.append(pos)
+	return out
+
+
+## True when the planned stop is already taken. The route is not rewritten around the obstacle.
+static func collides(route: Array[Vector2i], occupied: Array) -> bool:
+	return route.size() >= 2 and route[route.size() - 1] in occupied
+
+
 ## Corners of a route toward `goal` (or the first tile within arrival_radius of it) on known water,
 ## at most max_tiles long. Starts with `start`; empty when no route exists or the ship cannot move.
 static func plan_route(knowledge: ExplorationKnowledge, start: Vector2i, occupied: Array, goal: Vector2i,
