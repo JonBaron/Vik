@@ -14,6 +14,16 @@ func _run_tests() -> void:
 	check_eq(SettlementWorkView.slot_index("SlotLumber2"), 1, "second lumber slot")
 	check_eq(SettlementWorkView.slot_index("SlotSmith"), 0, "only smith")
 
+	for sea in SettlementWorkView.RING_TILES.size():
+		var layout := SettlementWorkView.tile_layout(sea)
+		var tiles := {}
+		for w in SettlementWorkView.WORKPLACES:
+			tiles[layout[w.id]] = true
+		check_eq(tiles.size(), 9, "every workplace has its own tile of the 3x3 (sea side %d)" % sea)
+		check_eq(layout.high_seat, Vector2i.ZERO, "the high seat is in the middle by the longhouse")
+		check_eq(layout.boatwright, SettlementWorkView.RING_TILES[sea], "the boatwright is toward the sea")
+	check_eq(SettlementWorkView.tile_layout(2).farm, SettlementWorkView.RING_TILES[3], "the field follows clockwise")
+
 	var active := {"SlotFarmer": true, "SlotFarmer2": true, "SlotLumber": true, "SlotSmith": false}
 	var rows := SettlementWorkView.rows(active, {"crops": 24, "iron": 3})
 	check_eq(rows.size(), 9, "a row per workplace")
@@ -25,8 +35,9 @@ func _run_tests() -> void:
 	check_eq(rows[4].stock, 3, "iron in stock")
 	check_eq(SettlementWorkView.sign_text(rows[0]), "Åker · 2 i arbeid\nAvling 24", "field sign")
 	check_eq(SettlementWorkView.sign_text(rows[4]), "Smie · ingen i arbeid\nJern 3", "empty smithy sign")
-	check_eq(SettlementWorkView.idle_text(7, active), "4 ledige familier", "idle families")
-	check_eq(SettlementWorkView.idle_text(3, active), "Ingen ledige familier", "nobody idle")
+	check_eq(SettlementWorkView.house_text("Håkon", 7, active), "Håkon · 7 familier\n4 ledige", "idle families")
+	check_eq(SettlementWorkView.house_text("Håkon", 3, active), "Håkon · 3 familier\nIngen ledige", "nobody idle")
+	check_eq(SettlementWorkView.house_text("Olav", 1, {}), "Olav · 1 familie\n1 ledige", "one family")
 
 	var year := TurnClock.TICKS_PER_YEAR
 	var tick := 40 * year

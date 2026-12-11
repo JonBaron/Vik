@@ -293,6 +293,7 @@ func _process(delta: float) -> void:
 	_pointer.update_hover()
 	_apply_first_person_mouse_cursor()
 	_ship_presenter.process_wake(delta)
+	_village_people.update_signs(get_viewport().get_camera_3d())
 	_update_controls_hint()
 	_hud.update_debug_timer_label()
 

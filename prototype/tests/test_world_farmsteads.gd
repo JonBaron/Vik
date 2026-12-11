@@ -47,28 +47,35 @@ func _run_tests() -> void:
 		var village := world.get_node_or_null("Village_%d" % i) as Node3D
 		check(village != null, "settlement %d has its people" % i)
 		if village:
-			_check_work(village, i)
+			_check_work(village, i, center, tile_size)
 			for person in village.get_children():
 				var p := Vector2((person as Node3D).global_position.x, (person as Node3D).global_position.z)
 				for b in buildings.size():
 					if b == 0:
 						continue
 					check(not _inside_walls(buildings[b], p), "villager not inside %s" % buildings[b].name)
+	await _check_idle_outside(world, grid)
+	_check_signs_near_only(world, grid)
 	world.queue_free()
 	await get_tree().process_frame
 
 
-## Workplace signs around the house, the idle families over it, and one worker per active slot.
-func _check_work(village: Node3D, index: int) -> void:
+## A workplace sign in each of the 3x3 tiles, the idle families over the house, and one worker per active slot.
+func _check_work(village: Node3D, index: int, center: Vector2, tile_size: float) -> void:
 	var player: Player = GameState.get_player(GameSession.players[index].id)
-	var signs := 0
+	var tiles := {}
 	for w in SettlementWorkView.WORKPLACES:
-		if village.get_node_or_null("Workplace_%s" % w.id) is Label3D:
-			signs += 1
-	check(signs >= 7, "settlement %d has workplace signs (%d of 9)" % [index, signs])
-	var idle := village.get_node_or_null("IdleFamilies") as Label3D
-	check(idle != null and idle.text == SettlementWorkView.idle_text(player.langhus_population, player.active_langhus_slots),
-		"settlement %d shows its idle families" % index)
+		var sign := village.get_node_or_null("Signs/Workplace_%s" % w.id) as Label3D
+		if sign == null:
+			continue
+		var off := (Vector2(sign.global_position.x, sign.global_position.z) - center) / tile_size
+		var tile := Vector2i(roundi(off.x), roundi(off.y))
+		check(absi(tile.x) <= 1 and absi(tile.y) <= 1, "%s of settlement %d inside the 3x3 tiles" % [w.id, index])
+		tiles[tile] = true
+	check(tiles.size() >= 8, "settlement %d has workplaces in their own tiles (%d of 9)" % [index, tiles.size()])
+	var house := village.get_node_or_null("Signs/HouseSign") as Label3D
+	check(house != null and house.text == SettlementWorkView.house_text(player.display_name, player.langhus_population,
+		player.active_langhus_slots), "settlement %d shows its chieftain and idle families" % index)
 	var workers := village.find_children("Worker", "", true, false).size()
 	var active := 0
 	for slot_id in player.active_langhus_slots:
@@ -76,6 +83,56 @@ func _check_work(village: Node3D, index: int) -> void:
 			active += 1
 	check(active > 0 and workers > 0 and workers <= active,
 		"settlement %d has people at work (%d workers, %d active slots)" % [index, workers, active])
+
+
+## A family that loses its work leaves the yard and stands outside the 3x3 tiles.
+func _check_idle_outside(world: Node, grid: WorldGrid) -> void:
+	var player: Player = GameState.get_player(GameSession.players[0].id)
+	var family: Family = null
+	for f in player.get_families():
+		if not f.slot_id.is_empty():
+			family = f
+			break
+	check(family != null, "a working family")
+	if family == null:
+		return
+	player.set_slot_active(family.slot_id, false)
+	GameState.langhus_slots_changed.emit()
+	await get_tree().process_frame
+	check(family.slot_id.is_empty(), "the family is idle")
+	var node := world.get_node_or_null("Village_0/Family_%d" % family.looks_seed) as Node3D
+	check(node != null and node.get_child_count() > 0, "the idle family is still shown")
+	if node == null:
+		return
+	var tile := grid.get_settlement_tile(0)
+	var center := Vector2((tile.x + 0.5) * grid.TILE_SIZE, (tile.y + 0.5) * grid.TILE_SIZE)
+	for person in node.get_children():
+		var p := Vector2((person as Node3D).global_position.x, (person as Node3D).global_position.z) - center
+		check(maxf(absf(p.x), absf(p.y)) > grid.TILE_SIZE * 1.5, "idle %s stands outside the 3x3 tiles" % person.name)
+	check(node.find_children("Worker", "", true, false).is_empty(), "nobody of an idle family at work")
+
+
+## Signs show only while the camera is zoomed in on the farm.
+func _check_signs_near_only(world: Node, grid: WorldGrid) -> void:
+	var signs := world.get_node_or_null("Village_0/Signs") as Node3D
+	check(signs != null, "farm signs")
+	if signs == null:
+		return
+	var tile := grid.get_settlement_tile(0)
+	var ground := Vector3((tile.x + 0.5) * grid.TILE_SIZE, 0.0, (tile.y + 0.5) * grid.TILE_SIZE)
+	var village_people: WorldVillagePeople = world.get("_village_people")
+	var cam := Camera3D.new()
+	world.add_child(cam)
+	ground.y = (village_people.terrain as TerrainRenderer).get_terrain_surface_height_at(ground.x, ground.z)
+	cam.global_position = ground + Vector3(30, 25, 25)
+	village_people.update_signs(cam)
+	check(signs.visible, "signs show when zoomed in on the farm")
+	cam.global_position = ground + Vector3(150, 120, 150)
+	village_people.update_signs(cam)
+	check(not signs.visible, "signs hide when zoomed out")
+	village_people.update_signs(null)
+	check(not signs.visible, "no camera, no signs")
+	cam.queue_free()
 
 
 ## Axis-aligned world rect around the walls (wall_size meta, rotated by the node's yaw).

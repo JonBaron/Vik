@@ -194,24 +194,30 @@ med `ok = false` og grunn i `reason`. Det skjer deterministisk.
 
 ### Arbeid i tunet (#71)
 
-Gården viser arbeidet sitt i 3D i stedet for i langhus-UI-et:
+Gården viser arbeidet sitt i 3D i stedet for i 2D-paneler. Hover-panelet over langhuset er fjernet.
 
-- Rundt langhuset ligger 9 arbeidsplasser, én per slags yrkesplass (`SettlementWorkView.WORKPLACES`):
-  Åker, Skog, Sauekve, Myr, Smie, Vevstue, Snekker, Båtbygger og Høysete (jarlen). De står i en ring
-  utenfor familiene (`WORKPLACE_RING`), i fast rekkefølge fra en vinkel som er seedet per boplass.
+- Gårdens 3 × 3 ruter har én arbeidsplass hver (`SettlementWorkView.tile_layout`). Høysetet (jarlen)
+  ligger i midtruta ved langhuset. Båtbyggeren ligger i ruta mot det laveste terrenget, altså mot sjøen.
+  De andre følger med klokka derfra: Åker, Skog, Sauekve, Myr, Smie, Vevstue og Snekker.
+  Arbeidsplassen står på tørr og slak grunn nærmest midten av ruta, minst 3 m fra husene.
 - Over hver arbeidsplass står et skilt (`Label3D`) med hvor mange som er i arbeid og hva gården har
   på lager av det som lages der, for eksempel «Åker · 2 i arbeid / Avling 9». Tomme arbeidsplasser er
-  grå. Over langhuset står antall ledige familier.
+  grå. Over langhuset står høvdingen, antall familier og hvor mange av dem som er ledige.
+- Skiltene vises bare når kameraet er zoomet inn på gården, nærmere enn 70 m fra midten
+  (`SIGN_SHOW_DISTANCE`). De tegnes over alt annet, som `?`-merket.
 - Hver familie med en aktiv yrkesplass (`Family.slot_id`) sender én voksen dit: den eldste mannen
-  hjemme over 15 år, ellers den eldste kvinnen (`SettlementWorkView.worker`). Resten av familien blir
-  på tunet. Ledige familier står samlet på tunet.
-- Skilt og arbeidere oppdateres ved `langhus_slots_changed` og hver tur. Skiltene tegnes over alt
-  annet, som `?`-merket, og forsvinner lenger unna enn 260 m (`SIGN_RANGE`).
+  hjemme over 15 år, ellers den eldste kvinnen (`SettlementWorkView.worker`). Resten av familien står
+  på tunet rundt langhuset.
+- Ledige familier står samlet i ringer like utenfor gårdens 3 × 3 ruter (`IDLE_RINGS`). Mister en
+  familie arbeidet, flytter den ut. Får den arbeid, flytter den inn.
+- Skilt og folk oppdateres ved `langhus_slots_changed` og hver tur.
 - Lageret vises foreløpig bare som tekst. Hauger ved husene kommer senere.
 
 `tests/test_world_farmsteads.gd` laster verden og sjekker at alle boplasser har et tun innenfor de
 ryddede rutene, at bygningene ikke overlapper og at ingen står inne i et hus. Den sjekker også at
-arbeidsplassene har skilt, at skiltet over langhuset viser de ledige og at det står folk i arbeid.
+arbeidsplassene ligger i hver sin rute, at skiltet over langhuset stemmer, at det står folk i arbeid,
+at en familie som mister arbeidet flytter ut av gårdsområdet, og at skiltene bare vises når man er
+zoomet inn.
 `tests/test_settlement_work_view.gd` tester arbeidsplassene, tekstene og hvem som går på arbeid.
 
 ## Testscene

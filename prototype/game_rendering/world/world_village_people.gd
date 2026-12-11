@@ -3,8 +3,9 @@ extends RefCounted
 ## The people of each settlement, standing around its longhouse: every family (women and children
 ## are always home) and the crews of ships lying on land by the longhouse. Crew members are moved
 ## off their ship while it is ashore and back aboard when it pushes off, so they keep their looks.
-## Around the families lies a ring of workplaces (SettlementWorkView), each with a sign: a working
-## family sends one grown-up there, idle families stay together in the yard.
+## Each of the farm's 3x3 tiles holds one workplace (SettlementWorkView) with a sign: a working
+## family sends one grown-up there and the rest stay in the yard; idle families stand outside the
+## 3x3 tiles.
 
 ## Fallback longhouse footprint half extents (world x, z) when the model has no meshes.
 const HOUSE_HALF := Vector2(13.0, 10.0)
@@ -35,14 +36,19 @@ const ELDER_POSES: Array[String] = ["stand", "hands_on_hips"]
 const CREW_POSES: Array[String] = ["stand", "stand", "hands_on_hips", "point", "wave"]
 const WORK_POSES: Array[String] = ["stand", "hands_on_hips", "point", "walk"]
 
-## Workplaces stand on this ring (index into RINGS) or the nearest free spot further out.
-const WORKPLACE_RING: int = 3
+## Idle families stand on rings this far outside the farm's 3x3 tiles.
+const IDLE_RINGS: Array[float] = [6.0, 11.0, 16.0]
+## A workplace stands on dry, gentle ground in its tile, this far inside the tile's edge, and keeps
+## this far from buildings; candidates are sampled this far apart.
+const WORKPLACE_TILE_MARGIN: float = 4.0
+const WORKPLACE_BUILDING_CLEARANCE: float = 3.0
+const WORKPLACE_SAMPLE_STEP: float = 2.5
 ## Spots this close to a workplace are kept for its workers.
 const WORKPLACE_CLEARANCE: float = 4.5
 const SIGN_HEIGHT: float = 3.6
 const SIGN_ABOVE_RIDGE: float = 3.0
-## Signs are not drawn beyond this distance from the camera.
-const SIGN_RANGE: float = 260.0
+## Signs show only while the camera is this close to the farm (zoomed in on it).
+const SIGN_SHOW_DISTANCE: float = 70.0
 const SIGN_IDLE_COLOR := Color(0.75, 0.75, 0.72, 0.75)
 
 const ASHORE_META := "ashore_crew"
@@ -50,8 +56,9 @@ const ASHORE_META := "ashore_crew"
 var world_root: Node3D
 var terrain: TerrainRenderer
 ## player index -> { root: Node3D, center: Vector3, spots: Array[Vector3], used: Dictionary spot idx -> true,
-## families: Dictionary family seed -> { node, spot }, workplaces: Dictionary workplace id -> spot idx,
-## signs: Dictionary workplace id -> Label3D, idle_sign: Label3D }
+## families: Dictionary family seed -> { node, spot, idle }, workplaces: Dictionary workplace id -> Vector3,
+## signs: Dictionary workplace id -> Label3D, house_sign: Label3D, sign_root: Node3D }. Spots on rings from RINGS.size()
+## up lie outside the farm's 3x3 tiles.
 var _villages: Dictionary = {}
 ## ship instance id -> { ship: Node3D, village: int, group: Node3D, spots: Array[int] }
 var _crews: Dictionary = {}
@@ -88,7 +95,9 @@ func rebuild(world_grid: WorldGrid) -> void:
 		root.set_meta("exploration_settlement_index", i)
 		world_root.add_child(root)
 		var house := _house_footprint(i, center)
-		var spots := _find_spots(house, _farmstead_rects(i), i)
+		var buildings := _farmstead_rects(i)
+		var spots := _find_spots(house, buildings, i)
+		_add_outside_spots(spots, Vector2(cx, cz), tile_size, house, buildings, i)
 		var v := {
 			"root": root,
 			"center": center,
@@ -98,7 +107,7 @@ func rebuild(world_grid: WorldGrid) -> void:
 			"families": {},
 		}
 		_villages[i] = v
-		_place_workplaces(v, house, i)
+		_place_workplaces(v, Vector2(cx, cz), tile_size, house, buildings, i)
 	refresh_families()
 
 
@@ -120,6 +129,7 @@ func refresh_families() -> void:
 				v.families.erase(key)
 		for f in families:
 			var signature := _family_signature(f)
+			var idle := f.slot_id.is_empty()
 			if v.families.has(f.looks_seed):
 				var entry: Dictionary = v.families[f.looks_seed]
 				if entry.get("signature", "") == signature:
@@ -128,51 +138,88 @@ func refresh_families() -> void:
 				if is_instance_valid(old_node):
 					old_node.get_parent().remove_child(old_node)
 					old_node.queue_free()
+				if entry.idle != idle:
+					v.used.erase(entry.spot)
+					entry.spot = _take_family_spot(v, f.looks_seed, idle)
+					entry.idle = idle
+				if entry.spot < 0:
+					v.families.erase(f.looks_seed)
+					continue
 				entry.node = _build_family(v, f, int(entry.spot))
 				entry.signature = signature
 				continue
-			var spot := _take_family_spot(v, f.looks_seed)
+			var spot := _take_family_spot(v, f.looks_seed, idle)
 			if spot < 0:
 				continue
-			v.families[f.looks_seed] = {"node": _build_family(v, f, spot), "spot": spot, "signature": signature}
+			v.families[f.looks_seed] = {"node": _build_family(v, f, spot), "spot": spot, "signature": signature,
+				"idle": idle}
 		_refresh_signs(v, player)
 
 
-## Workplaces in a ring around the house, in SettlementWorkView order from a seeded angle, each with a sign.
-func _place_workplaces(v: Dictionary, house: Rect2, village_index: int) -> void:
+## One workplace in each of the farm's 3x3 tiles (SettlementWorkView.tile_layout), the boatwright on
+## the side of the lowest ground, each with a sign.
+func _place_workplaces(v: Dictionary, mid: Vector2, tile_size: float, house: Rect2, buildings: Array[Rect2],
+		village_index: int) -> void:
 	v.workplaces = {}
 	v.signs = {}
-	var c := house.get_center()
-	var a := house.size.x * 0.5 * sqrt(2.0) * 0.85 + RINGS[WORKPLACE_RING]
-	var b := house.size.y * 0.5 * sqrt(2.0) * 0.85 + RINGS[WORKPLACE_RING]
-	var rng := RandomNumberGenerator.new()
-	rng.seed = village_index * 4801 + 5
-	var phase := rng.randf() * TAU
-	var count := SettlementWorkView.WORKPLACES.size()
-	for k in count:
-		var t := phase + TAU * k / count
-		var spot := _take_spot(v, Vector3(c.x + cos(t) * a, 0.0, c.y + sin(t) * b), WORKPLACE_RING)
-		if spot < 0:
+	v.sign_root = Node3D.new()
+	v.sign_root.name = "Signs"
+	v.sign_root.visible = false
+	v.root.add_child(v.sign_root)
+	var sea := 0
+	var lowest := INF
+	for k in SettlementWorkView.RING_TILES.size():
+		var p := mid + Vector2(SettlementWorkView.RING_TILES[k]) * tile_size * 2.0
+		var h := terrain.get_terrain_surface_height_at(p.x, p.y)
+		if h < lowest:
+			lowest = h
+			sea = k
+	var layout := SettlementWorkView.tile_layout(sea)
+	for w in SettlementWorkView.WORKPLACES:
+		var found := _workplace_spot(mid + Vector2(layout[w.id]) * tile_size, tile_size, house, buildings)
+		if found.is_empty():
 			continue
-		var at: Vector3 = v.spots[spot]
+		var at: Vector3 = found.at
 		var spots: Array[Vector3] = v.spots
 		for i in spots.size():
 			if Vector2(spots[i].x - at.x, spots[i].z - at.z).length() < WORKPLACE_CLEARANCE:
 				v.used[i] = true
-		var id: String = SettlementWorkView.WORKPLACES[k].id
-		v.workplaces[id] = spot
-		var sign := _make_sign("Workplace_%s" % id)
+		v.workplaces[w.id] = at
+		var sign := _make_sign("Workplace_%s" % w.id)
 		sign.position = at + Vector3.UP * SIGN_HEIGHT
-		v.root.add_child(sign)
-		v.signs[id] = sign
-		_clear_foliage(v, [spot])
+		v.sign_root.add_child(sign)
+		v.signs[w.id] = sign
+		terrain.clear_foliage_zone(Vector2(at.x, at.z), Vector2(at.x, at.z), SPOT_CLEAR_RADIUS + 1.0)
+	var c := house.get_center()
 	var top := Vector3(c.x, v.center.y, c.y)
 	var marker := _house_marker(village_index)
 	if marker:
 		top.y = marker.global_position.y + float(marker.get_meta("ridge_height", 6.0))
-	v.idle_sign = _make_sign("IdleFamilies")
-	v.idle_sign.position = top + Vector3.UP * SIGN_ABOVE_RIDGE
-	v.root.add_child(v.idle_sign)
+	v.house_sign = _make_sign("HouseSign")
+	v.house_sign.position = top + Vector3.UP * SIGN_ABOVE_RIDGE
+	v.sign_root.add_child(v.house_sign)
+
+
+## The dry, gentle point of the tile nearest its middle, clear of the buildings: { at: Vector3 }, or {}.
+func _workplace_spot(tile_mid: Vector2, tile_size: float, house: Rect2, buildings: Array[Rect2]) -> Dictionary:
+	var water := terrain.get_water_level()
+	var reach := tile_size * 0.5 - WORKPLACE_TILE_MARGIN
+	var best := {}
+	var best_d := INF
+	var steps := int(reach / WORKPLACE_SAMPLE_STEP)
+	for ix in range(-steps, steps + 1):
+		for iz in range(-steps, steps + 1):
+			var p := tile_mid + Vector2(ix, iz) * WORKPLACE_SAMPLE_STEP
+			var d := p.distance_to(tile_mid)
+			if d >= best_d or house.grow(WORKPLACE_BUILDING_CLEARANCE).has_point(p) \
+					or buildings.any(func(r: Rect2) -> bool: return r.grow(WORKPLACE_BUILDING_CLEARANCE).has_point(p)):
+				continue
+			var h := terrain.get_terrain_surface_height_at(p.x, p.y)
+			if h < water + MIN_DRY_HEIGHT or not _gentle(p.x, p.y, h):
+				continue
+			best_d = d
+			best = {"at": Vector3(p.x, h, p.y)}
+	return best
 
 
 func _make_sign(sign_name: String) -> Label3D:
@@ -186,7 +233,6 @@ func _make_sign(sign_name: String) -> Label3D:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	label.visibility_range_end = SIGN_RANGE
 	label.no_depth_test = true
 	label.render_priority = 100
 	label.outline_render_priority = 99
@@ -202,8 +248,17 @@ func _refresh_signs(v: Dictionary, player: Player) -> void:
 			continue
 		sign.text = SettlementWorkView.sign_text(row)
 		sign.modulate = Color.WHITE if row.workers > 0 else SIGN_IDLE_COLOR
-	if is_instance_valid(v.get("idle_sign")):
-		v.idle_sign.text = SettlementWorkView.idle_text(player.langhus_population if player else 0, active)
+	if is_instance_valid(v.get("house_sign")):
+		var chieftain: String = player.display_name if player else "?"
+		v.house_sign.text = SettlementWorkView.house_text(chieftain, player.langhus_population if player else 0, active)
+
+
+## Show a farm's signs only while the camera is zoomed in on it.
+func update_signs(camera: Camera3D) -> void:
+	for v in _villages.values():
+		var root: Node3D = v.get("sign_root")
+		if is_instance_valid(root):
+			root.visible = camera != null and camera.global_position.distance_to(v.center) < SIGN_SHOW_DISTANCE
 
 
 ## Move a ship's crew from the beached ship to its home longhouse.
@@ -378,6 +433,32 @@ func _find_spots(house: Rect2, buildings: Array[Rect2], village_index: int) -> D
 	return {"spots": spots, "ring_of": ring_of}
 
 
+## Spots for idle families on square rings just outside the farm's 3x3 tiles (rings RINGS.size() and up).
+func _add_outside_spots(found: Dictionary, mid: Vector2, tile_size: float, house: Rect2, buildings: Array[Rect2],
+		village_index: int) -> void:
+	var water := terrain.get_water_level()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = village_index * 6007 + 29
+	for ri in IDLE_RINGS.size():
+		var half := tile_size * 1.5 + IDLE_RINGS[ri]
+		var perimeter := 8.0 * half
+		var count := int(perimeter / SPOT_SPACING)
+		var phase := rng.randf() * perimeter
+		for k in count:
+			var u := fposmod(phase + perimeter * k / count, perimeter)
+			var side := int(u / (2.0 * half))
+			var along := fmod(u, 2.0 * half) - half
+			var corner: Array[Vector2] = [Vector2(along, -half), Vector2(half, along), Vector2(-along, half), Vector2(-half, -along)]
+			var p := mid + corner[side] + Vector2(rng.randf_range(-1.0, 1.0), rng.randf_range(-1.0, 1.0))
+			if house.grow(3.0).has_point(p) or buildings.any(func(r: Rect2) -> bool: return r.has_point(p)):
+				continue
+			var h := terrain.get_terrain_surface_height_at(p.x, p.y)
+			if h < water + MIN_DRY_HEIGHT or not _gentle(p.x, p.y, h):
+				continue
+			found.spots.append(Vector3(p.x, h, p.y))
+			found.ring_of.append(RINGS.size() + ri)
+
+
 func _blocked(x: float, z: float, avoid: Array, radius: float = 9.0) -> bool:
 	for p in avoid:
 		if Vector2(x - p.x, z - p.z).length() < radius:
@@ -392,16 +473,21 @@ func _gentle(x: float, z: float, h: float) -> bool:
 	return true
 
 
-## A free spot on the inner rings picked by the family's seed (else the nearest free one), or -1.
-func _take_family_spot(v: Dictionary, family_seed: int) -> int:
+## A free spot picked by the family's seed, or -1: working families on the inner rings around the
+## house, idle ones on the first ring outside the 3x3 tiles. Else the nearest free one on their side.
+func _take_family_spot(v: Dictionary, family_seed: int, idle: bool) -> int:
+	var lo := RINGS.size() if idle else 0
+	var hi := RINGS.size() + 1 if idle else FAMILY_RINGS
 	var free: Array[int] = []
 	var ships := ShipBeaching.taken_spots(world_root)
 	var spots: Array[Vector3] = v.spots
 	for i in spots.size():
-		if v.ring_of[i] < FAMILY_RINGS and not v.used.has(i) and not _blocked(spots[i].x, spots[i].z, ships, BEACHED_SHIP_CLEARANCE):
+		if v.ring_of[i] >= lo and v.ring_of[i] < hi and not v.used.has(i) \
+				and not _blocked(spots[i].x, spots[i].z, ships, BEACHED_SHIP_CLEARANCE):
 			free.append(i)
 	if free.is_empty():
-		return _take_spot(v, v.center)
+		var near := _take_spot(v, v.center, lo)
+		return near if near >= 0 else _take_spot(v, v.center)
 	var spot: int = free[absi(family_seed) % free.size()]
 	v.used[spot] = true
 	return spot
@@ -491,7 +577,7 @@ func _build_family(v: Dictionary, f: Family, spot: int) -> Node3D:
 
 ## A worker at their workplace: each slot has its own place in a small spiral around the sign.
 func _stand_at_work(v: Dictionary, person: Node3D, workplace: String, index: int, rng: RandomNumberGenerator) -> void:
-	var at: Vector3 = v.spots[v.workplaces[workplace]]
+	var at: Vector3 = v.workplaces[workplace]
 	var a := 2.39996 * maxi(index, 0) + rng.randf_range(-0.2, 0.2)
 	var off := Vector2(cos(a), sin(a)) * (1.3 + 0.55 * sqrt(float(maxi(index, 0))))
 	_stand(person, at + Vector3(off.x, 0.0, off.y), off.rotated(rng.randf_range(-1.5, 1.5)), rng, WORK_POSES)
