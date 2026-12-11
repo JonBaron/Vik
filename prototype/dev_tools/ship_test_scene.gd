@@ -13,7 +13,9 @@ var show_bezier: bool = true
 var show_wireframe: bool = true
 var show_oars: bool = true
 var show_rigging: bool = true
-var show_crew: bool = true
+enum CrewMode { GAME, FULL, OFF }
+## GAME = the men a household ship sails with in the game (FamilyCrew.required_count), FULL = every station.
+var crew_mode: CrewMode = CrewMode.GAME
 var show_sail: bool = true
 
 # Ship nodes
@@ -233,8 +235,8 @@ func _create_ui() -> void:
 	# Crew toggle button
 	crew_btn = Button.new()
 	crew_btn.name = "CrewBtn"
-	crew_btn.text = "Mannskap: PÅ"
-	crew_btn.custom_minimum_size = Vector2(120, 50)
+	crew_btn.text = _crew_label()
+	crew_btn.custom_minimum_size = Vector2(160, 50)
 	crew_btn.focus_mode = Control.FOCUS_NONE
 	crew_btn.pressed.connect(_on_crew_toggle)
 	top_panel.add_child(crew_btn)
@@ -465,9 +467,18 @@ func _on_rigging_toggle() -> void:
 
 
 func _on_crew_toggle() -> void:
-	show_crew = not show_crew
-	crew_btn.text = "Mannskap: " + ("PÅ" if show_crew else "AV")
+	crew_mode = ((crew_mode + 1) % CrewMode.size()) as CrewMode
+	crew_btn.text = _crew_label()
 	_update_crew_visibility()
+
+
+func _crew_label() -> String:
+	match crew_mode:
+		CrewMode.GAME:
+			return "Mannskap: Spill (%d)" % FamilyCrew.required_count(current_rom)
+		CrewMode.FULL:
+			return "Mannskap: Fullt (%d)" % ShipCrewSpec.full_complement(current_rom)
+	return "Mannskap: AV"
 
 
 func _on_sail_toggle() -> void:
@@ -544,7 +555,9 @@ func _update_crew_visibility() -> void:
 		if ship:
 			var crew_node = ship.find_child("Crew", true, false)
 			if crew_node:
-				crew_node.visible = show_crew
+				crew_node.visible = crew_mode != CrewMode.OFF
+			var manned := FamilyCrew.required_count(current_rom) if crew_mode == CrewMode.GAME else ShipCrewSpec.full_complement(current_rom)
+			ShipCrewPlacer.man_stations(ship, manned)
 
 
 func _create_ships() -> void:
@@ -607,12 +620,13 @@ func _create_ships() -> void:
 	
 	# Update UI
 	rib_label.text = str(current_rom) + " rom"
+	crew_btn.text = _crew_label()
 	info_label.text = """Skipstype: %s
 Lengde: %.1f m
 Bredde: %.1f m
 Rom: %d (lasterom: %d)
 Årepar: %d
-Mannskap: %d
+Mannskap: %d i spillet (fullt: %d)
 Mast: %s""" % [
 		ship_name,
 		length,
@@ -620,6 +634,7 @@ Mast: %s""" % [
 		current_rom,
 		lasterom,
 		oar_pairs,
+		FamilyCrew.required_count(current_rom),
 		total_crew,
 		"%.1f m" % mast_height_m
 	]
