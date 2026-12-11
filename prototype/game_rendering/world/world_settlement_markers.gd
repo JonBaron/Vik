@@ -77,6 +77,7 @@ func rebuild(world_root: Node3D, world_grid: WorldGrid, terrain_renderer: Terrai
 				terrain_renderer)
 		node.name = "LanghusMarker" if is_human else "LanghusMarkerAI_%d" % i
 		node.set_meta("player_index", i)
+		node.set_meta("exploration_settlement_index", i)
 		world_root.add_child(node)
 		var fp: Vector2 = node.get_meta("footprint")
 		var ridge: float = node.get_meta("ridge_height")
@@ -101,10 +102,12 @@ func rebuild(world_root: Node3D, world_grid: WorldGrid, terrain_renderer: Terrai
 						farm.remove_child(b)
 						b.queue_free()
 			naust_marker = naust
+			naust_marker.set_meta("exploration_settlement_index", i)
 			world_root.add_child(naust_marker)
 		var smoke := RoofSmoke.create(seed_base, ShipSailingController.downwind_direction())
 		smoke.name = "LanghusSmoke" if is_human else "LanghusSmokeAI_%d" % i
 		smoke.position = world_root.to_local(node.to_global(node.get_meta("smoke_position")))
+		smoke.set_meta("exploration_settlement_index", i)
 		world_root.add_child(smoke)
 
 
