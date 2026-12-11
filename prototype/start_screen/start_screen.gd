@@ -427,7 +427,7 @@ func _on_save_selected(save_path: String) -> void:
 func _capture_landscape() -> void:
 	if _teaser == null or _teaser.content == null or DisplayServer.get_name() == "headless":
 		return
-	for c: CanvasItem in [menu_buttons, dev_buttons, credits_label, progress_container]:
+	for c: CanvasItem in [menu_buttons, dev_buttons, credits_label, progress_container, $Logo]:
 		c.visible = false
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw

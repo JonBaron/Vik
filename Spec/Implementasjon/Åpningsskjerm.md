@@ -46,6 +46,9 @@ lasteskjermen himmelblå (`LoadingOverlay.SKY_COLOR`).
 Foreløpig er fokus på spill der bare AI-spillere spiller. Det kommer ingen menneskespiller før det
 meste av spillet er på plass.
 
+- Logoen «Vik» fra den gamle splash-skjermen (`start_screen/vik_logo.png`) ligger øverst, over
+  3D-verdenen. Den skaleres med vinduet og tar ikke imot klikk. Stillbildet til lasteskjermen tas uten
+  logo og menyer.
 - Hovedmenyen har én knapp, «Start», som starter et AI-spill (`ai_only_game`). Den har mørk,
   halvgjennomsiktig bakgrunn og lys tekst, så den er lesbar over 3D-scenen.
 - «Nytt spill» (med menneskespiller) og «Last spill» ligger sammen med dev-knappene oppe til venstre,
@@ -60,8 +63,8 @@ meste av spillet er på plass.
 - `GameSession` er tømt etterpå;
 - scenen kan pakkes og pakkes ut med alle mesher og kamerafokus.
 
-`tests/test_start_screen_menu.gd` sjekker at hovedmenyen bare har «Start», og at «Nytt spill» og
-«Last spill» ligger blant dev-knappene.
+`tests/test_start_screen_menu.gd` sjekker at hovedmenyen bare har «Start», at «Nytt spill» og
+«Last spill» ligger blant dev-knappene, og at Vik-logoen ligger over scenen uten å ta klikk.
 
 `tests/test_loading_overlay.gd` sjekker at det gamle stillbildet er borte, at lasteskjermen er
 himmelblå uten stillbilde, og at stillbildet fra startskjermen brukes én gang.

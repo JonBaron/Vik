@@ -12,4 +12,9 @@ func _run_tests() -> void:
 	var dev := screen.get_node("DevButtons")
 	check((dev.get_node_or_null("NewGameBtn") as Button) != null, "Nytt spill is a dev button")
 	check((dev.get_node_or_null("LoadGameBtn") as Button) != null, "Last spill is a dev button")
+	var logo := screen.get_node("Logo") as TextureRect
+	check(logo != null and logo.texture != null, "the Vik logo overlays the start screen")
+	check_eq(logo.mouse_filter, Control.MOUSE_FILTER_IGNORE, "the logo does not block the menu")
+	check(logo.anchor_right - logo.anchor_left > 0.4, "the logo scales with the window")
+	check(screen.get_node("Background") is ColorRect, "the static splash is not the background")
 	screen.free()
