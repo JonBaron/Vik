@@ -282,3 +282,10 @@ func _test_settlement() -> void:
 	check(str(grown.slice(0, 7)) == str(a), "settlement: growing moved existing buildings")
 	var water_world := SettlementGenerator.layout(5, 4, func(_x: float, _z: float) -> float: return -1.0, 0.0)
 	check(water_world.all(func(e: Dictionary) -> bool: return not e.ok), "settlement: placed buildings in the sea")
+	var bounded := SettlementGenerator.layout(5, 7, ground, 0.0, Vector2(4.0, -3.0), [], 26.0)
+	check(bounded.any(func(e: Dictionary) -> bool: return e.ok), "settlement: nothing placed within max_radius")
+	for e: Dictionary in bounded:
+		if not e.ok:
+			continue
+		for corner in SettlementGenerator._rect(Vector2(e.position.x, e.position.z), e.yaw, e.size):
+			check(corner.distance_to(Vector2(4.0, -3.0)) <= 26.0 + 1e-3, "settlement: %s outside max_radius" % e.function)

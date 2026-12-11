@@ -7,7 +7,7 @@ extends Node3D
 
 signal shown
 
-const CACHE_VERSION := 1
+const CACHE_VERSION := 2
 const CACHE_DIR := "user://teaser"
 const GRID_SIZE := 16
 const WORLD_SEED := 182137

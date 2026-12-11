@@ -12,7 +12,7 @@ extends RefCounted
 ## Checks per building: rotated footprints incl. roof overhang and PADDING must not overlap, nor may
 ## any footprint cover another building's entrance zone; the slope under the walls must be within
 ## BuildingSite.DEFAULT_MAX_DROP (NAUST_MAX_DROP for the naust); the ground under the walls must be
-## above the water.
+## above the water; with max_radius, the whole footprint must lie within that distance of `center`.
 
 const MAX_TRIES: int = 40
 const PADDING: float = 1.5
@@ -28,12 +28,13 @@ const ORDER: Array = ["stue", "bur", "fjos", "smie", "bur", "stue", "fjos", "bur
 ## Returns an Array of entries: {"id", "function", "method", "params", "position" (Vector3, y =
 ## floor origin), "yaw", "size" (footprint incl. roof), "ok", "reason"}.
 static func layout(seed: int, count: int, ground: Callable, water_level: float = -INF,
-		center := Vector2.ZERO, existing: Array = []) -> Array:
+		center := Vector2.ZERO, existing: Array = [], max_radius: float = INF) -> Array:
 	count = clampi(count, 2, 10)
 	var out: Array = existing.duplicate(true)
 	var placed: Array = out.filter(func(e: Dictionary) -> bool: return e.ok)
 	var has_naust := out.any(func(e: Dictionary) -> bool: return e.function == "naust")
 	var yard := 7.0 + count * 0.9
+	var bounds := {"center": center, "radius": max_radius}
 	for id in range(out.size(), count):
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash([seed, id, "settlement"])
@@ -46,10 +47,10 @@ static func layout(seed: int, count: int, ground: Callable, water_level: float =
 			"position": Vector3.ZERO, "yaw": 0.0, "size": BuildingGenerator.footprint(spec.method, spec.params),
 			"ok": false, "reason": ""}
 		if want_naust:
-			_place_naust(entry, rng, ground, water_level, center, yard, placed)
+			_place_naust(entry, rng, ground, water_level, bounds, yard, placed)
 			has_naust = entry.ok
 		else:
-			_place_around_yard(entry, rng, ground, water_level, center, yard, placed)
+			_place_around_yard(entry, rng, ground, water_level, bounds, yard, placed)
 		if entry.ok:
 			placed.append(entry)
 		out.append(entry)
@@ -78,7 +79,8 @@ static func build_nodes(entries: Array, ground: Callable) -> Node3D:
 
 
 static func _place_around_yard(e: Dictionary, rng: RandomNumberGenerator, ground: Callable, water: float,
-		center: Vector2, yard: float, placed: Array) -> void:
+		bounds: Dictionary, yard: float, placed: Array) -> void:
+	var center: Vector2 = bounds.center
 	var q := BuildingGenerator.validated(e.method, e.params)
 	var gable_door: bool = q.door_wall == "gable"
 	var start := rng.randf() * TAU
@@ -90,7 +92,7 @@ static func _place_around_yard(e: Dictionary, rng: RandomNumberGenerator, ground
 		var pos := center + dir * dist
 		var to_yard := -dir
 		var yaw := _yaw_facing(to_yard, gable_door)
-		if _try(e, q, pos, yaw, ground, water, placed):
+		if _try(e, q, pos, yaw, ground, water, placed, bounds):
 			return
 	e.reason = "no free spot around the yard"
 
@@ -98,7 +100,8 @@ static func _place_around_yard(e: Dictionary, rng: RandomNumberGenerator, ground
 ## Naust: down-slope from the yard to where the ground is just above the water, gable door (+X)
 ## pointing at the sea.
 static func _place_naust(e: Dictionary, rng: RandomNumberGenerator, ground: Callable, water: float,
-		center: Vector2, yard: float, placed: Array) -> void:
+		bounds: Dictionary, yard: float, placed: Array) -> void:
+	var center: Vector2 = bounds.center
 	var q := BuildingGenerator.validated(e.method, e.params)
 	var dirs: Array = []
 	for k in 16:
@@ -116,7 +119,7 @@ static func _place_naust(e: Dictionary, rng: RandomNumberGenerator, ground: Call
 			if float(ground.call(tip.x, tip.y)) < water + 0.6:
 				var yaw := _yaw_facing(d, true)
 				for back in 12:
-					if _try(e, q, at - d * back, yaw, ground, water, placed):
+					if _try(e, q, at - d * back, yaw, ground, water, placed, bounds):
 						return
 				break
 			dist += 1.0
@@ -130,8 +133,12 @@ static func _yaw_facing(dir: Vector2, gable_door: bool) -> float:
 	return atan2(dir.x, dir.y)
 
 
-static func _try(e: Dictionary, q: Dictionary, pos: Vector2, yaw: float, ground: Callable, water: float, placed: Array) -> bool:
+static func _try(e: Dictionary, q: Dictionary, pos: Vector2, yaw: float, ground: Callable, water: float, placed: Array,
+		bounds: Dictionary) -> bool:
 	var size: Vector2 = e.size
+	for corner in _rect(pos, yaw, size):
+		if corner.distance_to(bounds.center) > bounds.radius:
+			return false
 	var basis := Basis(Vector3.UP, yaw)
 	var local := func(x: float, z: float) -> float:
 		var w: Vector3 = Vector3(pos.x, 0.0, pos.y) + basis * Vector3(x, 0.0, z)
