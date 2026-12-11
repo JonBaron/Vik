@@ -103,6 +103,19 @@ nabosøkingen.
   nytt hver tur. Mål langt fra hjemmet foretrekkes (`OUTWARD_WEIGHT`), og skip fra samme bygd unngår
   hverandres mål (`SPREAD_PENALTY`), så de sprer seg.
 
+### Visning av oppdagelse (#81)
+
+`WorldExplorationFog` lager én tekstur med én tekstel per rute: 0 = uoppdaget, 0,5 = oppdaget og
+1 = synlig nå. Terreng, vann og trebillboards leser den gjennom `shaders/exploration_fog.gdshaderinc`:
+
+- Uoppdaget land og sjø dekkes av et ubelyst skydekke som er generert med støy og driver sakte. Det
+  skjuler både relieff og silhuett, og erstatter den svarte flaten.
+- Oppdagede ruter som ingen ser nå, er dempet til 55 % lysstyrke og litt avfarget.
+- Teksturen filtreres lineært mellom rutene, og kanten forskyves med skystøyen. Overgangene blir
+  derfor myke og ujevne i stedet for firkantede. Skykanten ligger på den uoppdagede siden, så
+  oppdagede ruter holdes klare.
+- Observatørmodus slår tåken av.
+
 ## Testscener
 
 - «Skipstest» (`dev_tools/ship_test.tscn`): ett skip i detalj, med kurver, trådmodell og knapper

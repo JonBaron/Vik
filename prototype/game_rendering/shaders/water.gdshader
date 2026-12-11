@@ -1,9 +1,7 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_always, cull_back, diffuse_burley, specular_schlick_ggx;
 
-uniform bool exploration_enabled = false;
-uniform sampler2D exploration_map : filter_nearest, repeat_disable;
-uniform float exploration_extent = 1.0;
+#include "res://game_rendering/shaders/exploration_fog.gdshaderinc"
 
 // Water colors - Nordic fjord palette (muted teal-gray)
 uniform vec4 deep_color : source_color = vec4(0.05, 0.12, 0.22, 0.88);
@@ -471,22 +469,17 @@ void fragment() {
 
     EMISSION = vec3(0.0);
 	if (exploration_enabled) {
-		vec2 fog_uv = world_pos.xz / max(exploration_extent, 1.0);
-		float known = 0.0;
-		if (all(greaterThanEqual(fog_uv, vec2(0.0))) && all(lessThan(fog_uv, vec2(1.0)))) {
-			known = texture(exploration_map, fog_uv).r;
-		}
-		if (known < 0.25) {
-			ALBEDO = vec3(0.0);
-			EMISSION = vec3(0.0);
-			METALLIC = 0.0;
-			SPECULAR = 0.0;
-			ROUGHNESS = 1.0;
-			ALPHA = 1.0;
-		} else if (known < 0.75) {
-			ALBEDO *= 0.35;
-			EMISSION *= 0.35;
-			SPECULAR *= 0.35;
-		}
+		float cloud = exploration_cloud(world_pos.xz, TIME);
+		vec2 fog = exploration_amounts(exploration_known(world_pos.xz), cloud);
+		float memory = mix(1.0, exploration_memory_brightness, fog.y);
+		ALBEDO = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.3, 0.59, 0.11))), fog.y * 0.4) * memory;
+		EMISSION *= memory;
+		SPECULAR *= memory;
+		ALBEDO = mix(ALBEDO, vec3(0.0), fog.x);
+		EMISSION = mix(EMISSION, exploration_cloud_color(cloud), fog.x);
+		METALLIC = mix(METALLIC, 0.0, fog.x);
+		SPECULAR = mix(SPECULAR, 0.0, fog.x);
+		ROUGHNESS = mix(ROUGHNESS, 1.0, fog.x);
+		ALPHA = mix(ALPHA, 1.0, fog.x);
 	}
 }
