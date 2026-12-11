@@ -28,6 +28,7 @@ GameSession="*res://game_engine/game_session.gd"
 GameAi="*res://game_ai/game_ai.gd"
 Screenshot="*res://system/screenshot.gd"
 ObserverLog="*res://system/observer_log.gd"
+FpsMonitor="*res://system/fps_monitor.gd"
 
 [debug]
 

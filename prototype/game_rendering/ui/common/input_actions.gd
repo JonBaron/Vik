@@ -15,6 +15,7 @@ const KEY_LANGHUS := KEY_L
 const KEY_NAUST := KEY_N
 const KEY_HELP := KEY_F1
 const KEY_LOG := KEY_F3
+const KEY_FPS := KEY_F4
 const KEY_GRID := KEY_T
 const KEY_SETTLEMENT := KEY_G
 const KEY_MINIMAP := KEY_M
@@ -85,6 +86,7 @@ static var _bindings: Array[Binding] = [
 	# View
 	Binding.new("F1", "Vis/skjul hjelp", CAT_VIEW),
 	Binding.new("F3", "Vis/skjul observatørlogg", CAT_VIEW),
+	Binding.new("F4", "Vis/skjul FPS-måler (debug)", CAT_VIEW),
 	Binding.new("T", "Vis/skjul terreng-grid", CAT_VIEW),
 	Binding.new("G", "Gå til bosetting", CAT_VIEW),
 	Binding.new("M", "Vis/skjul minikart", CAT_VIEW),
