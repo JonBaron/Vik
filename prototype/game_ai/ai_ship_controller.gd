@@ -81,31 +81,20 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 			var owner := GameState.get_player(GameState.get_player_id_at_index(home_idx))
 			if owner == null:
 				continue
-			var destination := Vector2i(-1, -1)
-			var known := owner.exploration.known_settlements()
-			var target_id := GameState.get_player_id_at_index(unit.target_player_index)
-			if unit.returning:
-				destination = world_grid.get_settlement_tile(home_idx)
-			elif known.has(target_id):
-				var record: Dictionary = known[target_id]
-				destination = Vector2i(int(record.x), int(record.y))
-			else:
-				unit.target_player_index = -1
-			var next := ExplorationNavigation.next_step(owner.exploration, old_pos, world_grid.grid_size, occupied, destination, 4)
-			if next.x < 0 and not unit.returning:
-				# No reachable known trade route/frontier: return or search a different frontier.
-				unit.target_player_index = -1
-				next = ExplorationNavigation.next_step(owner.exploration, old_pos, world_grid.grid_size, occupied)
-				if next.x < 0:
+			var route := _plan_owned_route(world_grid, unit, owner, ships, occupied)
+			if route.is_empty():
+				if not unit.returning and unit.target_player_index < 0 and unit.explore_target == ExplorationNavigation.INVALID:
 					unit.returning = true
-					continue
-			if next.x < 0 or not world_grid.is_path_clear(old_pos, next):
-				unit.stuck_turns += 1
+				else:
+					unit.stuck_turns += 1
 				continue
 			unit.stuck_turns = 0
+			var next: Vector2i = route[-1]
+			var last_leg: Vector2i = next - route[-2]
 			occupied.erase(old_pos)
-			unit.set_heading_toward(next)
+			unit.heading_y = atan2(-last_leg.y, last_leg.x)
 			unit.tile_pos = next
+			unit.last_route = route
 			occupied.append(next)
 			on_unit_moved.call(unit, old_pos, next)
 			moved_count += 1
@@ -150,6 +139,42 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 		on_unit_moved.call(unit, old_pos, new_pos)
 		moved_count += 1
 	return moved_count
+
+
+## Route for a player's ship this turn: home when returning, else to a known target settlement,
+## else toward an unexplored frontier. Clears target / explore_target when nothing is left to sail to.
+static func _plan_owned_route(world_grid: Node, unit: ShipUnit, owner: Player, ships: Array[ShipUnit], occupied: Array) -> Array[Vector2i]:
+	var knowledge := owner.exploration
+	var home_tile: Vector2i = world_grid.get_settlement_tile(unit.home_player_index)
+	if unit.returning:
+		unit.explore_target = ExplorationNavigation.INVALID
+		return _clear_route(world_grid, ExplorationNavigation.plan_route(knowledge, unit.tile_pos, occupied, home_tile, 4, ShipUnit.SAIL_TILES_PER_TURN))
+	var target_id := GameState.get_player_id_at_index(unit.target_player_index)
+	var known := knowledge.known_settlements()
+	if unit.target_player_index >= 0 and known.has(target_id):
+		var record: Dictionary = known[target_id]
+		var route := ExplorationNavigation.plan_route(knowledge, unit.tile_pos, occupied, Vector2i(int(record.x), int(record.y)), 4, ShipUnit.SAIL_TILES_PER_TURN)
+		if not route.is_empty():
+			unit.explore_target = ExplorationNavigation.INVALID
+			return _clear_route(world_grid, route)
+	# No reachable known trade route: explore.
+	unit.target_player_index = -1
+	var avoid: Array = []
+	for other in ships:
+		if other != unit and other.home_player_index == unit.home_player_index and not other.docked:
+			avoid.append(other.explore_target)
+	unit.explore_target = ExplorationNavigation.choose_frontier(knowledge, unit.tile_pos, world_grid.grid_size, home_tile, unit.explore_target, avoid)
+	if unit.explore_target == ExplorationNavigation.INVALID:
+		return []
+	return _clear_route(world_grid, ExplorationNavigation.plan_route(knowledge, unit.tile_pos, occupied, unit.explore_target, 0, ShipUnit.SAIL_TILES_PER_TURN))
+
+
+## The route if every leg is open water on the real map, else empty.
+static func _clear_route(world_grid: Node, route: Array[Vector2i]) -> Array[Vector2i]:
+	for i in range(1, route.size()):
+		if not world_grid.is_path_clear(route[i - 1], route[i]):
+			return []
+	return route
 
 
 static func _is_at_map_edge(tile_pos: Vector2i, world_grid: Node) -> bool:

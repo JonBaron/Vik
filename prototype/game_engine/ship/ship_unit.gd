@@ -7,6 +7,8 @@ extends RefCounted
 const PORT_TURNS: int = 3
 ## Turns (months) a ship rests on land at home before the next voyage.
 const HOME_REST_TURNS: int = 4
+## Distance in tiles a ship sails in one turn (month), measured along its route.
+const SAIL_TILES_PER_TURN: float = 6.0
 
 ## Birth tick is measured in the simulation calendar, not wall time.
 var built_tick: int = -1
@@ -20,6 +22,10 @@ var rom: int = 4
 var tile_pos: Vector2i = Vector2i(-1, -1)
 ## Same convention as Node3D.rotation.y: tile-space forward = (cos, -sin).
 var heading_y: float = 0.0
+## Corners of the last move, from the old tile to tile_pos inclusive. Not saved.
+var last_route: Array[Vector2i] = []
+## Frontier tile an exploring ship is heading for; kept across turns so it does not zigzag. (-1, -1) = none.
+var explore_target: Vector2i = Vector2i(-1, -1)
 ## Index into GameSession.players; -1 for outside (homeless) ships.
 var home_player_index: int = -1
 var target_player_index: int = -1
@@ -96,6 +102,7 @@ func to_dict() -> Dictionary:
 		"is_outside": is_outside, "cargo": cargo.duplicate(), "cargo_capacity": cargo_capacity,
 		"returning": returning, "event": event.duplicate(true), "event_resolved": event_resolved,
 		"stuck_turns": stuck_turns, "docked": docked, "port_turns": port_turns,
+		"explore_target": [explore_target.x, explore_target.y],
 		"look": look.to_dict(),
 	}
 
@@ -122,6 +129,8 @@ static func from_dict(d: Dictionary) -> ShipUnit:
 	u.stuck_turns = int(d.get("stuck_turns", 0))
 	u.docked = d.get("docked", false)
 	u.port_turns = int(d.get("port_turns", 0))
+	var et: Array = d.get("explore_target", [-1, -1])
+	u.explore_target = Vector2i(int(et[0]), int(et[1]))
 	u.look = ShipLook.from_dict(d.get("look", {}))
 	return u
 

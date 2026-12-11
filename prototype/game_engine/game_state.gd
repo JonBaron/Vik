@@ -409,6 +409,8 @@ func dock_ship(unit: ShipUnit) -> void:
 	unit.event = {}
 	unit.event_resolved = false
 	unit.stuck_turns = 0
+	unit.explore_target = Vector2i(-1, -1)
+	unit.last_route.clear()
 	unit.port_turns = ShipUnit.HOME_REST_TURNS
 	ship_docked.emit(unit)
 
@@ -425,6 +427,7 @@ func launch_ship(unit: ShipUnit, tile_pos: Vector2i) -> bool:
 	unit.docked = false
 	unit.port_turns = 0
 	unit.tile_pos = tile_pos
+	unit.last_route.clear()
 	unit.target_player_index = int(trade_target.get("target_idx", unit.home_player_index))
 	trade.load_ship_cargo(unit)
 	_observe_ship_route(unit, tile_pos, tile_pos)
@@ -589,8 +592,12 @@ func _observe_ship_route(unit: ShipUnit, start: Vector2i, finish: Vector2i) -> v
 	var p := _player_at_index(unit.home_player_index)
 	if p == null:
 		return
-	for pos in ExplorationKnowledge.route_tiles(start, finish):
-		p.exploration.reveal(world_grid, pos, ExplorationKnowledge.SHIP_RADIUS)
+	var corners: Array[Vector2i] = [start, finish]
+	if unit.last_route.size() >= 2 and unit.last_route[0] == start and unit.last_route[-1] == finish:
+		corners = unit.last_route
+	for i in range(1, corners.size()):
+		for pos in ExplorationKnowledge.route_tiles(corners[i - 1], corners[i]):
+			p.exploration.reveal(world_grid, pos, ExplorationKnowledge.SHIP_RADIUS)
 	_discover_visible_settlements(p)
 
 func _discover_visible_settlements(p: Player) -> void:
