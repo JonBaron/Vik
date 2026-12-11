@@ -38,7 +38,9 @@ per lasterom, og spillet handler foreløpig om skip opp til ca. 10 rom (naustet 
    vever). AI-en flytter folk til disse plassene når den vil bygge (`AiDecisionEngine`).
 2. Menneskespilleren velger størrelse i naustet (`naust_overlay.gd`); AI-en velger med
    `BuildingConstants.choose_ai_ship_rom` (første båt 2 rom, større skip låses opp med årene og
-   når gården allerede har båter, høyst ett skip per to husholdninger).
+   når gården allerede har båter). Hele flåten, det nye skipet medregnet, skal kunne bemannes
+   samtidig: summen av `ShipCrewSpec.crew(rom)` må ikke overstige husholdningene med en mann som kan
+   seile (`FamilyCrew.crew_households`). Ellers velges et mindre skip, eller ingen.
 3. Det sjekkes at det finnes nok ressurser og menn (`GameState.can_crew_ship`). Skipet lages
    **umiddelbart** med `GameState.spawn_ship`, mannskapet tas fra husholdningene og materialene trekkes.
 4. Skipet eies av gården (`Player.ships`, `ShipFleet`), har eget utseende fra frø (`ShipLook`) og
