@@ -29,12 +29,12 @@ const BEACHED_SHIP_CLEARANCE: float = 12.0
 ## People are not drawn beyond this distance from the camera.
 const VISIBILITY_RANGE: float = 450.0
 
-const ADULT_POSES: Array[String] = ["stand", "stand", "hands_on_hips", "hands_on_hips", "wave", "point"]
-const CHILD_POSES: Array[String] = ["stand", "stand", "walk", "wave"]
+const ADULT_POSES: Array[String] = ["stand", "stand", "stand", "hands_on_hips"]
+const CHILD_POSES: Array[String] = ["stand"]
 const TODDLER_POSES: Array[String] = ["stand"]
 const ELDER_POSES: Array[String] = ["stand", "hands_on_hips"]
-const CREW_POSES: Array[String] = ["stand", "stand", "hands_on_hips", "point", "wave"]
-const WORK_POSES: Array[String] = ["stand", "hands_on_hips", "point", "walk"]
+const CREW_POSES: Array[String] = ["stand", "stand", "hands_on_hips"]
+const WORK_POSES: Array[String] = ["stand", "stand", "hands_on_hips"]
 
 ## Idle families stand on rings this far outside the farm's 3x3 tiles.
 const IDLE_RINGS: Array[float] = [6.0, 11.0, 16.0]

@@ -11,8 +11,8 @@ const WOOD_TYPE_NAMES: Array[String] = [
 	"Lys lakkert furu", "Lakkert furu", "Gyllen oljet", "Oljet brun", "Værbitt brun",
 	"Mørk brun", "Tjærebrun", "Mørk tjære", "Svart tjære",
 ]
-## Chance that a ship follows its owner's preferred finish (give or take one type).
-const PREFERRED_WOOD_CHANCE: float = 0.75
+## New ships are built light (varnished pine) and darken year by year (ShipAppearance.age_tint).
+const NEW_WOOD_TYPE: int = 0
 
 ## Paint palette size (ShipMaterials.TOP_STRAKE_COLORS).
 const PAINT_COLOR_COUNT: int = 12
@@ -39,11 +39,18 @@ var sail_color_2: int = -1
 var top_strake_stripes: Array = []
 
 
-## New look with a fresh plank seed; wood type near preferred_wood_type when given (>= 0).
-static func create_random(preferred_wood_type: int = -1) -> ShipLook:
+## Look for a newly built ship: fresh plank seed, light NEW_WOOD_TYPE.
+static func create_new() -> ShipLook:
 	var look := ShipLook.new()
 	look.wood_seed = randi() & 0x7fffffff
-	look.wood_type = random_wood_type(preferred_wood_type)
+	look.wood_type = NEW_WOOD_TYPE
+	return look
+
+
+## New look with a fresh plank seed and a random wood type (test scenes).
+static func create_random() -> ShipLook:
+	var look := create_new()
+	look.wood_type = random_wood_type()
 	return look
 
 
@@ -94,9 +101,7 @@ static func random_stripes(main_color: int) -> Array:
 	return bands
 
 
-static func random_wood_type(preferred: int = -1) -> int:
-	if preferred >= 0 and randf() < PREFERRED_WOOD_CHANCE:
-		return clampi(preferred + randi_range(-1, 1), 0, WOOD_TYPE_COUNT - 1)
+static func random_wood_type() -> int:
 	var total := 0.0
 	for w in WOOD_TYPE_WEIGHTS:
 		total += w

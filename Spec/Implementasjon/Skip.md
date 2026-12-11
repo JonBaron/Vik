@@ -93,9 +93,17 @@ kan krysses av. Resten deles i egne oppgaver:
 - «Skipstest» (`dev_tools/ship_test.tscn`): ett skip i detalj, med kurver, trådmodell og knapper
   for rom, farger, pynt, årer, seil og mannskap.
 - «Skipsgenerator» (`dev_tools/ship_gallery.tscn`) viser frem generatoren, som bygningstesten og
-  figurtesten. Den har tre visninger: «Størrelser» (1–25 rom side om side, roende og fullt lastet),
-  «Tilfeldige» (4×4 skip med tilfeldig størrelse og utseende, som nye skip i et AI-spill) og
-  «Treverk» (samme 4-roms skip i alle ni treverktyper). Seed-knappene gir nye varianter.
+  figurtesten. Den har fire visninger: «Størrelser» (1–25 rom side om side, roende og fullt lastet),
+  «Tilfeldige» (4×4 skip med tilfeldig størrelse, alder og utseende, som skip i et AI-spill), «Alder»
+  (samme skip fra 0 til 25 år) og «Treverk» (samme 4-roms skip i alle ni treverktyper). Seed-knappene
+  gir nye varianter.
+
+## Alder og treverk
+
+Issue #59. Alle nye skip bygges med lyseste treverk (`ShipLook.NEW_WOOD_TYPE`, lys lakkert furu) og
+blir mørkere for hvert år (`ShipAppearance.apply_hull_age`). Skrog, kjøl, stavner og dekk mørkner
+mot tjærebrunt over 25 år. Malt øverste bordgang og malt stavnpynt beholder fargen. Spillerne har
+ikke lenger noe eget foretrukket treverk. Testscenene kan fortsatt vise alle treverktypene.
 
 ## Tester
 
@@ -105,6 +113,7 @@ kan krysses av. Resten deles i egne oppgaver:
 - `test_sea_chest`: sittende figurer har egen kiste, og mannskapet står på dekk.
 - `test_ship_gallery`: alle visningene i skipsgeneratoren bygges, skipene overlapper ikke, og samme
   seed gir samme skip.
+- `test_ship_age`: nye skip er lyse, og skrog og dekk mørkner med alderen.
 - `test_ship_progression`: AI-ens opplåsing av skipsstørrelser.
 - `test_engine_ships`, `test_simulation`: AI bygger, seiler og handler.
 - `test_ship_age`, `test_family_crew`: skip lagres og lastes med alder og mannskap.
