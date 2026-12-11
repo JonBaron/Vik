@@ -6,6 +6,8 @@ extends Node3D
 ##   "Tilfeldige"  - 4x4 grid of random buildings (BuildingGenerator: function + method), smallest first
 ##   "Gårdstun"    - SettlementGenerator farmyard on a hill by the sea; "+"/"−" add or remove a
 ##                   building while keeping the others where they are
+##   "Arbeidsområder" - field, logging site, sheepfold, bog iron and the boatwright's yard,
+##                   small in front and the larger step behind
 ## Seed controls change the variant in every mode.
 
 @onready var _camera_controller: CameraController = $CameraController
@@ -36,7 +38,10 @@ const SHOWCASE: Array = [
 		"smoke_louvre": false, "foundation": "pads", "foundation_height": 0.5, "roof_type": "board"}],
 ]
 
-enum Mode { SHOWCASE_MODE, RANDOM_MODE, FARMYARD_MODE }
+enum Mode { SHOWCASE_MODE, RANDOM_MODE, FARMYARD_MODE, WORK_MODE }
+
+const WORK_KINDS: Array[String] = ["aker", "hogst", "sauekve", "myrmalm", "batplass"]
+const WORK_NAMES: Dictionary = {"aker": "Åker", "hogst": "Hogstplass", "sauekve": "Sauekve", "myrmalm": "Myrmalm", "batplass": "Båtbygger"}
 
 var _mode: Mode = Mode.SHOWCASE_MODE
 var _seed: int = 1
@@ -174,6 +179,11 @@ func _rebuild() -> void:
 			_create_ground(Vector2(80.0, 80.0), true)
 			_build_farm(false)
 			_set_camera(Vector3(0, 3, 0), 95.0, 45.0, Vector2(70.0, 70.0))
+		Mode.WORK_MODE:
+			_title.text = "Bygningstest – arbeidsområder (foran: lite, bak: stort steg)"
+			_create_ground(Vector2(70.0, 40.0), false)
+			_build_work_areas()
+			_set_camera(Vector3(0, 1, 2), 78.0, 46.0, Vector2(70.0, 40.0))
 
 
 func _build_showcase() -> void:
@@ -234,6 +244,35 @@ func _build_farm(keep: bool) -> void:
 		"" if failed.is_empty() else ", %d fikk ikke plass" % failed.size()]
 
 
+func _build_work_areas() -> void:
+	for row in 2:
+		var capacity := 1 if row == 0 else 2
+		var z := -14.0 if row == 0 else 16.0
+		for i in WORK_KINDS.size():
+			var kind: String = WORK_KINDS[i]
+			var at := Vector3((i - 2) * 16.0, 0.0, z)
+			_place_work_area(kind, capacity, at)
+
+
+func _place_work_area(kind: String, capacity: int, at: Vector3) -> void:
+	var world_ground := func(x: float, z: float) -> float:
+		return showcase_ground(at.x + x, at.z + z)
+	var node: Node3D
+	if kind == "batplass":
+		var site := BuildingSite.evaluate(world_ground, 10.0, 5.4)
+		node = BuildingGenerator.build("naust", _seed + capacity, {"length": 10.0, "width": 5.4, "door_wall": "gable"},
+			BuildingSite.relative(world_ground, site.origin_y))
+		node.position = Vector3(at.x, site.origin_y, at.z)
+		WorkArea.attach_boatyard(node, _seed + capacity)
+	else:
+		var phase := 4 if capacity == 1 else 7
+		node = WorkArea.build(kind, _seed + capacity * 17, capacity, world_ground, phase)
+		node.position = at
+	_buildings.add_child(node)
+	var step := "lite" if capacity == 1 else "stort"
+	_label(node, "%s\n%s" % [WORK_NAMES[kind], step])
+
+
 func _describe(method: String, q: Dictionary) -> String:
 	var how := "laft"
 	if method == "post":
@@ -274,7 +313,7 @@ func _create_ui() -> void:
 	bar.position = Vector2(20, 56)
 	bar.add_theme_constant_override("separation", 8)
 	container.add_child(bar)
-	for m in [[Mode.SHOWCASE_MODE, "Byggemåter"], [Mode.RANDOM_MODE, "Tilfeldige"], [Mode.FARMYARD_MODE, "Gårdstun"]]:
+	for m in [[Mode.SHOWCASE_MODE, "Byggemåter"], [Mode.RANDOM_MODE, "Tilfeldige"], [Mode.FARMYARD_MODE, "Gårdstun"], [Mode.WORK_MODE, "Arbeidsområder"]]:
 		bar.add_child(_button(m[1], func():
 			_mode = m[0]
 			_rebuild()))

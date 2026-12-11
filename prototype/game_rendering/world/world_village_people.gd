@@ -233,6 +233,8 @@ func _finish_job(job: Dictionary) -> void:
 ## with a sign over the roof; the longhouse sign also carries the high seat.
 func _place_workplaces(v: Dictionary, mid: Vector2, village_index: int) -> void:
 	v.workplaces = {}
+	v.work_spots = {}
+	v.work_nodes = {}
 	v.signs = {}
 	v.sign_root = Node3D.new()
 	v.sign_root.name = "Signs"
@@ -249,6 +251,15 @@ func _place_workplaces(v: Dictionary, mid: Vector2, village_index: int) -> void:
 		var reach := _half_extent(b, dir) + WORK_FRONT
 		var at2 := pos + dir * reach
 		var at := Vector3(at2.x, terrain.get_terrain_surface_height_at(at2.x, at2.y), at2.y)
+		var work_local: PackedVector3Array = b.get_meta("work_positions", PackedVector3Array())
+		if not work_local.is_empty():
+			var sum := Vector3.ZERO
+			for spot in work_local:
+				sum += b.global_transform * spot
+			var midp := sum / float(work_local.size())
+			at = Vector3(midp.x, terrain.get_terrain_surface_height_at(midp.x, midp.z), midp.z)
+			v.work_spots[id] = work_local
+			v.work_nodes[id] = b
 		v.workplaces[id] = at
 		var spots: Array[Vector3] = v.spots
 		for i in spots.size():
@@ -664,6 +675,14 @@ func _step_job(job: Dictionary) -> bool:
 
 ## A worker at their workplace: each slot has its own place in a small spiral around the sign.
 func _stand_at_work(v: Dictionary, person: Node3D, workplace: String, index: int, rng: RandomNumberGenerator) -> void:
+	var spots: PackedVector3Array = v.work_spots.get(workplace, PackedVector3Array())
+	var host: Node3D = v.work_nodes.get(workplace) as Node3D
+	if host and is_instance_valid(host) and not spots.is_empty():
+		var local: Vector3 = spots[posmod(index, spots.size())]
+		var world_pos: Vector3 = host.global_transform * local
+		var face := Vector2(host.global_transform.basis.z.x, host.global_transform.basis.z.z)
+		_stand(person, world_pos, face, rng, WORK_POSES)
+		return
 	var at: Vector3 = v.workplaces[workplace]
 	var a := 2.39996 * maxi(index, 0) + rng.randf_range(-0.2, 0.2)
 	var off := Vector2(cos(a), sin(a)) * (1.3 + 0.55 * sqrt(float(maxi(index, 0))))
