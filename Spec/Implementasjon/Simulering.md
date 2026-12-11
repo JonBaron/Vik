@@ -26,7 +26,8 @@ brutt.
 
 Etter tabellen per år skrives én linje per bosetning: folk ved start, slutt og minimum, familier
 (tapt og fått), skip bygd og igjen, forlis, utforskede ruter, kontakter, tur for første kontakt, og
-`STILLE` hvis ingenting har endret seg de siste 5 årene (60 turer, fastlåst AI).
+`STILLE` hvis ingenting har endret seg de siste 5 årene (60 turer, fastlåst AI). To linjer under
+den gir første nye skip, største rom, flåten, mannskap, ferder, ære, ekteskap, sult og byggeavslag.
 
 ## Hendelsesfil (JSONL)
 
@@ -37,12 +38,44 @@ hver bosetning:
 |---|---|
 | `game` | `seed`, `grid`, `players`, `turns`, `year`, `ships_spawned`, `ships_wrecked`, `violations`, `game_over` |
 | `ship_built` | `player` (eller `outside` for fremmede skip), `ship`, `rom` |
-| `shipwrecked` | `player`, `ship`, `rom` |
+| `shipwrecked` | `player`, `ship`, `rom`, og `died`/`survived` når forlisloggen sa hvor mange som omkom |
+| `voyage` | `player`, `ship`, `rom`, `task`, `kind` (`fish`/`trade`/`explore`), `fresh` – ett avgangstidspunkt. `explore` betyr at det ikke fantes en kjent fremmed bygd å seile til |
+| `honor` | `player`, `amount`, `source`, `kind` (`fish`/`discovery`/`trade`/`contact`/`other`). Lest fra `[Ære]`-linjen; hjemkomst skiller fisk, oppdagelse og handel på beløpet 1, 2 og 3 |
+| `family` | `player`, `kind` (`marriage`/`birth`/`death`), `person_id`. Lest fra `[Familie]` |
+| `starvation` | `player`. Én familie døde av sult |
+| `build_refused` | `player`, `reason` (`resources`/`crew`/`berth`) |
 | `population` | `player`, `change` (familier), `families`, `crops` etter turen |
 | `contact` | `player`, `other` – første kontakt, én gang per retning |
 | `game_over` | `reason` |
 | `log` | `text` – linje fra observatørloggen, med AI-beslutninger og begrunnelser |
-| `summary` | `player`, `name`, `people_start/end/min`, `families_end/lost/gained`, `ships_built/wrecked/end`, `explored_tiles`, `contacts`, `first_contact_tick`, `resources_end`, `resources_max` |
+| `summary` | raden under, pluss `resources_end` og `resources_max` |
+
+`summary` per bygd har i tillegg til folketall, familier, skip, kart og kontakt:
+
+| Felt | Betydning |
+|---|---|
+| `first_ship_tick` / `first_ship_rom` | Første skip bygd etter startfæringen (`tick > 0`). `-1` / `0` om ingen ble bygd |
+| `max_rom` | Største rom blant skip som ble bygd, færingen medregnet |
+| `fleet_roms` / `ships_at_sea` | Romtallene som ligger igjen, og hvor mange av dem som er ute |
+| `voyages` | Avgangene, fordelt på `fish`, `trade` og `explore` |
+| `voyage_months` | Skips-måneder ute: `fish`, `trade`, `explore`, `return` |
+| `crew_aboard_end` / `crew_seats_end` / `rowers_end` | Mannskap ute, seter ute, og roere i bygda ved slutt |
+| `crew_use_end` / `crew_use_mean` | Roere ute delt på roere tilgjengelig, ved slutt og som snitt over turer med minst én roer |
+| `build_refusals` | `resources`, `crew`, `berth` |
+| `honor` | `fish`, `discovery`, `trade`, `contact`, `other` – summen skal være æresbeholdningen |
+| `marriages` / `births` / `deaths` | Ekteskap, fødsler og naturlige dødsfall |
+| `starvation` / `wreck_deaths` | Familier døde av sult, og personer omkommet i forlis |
+| `food_min` / `food_end` | Mat (alt i `FOOD_IDS`) på det laveste og ved slutt |
+| `resources_min` | Laveste beholdning av hver ressurs. Negativ verdi er et regelbrudd |
+
+CSV-raden har i tillegg `ships_at_sea`, `crew_aboard`, `crew_seats` og `rowers`.
+
+Målingen leser tilstand og logglinjer som allerede finnes. Den endrer ikke spillregler. Noe telles likevel ikke rent:
+
+- En ferd som starter som handel og siden legger om til utforskning, forblir `trade` i `voyages`. Månedene den seiler mot et utforskningsmål, ligger i `voyage_months.explore`.
+- Hjemkomst-æren sier «hjemkomst» i loggen. Fisk, oppdagelse og handel skilles bare fordi beløpet er 1, 2 eller 3.
+- Setene er fulle når skipet er ute, fordi utsetting krever fullt mannskap. `crew_use_*` er andelen av roerne som er ute, ikke ledig plass om bord.
+- Et byggeavslag som ikke logger ressurser, mannskap eller manglende kaiplass, blir ikke telt.
 
 Alle hendelser har `tick`, `year` og `season`.
 

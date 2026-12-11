@@ -169,6 +169,27 @@ func _print_settlements(sim: GameSimulation) -> void:
 			"%d/%d" % [row.ships_built, row.ships_end], row.ships_wrecked, row.explored_tiles, row.contacts,
 			"-" if row.first_contact_tick < 0 else "t%d" % row.first_contact_tick,
 			"STILLE" if row.player in stalled else ""])
+		var voyages: Dictionary = row.voyages
+		var months: Dictionary = row.voyage_months
+		var honor: Dictionary = row.honor
+		var refused: Dictionary = row.build_refusals
+		var roms: Array = row.fleet_roms
+		var rom_parts: PackedStringArray = PackedStringArray()
+		for rom in roms:
+			rom_parts.append(str(rom))
+		var rom_text := ",".join(rom_parts)
+		print("      første %s rom %d  maks %d  flåte %s  sjø %d  roere %d/%d (snitt %.0f%%)" % [
+			"-" if int(row.first_ship_tick) < 0 else "t%d" % int(row.first_ship_tick),
+			int(row.first_ship_rom), int(row.max_rom), rom_text if not rom_text.is_empty() else "-",
+			int(row.ships_at_sea), int(row.crew_aboard_end), int(row.rowers_end),
+			float(row.crew_use_mean) * 100.0])
+		print("      ferder f%d/h%d/u%d  måneder f%d/h%d/u%d/hjem%d  ære f%d/o%d/h%d/k%d  ekt %d fød %d død %d  sult %d  forlisdød %d  avslag %d/%d/%d  mat %d→%d" % [
+			int(voyages.fish), int(voyages.trade), int(voyages.explore),
+			int(months.fish), int(months.trade), int(months.explore), int(months.get("return", 0)),
+			int(honor.fish), int(honor.discovery), int(honor.trade), int(honor.contact),
+			int(row.marriages), int(row.births), int(row.deaths), int(row.starvation), int(row.wreck_deaths),
+			int(refused.resources), int(refused.crew), int(refused.berth),
+			int(row.food_min), int(row.food_end)])
 
 
 func _per_seed(path: String, world_seed: int) -> String:
@@ -187,7 +208,8 @@ func _write_csv(sim: GameSimulation, path: String) -> void:
 	for r in Resources.get_all():
 		rids.append(r.id)
 	var header: Array[String] = ["seed", "tick", "year", "season", "ships", "outside_ships", "cargo", "ships_spawned",
-		"ships_wrecked", "player", "population", "families", "people", "player_ships", "explored_tiles", "known_settlements", "contacts", "first_contact_tick"]
+		"ships_wrecked", "player", "population", "families", "people", "player_ships", "ships_at_sea",
+		"crew_aboard", "crew_seats", "rowers", "explored_tiles", "known_settlements", "contacts", "first_contact_tick"]
 	for rid in rids:
 		header.append(rid)
 	f.store_line(",".join(header))
@@ -195,7 +217,8 @@ func _write_csv(sim: GameSimulation, path: String) -> void:
 		for row in s.players:
 			var cells: Array[String] = [str(sim.world_seed), str(s.tick), str(s.year), str(s.season), str(s.ships),
 				str(s.outside_ships), str(s.cargo), str(s.ships_spawned), str(s.ships_wrecked), row.id,
-				str(row.population), str(row.families), str(row.people), str(row.ships),
+				str(row.population), str(row.families), str(row.people), str(row.ships), str(row.ships_at_sea),
+				str(row.crew_aboard), str(row.crew_seats), str(row.rowers),
 				str(row.explored_tiles), str(row.known_settlements), str(row.contacts), str(row.first_contact_tick)]
 			for rid in rids:
 				cells.append(str(int(row.resources.get(rid, 0))))
