@@ -32,7 +32,7 @@ ikke blokkerer hovedtråden.
 | | Turtid, median | p95 | maks | Tregeste frame etter turen |
 |---|---|---|---|---|
 | Før | 4,8 s | 21,7 s | 40,8 s | 49 ms |
-| Etter | 69 ms | 247 ms | 304 ms | 99 ms |
+| Etter | 50 ms | 338 ms | 433 ms | 42 ms (p95 37 ms) |
 
 Selve motoren (økonomi, AI, skip og familier) brukte 15–120 ms per tur. Resten gikk til
 `World._on_turn_advanced` → `WorldVillagePeople.refresh_families()`:
@@ -48,18 +48,21 @@ Selve motoren (økonomi, AI, skip og familier) brukte 15–120 ms per tur. Reste
   Det følger hvordan `HumanBodyParams.for_lifecycle` endrer figuren.
 - **Alt ble bygd i samme frame.** `refresh_families()` legger nå familier som skal endres, i kø.
   `process_pending()` bygger dem fra `World._process` med 4 ms budsjett per frame
-  (`PENDING_BUDGET_USEC`), minst én familie per frame. De gamle figurene står til de nye er klare.
-  Første oppbygging og testene bruker `flush()`.
+  (`PENDING_BUDGET_USEC`), én person om gangen og minst én per frame. Den nye familien bygges skjult
+  og erstatter de gamle figurene først når alle er ferdige. Første oppbygging og testene bruker
+  `flush()`. Folk som er borte (på sjøen eller ikke hjemme ennå), genereres ikke lenger bare for å
+  kastes.
 - **Loggpanelet.** Det la hver linje til med `text +=`, og hele teksten ble da tolket på nytt hver
   gang uten noen grense. Nå brukes `append_text`, og panelet beholder bare de siste linjene.
 
-Gjenstår:
+Gjenstår. Turen selv blokkerer i median 50 ms, med p95 på ca. 340 ms. Det fordeler seg slik:
 
-- En frame som bygger én familie, tar opptil ca. 100 ms, fordi hver figur genereres for seg. Det kan
-  løses ved å bygge én person per frame eller cache figurer.
-- Turer ved årsskiftet har p95 på ca. 250 ms (demografi og AI).
-- Foreslått budsjett: under 50 ms blokkering av hovedtråden per frame. Turen kan kjøres synkront hvis
-  den holder seg under det, ellers bør den deles opp.
+- AI-ens `on_turn_start` tar ca. 130 ms. Det er motor og AI, som også kjører headless.
+- Et nytt skip bygges synkront i `WorldShipPresenter.on_ship_spawned`. Det tar ca. 175 ms og skjer
+  sjelden, omtrent hver 6. tur.
+- `on_unit_moved` tar opptil 60 ms.
+- Foreslått budsjett: under 50 ms blokkering av hovedtråden per frame. Byggingen av folk holder det
+  nå. Neste steg er å bygge skip over flere frames og profilere AI-en.
 
 Test: `test_world_farmsteads` (kø og budsjett, visuell alder) og `test_tile_foliage` (rydding uten
 duplikater og bare lokalt).

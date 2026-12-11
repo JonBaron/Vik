@@ -48,7 +48,7 @@ const SIGN_SHOW_DISTANCE: float = 70.0
 const SIGN_IDLE_COLOR := Color(0.75, 0.75, 0.72, 0.75)
 
 const ASHORE_META := "ashore_crew"
-## Time per frame for building queued families (one family is always built).
+## Time per frame for building queued families (one person is always built).
 const PENDING_BUDGET_USEC: int = 4000
 
 var world_root: Node3D
@@ -63,6 +63,8 @@ var _crews: Dictionary = {}
 ## Families waiting to be (re)built: [village_index, looks_seed], oldest first.
 var _pending: Array = []
 var _pending_keys: Dictionary = {}
+## Family being built step by step (_begin_family), or empty.
+var _job: Dictionary = {}
 
 
 func setup(p_world_root: Node3D, p_terrain: TerrainRenderer) -> void:
@@ -83,6 +85,7 @@ func rebuild(world_grid: WorldGrid) -> void:
 	_villages.clear()
 	_pending.clear()
 	_pending_keys.clear()
+	_job = {}
 	if not world_grid or not terrain:
 		return
 	var tile_size: float = world_grid.TILE_SIZE
@@ -116,8 +119,8 @@ func rebuild(world_grid: WorldGrid) -> void:
 
 
 ## Bring every village's families in step with its player's population (families come and go).
-## Families whose figures must change are queued and built by process_pending() a few per frame, so a
-## turn does not freeze the game (#91); their old figures stay until the new ones are built.
+## Families whose figures must change are queued and built by process_pending() one person per frame,
+## so a turn does not freeze the game (#91); their old figures stay until the new ones are built.
 func refresh_families() -> void:
 	for i in _villages:
 		var v: Dictionary = _villages[i]
@@ -160,16 +163,26 @@ func refresh_families() -> void:
 		_refresh_signs(v, player)
 
 
-## Build queued families until `budget_usec` is spent (at least one per call). Returns how many remain.
+## Build queued families, one person at a time, until `budget_usec` is spent (at least one step per
+## call). A family's new figures replace the old ones only when all are built. Returns how many
+## families are still waiting, including one half built.
 func process_pending(budget_usec: int = PENDING_BUDGET_USEC) -> int:
 	var start := Time.get_ticks_usec()
-	while not _pending.is_empty():
-		var job: Array = _pending.pop_front()
-		_pending_keys.erase(job)
-		_build_queued(int(job[0]), int(job[1]))
+	while true:
+		if _job.is_empty():
+			if _pending.is_empty():
+				break
+			var next: Array = _pending.pop_front()
+			_pending_keys.erase(next)
+			_job = _start_job(int(next[0]), int(next[1]))
+			if _job.is_empty():
+				continue
+		if _step_job(_job):
+			_finish_job(_job)
+			_job = {}
 		if Time.get_ticks_usec() - start >= budget_usec:
 			break
-	return _pending.size()
+	return _pending.size() + (0 if _job.is_empty() else 1)
 
 
 ## Build everything queued now (loading, tests).
@@ -185,22 +198,35 @@ func _queue(village_index: int, looks_seed: int) -> void:
 	_pending.append(job)
 
 
-func _build_queued(village_index: int, looks_seed: int) -> void:
+func _start_job(village_index: int, looks_seed: int) -> Dictionary:
 	var v: Dictionary = _villages.get(village_index, {})
 	if v.is_empty() or not v.families.has(looks_seed):
-		return
+		return {}
 	var player := _player_at(village_index)
 	if player == null:
-		return
+		return {}
 	for f in player.get_families():
 		if f.looks_seed == looks_seed:
-			var entry: Dictionary = v.families[looks_seed]
-			var old_node: Node3D = entry.node
-			if is_instance_valid(old_node):
-				old_node.get_parent().remove_child(old_node)
-				old_node.queue_free()
-			entry.node = _build_family(v, f, int(entry.spot))
-			return
+			return _begin_family(v, f, int(v.families[looks_seed].spot))
+	return {}
+
+
+func _finish_job(job: Dictionary) -> void:
+	var v: Dictionary = job.v
+	var f: Family = job.f
+	var node: Node3D = job.node
+	if not v.families.has(f.looks_seed) or not is_instance_valid(v.root):
+		node.queue_free()
+		return
+	var entry: Dictionary = v.families[f.looks_seed]
+	var old_node: Node3D = entry.node
+	if is_instance_valid(old_node):
+		old_node.get_parent().remove_child(old_node)
+		old_node.queue_free()
+	node.name = "Family_%d" % f.looks_seed
+	node.visible = true
+	entry.node = node
+	_clear_foliage(v, [job.spot])
 
 
 ## Each workplace is the yard in front of its building (WorldSettlementMarkers tags them "workplace"),
@@ -559,17 +585,17 @@ func _take_spot(v: Dictionary, near: Vector3, min_ring: int = 0) -> int:
 
 
 ## A family gathered at a spot: the couple side by side, children around them, maybe a grandparent.
-func _build_family(v: Dictionary, f: Family, spot: int) -> Node3D:
+## State for building a family's figures one person per step, hidden under the village until done.
+func _begin_family(v: Dictionary, f: Family, spot: int) -> Dictionary:
 	var node := Node3D.new()
-	node.name = "Family_%d" % f.looks_seed
+	node.name = "Building_%d" % f.looks_seed
+	node.visible = false
 	v.root.add_child(node)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = f.looks_seed
 	var at: Vector3 = v.spots[spot]
 	var to_house := Vector2(v.center.x - at.x, v.center.z - at.z).normalized()
 	var facing := to_house.rotated(rng.randf_range(-1.2, 1.2))
-	var side := Vector2(-facing.y, facing.x)
-	var children := 0
 	var living: Array[FamilyPerson] = []
 	for record in f.people:
 		if record.is_alive():
@@ -579,21 +605,36 @@ func _build_family(v: Dictionary, f: Family, spot: int) -> Node3D:
 	var worker: FamilyPerson = null
 	if v.get("workplaces", {}).has(workplace):
 		worker = SettlementWorkView.worker(living, GameState.tick_count, away)
-	for member_index in f.members.size():
+	return {"v": v, "f": f, "spot": spot, "node": node, "rng": rng, "at": at, "facing": facing,
+		"side": Vector2(-facing.y, facing.x), "children": 0, "living": living, "away": away,
+		"workplace": workplace, "worker": worker, "index": 0}
+
+
+## Adds the next member's figure; true when the family is complete.
+func _step_job(job: Dictionary) -> bool:
+	var f: Family = job.f
+	var v: Dictionary = job.v
+	var node: Node3D = job.node
+	var rng: RandomNumberGenerator = job.rng
+	var living: Array[FamilyPerson] = job.living
+	var facing: Vector2 = job.facing
+	var side: Vector2 = job.side
+	while job.index < f.members.size():
+		var member_index: int = job.index
+		job.index += 1
 		var kind: String = f.members[member_index]
 		var person: Node3D
 		if member_index < living.size():
 			var record := living[member_index]
+			if record.return_home_tick >= 0 or job.away.has(record.id):
+				continue
 			person = HumanGenerator.lifecycle_person(record.seed, record.age_years(GameState.tick_count), record.sex, record.traits, f.looks_seed)
 			person.set_meta("person_id", record.id)
-			if record.return_home_tick >= 0 or away.has(record.id):
-				person.free()
-				continue
-			if record == worker:
+			if record == job.worker:
 				person.name = "Worker"
 				node.add_child(person)
-				_stand_at_work(v, person, workplace, SettlementWorkView.slot_index(f.slot_id), rng)
-				continue
+				_stand_at_work(v, person, job.workplace, SettlementWorkView.slot_index(f.slot_id), rng)
+				return job.index >= f.members.size()
 		else:
 			person = HumanGenerator.create_person(HumanBodyParams.random(rng, kind))
 		person.name = kind.capitalize().replace(" ", "")
@@ -611,14 +652,14 @@ func _build_family(v: Dictionary, f: Family, spot: int) -> Node3D:
 				face = facing.rotated(rng.randf_range(-0.5, 0.5))
 				poses = ELDER_POSES
 			_:
-				var a := -1.1 + 2.2 * (children + rng.randf_range(0.2, 0.8)) / maxf(f.members.size() - 2, 1)
+				var a: float = -1.1 + 2.2 * (job.children + rng.randf_range(0.2, 0.8)) / maxf(f.members.size() - 2, 1)
 				off = facing.rotated(a) * rng.randf_range(1.0, 1.7)
 				face = (-off).rotated(rng.randf_range(-0.8, 0.8)) if rng.randf() < 0.6 else facing.rotated(rng.randf_range(-2.0, 2.0))
 				poses = TODDLER_POSES if kind == "toddler" else CHILD_POSES
-				children += 1
-		_stand(person, at + Vector3(off.x, 0.0, off.y), face, rng, poses)
-	_clear_foliage(v, [spot])
-	return node
+				job.children += 1
+		_stand(person, job.at + Vector3(off.x, 0.0, off.y), face, rng, poses)
+		return job.index >= f.members.size()
+	return true
 
 
 ## A worker at their workplace: each slot has its own place in a small spiral around the sign.

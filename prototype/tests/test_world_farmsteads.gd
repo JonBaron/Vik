@@ -189,7 +189,7 @@ func _overlap(a: Node3D, b: Node3D) -> bool:
 	return false
 
 
-## #91: changed families are rebuilt a few per frame, not all in the turn; old figures stay meanwhile.
+## #91: changed families are rebuilt one person per frame, not all in the turn; old figures stay meanwhile.
 func _check_spread_rebuild(world: Node) -> void:
 	var vp: WorldVillagePeople = world.get("_village_people")
 	var queued := 0
@@ -201,7 +201,9 @@ func _check_spread_rebuild(world: Node) -> void:
 	check_eq(vp._pending.size(), queued, "every changed family is queued, none built in the turn")
 	var shown := world.find_children("Family_*", "", true, false).size()
 	check(shown >= queued, "old figures stay until rebuilt (%d shown)" % shown)
-	check_eq(vp.process_pending(0), queued - 1, "one family per frame when over budget")
+	check_eq(vp.process_pending(0), queued, "the first family is under way")
+	check(vp._job.node.get_child_count() <= 1 and not vp._job.node.visible, "one person per frame, hidden until done")
+	check_eq(world.find_children("Family_*", "", true, false).size(), shown, "old figures stay while building")
 	vp.flush()
 	check_eq(vp._pending.size(), 0, "flush builds the rest")
 	check_eq(WorldVillagePeople._visual_age(25.0), WorldVillagePeople._visual_age(39.0), "adults look the same 18-40")
