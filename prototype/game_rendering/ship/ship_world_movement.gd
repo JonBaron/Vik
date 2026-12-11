@@ -11,6 +11,8 @@ const SHIP_MOVE_CYCLE_DURATION_SEC: float = SHIP_TURN_DURATION + SHIP_MOVE_DURAT
 const BEACH_SPEED: float = 10.0
 const BEACH_MIN_DURATION := 2.0
 const BEACH_MAX_DURATION := 4.5
+## Swinging onto the next leg of a route with corners, while already sailing.
+const LEG_TURN_DURATION := 0.8
 
 ## A beached ship is about to push off (its stowed parts are coming back).
 signal launching(ship: Node3D)
@@ -31,11 +33,15 @@ func kill_tween_for_ship(ship: Node) -> void:
 		_ship_movement_tweens.erase(ship)
 
 
-func animate_ship_movement(ship: Node3D, from_pos: Vector3, to_pos: Vector3) -> void:
+## `via`: corners between from_pos and to_pos; the ship sails each leg in turn within one move.
+func animate_ship_movement(ship: Node3D, from_pos: Vector3, to_pos: Vector3, via: Array[Vector3] = []) -> void:
 	if not ship or not is_instance_valid(ship) or _tween_owner == null:
 		return
-	var direction = (to_pos - from_pos)
-	if direction.length() < 0.01:
+	var points: Array[Vector3] = [from_pos]
+	points.append_array(via)
+	points.append(to_pos)
+	var direction = (points[1] - from_pos)
+	if (to_pos - from_pos).length() < 0.01 or direction.length() < 0.01:
 		return
 	kill_tween_for_ship(ship)
 	direction = direction.normalized()
@@ -66,7 +72,19 @@ func animate_ship_movement(ship: Node3D, from_pos: Vector3, to_pos: Vector3) -> 
 	tween.tween_callback(_snap_heading.bind(ship, target_rotation_y))
 	tween.tween_callback(_apply_sail.bind(ship, target_rotation_y))
 	tween.tween_callback(_wake_stub.bind(ship))
-	tween.tween_method(_set_ship_position_xz.bind(ship), from_pos, to_pos, move_duration)
+	var total := 0.0
+	for i in range(1, points.size()):
+		total += points[i].distance_to(points[i - 1])
+	var heading: float = final_rotation_y
+	for i in range(1, points.size()):
+		var leg: Vector3 = points[i] - points[i - 1]
+		var leg_duration := move_duration * leg.length() / maxf(total, 0.01)
+		tween.tween_method(_set_ship_position_xz.bind(ship), points[i - 1], points[i], leg_duration)
+		if i > 1 and leg.length() > 0.01:
+			var leg_heading := atan2(-leg.z, leg.x)
+			heading += angle_difference(heading, leg_heading)
+			tween.parallel().tween_property(ship, "rotation:y", heading, minf(LEG_TURN_DURATION, leg_duration))
+			tween.parallel().tween_callback(_apply_sail.bind(ship, leg_heading))
 	tween.finished.connect(_on_ship_movement_finished.bind(ship))
 
 
