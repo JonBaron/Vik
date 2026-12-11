@@ -6,7 +6,7 @@ class_name ResourceValues
 const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
 const Resources = preload("res://game_engine/economy/resources.gd")
 
-# Raw materials: lumber, crops, wool, bog_iron
+# Raw materials: lumber, crops, fish, wool, bog_iron
 const BASE_VALUE_RAW := 1
 # Refined: cloth, planks, iron, ship_parts
 const BASE_VALUE_REFINED := 2
@@ -17,6 +17,7 @@ const BASE_VALUE_HONOR := 1
 const RAW_IDS: Array[String] = [
 	ResourceConstants.Id.LUMBER,
 	ResourceConstants.Id.CROPS,
+	ResourceConstants.Id.FISH,
 	ResourceConstants.Id.WOOL,
 	ResourceConstants.Id.BOG_IRON,
 ]

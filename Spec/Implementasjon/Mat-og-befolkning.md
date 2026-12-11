@@ -55,3 +55,5 @@ Bosetninger som ligger lenger unna enn en halv ferd, nås ikke.
 - `test_voyage_and_farms.gd`: sesonger, når et skip snur hjem, hvem som regnes som borte et helt år,
   at gårdene følger befolkningen og at de stenges når bosetningen krymper.
 - `test_simulation.gd`: bosetningene krymper ikke over 20 år (sum folk ved slutt ≥ ved start).
+
+Taket på åtte gårder løses ikke med flere gårder, men med fiske: se `Fiske.md`.

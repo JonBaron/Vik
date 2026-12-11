@@ -31,9 +31,13 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 		if launch_tiles.is_empty():
 			continue
 		var launch_tile: Vector2i = launch_tiles[randi() % launch_tiles.size()]
-		if not GameState.launch_ship(unit, launch_tile):
+		var task := _choose_task(unit, ships)
+		if not GameState.launch_ship(unit, launch_tile, task):
 			continue
 		occupied.append(launch_tile)
+		if task == ShipUnit.TASK_FISH:
+			ObserverLog.log("  [Fiske] '%s' settes på sjøen for å fiske" % unit.name)
+			continue
 		var target_pl = GameSession.players[unit.target_player_index] if unit.target_player_index >= 0 and unit.target_player_index < GameSession.players.size() else null
 		ObserverLog.log("  [Skip] '%s' settes på sjøen igjen → mål '%s'" % [unit.name, target_pl.display_name if target_pl else "?"])
 
@@ -81,6 +85,15 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 			var owner := GameState.get_player(GameState.get_player_id_at_index(home_idx))
 			if owner == null:
 				continue
+			if unit.task == ShipUnit.TASK_FISH and not unit.returning:
+				var home_tile: Vector2i = world_grid.get_settlement_tile(home_idx)
+				unit.explore_target = AiFishing.choose_ground(owner.exploration, old_pos, home_tile, occupied, unit.explore_target)
+				if unit.explore_target == ExplorationNavigation.INVALID:
+					unit.returning = true
+				elif unit.explore_target == old_pos:
+					var caught := FishingRules.fish(unit)
+					ObserverLog.log("  [Fiske] '%s' fanget %d fisk (i lasten: %d)" % [unit.name, caught, unit.cargo_total()])
+					continue
 			var route := _plan_owned_route(world_grid, unit, owner, ships, occupied)
 			if route.is_empty():
 				if not unit.returning and unit.target_player_index < 0 and unit.explore_target == ExplorationNavigation.INVALID:
@@ -149,6 +162,8 @@ static func _plan_owned_route(world_grid: Node, unit: ShipUnit, owner: Player, s
 	if unit.returning:
 		unit.explore_target = ExplorationNavigation.INVALID
 		return _clear_route(world_grid, ExplorationNavigation.plan_route(knowledge, unit.tile_pos, occupied, home_tile, 4, ShipUnit.SAIL_TILES_PER_TURN))
+	if unit.task == ShipUnit.TASK_FISH:
+		return _clear_route(world_grid, ExplorationNavigation.plan_route(knowledge, unit.tile_pos, occupied, unit.explore_target, 0, ShipUnit.SAIL_TILES_PER_TURN))
 	var target_id := GameState.get_player_id_at_index(unit.target_player_index)
 	var known := knowledge.known_settlements()
 	if unit.target_player_index >= 0 and known.has(target_id):
@@ -167,6 +182,18 @@ static func _plan_owned_route(world_grid: Node, unit: ShipUnit, owner: Player, s
 	if unit.explore_target == ExplorationNavigation.INVALID:
 		return []
 	return _clear_route(world_grid, ExplorationNavigation.plan_route(knowledge, unit.tile_pos, occupied, unit.explore_target, 0, ShipUnit.SAIL_TILES_PER_TURN))
+
+
+## Fish or trade, for a docked ship about to set out (AiFishing.choose_task).
+static func _choose_task(unit: ShipUnit, ships: Array[ShipUnit]) -> String:
+	var owner := GameState.get_player(GameState.get_player_id_at_index(unit.home_player_index))
+	if owner == null:
+		return ShipUnit.TASK_TRADE
+	var fishing := 0
+	for other in ships:
+		if other != unit and other.home_player_index == unit.home_player_index and not other.docked and other.task == ShipUnit.TASK_FISH:
+			fishing += FishingRules.yearly_catch(other.rom)
+	return AiFishing.choose_task(SettlementEconomy.food_in(owner.resources), owner.langhus_population, fishing)
 
 
 ## The route if every leg is open water on the real map, else empty.

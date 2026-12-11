@@ -32,7 +32,7 @@ func _surplus_resource(player_id: String, reserve: Dictionary) -> String:
 	var best_rid: String = ""
 	var best_value: float = INF
 	for rid in ResourceValues.get_tradeable_resources():
-		if rid == ResourceConstants.Id.CROPS or rid == ResourceConstants.Id.HONOR:
+		if rid in ResourceConstants.FOOD_IDS or rid == ResourceConstants.Id.HONOR:
 			continue
 		var excess: int = maxi(0, _players.get_resource(player_id, rid) - reserve.get(rid, 0))
 		if excess < 1:

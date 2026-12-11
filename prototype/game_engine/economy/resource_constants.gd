@@ -10,11 +10,13 @@ class Category:
 	const TEXTILE := "textile"
 	const SHIP_PARTS := "ship_parts"
 	const PRESTIGE := "prestige"
+	const FOOD := "food"
 
 # --- Resource IDs (match langhus slot outputs: SlotLumber → lumber, SlotSmith → iron, ...) ---
 class Id:
 	const LUMBER := "lumber"         # SlotLumber (eik tømmer + kroker samlet)
 	const CROPS := "crops"           # SlotFarmer (lin/korn)
+	const FISH := "fish"             # Fishing ships (ShipUnit.TASK_FISH)
 	const CLOTH := "cloth"           # SlotWeaver (vevd stoff)
 	const HONOR := "honor"           # SlotJarl (ære)
 	const PLANKS := "planks"         # SlotCarpenter (eikplanker)
@@ -23,12 +25,16 @@ class Id:
 	const IRON := "iron"             # SlotSmith (smeltet jern)
 	const SHIP_PARTS := "ship_parts" # SlotShipbuilder (nagler, årer, seil, tau)
 
+## Resources families eat, in the order they are eaten (fish first, it keeps worst). Food is not traded.
+const FOOD_IDS: Array[String] = [Id.FISH, Id.CROPS]
+
 # --- Gather method (raw materials) ---
 class GatherMethod:
 	const LOGGING := "logging"
 	const HARVESTING := "harvesting"
 	const SHEARING := "shearing"
 	const EXTRACTION := "extraction"
+	const FISHING := "fishing"
 
 # --- Source (where raw comes from) ---
 class Source:
@@ -36,6 +42,7 @@ class Source:
 	const FARMING := "farming"
 	const SHEEP := "sheep"
 	const BOG_IRON_PIT := "bog_iron_pit"
+	const SEA := "sea"
 
 # --- Building / slot (produced_in) ---
 class Building:

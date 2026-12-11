@@ -199,15 +199,26 @@ static func food_needed(families: int, tick: int) -> int:
 	return per_year * (month + 1) / TurnClock.TICKS_PER_YEAR - per_year * month / TurnClock.TICKS_PER_YEAR
 
 
+## Food in a resource dictionary: everything in ResourceConstants.FOOD_IDS.
+static func food_in(resources: Dictionary) -> int:
+	var total := 0
+	for rid in ResourceConstants.FOOD_IDS:
+		total += int(resources.get(rid, 0))
+	return total
+
+
 func _feed(pid: String, is_local: bool, tick: int) -> void:
 	var p := _players.get_player(pid)
 	var crops_id: String = ResourceConstants.Id.CROPS
 	var slots: Dictionary = p.active_langhus_slots
 	var pop: int = p.langhus_population
 	var needed: int = food_needed(pop, tick)
-	var food_consumed: int = mini(needed, _players.get_resource(pid, crops_id))
-	if food_consumed > 0:
-		_players.remove_resource(pid, crops_id, food_consumed)
+	var food_consumed: int = 0
+	for rid in ResourceConstants.FOOD_IDS:
+		var eaten: int = mini(needed - food_consumed, _players.get_resource(pid, rid))
+		if eaten > 0:
+			_players.remove_resource(pid, rid, eaten)
+			food_consumed += eaten
 	if food_consumed >= needed or pop <= 0:
 		return
 	p.langhus_population = pop - 1
