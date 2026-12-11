@@ -137,9 +137,14 @@ func on_unit_moved(unit: ShipUnit, old_tile_pos: Vector2i, new_tile_pos: Vector2
 	_sync_aboard(unit, node)
 	var from_pos = tile_to_world_position(old_tile_pos)
 	var to_pos = tile_to_world_position(new_tile_pos)
+	var via: Array[Vector3] = []
+	var route := unit.last_route
+	if route.size() > 2 and route[0] == old_tile_pos and route[-1] == new_tile_pos:
+		for i in range(1, route.size() - 1):
+			via.append(tile_to_world_position(route[i]))
 	node.remove_meta(BEACH_FAILED_META)
 	node.remove_meta(BEACH_PENDING_META)
-	movement.animate_ship_movement(node as Node3D, from_pos, to_pos)
+	movement.animate_ship_movement(node as Node3D, from_pos, to_pos, via)
 
 
 func tile_to_world_position(tile_pos: Vector2i) -> Vector3:
