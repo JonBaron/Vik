@@ -7,14 +7,14 @@ motoren. Den brukes av `tests/test_simulation.gd` og av konsollmodus.
 ## Konsollmodus
 
 ```bash
-GODOT=/sti/til/Godot_v4.7.2-stable tools/simulate.sh --seed 1,2,3 --turns 400 \
+GODOT=/sti/til/Godot_v4.7.2-stable tools/simulate.sh --seed 1,2,3 --turns 600 \
     --players 4 --csv logs/sim/run.csv --events logs/sim/run.jsonl
 ```
 
 | Valg | Betydning |
 |---|---|
 | `--seed N[,N...]` | Verdensseed; flere seeds gir én tabell per seed og en sammendragstabell |
-| `--turns N` | Turer per spill (4 turer per år) |
+| `--turns N` | Turer per spill (12 turer per år, én tur = én måned; standard 240) |
 | `--grid N` | Kartstørrelse |
 | `--players N` | Antall AI-bosetninger (standard: kart / 10 − 1; færre om kartet ikke har plass) |
 | `--csv PATH` | Én rad per spiller og tur |
@@ -26,7 +26,7 @@ brutt.
 
 Etter tabellen per år skrives én linje per bosetning: folk ved start, slutt og minimum, familier
 (tapt og fått), skip bygd og igjen, forlis, utforskede ruter, kontakter, tur for første kontakt, og
-`STILLE` hvis ingenting har endret seg de siste 40 turene (fastlåst AI).
+`STILLE` hvis ingenting har endret seg de siste 5 årene (60 turer, fastlåst AI).
 
 ## Hendelsesfil (JSONL)
 
@@ -66,7 +66,7 @@ Alle hendelser har `tick`, `year` og `season`.
 
 ## Tester
 
-`test_simulation.gd` spiller tre seeds i 160 turer og sjekker motorregler hver tur (ingen negative
+`test_simulation.gd` spiller tre seeds i 20 år (240 turer) og sjekker motorregler hver tur (ingen negative
 beholdninger, unike skip-id-er, skip på vann, last innenfor kapasitet, gjensidige kontakter), at
 spillet ikke er over, at skip bygges og frakter last, at ingen AI står stille i 10 år, og at samme
 seed gir samme spill. Den sjekker også `--players`, at hendelsene stemmer med tellerne og at
