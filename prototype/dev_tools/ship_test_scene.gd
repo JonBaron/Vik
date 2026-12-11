@@ -661,6 +661,7 @@ Mast: %s""" % [
 	_update_oars_visibility()
 	_update_rigging_visibility()
 	_update_crew_visibility()
+	ShipCrewPlacer.man_stations(ship_final, FamilyCrew.required_count(current_rom))
 	ShipCargoPlacer.show_cargo(ship_final, current_rom)  # full load: a barrel in every hold
 	_update_sail_visibility()
 	if show_sail:

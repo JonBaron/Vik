@@ -72,7 +72,7 @@ static func choose_ai_ship_rom(affordable: int, elapsed_years: int, owned_roms: 
 		rom = mini(mini(affordable, unlocked_ship_rom(elapsed_years)), largest + 1)
 	var fleet_crew := 0
 	for r in owned_roms:
-		fleet_crew += ShipCrewSpec.crew(int(r))
-	while rom >= MIN_SHIP_ROM and fleet_crew + ShipCrewSpec.crew(rom) > crew_households:
+		fleet_crew += FamilyCrew.required_count(int(r))
+	while rom >= MIN_SHIP_ROM and fleet_crew + FamilyCrew.required_count(rom) > crew_households:
 		rom -= 1
 	return rom if rom >= MIN_SHIP_ROM else 0

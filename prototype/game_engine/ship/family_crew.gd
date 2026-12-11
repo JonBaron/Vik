@@ -1,8 +1,11 @@
 class_name FamilyCrew
 extends RefCounted
 ## A sailing crew uses one adult man per household; a ship sails with ShipCrewSpec.crew.
+## A færing (STARTER_BOAT_ROM) is sailed by one man, so a settlement of one family can fish and explore.
+const STARTER_BOAT_ROM := 1
+
 static func required_count(rom: int) -> int:
-	return ShipCrewSpec.crew(rom)
+	return 1 if rom <= STARTER_BOAT_ROM else ShipCrewSpec.crew(rom)
 
 static func away_ids(ships: Array[ShipUnit]) -> Dictionary:
 	var out := {}
