@@ -42,7 +42,8 @@ static func try_build(player_idx: int) -> void:
 				missing.append("%s: %d/%d" % [rid, have, need])
 		ObserverLog.log("  [VenterPåRessurser] '%s' – ikke råd til skip ennå (mangler: %s)" % [player_name, ", ".join(missing)])
 		return
-	var rom := BuildingConstants.choose_ai_ship_rom(max_affordable, elapsed_years, owned_roms, p.langhus_population)
+	var crew_households := FamilyCrew.crew_households(p, GameState.tick_count)
+	var rom := BuildingConstants.choose_ai_ship_rom(max_affordable, elapsed_years, owned_roms, crew_households)
 	if rom == 0:
 		return
 	if not GameState.can_crew_ship(player_idx, rom):

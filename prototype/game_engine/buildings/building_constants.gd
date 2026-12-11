@@ -58,17 +58,21 @@ static func unlocked_ship_rom(elapsed_years: int) -> int:
 	return 8
 
 ## First ship is always small. Grow capacity only when an additional boat is justified.
-static func choose_ai_ship_rom(affordable: int, elapsed_years: int, owned_roms: Array, families: int) -> int:
-	# Allow at most one vessel per two household units; crew accounting is a separate issue.
-	if affordable < MIN_SHIP_ROM or owned_roms.size() >= maxi(0, families / 2):
+## crew_households: households with a man who can sail (FamilyCrew.crew_households). The whole
+## fleet, the new ship included, must be crewable at once; otherwise the size steps down, or 0.
+static func choose_ai_ship_rom(affordable: int, elapsed_years: int, owned_roms: Array, crew_households: int) -> int:
+	if affordable < MIN_SHIP_ROM:
 		return 0
-	if owned_roms.is_empty():
-		return MIN_SHIP_ROM
-	var ceiling := mini(affordable, unlocked_ship_rom(elapsed_years))
+	var rom := MIN_SHIP_ROM
 	# Prefer another small boat until there is already a meaningful local fleet.
-	if owned_roms.size() < 2:
-		return MIN_SHIP_ROM
-	var largest := MIN_SHIP_ROM
-	for rom in owned_roms:
-		largest = maxi(largest, int(rom))
-	return mini(ceiling, largest + 1)
+	if owned_roms.size() >= 2:
+		var largest := MIN_SHIP_ROM
+		for r in owned_roms:
+			largest = maxi(largest, int(r))
+		rom = mini(mini(affordable, unlocked_ship_rom(elapsed_years)), largest + 1)
+	var fleet_crew := 0
+	for r in owned_roms:
+		fleet_crew += ShipCrewSpec.crew(int(r))
+	while rom >= MIN_SHIP_ROM and fleet_crew + ShipCrewSpec.crew(rom) > crew_households:
+		rom -= 1
+	return rom if rom >= MIN_SHIP_ROM else 0
