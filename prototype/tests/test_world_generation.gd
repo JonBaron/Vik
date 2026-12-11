@@ -94,9 +94,40 @@ func _validate(wg: WorldGrid, player_count: int) -> String:
 		var sea := wg.sea_ring_index(pos)
 		if sea < 0:
 			return "Settlement %s has no open sea beside the boathouse" % str(pos)
+		var terrace := wg.get_sea_level_offset() + WorldGrid.SETTLEMENT_TERRACE
+		for dx in range(-1, 2):
+			for dy in range(-1, 2):
+				var h := wg.get_height_at(Vector2i(pos.x + dx, pos.y + dy))
+				if absf(h - terrace) > 0.02:
+					return "Settlement %s tile is %.2f m, expected terrace %.2f" % [str(pos), h, terrace]
+		var beach_err := _boathouse_beach(wg, pos, sea)
+		if beach_err != "":
+			return beach_err
 	for a in wg.settlement_tiles.size():
 		for b in range(a + 1, wg.settlement_tiles.size()):
 			var d: Vector2i = wg.settlement_tiles[a] - wg.settlement_tiles[b]
 			if maxi(absi(d.x), absi(d.y)) < 3:
 				return "Settlements %s and %s overlap" % [str(wg.settlement_tiles[a]), str(wg.settlement_tiles[b])]
+	return ""
+
+
+## The water touching the boathouse tile from outside the farm is a beach, not deep sea.
+func _boathouse_beach(wg: WorldGrid, center: Vector2i, sea: int) -> String:
+	var ring := center + WorldGrid.SETTLEMENT_RING[sea]
+	var beach := wg.get_sea_level_offset() - WorldGrid.SETTLEMENT_BEACH_DEPTH
+	var saw := false
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			if dx == 0 and dy == 0:
+				continue
+			var p := ring + Vector2i(dx, dy)
+			if maxi(absi(p.x - center.x), absi(p.y - center.y)) <= 1:
+				continue
+			if wg.get_terrain_at(p) not in [Tiles.DeepSea.Id, Tiles.Coast.Id]:
+				continue
+			saw = true
+			if wg.get_height_at(p) < beach - 0.02:
+				return "Settlement %s has deep water %s beside the boathouse (%.2f m)" % [str(center), str(p), wg.get_height_at(p)]
+	if not saw:
+		return "Settlement %s has no water beside the boathouse tile" % str(center)
 	return ""

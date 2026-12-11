@@ -38,14 +38,20 @@ const BOG_DEPRESSION_GROWTH_M: float = 2.0
 ## Min tiles in a valley to qualify as bog.
 const BOG_MIN_TILES: int = 6
 
-## Settlement: flat height (m) for 3x3 area. Center = Farmland (langhus), ring = Meadow.
-const SETTLEMENT_FLAT_HEIGHT: float = 3.0
 ## The eight tiles around a settlement, clockwise from north. Same order as SettlementWorkView.RING_TILES,
 ## so the boathouse ring index means the same tile in the world.
 const SETTLEMENT_RING: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1),
 	Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1)]
-## A 3x3 steeper than this is not terraced into a farm; the shore would become a cliff.
+## A 3x3 steeper than this is not terraced into a farm.
 const SETTLEMENT_MAX_RISE: float = 16.0
+## The farm sits this far above sea level. Low enough that terrain micro-noise stays smaller than the
+## drop a boathouse wall may stand on, and high enough that the floor stays dry.
+const SETTLEMENT_TERRACE: float = 0.85
+## Water tiles this far below sea level form the beach in front of the boathouse.
+const SETTLEMENT_BEACH_DEPTH: float = 0.25
+## How many tiles out from the farm center the beach is raised. Two water rings keep mesh
+## smoothing from pulling the terrace down into deep water.
+const SETTLEMENT_BEACH_REACH: int = 3
 
 # 2D array of terrain type IDs
 var terrain: Array[Array] = []
@@ -203,14 +209,11 @@ func set_settlements(_positions: Array[Vector2i], human_index: int = 0) -> void:
 		_human_settlement_index = clampi(human_index, 0, maxi(0, settlement_tiles.size() - 1))
 
 
-## Flatten 3x3 to the shore tile's height (the side toward the sea), meadow ring, Farmland center.
-## Matching the shore keeps the boathouse from standing on a raised terrace above the water.
+## Flatten the 3x3 to a low terrace and raise the water in front of it to a beach, so the boathouse
+## gable meets shallow water instead of a cliff. Meadow ring, Farmland center.
 func _flatten_to_settlement(center: Vector2i) -> void:
-	var shore := center
-	var sea := sea_ring_index(center)
-	if sea >= 0:
-		shore = center + SETTLEMENT_RING[sea]
-	var flat: float = heightmap[shore.x][shore.y]
+	var sea_level := get_sea_level_offset()
+	var flat := sea_level + SETTLEMENT_TERRACE
 	for dx in range(-1, 2):
 		for dy in range(-1, 2):
 			var p := Vector2i(center.x + dx, center.y + dy)
@@ -220,6 +223,17 @@ func _flatten_to_settlement(center: Vector2i) -> void:
 					terrain[p.x][p.y] = Tiles.Farmland.Id
 				else:
 					terrain[p.x][p.y] = Tiles.Meadow.Id
+	var beach := sea_level - SETTLEMENT_BEACH_DEPTH
+	for dx in range(-SETTLEMENT_BEACH_REACH, SETTLEMENT_BEACH_REACH + 1):
+		for dy in range(-SETTLEMENT_BEACH_REACH, SETTLEMENT_BEACH_REACH + 1):
+			if maxi(absi(dx), absi(dy)) <= 1:
+				continue
+			var p := center + Vector2i(dx, dy)
+			if not _is_valid_pos(p) or not _is_water(p):
+				continue
+			if heightmap[p.x][p.y] < beach:
+				heightmap[p.x][p.y] = beach
+				terrain[p.x][p.y] = Tiles.Coast.Id
 
 
 ## Ring index whose next tile outward is open sea, or -1. Several sides: the one with the most water
@@ -559,7 +573,7 @@ func _validate_map() -> bool:
 
 
 ## Find and place settlements: a flat 3x3 of land whose boathouse side has open sea on the next tile.
-## 3x3: flatten to the shore height, meadow ring, Farmland center (langhus base).
+## 3x3: low terrace, meadow ring, Farmland center, and a beach on the water in front.
 func _place_settlements(count: int) -> void:
 	settlement_tiles.clear()
 	_sea_reach.clear()

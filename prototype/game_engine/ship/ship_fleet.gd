@@ -41,6 +41,9 @@ func remove(unit: ShipUnit) -> void:
 
 func clear() -> void:
 	ships.clear()
+	# A new game starts at id 1. Wreck rolls are hashed with the ship id, so a second game in the
+	# same process must hand out the same ids or the same seed tells a different story.
+	_next_id = 1
 
 
 func next_id() -> int:

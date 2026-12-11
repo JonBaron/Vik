@@ -193,7 +193,7 @@ Plasser prøves i et rutenett med 2 m mellomrom, nærmest ønsket side først, o
   | Arbeidsplass | Bygning | Rute |
   |---|---|---|
   | Høysete (jarl) | langhus | midten |
-  | Båtbygger | naust | mot sjøen (`WorldGrid.sea_ring_index`: neste rute ut er åpent hav) |
+  | Båtbygger | naust | mot sjøen (`WorldGrid.sea_ring_index`: neste rute ut er åpent hav). Gården ligger på en lav terrasse, og vannet foran er hevet til en strand, så naustet står på slak grunn. |
   | Åker, Skog | bur | med klokka fra naustet |
   | Sauekve | fjøs | |
   | Myr, Smie | smie | |
