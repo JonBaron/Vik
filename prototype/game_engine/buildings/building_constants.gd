@@ -58,7 +58,7 @@ static func unlocked_ship_rom(elapsed_years: int) -> int:
 	return 8
 
 ## First ship is always small. Grow capacity only when an additional boat is justified.
-## crew_households: households with a man who can sail (FamilyCrew.crew_households). The whole
+## crew_households: people older than 13 who can row (FamilyCrew.crew_households). The whole
 ## fleet, the new ship included, must be crewable at once; otherwise the size steps down, or 0.
 static func choose_ai_ship_rom(affordable: int, elapsed_years: int, owned_roms: Array, crew_households: int) -> int:
 	if affordable < MIN_SHIP_ROM:
