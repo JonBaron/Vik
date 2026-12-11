@@ -5,7 +5,7 @@ extends Node
 ##
 ## Units: All distances and sizes in meters. World grid: TILE_SIZE m per tile, grid_size×grid_size tiles.
 ## Map size = grid_size * TILE_SIZE (e.g. 56×32 = 1792 m).
-## Quaternius FBX: scaled by ASSET_SCALE (6.0) to match world. Billboards: BILLBOARD_SIZE (9.6×18 m) in world units.
+## Quaternius FBX and billboard dimensions share the NaturePack world scale.
 ##
 ## LOD strategy: Godot visibility_range + VISIBILITY_RANGE_FADE_SELF (screen-space dither) on trees/billboards.
 ##   Full mesh trees: per-tree visibility_range_end = BILLBOARD_START_DISTANCE; fade out at outer band
