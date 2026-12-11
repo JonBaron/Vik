@@ -3,6 +3,7 @@ extends "res://tests/test_suite.gd"
 
 
 func _run_tests() -> void:
+	check_eq(SettlementWorkView.RING_TILES, WorldGrid.SETTLEMENT_RING, "the boathouse ring is the same in the world and on the farm")
 	check_eq(SettlementWorkView.WORKPLACES.size(), 9, "one workplace per kind of slot")
 	for slot_id in ResourceConstants.SLOT_TO_RESOURCE_ID:
 		check(not SettlementWorkView.workplace_of(slot_id).is_empty(), "%s has a workplace" % slot_id)
