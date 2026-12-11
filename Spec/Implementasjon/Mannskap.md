@@ -12,7 +12,7 @@ bruker de samme tallene.
 
 Et rom er omtrent en meter skrog med ett årepar. Lengden er `3,5 + 1,2 × rom` meter (stavnene
 kommer i tillegg til rommene). Det treffer færingen (2 rom ≈ 5,9 m) og Osebergskipet
-(15 rom ≈ 21,5 m). Bredden er 27 % av lengden opp til 2 rom og 23,3 % (Oseberg) over det.
+(15 rom ≈ 21,5 m). Bredden er 27 % av lengden opp til 2 rom og 23,3 % (Oseberg) for 3–4 rom. Deretter smalnes den lineært til 18,6 % (20 % smalere) fra og med 9 rom (#73), slik at 15 rom er ca. 21,5 × 4,0 m.
 
 Skroget har akkurat `rom` årehull på hver side, ca. 1 m fra hverandre rundt midtskips. Alle skip
 har årer, også på 1 rom.
