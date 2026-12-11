@@ -135,6 +135,7 @@ var _clear_zones: Array[Dictionary] = []
 var _fog_knowledge: ExplorationKnowledge
 var _fog_texture: Texture2D
 var _fog_extent: float = 1.0
+var _fog_discovered_count: int = -1
 
 
 ## Clear material/crop lists and chunk state (call before regenerating foliage).
@@ -148,6 +149,7 @@ func clear_foliage_tracking() -> void:
 	_clear_zones.clear()
 	_fog_knowledge = null
 	_fog_texture = null
+	_fog_discovered_count = -1
 	_chunk_mode = false
 	set_process(false)
 	_chunks.clear()
@@ -959,13 +961,20 @@ func _tag_tile_object(node: Node3D, tile: Vector2i) -> void:
 	node.visible = _fog_knowledge == null or _fog_knowledge.is_discovered(tile)
 
 func set_exploration_fog(knowledge: ExplorationKnowledge, texture: Texture2D, extent: float, root: Node3D) -> void:
+	var discovered_count: int = knowledge.discovered_count() if knowledge else -1
+	var visibility_changed: bool = _fog_knowledge != knowledge or _fog_discovered_count != discovered_count
+	var material_changed: bool = _fog_knowledge != knowledge or _fog_texture != texture or _fog_extent != extent
+	_fog_discovered_count = discovered_count
 	_fog_knowledge = knowledge
 	_fog_texture = texture
 	_fog_extent = extent
-	for mat in billboard_foliage_materials:
-		if is_instance_valid(mat):
-			_apply_billboard_fog(mat)
-	if root:
+	if material_changed:
+		for mat in billboard_foliage_materials:
+			if is_instance_valid(mat):
+				_apply_billboard_fog(mat)
+	# Discovery only grows during play. New chunks apply the current knowledge when tagged.
+	# Observer refreshes and current-visibility-only changes need no near-mesh traversal.
+	if root and visibility_changed:
 		_update_tile_objects(root)
 
 func _update_tile_objects(root: Node) -> void:
