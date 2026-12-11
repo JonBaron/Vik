@@ -16,8 +16,10 @@ const WORKPLACES: Array[Dictionary] = [
 	{"id": "loom", "title": "Vevstue", "resource": "cloth", "building": "stue"},
 	{"id": "carpenter", "title": "Snekker", "resource": "planks", "building": "stue"},
 	{"id": "boatwright", "title": "Båtbygger", "resource": "ship_parts", "building": "naust"},
-	{"id": "high_seat", "title": "Høysete", "resource": "honor", "building": "langhus"},
+	{"id": "sailmaker", "title": "Seilmaker", "resource": "sail", "building": "langhus"},
 ]
+## The sailmaker works beside the longhouse, so that workplace's sign is the house sign.
+const LONGHOUSE_WORKPLACE := "sailmaker"
 ## Youngest age that goes to work.
 const WORK_AGE: float = 15.0
 ## The eight tiles around the middle of the farm's 3x3 tiles, clockwise from north (-z).
@@ -25,11 +27,11 @@ const RING_TILES: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, -1), Vector2i(
 	Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1)]
 
 
-## Tile of every workplace (offset from the middle tile): the high seat in the middle by the
+## Tile of every workplace (offset from the middle tile): the sailmaker in the middle by the
 ## longhouse, the boatwright on the ring tile toward the sea (index into RING_TILES), the others
 ## clockwise from there in WORKPLACES order.
 static func tile_layout(sea_tile: int) -> Dictionary:
-	var out := {"high_seat": Vector2i.ZERO, "boatwright": RING_TILES[posmod(sea_tile, RING_TILES.size())]}
+	var out := {"sailmaker": Vector2i.ZERO, "boatwright": RING_TILES[posmod(sea_tile, RING_TILES.size())]}
 	var k := 1
 	for w in WORKPLACES:
 		if out.has(w.id):

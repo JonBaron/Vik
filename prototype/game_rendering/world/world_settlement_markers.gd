@@ -73,7 +73,7 @@ func rebuild(world_root: Node3D, world_grid: WorldGrid, terrain_renderer: Terrai
 		else:
 			node = _build_on_ground(LogBuildingGenerator.params_for("langhus", {"seed": seed_base}), center, 0.0,
 				terrain_renderer)
-			node.set_meta("workplace", "high_seat")
+			node.set_meta("workplace", SettlementWorkView.LONGHOUSE_WORKPLACE)
 			node.set_meta("settlement_index", i)
 		node.name = "LanghusMarker" if is_human else "LanghusMarkerAI_%d" % i
 		node.set_meta("player_index", i)

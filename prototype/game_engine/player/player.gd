@@ -172,6 +172,19 @@ func families_from_array(arr: Array, serial: int) -> void:
 	sync_families()
 
 
+## Old saves staffed SlotJarl. That seat is the sailmaker now; honor is not a workplace.
+func migrate_legacy_slots() -> void:
+	if active_langhus_slots.has("SlotJarl"):
+		if active_langhus_slots["SlotJarl"]:
+			active_langhus_slots["SlotSailmaker"] = true
+		active_langhus_slots.erase("SlotJarl")
+	for family in families:
+		if family.slot_id == "SlotJarl":
+			family.slot_id = "SlotSailmaker"
+	if not resources.has(ResourceConstants.Id.SAIL):
+		resources[ResourceConstants.Id.SAIL] = 0
+
+
 ## Serialize for save/load. Returns dict compatible with apply_from_dict.
 func to_dict() -> Dictionary:
 	return {

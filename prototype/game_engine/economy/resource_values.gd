@@ -8,7 +8,7 @@ const Resources = preload("res://game_engine/economy/resources.gd")
 
 # Raw materials: lumber, crops, fish, wool, bog_iron
 const BASE_VALUE_RAW := 1
-# Refined: cloth, planks, iron, ship_parts
+# Refined: cloth, planks, iron, ship_parts. A sail is two cloth.
 const BASE_VALUE_REFINED := 2
 
 # Raw resource IDs
@@ -31,6 +31,8 @@ const REFINED_IDS: Array[String] = [
 
 ## Returns base relative value for a resource. 0 if unknown.
 static func get_base_silver_value(resource_id: String) -> int:
+	if resource_id == ResourceConstants.Id.SAIL:
+		return BASE_VALUE_REFINED * ResourceConstants.SAIL_CLOTH_PER_UNIT
 	if resource_id in RAW_IDS:
 		return BASE_VALUE_RAW
 	if resource_id in REFINED_IDS:

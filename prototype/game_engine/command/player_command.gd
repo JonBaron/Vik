@@ -183,8 +183,6 @@ static func _known_slot(player_id: String, slot_id: String) -> String:
 		return INVALID_OWNER
 	if slot_id.is_empty() or slot_id not in ResourceConstants.SLOT_TO_RESOURCE_ID:
 		return UNKNOWN_ID
-	if slot_id == "SlotJarl":
-		return UNAVAILABLE
 	return OK
 
 

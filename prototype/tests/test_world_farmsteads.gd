@@ -90,7 +90,7 @@ func _check_work(world: Node, village: Node3D, index: int, center: Vector2, tile
 		var tile := Vector2i(roundi(off.x), roundi(off.y))
 		check_eq(tile, expected[w.id], "%s of settlement %d in its tile" % [w.id, index])
 		tiles[tile] = true
-		var sign_name := "Signs/HouseSign" if w.id == "high_seat" else "Signs/Workplace_%s" % w.id
+		var sign_name := "Signs/HouseSign" if w.id == SettlementWorkView.LONGHOUSE_WORKPLACE else "Signs/Workplace_%s" % w.id
 		var sign := village.get_node_or_null(sign_name) as Label3D
 		check(sign != null and Vector2(sign.global_position.x - b.global_position.x, sign.global_position.z - b.global_position.z).length() < 0.1
 			and sign.global_position.y > b.global_position.y, "%s sign of settlement %d over its building" % [w.id, index])

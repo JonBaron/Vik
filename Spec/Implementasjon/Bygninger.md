@@ -192,7 +192,7 @@ Plasser prøves i et rutenett med 2 m mellomrom, nærmest ønsket side først, o
 
   | Arbeidsplass | Bygning | Rute |
   |---|---|---|
-  | Høysete (jarl) | langhus | midten |
+  | Seilmaker | langhus | midten |
   | Båtbygger | naust, med kjøl på bukker og plankestabel på innsiden (mot tunet). Gavldøra mot sjøen er fortsatt der båtene ligger. | mot sjøen (`WorldGrid.sea_ring_index`: neste rute ut er åpent hav). Gården ligger på en lav terrasse, og vannet foran er hevet til en strand, så naustet står på slak grunn. |
   | Åker | åker (`WorkArea`, rader som følger bakken, vekst etter årstid) | med klokka fra naustet |
   | Skog | hogstplass (trær, stubber, stokker, tømmerstabel) | |

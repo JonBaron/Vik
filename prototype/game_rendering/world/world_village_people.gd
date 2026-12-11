@@ -267,7 +267,7 @@ func _place_workplaces(v: Dictionary, mid: Vector2, village_index: int) -> void:
 				v.used[i] = true
 		terrain.clear_foliage_zone(at2, at2, SPOT_CLEAR_RADIUS + 1.0)
 		var top := b.global_position + Vector3.UP * (float(b.get_meta("ridge_height", 5.0)) + SIGN_ABOVE_RIDGE)
-		if id == "high_seat":
+		if id == SettlementWorkView.LONGHOUSE_WORKPLACE:
 			v.house_sign = _make_sign("HouseSign")
 			v.house_sign.position = top
 			v.sign_root.add_child(v.house_sign)
@@ -321,10 +321,10 @@ func _make_sign(sign_name: String) -> Label3D:
 func _refresh_signs(v: Dictionary, player: Player) -> void:
 	var active: Dictionary = player.active_langhus_slots if player else {}
 	var resources: Dictionary = player.resources if player else {}
-	var high_seat := {}
+	var longhouse_work := {}
 	for row in SettlementWorkView.rows(active, resources):
-		if row.id == "high_seat":
-			high_seat = row
+		if row.id == SettlementWorkView.LONGHOUSE_WORKPLACE:
+			longhouse_work = row
 		var sign: Label3D = v.signs.get(row.id)
 		if not is_instance_valid(sign):
 			continue
@@ -333,7 +333,7 @@ func _refresh_signs(v: Dictionary, player: Player) -> void:
 	if is_instance_valid(v.get("house_sign")):
 		var chieftain: String = player.display_name if player else "?"
 		v.house_sign.text = SettlementWorkView.house_text(chieftain, player.langhus_population if player else 0, active) \
-			+ "\n" + SettlementWorkView.sign_text(high_seat)
+			+ "\n" + SettlementWorkView.sign_text(longhouse_work)
 
 
 ## Show a farm's signs only while the camera is zoomed in on it.

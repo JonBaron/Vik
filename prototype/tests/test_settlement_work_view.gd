@@ -8,7 +8,7 @@ func _run_tests() -> void:
 	for slot_id in ResourceConstants.SLOT_TO_RESOURCE_ID:
 		check(not SettlementWorkView.workplace_of(slot_id).is_empty(), "%s has a workplace" % slot_id)
 	check_eq(SettlementWorkView.workplace_of("SlotFarmer3"), "farm", "farms work the field")
-	check_eq(SettlementWorkView.workplace_of("SlotJarl"), "high_seat", "the jarl has the high seat")
+	check_eq(SettlementWorkView.workplace_of("SlotSailmaker"), "sailmaker", "the sailmaker works by the longhouse")
 	check_eq(SettlementWorkView.workplace_of("NoSuchSlot"), "", "unknown slot")
 	check_eq(SettlementWorkView.slot_index("SlotFarmer"), 0, "first farm")
 	check_eq(SettlementWorkView.slot_index("SlotFarmer3"), 2, "third farm")
@@ -21,7 +21,7 @@ func _run_tests() -> void:
 		for w in SettlementWorkView.WORKPLACES:
 			tiles[layout[w.id]] = true
 		check_eq(tiles.size(), 9, "every workplace has its own tile of the 3x3 (sea side %d)" % sea)
-		check_eq(layout.high_seat, Vector2i.ZERO, "the high seat is in the middle by the longhouse")
+		check_eq(layout.sailmaker, Vector2i.ZERO, "the sailmaker is in the middle by the longhouse")
 		check_eq(layout.boatwright, SettlementWorkView.RING_TILES[sea], "the boatwright is toward the sea")
 	check_eq(SettlementWorkView.tile_layout(2).farm, SettlementWorkView.RING_TILES[3], "the field follows clockwise")
 	var plan := SettlementWorkView.building_plan(5)
@@ -29,7 +29,7 @@ func _run_tests() -> void:
 	for item in plan:
 		check(BuildingGenerator.FUNCTIONS.has(item.function) or WorkArea.is_area(item.function),
 			"%s has a known building (%s)" % [item.workplace, item.function])
-	check_eq(plan[8].function, "langhus", "the high seat is the longhouse")
+	check_eq(plan[8].function, "langhus", "the sailmaker uses the longhouse")
 	check_eq(plan[7].function, "naust", "the boatwright works in the naust")
 	check_eq(plan[7].tile, SettlementWorkView.RING_TILES[5], "the naust toward the sea")
 	var slope := func(x: float, z: float) -> float: return x * 0.1 + absf(z) * 0.01
