@@ -57,3 +57,19 @@ Bosetninger som ligger lenger unna enn en halv ferd, nås ikke.
 - `test_simulation.gd`: bosetningene krymper ikke over 20 år (sum folk ved slutt ≥ ved start).
 
 Taket på åtte gårder løses ikke med flere gårder, men med fiske: se `Fiske.md`.
+
+## Start med én familie
+
+Hver bygd starter med én familie på gården (`SettlementEconomy.START_FAMILIES`) og en færing på ett rom
+(`GameState.spawn_starter_boats`). Det gjelder også spilleren.
+
+- En færing seiles av én mann (`FamilyCrew.STARTER_BOAT_ROM`), så familien kan fiske og lete etter
+  naboer. Større skip krever fortsatt én mann fra hver familie per plass om bord.
+- Søsken og søskenbarn gifter seg ikke, så en bygd vokser bare med folk utenfra. Halvparten av
+  besøkene fra fremmede skip har med nybyggere (`Events.SETTLER_CHANCE`, hendelsen «Folk søker ly»),
+  også når bygda ikke har noe å betale med. AI-en tar imot dem når den har mat for et halvt år til
+  alle familiene, nybyggerne medregnet.
+
+Målt med `tools/simulate.sh`, seed 1, 2, 3, 42 og 777, 50 år: folk går fra 22 til 327 i snitt (mellom 258
+og 367 i de enkelte spillene), alle bygder vokser, og ingen sulter. De første 10–20 årene har bygdene 1–2
+familier, og det første skipet ut over færingen bygges etter 18–40 år.
