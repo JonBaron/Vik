@@ -2,11 +2,11 @@ extends "res://tests/test_suite.gd"
 ## Crew size by rom (ShipCrewSpec, issue #28) and how ShipCrewPlacer puts it on the ship.
 ## Run: godot --headless --path prototype res://tests/test_runner.tscn -- res://tests/test_ship_crew.gd
 
-## rom -> [helmsmen, rower pairs, bow, mast]. Helm, bow and mast from issue #28; rower pairs
-## halfway between one per rom and every oar hole.
+## rom -> [helmsmen, rower pairs, bow, mast]. Helm, bow and mast from issue #28; one manned
+## oar pair per rom (#47).
 const TABLE: Dictionary = {
-	1: [1, 2, 0, 0], 2: [1, 3, 0, 0], 3: [1, 6, 0, 0], 4: [1, 7, 1, 1],
-	5: [1, 9, 1, 2], 6: [1, 10, 1, 3], 7: [2, 12, 2, 4], 8: [2, 13, 2, 5],
+	1: [1, 1, 0, 0], 2: [1, 2, 0, 0], 3: [1, 3, 0, 0], 4: [1, 4, 1, 1],
+	5: [1, 5, 1, 2], 6: [1, 6, 1, 3], 7: [2, 7, 2, 4], 8: [2, 8, 2, 5],
 }
 
 
@@ -35,8 +35,10 @@ func _test_spec() -> void:
 		check_eq(ShipCrewSpec.stations(rom).size(), full, "rom %d: one station per man" % rom)
 		var head := ShipCrewSpec.stations(rom).slice(0, ShipCrewSpec.minimum_crew(rom))
 		check_eq(head.count(ShipCrewSpec.HELM), 1, "rom %d: minimum crew has a helmsman" % rom)
-	check_eq(ShipCrewSpec.minimum_crew(2), 3, "small boat needs helmsman and two rowers")
-	check_eq(ShipCrewSpec.full_complement(8), 35, "rom 8 full complement")
+		check_eq(head.count(ShipCrewSpec.ROWER), 2 * rom, "rom %d: minimum crew mans every oar pair" % rom)
+		check_eq(ShipCrewSpec.stations(rom).slice(0, 2 * rom).count(ShipCrewSpec.ROWER), 2 * rom, "rom %d: oars are manned first" % rom)
+	check_eq(ShipCrewSpec.minimum_crew(2), 5, "small boat needs helmsman and two rower pairs")
+	check_eq(ShipCrewSpec.full_complement(8), 25, "rom 8 full complement")
 	var dims := ShipDesignParams.calculate_dimensions(8)
 	check_eq(dims.total_crew, ShipCrewSpec.full_complement(4), "dimensions report spec crew")
 
@@ -74,7 +76,7 @@ func _test_placement(rom: int) -> void:
 ## A ship with a family roster shows only its real crew: helmsman first, then rowers.
 func _test_family_roster() -> void:
 	var owner := Player.new("roster")
-	owner.langhus_population = 8
+	owner.langhus_population = 12
 	owner.sync_families()
 	for f in owner.families:
 		f.ensure_people(owner.id, 0)

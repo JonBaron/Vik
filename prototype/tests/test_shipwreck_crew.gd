@@ -4,7 +4,7 @@ extends "res://tests/test_suite.gd"
 
 func _run_tests() -> void:
 	var owner := Player.new("test")
-	owner.langhus_population = 6
+	owner.langhus_population = 10
 	owner.sync_families()
 	for f in owner.families:
 		f.ensure_people(owner.id, 0)
@@ -37,4 +37,4 @@ func _run_tests() -> void:
 	check_eq(ShipwreckCrewOutcomes.process_returns(owner, 12).size(), crew_size, "Survivors return")
 	check(ShipwreckCrewOutcomes.process_returns(owner, 12).is_empty(), "Return occurs once")
 	check(FamilyCrew.select(owner, fleet, 12, crew_size) == survivors, "Same survivors available")
-	check(owner.langhus_population == 6, "Family production capacity unchanged")
+	check(owner.langhus_population == 10, "Family production capacity unchanged")

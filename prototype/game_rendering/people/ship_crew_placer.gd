@@ -12,7 +12,8 @@ const DECK_POSES: Array[String] = ["stand", "stand", "hands_on_hips"]
 
 ## Place the full complement (ShipCrewSpec) on the ship: helmsman at the stern, one rower pair per
 ## rom on the central oar stations, men at the bow and by the mast. Every figure gets a
-## "crew_priority" (lower = manned first) used when a smaller real crew is shown.
+## "crew_priority" (lower = manned first, oars before the helm, ShipCrewSpec.stations) used when a
+## smaller real crew is shown.
 static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipCurveData,
 		chest_mat: Material = null) -> void:
 	var crew = Node3D.new()
@@ -27,7 +28,8 @@ static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipC
 	var center_x := (stern_x + bow_x) * 0.5
 	var styrmann_x: float = lerp(stern_x + ship_length * 0.09, center_x, 0.1)
 	var bow_man_x: float = lerp(bow_x - ship_length * 0.09, center_x, 0.1)
-	var priority := 0
+	var stations := ShipAccessoryGenerator.oar_stations(design, cd)
+	var pairs := mini(ShipCrewSpec.rower_pairs(rom), stations.size())
 
 	for i in ShipCrewSpec.helmsmen(rom):
 		# Styrmann (captain) at stern, hand on the steering oar (starboard); a second one beside him.
@@ -35,7 +37,7 @@ static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipC
 		helm.name = "Styrmann" if i == 0 else "Styrmann_%d" % i
 		helm.position = Vector3(styrmann_x + 0.6 * i, deck_y, -0.35 * i)
 		helm.rotation.y = deg_to_rad(90.0)
-		helm.set_meta("crew_priority", 0 if i == 0 else 3000 + i)
+		helm.set_meta("crew_priority", 2 * pairs if i == 0 else 3000 + i)
 		crew.add_child(helm)
 
 	if chest_mat == null:
@@ -46,8 +48,6 @@ static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipC
 
 	# Rowers on sea chests, one pair per rom on the central oar stations, facing the stern.
 	# Stations keep their index so Rower_S_i / Rower_P_i still match oar pair i.
-	var stations := ShipAccessoryGenerator.oar_stations(design, cd)
-	var pairs := mini(ShipCrewSpec.rower_pairs(rom), stations.size())
 	var first := (stations.size() - pairs) / 2
 	var middle := float(stations.size() - 1) * 0.5
 	var order: Array[int] = []
@@ -65,7 +65,7 @@ static func place_crew_on_ship(ship: Node3D, design: ShipDesignParams, cd: ShipC
 			rower.position = Vector3(st.x + ROWER_REACH, deck_y, side * st.z * 0.55)
 			rower.rotation.y = deg_to_rad(-90.0)
 			rower.set_meta("rower", true)
-			rower.set_meta("crew_priority", 1 + rank * 2 + (0 if side > 0.0 else 1))
+			rower.set_meta("crew_priority", rank * 2 + (0 if side > 0.0 else 1))
 			var pivot := Vector3(st.x, st.y, side * st.z)
 			var raise := _seat_raise_for_blade(rower, pivot, ShipAccessoryGenerator.oar_length_for(design))
 			rower.position.y += raise
