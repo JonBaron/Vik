@@ -114,7 +114,11 @@ nabosøkingen.
 - Teksturen filtreres lineært mellom rutene, og kanten forskyves med skystøyen. Overgangene blir
   derfor myke og ujevne i stedet for firkantede. Skykanten ligger på den uoppdagede siden, så
   oppdagede ruter holdes klare.
-- Observatørmodus slår tåken av.
+- Observatørmodus slår tåken av. Den velges bare eksplisitt i perspektivvelgeren (#85). Følger man et
+  skip med 1–9 eller 0 i et AI-spill, byttes det til eierens perspektiv. Fremmede skip og skip uten
+  kjent eier beholder perspektivet, og et fremmed skip som perspektivet ikke ser, kan ikke følges.
+  ESC avslutter følging og førsteperson uten å bytte perspektiv. `tests/test_world_perspective_fog.gd`
+  trykker alle skipstastene og ESC i verden og sjekker at tåken holdes på.
 
 ## Testscener
 

@@ -33,7 +33,18 @@ func _run_tests() -> void:
 	check_eq(perspective.tile_state(unknown), 0, "Unknown terrain hidden")
 	perspective.select_ship(b)
 	check_eq(perspective.player_id, other_id, "Switch to other farm")
+	var foreign := ShipUnit.new(10002, "F", 2)
+	foreign.is_outside = true
+	foreign.tile_pos = unknown
+	perspective.select_ship(foreign)
+	check_eq(perspective.player_id, other_id, "Foreign ship keeps the perspective (#85)")
+	perspective.select_ship(null)
+	check_eq(perspective.player_id, other_id, "Unknown ship keeps the perspective (#85)")
+	perspective.player_id = owner_id
+	check(not perspective.can_follow(foreign), "Cannot follow an unseen foreign ship")
+	check(perspective.can_follow(b), "Can follow another farm's ship (switches to it)")
 	perspective.player_id = ""
+	check(perspective.can_follow(foreign), "Observer follows anything")
 	check_eq(perspective.tile_state(unknown), 2, "Observer sees all")
 	check_eq(GameState.serialize_exploration(), before, "No mutation on perspective switching")
 	sim.finish()

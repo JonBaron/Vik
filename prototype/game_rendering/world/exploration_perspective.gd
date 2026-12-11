@@ -23,5 +23,18 @@ func ship_visible(unit: ShipUnit) -> bool:
 		return true
 	return not unit.docked and k.is_visible(unit.tile_pos)
 
+## Switches to the owner's knowledge. Foreign or unknown ships keep the current perspective: only an
+## explicit observer choice may reveal the whole map.
 func select_ship(unit: ShipUnit) -> void:
-	player_id = GameState.get_player_id_at_index(unit.home_player_index) if unit and not unit.is_outside else ""
+	var owner := _owner_id(unit)
+	if owner != "":
+		player_id = owner
+
+## Whether following this ship reveals nothing the current perspective does not already see.
+func can_follow(unit: ShipUnit) -> bool:
+	return knowledge() == null or _owner_id(unit) != "" or ship_visible(unit)
+
+func _owner_id(unit: ShipUnit) -> String:
+	if unit == null or unit.is_outside:
+		return ""
+	return GameState.get_player_id_at_index(unit.home_player_index)
