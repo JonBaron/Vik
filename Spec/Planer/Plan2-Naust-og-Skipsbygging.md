@@ -1,5 +1,9 @@
 # Plan 2 – Naust og Skipsbygging
 
+> **Status:** bare delvis implementert, og implementasjonen avviker fra planen (naustet står ferdig ved
+> gården, skip bygges på én tur, andre kostnader). Se `Spec/Implementasjon/Skip.md` for dagens modell og
+> hva som gjenstår (#11).
+
 ## Avhengigheter
 
 Krever at Plan 1 (EventLogger) er implementert. `GameState.event_logger.log_event(...)` brukes gjennomgående.
