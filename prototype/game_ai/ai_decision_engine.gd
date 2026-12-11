@@ -171,6 +171,29 @@ func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 		GameState.get_player_display_name(player_id), slot_to_activate, target_rid, chain_str, swap_str, have, need])
 
 
+## Put every idle family to work in the most valuable slot that can produce (AiSlotPlanner).
+func _fill_idle_slots(player_id: String) -> void:
+	var p = GameState.get_player(player_id)
+	if not p:
+		return
+	var pop: int = GameState.get_player_langhus_population(player_id)
+	var open_farms := SettlementEconomy.farmer_slots(pop)
+	var values: Dictionary = {}
+	for rid in ResourceConstants.SLOT_TO_RESOURCE_ID.values():
+		values[rid] = PlayerValueModel.get_subjective_value(player_id, rid)
+	var filled: Array[String] = []
+	while p.active_langhus_slots.size() < pop:
+		var slot_id := AiSlotPlanner.pick_slot_for_idle(p.active_langhus_slots, open_farms, p.resources, values)
+		if slot_id.is_empty():
+			break
+		if not GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": slot_id, "active": true}):
+			break
+		filled.append(slot_id)
+	if not filled.is_empty():
+		ObserverLog.log("  [AI Produksjon] '%s' setter %d ledige familier i arbeid: %s" % [
+			GameState.get_player_display_name(player_id), filled.size(), ", ".join(filled)])
+
+
 ## When market is flooded with a resource (low value), swap that production to something scarcer (higher value).
 ## General mechanism: applies to any resource, not just crops.
 func _adjust_slots_for_market_value(player_id: String) -> void:
@@ -275,5 +298,6 @@ func process_all_ai_decisions() -> void:
 			continue
 		_adjust_slots_for_food(pid)
 		_adjust_slots_for_shipbuilding(pid)
+		_fill_idle_slots(pid)
 		_adjust_slots_for_market_value(pid)
 		process_ai_decisions(pid)
