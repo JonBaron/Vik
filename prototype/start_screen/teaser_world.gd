@@ -1,16 +1,20 @@
 class_name TeaserWorld
 extends Node3D
-## Live backdrop for the start screen: a small farm built with the real world generator.
-## Built once, stripped of everything interactive (scripts, collision, labels, viewports) and
-## cached as a scene in user://, so later starts only load meshes and materials.
-## Bump CACHE_VERSION when terrain, buildings or people change look, to rebuild the cache.
+## Live backdrop for the start screen: a small farm built with the real world generator, stripped of
+## everything interactive (scripts, collision, labels, viewports). A new world is generated every time
+## the start screen opens. With USE_CACHE the first one is saved in user:// and reused instead, so
+## starts only load meshes and materials; bump CACHE_VERSION when terrain, buildings or people change look.
 
 signal shown
 
+## Off for now (#48): a fresh world on every visit to the start screen.
+const USE_CACHE := false
 const CACHE_VERSION := 2
+## Many random worlds put the farm near the map edge; try this many seeds, then use FALLBACK_SEED.
+const MAX_SEED_ATTEMPTS := 8
+const FALLBACK_SEED := 182137
 const CACHE_DIR := "user://teaser"
 const GRID_SIZE := 16
-const WORLD_SEED := 182137
 const ORBIT_RADIUS := 58.0
 const ORBIT_HEIGHT := 20.0
 const ORBIT_SPEED := 0.035  # radians per second
@@ -35,12 +39,13 @@ func _process(delta: float) -> void:
 	_place_camera()
 
 
-## Load the cached teaser or build and cache it. Emits `shown` once content is in the scene.
+## Build a new teaser (or, with USE_CACHE, load the cached one). Emits `shown` once content is in the scene.
 func start() -> void:
-	var loaded := await _load_cached()
+	var loaded: Node3D = await _load_cached() if USE_CACHE else null
 	if loaded == null:
-		loaded = await build()
-		save_cache(loaded)
+		loaded = await build_random()
+		if USE_CACHE:
+			save_cache(loaded)
 	_show(loaded)
 
 
@@ -75,9 +80,29 @@ func _load_cached() -> Node3D:
 	return packed.instantiate() as Node3D
 
 
+## A farm from a random seed, with the farm well inside the map so the orbit stays over land and sea.
+func build_random() -> Node3D:
+	for attempt in MAX_SEED_ATTEMPTS:
+		var node := await build(randi_range(1, 0x7fffffff))
+		if is_centered(node):
+			return node
+		node.free()
+	return await build(FALLBACK_SEED)
+
+
+static func is_centered(node: Node3D) -> bool:
+	if not node.has_meta("focus"):
+		return false
+	var focus: Vector3 = node.get_meta("focus")
+	var probe := WorldGrid.new()
+	var span := GRID_SIZE * probe.TILE_SIZE
+	probe.free()
+	return focus.x > span * 0.25 and focus.x < span * 0.75 and focus.z > span * 0.25 and focus.z < span * 0.75
+
+
 ## Generate the farm with the game's own world, terrain and settlement builders.
 ## Uses the shared session for the duration, then leaves it as the start screen found it.
-func build() -> Node3D:
+func build(world_seed: int) -> Node3D:
 	var build_root := Node3D.new()
 	build_root.name = "TeaserContent"
 	add_child(build_root)
@@ -86,7 +111,7 @@ func build() -> Node3D:
 	grid.name = "TeaserTileWorld"
 	GameSession.add_child(grid)
 	grid.set_grid_size(GRID_SIZE)
-	grid.generate_world(WORLD_SEED, {}, 1)
+	grid.generate_world(world_seed, {}, 1)
 	GameSession.setup_for_custom_world(grid, 0)
 
 	var terrain := TerrainRenderer.new()

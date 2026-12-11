@@ -1,7 +1,12 @@
 extends TextureRect
-## Loading overlay: same background and progress bar as start screen loading area.
-## Used by World when loading; set_progress and fade_out only.
-## When progress is 0, the loading bar is hidden.
+## Loading overlay: a still of the start screen's landscape (next_background) or plain sky blue,
+## with the same progress bar as the start screen. Used by World when loading; set_progress and
+## fade_out only. When progress is 0, the loading bar is hidden.
+
+const SKY_COLOR := Color(0.55, 0.76, 0.93)
+
+## Set by the start screen just before it switches to the world; used once, then cleared.
+static var next_background: Texture2D = null
 
 var progress_bar: ProgressBar
 var status_label: Label
@@ -11,22 +16,19 @@ signal loading_complete
 
 
 func _ready() -> void:
-	if not texture:
-		var bg_texture = _load_image_texture("res://start_screen/loading_screen.png")
-		if bg_texture:
-			texture = bg_texture
-		else:
-			modulate = Color(0.1, 0.1, 0.15)
+	if next_background:
+		texture = next_background
+		next_background = null
+	else:
+		texture = sky_texture()
 	_setup_progress()
 	set_progress(0, "Laster...")
 
 
-func _load_image_texture(path: String) -> ImageTexture:
-	var abs_path = ProjectSettings.globalize_path(path)
-	var image = Image.new()
-	var err = image.load(abs_path)
-	if err != OK:
-		return null
+## 1x1 sky-blue texture, stretched over the screen.
+static func sky_texture() -> ImageTexture:
+	var image := Image.create(1, 1, false, Image.FORMAT_RGB8)
+	image.fill(SKY_COLOR)
 	return ImageTexture.create_from_image(image)
 
 

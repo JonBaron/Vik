@@ -1,6 +1,5 @@
 [gd_scene format=3 uid="uid://cb3tkjwd7q41r"]
 
-[ext_resource type="Texture2D" path="res://start_screen/vik_start.jpg" id="loading_bg"]
 [ext_resource type="Script" uid="uid://dbtbqrihb4rxf" path="res://start_screen/loading_overlay.gd" id="overlay_script"]
 
 [node name="LoadingOverlayLayer" type="CanvasLayer" unique_id=464723052]
@@ -12,7 +11,6 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-texture = ExtResource("loading_bg")
 expand_mode = 1
 stretch_mode = 6
 script = ExtResource("overlay_script")
