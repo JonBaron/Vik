@@ -88,10 +88,8 @@ static func calculate(design: ShipDesignParams) -> ShipCurveData:
 	# Keel depth
 	data.keel_depth = design.beam * design.keel_depth_ratio
 	
-	# Stem heights - scale with ship size
-	var min_ribs = 5.0
-	var max_ribs = 25.0
-	var size_t = clamp((float(design.rib_count) - min_ribs) / (max_ribs - min_ribs), 0.0, 1.0)
+	# Stem heights scale with length: min up to 10 m, max from 38.5 m.
+	var size_t = clampf((design.length - 10.1) / 28.4, 0.0, 1.0)
 	var base_stem_height = lerp(design.stem_height_min, design.stem_height_max, size_t)
 	
 	data.stem_height_stern = base_stem_height
