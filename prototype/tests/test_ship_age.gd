@@ -10,6 +10,13 @@ func _run_tests() -> void:
 	var loaded := ShipUnit.from_dict(unit.to_dict())
 	check(loaded.built_tick == 5, "Construction date persisted")
 	check(ShipUnit.from_dict({}).built_tick == -1, "Legacy age sentinel")
+	# Issue #59: every new ship starts with the lightest wood and darkens with age.
+	check_eq(ShipLook.create_new().wood_type, 0, "New ships are built with the lightest wood")
+	for home in [-1, 0]:
+		check_eq(GameState._new_ship_look(home, {}).wood_type, ShipLook.NEW_WOOD_TYPE, "Game builds light ships (home %d)" % home)
+	check(not "preferred_wood_type" in Player.new("p").to_dict(), "No per-player wood preference")
+	check_eq(Player.from_session_dict({"id": "old", "preferred_wood_type": 6}).id, "old", "Old saves with a wood preference load")
+	check(ShipAppearance.age_tint(25.0).r < 0.4, "25 years darkens the hull to tar brown")
 	var last := Color.WHITE
 	for age in range(40):
 		var tint := ShipAppearance.age_tint(float(age))
@@ -38,7 +45,8 @@ func _run_tests() -> void:
 	check(aged != null and aged != base, "Private material")
 	check(base.albedo_color == Color(0.8, 0.6, 0.4), "Base material untouched")
 	check(unified.get_surface_override_material(2) == paint, "Paint preserved")
-	check(unified.get_surface_override_material(3) == null, "Deck preserved")
+	var deck := unified.get_surface_override_material(3) as StandardMaterial3D
+	check(deck != null and deck.albedo_color.r < base.albedo_color.r, "Deck weathers with the hull")
 	ShipAppearance.apply_hull_age(ship, 20.0)
 	check(aged.albedo_color.r < base.albedo_color.r * ShipAppearance.age_tint(10.0).r, "Hull darkens")
 	ship.free()

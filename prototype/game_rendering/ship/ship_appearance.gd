@@ -69,7 +69,7 @@ static func apply_hull_age(ship: Node3D, age_years: float) -> void:
 		return
 	var tint := age_tint(float(age_band))
 	var painted: Array = ship.get_meta("age_painted_surfaces", [])
-	for surface in [0, 1, 2, 4]:
+	for surface in [0, 1, 2, 3, 4]:
 		if surface in painted:
 			continue
 		if surface >= hull.mesh.get_surface_count():
