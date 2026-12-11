@@ -144,6 +144,15 @@ func check_invariants() -> Array[String]:
 				found.append("invalid reciprocal contact %s -> %s" % [pid, other_id])
 		if player.exploration.discovered_count() > grid.grid_size * grid.grid_size:
 			found.append("exploration exceeds map bounds for %s" % pid)
+	if stats.size() > 1:
+		var previous: Dictionary = stats[stats.size() - 2]
+		for i in stats.back().players.size():
+			var row: Dictionary = stats.back().players[i]
+			var before: Dictionary = previous.players[i]
+			if row.explored_tiles < before.explored_tiles or row.contacts < before.contacts or row.known_settlements < before.known_settlements:
+				found.append("exploration memory regressed for %s" % row.id)
+			if before.first_contact_tick >= 0 and row.first_contact_tick != before.first_contact_tick:
+				found.append("first contact changed for %s" % row.id)
 	for f in found:
 		violations.append("tick %d: %s" % [GameState.tick_count, f])
 	return found
