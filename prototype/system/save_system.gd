@@ -3,6 +3,9 @@ class_name SaveSystem
 ## Handles saving and loading game state to disk. Supports multiple save files.
 
 const SAVE_DIR = "user://saves/"
+## Version 2: one turn is one month (12 per year); version 1 saves had 8 turns per year.
+const SAVE_VERSION := 2
+const V1_TICKS_PER_YEAR := 8
 
 
 static func _ensure_save_dir() -> void:
@@ -31,7 +34,7 @@ static func save_game(world_grid: Node, custom_filename: String = "", height_off
 	var path := SAVE_DIR + filename
 
 	var save_data = {
-		"version": 1,
+		"version": SAVE_VERSION,
 		"timestamp": Time.get_datetime_string_from_system(),
 		"game_state": _serialize_game_state(),
 		"world": _serialize_world(world_grid, height_offset)
@@ -82,7 +85,7 @@ static func _read_save_header(path: String) -> Dictionary:
 	var json := JSON.new()
 	if json.parse(json_string) != OK:
 		return {}
-	var data: Dictionary = json.data
+	var data: Dictionary = migrate(json.data)
 	var gs: Dictionary = data.get("game_state", {})
 	var world: Dictionary = data.get("world", {})
 	var tick: int = int(gs.get("tick_count", 0))
@@ -120,7 +123,33 @@ static func load_game(save_path: String = "") -> Dictionary:
 		return {}
 
 	print("SaveSystem: Game loaded from %s" % save_path)
-	return json.data
+	return migrate(json.data)
+
+
+## Bring older save data up to SAVE_VERSION. Version 1 counted 8 turns per year: every tick and turn
+## count is scaled to months, so ages, ship ages and timers keep their length in years.
+static func migrate(data: Dictionary) -> Dictionary:
+	if int(data.get("version", 1)) >= SAVE_VERSION:
+		return data
+	var out := data.duplicate(true)
+	if out.has("game_state"):
+		out["game_state"] = _scale_ticks(out["game_state"])
+	out["version"] = SAVE_VERSION
+	return out
+
+
+static func _scale_ticks(value: Variant, key: String = "") -> Variant:
+	if value is Dictionary:
+		var out := {}
+		for k in value:
+			out[k] = _scale_ticks(value[k], str(k))
+		return out
+	if value is Array:
+		return (value as Array).map(func(v): return _scale_ticks(v, key))
+	var is_time := key == "tick" or key == "tick_count" or key.ends_with("_tick") or key.ends_with("_turns")
+	if is_time and (value is int or value is float) and value >= 0:
+		return roundi(float(value) * TurnClock.TICKS_PER_YEAR / V1_TICKS_PER_YEAR)
+	return value
 
 
 ## Delete a save file.
