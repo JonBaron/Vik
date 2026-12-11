@@ -1,5 +1,6 @@
 extends Control
-## Start screen / main menu. New Game, Load Game, and dev test buttons.
+## Start screen / main menu. One "Start" button for the AI auto game; New Game, Load Game and the
+## test scenes are dev buttons (no human player until most of the gameplay is in place).
 ## Behind the menu runs a small farm (TeaserWorld), generated anew on every visit; a sky-blue page with
 ## "Laster..." shows until it is ready. Starting a game hands a still of it to the loading screen.
 ## Dev buttons stay invisible until the mouse is over them.
@@ -14,8 +15,8 @@ const FADE_SECONDS := 0.8
 @onready var background: ColorRect = $Background
 
 @onready var menu_buttons: Control = $MenuButtons
-@onready var new_game_btn: Button = $MenuButtons/NewGameBtn
-@onready var load_game_btn: Button = $MenuButtons/LoadGameBtn
+@onready var new_game_btn: Button = $DevButtons/NewGameBtn
+@onready var load_game_btn: Button = $DevButtons/LoadGameBtn
 @onready var ai_only_btn: Button = $MenuButtons/AiOnlyBtn
 @onready var dev_buttons: Control = $DevButtons
 @onready var terrain_gen_test_btn: Button = $DevButtons/TerrainGenTestBtn
