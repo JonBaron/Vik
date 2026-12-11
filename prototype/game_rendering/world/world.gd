@@ -365,7 +365,6 @@ func _handle_key(key_event: InputEventKey) -> void:
 			_ship_first_person_camera.exit_camera()
 			if _camera_controller():
 				_camera_controller().stop_follow()
-			_reset_exploration_view()
 		elif naust_instance and naust_instance.visible:
 			close_naust()
 		elif langhus_instance and langhus_instance.visible:
@@ -375,9 +374,6 @@ func _handle_key(key_event: InputEventKey) -> void:
 			_toggle_orbital_ground_camera()
 		elif _camera_controller() and _camera_controller().get_follow_target():
 			_camera_controller().stop_follow()
-			_reset_exploration_view()
-		else:
-			_reset_exploration_view()
 		get_viewport().set_input_as_handled()
 		return
 	if key_event.keycode == InputActions.KEY_HELP:
@@ -481,7 +477,11 @@ func _on_ship_hotkey(index: int) -> void:
 	var cam_ctrl := _camera_controller()
 	if ship == null or cam_ctrl == null:
 		return
-	if GameSession.has_human_player() and not _exploration_view.ship_visible(WorldShipPresenter.get_unit_for_node(ship)):
+	var unit := WorldShipPresenter.get_unit_for_node(ship)
+	if GameSession.has_human_player():
+		if not _exploration_view.ship_visible(unit):
+			return
+	elif not _exploration_view.can_follow(unit):
 		return
 	if cam_ctrl.camera.current and cam_ctrl.get_follow_target() == ship:
 		print("World: Entering first-person on ship #%d '%s'" % [index + 1, ship.name])
