@@ -4,24 +4,25 @@ Issue #10. To regler gjør at bosetningene kan vokse i stedet for å dø ut.
 
 ## Bondeplassene følger befolkningen
 
-Hver familie spiser `FOOD_PER_FAMILY` (1) korn per tur, og en bondeplass gir
-`RESOURCES_PER_SLOT_PER_TURN` (3). Én gård føder altså tre familier.
+Én tur er én måned (12 turer per år, `TurnClock`). Hver familie spiser `FOOD_PER_FAMILY_PER_YEAR` (8)
+korn per år, fordelt jevnt på månedene (`SettlementEconomy.food_needed`), og en bondeplass gir
+`RESOURCES_PER_SLOT_PER_TURN` (2) per måned, 24 per år. Én gård føder altså tre familier.
 
 Før fantes bare tre bondeplasser, altså mat til 9 familier. Når giftemål ga flere familier, sultet én
-familie i hjel per tur til de var under 9 igjen.
+familie i hjel per runde til de var under 9 igjen.
 
 Nå åpnes en ny gård for hver tredje familie (`SettlementEconomy.farmer_slots`): minst 3
 (`BASE_FARMER_SLOTS`), opptil 8 (`ResourceConstants.FARMER_SLOTS`, `SlotFarmer` … `SlotFarmer8`).
 
-| Familier | Åpne gårder | Mat per tur |
+| Familier | Åpne gårder | Mat per år |
 |---|---|---|
-| 1–9 | 3 | 9 |
-| 10–12 | 4 | 12 |
-| 13–15 | 5 | 15 |
-| 22–24 | 8 | 24 |
+| 1–9 | 3 | 72 |
+| 10–12 | 4 | 96 |
+| 13–15 | 5 | 120 |
+| 22–24 | 8 | 192 |
 
 Krymper bosetningen, stenges gårdene som ikke lenger er åpne. AI-en legger til en gård når matlageret
-er under 4 turers forbruk, og velger blant de åpne gårdene. Langhus-UI-et viser foreløpig bare de tre
+er under et halvt års forbruk (`FOOD_BUFFER_PER_FAMILY`), og velger blant de åpne gårdene. Langhus-UI-et viser foreløpig bare de tre
 første.
 
 ## Mannskap borte høyst én vinter
@@ -38,7 +39,7 @@ Nå gjelder `VoyageRules`:
 
 ## Målt effekt
 
-Seed 1, 2 og 3, fem AI-bosetninger, 400 turer (50 år, 8 turer per år), `tools/simulate.sh`.
+Seed 1, 2 og 3, fem AI-bosetninger, 400 turer (50 år, da med 8 turer per år), `tools/simulate.sh`.
 Folk per bosetning ved start er 24–29.
 
 | | Folk per bosetning etter 50 år | Familier døde av sult (seed 1) |
@@ -53,4 +54,4 @@ Bosetninger som ligger lenger unna enn en halv ferd, nås ikke.
 
 - `test_voyage_and_farms.gd`: sesonger, når et skip snur hjem, hvem som regnes som borte et helt år,
   at gårdene følger befolkningen og at de stenges når bosetningen krymper.
-- `test_simulation.gd`: bosetningene krymper ikke over 160 turer (sum folk ved slutt ≥ ved start).
+- `test_simulation.gd`: bosetningene krymper ikke over 20 år (sum folk ved slutt ≥ ved start).

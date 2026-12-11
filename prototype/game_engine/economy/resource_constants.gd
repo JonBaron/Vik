@@ -75,12 +75,13 @@ const SLOT_TO_RESOURCE_ID: Dictionary = {
 const FARMER_SLOTS: Array[String] = ["SlotFarmer", "SlotFarmer2", "SlotFarmer3", "SlotFarmer4", "SlotFarmer5",
 	"SlotFarmer6", "SlotFarmer7", "SlotFarmer8"]
 
-# --- Production chain: slot → {input_resource_id: amount_per_turn}. Empty = no input (raw gathering).
+# --- Production chain: slot → {input_resource_id: amount_per_turn}, one input per unit produced
+# (SettlementEconomy.RESOURCES_PER_SLOT_PER_TURN). Empty = no input (raw gathering).
 const SLOT_INPUT: Dictionary = {
-	"SlotCarpenter": {Id.LUMBER: 3},
-	"SlotShipbuilder": {Id.LUMBER: 3},
-	"SlotWeaver": {Id.WOOL: 3},
-	"SlotSmith": {Id.BOG_IRON: 3},
+	"SlotCarpenter": {Id.LUMBER: 2},
+	"SlotShipbuilder": {Id.LUMBER: 2},
+	"SlotWeaver": {Id.WOOL: 2},
+	"SlotSmith": {Id.BOG_IRON: 2},
 }
 
 # --- Refined resource → input needed. AI uses this to produce raw materials first.

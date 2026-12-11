@@ -23,7 +23,6 @@ signal event_no_food(event_dict: Dictionary)
 signal game_over(reason: String)
 
 const HUMAN_ID := PlayerRegistry.HUMAN_ID
-const TICKS_PER_SEASON := TurnClock.TICKS_PER_SEASON
 const TICKS_PER_YEAR := TurnClock.TICKS_PER_YEAR
 
 var clock := TurnClock.new()
@@ -38,10 +37,10 @@ var world_grid = null
 
 var tick_count: int:
 	get: return clock.tick_count
-	set(value): clock.tick_count = value
+	set(value): clock.set_tick(value)
+## Follows tick_count (TurnClock.season_at).
 var season: int:
 	get: return clock.season
-	set(value): clock.season = value
 var ships: Array[ShipUnit]:
 	get: return fleet.ships
 
@@ -81,8 +80,7 @@ func reset_for_new_game() -> void:
 
 ## Apply loaded save data into human player state. Called by SaveSystem.
 func apply_loaded_state(gs: Dictionary) -> void:
-	clock.tick_count = gs.get("tick_count", 0)
-	clock.season = gs.get("season", 0)
+	clock.set_tick(int(gs.get("tick_count", 0)))
 	players.apply_loaded_human_state(gs)
 	var family_states: Dictionary = gs.get("family_states", {})
 	for pid in players.ids():
@@ -160,7 +158,7 @@ func advance_turn() -> void:
 	for tp in _turn_participants:
 		tp.on_events_generated()
 
-	economy.process_turn()
+	economy.process_turn(clock.tick_count)
 	_advance_families()
 	economy.log_snapshot()
 

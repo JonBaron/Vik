@@ -86,15 +86,11 @@ static func _read_save_header(path: String) -> Dictionary:
 	var gs: Dictionary = data.get("game_state", {})
 	var world: Dictionary = data.get("world", {})
 	var tick: int = int(gs.get("tick_count", 0))
-	var season_idx: int = int(gs.get("season", 0))
-	var season_names: Array[String] = ["Vinter", "Vår", "Sommer", "Høst"]
-	var half: String = "Tidlig" if tick % GameState.TICKS_PER_SEASON == 0 else "Sen"
-	var season_name: String = season_names[clampi(season_idx, 0, 3)]
 	return {
 		"timestamp": data.get("timestamp", "?"),
 		"tick_count": tick,
-		"season": season_idx,
-		"season_display": "%s %s" % [half, season_name.to_lower()],
+		"season": TurnClock.season_at(tick),
+		"season_display": TurnClock.display_name_at(tick),
 		"year": tick / GameState.TICKS_PER_YEAR + 1,
 		"grid_size": int(world.get("grid_size", 0)),
 	}

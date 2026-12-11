@@ -4,7 +4,7 @@ extends Node
 ##   godot --headless --path prototype res://dev_tools/simulate.tscn -- --seed 42 --turns 200
 ## Options:
 ##   --seed N[,N...]  world seed(s); several seeds print a summary per seed (default: random)
-##   --turns N        turns per game (default 200, 4 turns per year)
+##   --turns N        turns per game (default 240, one turn per month = 12 per year)
 ##   --grid N         grid size (default WorldGrid.DEFAULT_GRID_SIZE)
 ##   --players N      AI settlements (default grid / 10 - 1; fewer if the map has no room)
 ##   --csv PATH       write one row per player and turn to PATH (seed is added to the name for several seeds)
@@ -12,11 +12,11 @@ extends Node
 ##   --log            echo the observer log (every AI action) to the console
 ## Exit code 1 when an engine rule was broken (GameSimulation.violations) in any game.
 
-const STALL_TURNS := 40
+const STALL_TURNS := 5 * TurnClock.TICKS_PER_YEAR
 const RESOURCE_COLUMNS: Array[String] = ["crops", "lumber", "planks", "iron", "cloth", "ship_parts", "honor"]
 
 var _seeds: Array[int] = []
-var _turns: int = 200
+var _turns: int = 240
 var _grid: int = 0
 var _players: int = 0
 var _csv_path: String = ""

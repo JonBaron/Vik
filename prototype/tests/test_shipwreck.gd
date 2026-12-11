@@ -12,6 +12,8 @@ func _run_tests() -> void:
 		var risk := ShipwreckRisk.probability(float(age))
 		check(risk >= previous and risk <= 1.0, "Risk monotonic and bounded")
 		previous = risk
+	check(is_equal_approx(ShipwreckRisk.probability(0.0) * TurnClock.TICKS_PER_YEAR, ShipwreckRisk.BASE_RISK_PER_YEAR),
+		"Risk per tick adds up to the yearly risk")
 	check(ShipwreckRisk.is_exposed(unit), "Sailing ship exposed")
 	unit.docked = true
 	check(not ShipwreckRisk.should_wreck(unit, 123, 1000), "Docked ship safe")

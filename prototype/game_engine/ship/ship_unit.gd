@@ -3,10 +3,10 @@ extends RefCounted
 ## A ship as seen by the game logic. Holds no scene nodes; the view maps id -> Node3D.
 ## A player's ships persist: back home they lie docked on land by the longhouse until the next voyage.
 
-## Turns a ship stays in port at its destination after the arrival event is resolved.
-const PORT_TURNS: int = 2
-## Turns a ship rests on land at home before the next voyage.
-const HOME_REST_TURNS: int = 3
+## Turns (months) a ship stays in port at its destination after the arrival event is resolved.
+const PORT_TURNS: int = 3
+## Turns (months) a ship rests on land at home before the next voyage.
+const HOME_REST_TURNS: int = 4
 
 ## Birth tick is measured in the simulation calendar, not wall time.
 var built_tick: int = -1

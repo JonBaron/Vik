@@ -13,7 +13,7 @@ static func can_set_out(season: int) -> bool:
 
 
 static func season_at(tick: int) -> int:
-	return ((tick / TurnClock.TICKS_PER_SEASON) + 1) % 4
+	return TurnClock.season_at(tick)
 
 
 ## Winters begun after start_tick, up to and including tick.

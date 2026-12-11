@@ -10,8 +10,9 @@ const PlayerValueModel = preload("res://game_engine/economy/player_value_model.g
 const ResourceValues = preload("res://game_engine/economy/resource_values.gd")
 const Resources = preload("res://game_engine/economy/resources.gd")
 
-## Food sufficient: if crops >= pop * this, AI stops adding farmers and may swap farmer slots to shipbuilding.
-const FOOD_SUFFICIENT_TURNS := 4
+## Food sufficient: if crops >= pop * this (half a year of food), AI stops adding farmers and may swap
+## farmer slots to shipbuilding.
+const FOOD_BUFFER_PER_FAMILY := SettlementEconomy.FOOD_PER_FAMILY_PER_YEAR / 2
 ## Ship resources → slot that produces them. AI switches to produce what it lacks.
 const SHIP_RESOURCE_TO_SLOT: Dictionary = {
 	"planks": "SlotCarpenter",
@@ -41,7 +42,7 @@ func _adjust_slots_for_food(player_id: String) -> void:
 	var pop: int = GameState.get_player_langhus_population(player_id)
 	if pop <= 0:
 		return
-	if crops >= pop * FOOD_SUFFICIENT_TURNS:
+	if crops >= pop * FOOD_BUFFER_PER_FAMILY:
 		return  # Enough food for N turns – don't add more farmers
 	var p = GameState.get_player(player_id)
 	var slots: Dictionary = p.active_langhus_slots if p else {}
@@ -73,11 +74,11 @@ func _adjust_slots_for_food(player_id: String) -> void:
 	GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": slot_to_activate, "active": true})
 	var swap_str: String = " (bytter ut %s)" % swap_out if not swap_out.is_empty() else ""
 	ObserverLog.log("  [AI Produksjon] '%s' prioriterer mat – aktiverer %s%s (crops=%d, folk=%d, trenger %d)" % [
-		GameState.get_player_display_name(player_id), slot_to_activate, swap_str, crops, pop, pop * FOOD_SUFFICIENT_TURNS])
+		GameState.get_player_display_name(player_id), slot_to_activate, swap_str, crops, pop, pop * FOOD_BUFFER_PER_FAMILY])
 
 
 ## If AI lacks resources for shipbuilding, switch a slot to produce what's missing.
-## May swap out crop slots when food buffer is sufficient (crops >= pop * FOOD_SUFFICIENT_TURNS).
+## May swap out crop slots when food buffer is sufficient (crops >= pop * FOOD_BUFFER_PER_FAMILY).
 ## Understands production chain: if refined slot lacks inputs, activate raw slot first (lumber→planks, bog_iron→iron, etc.).
 func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 	var cost: Dictionary = BuildingConstants.get_ship_cost(2, true)
@@ -87,7 +88,7 @@ func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 	var res: Dictionary = p.resources if p else {}
 	var crops: int = res.get(ResourceConstants.Id.CROPS, 0)
 	var pop: int = GameState.get_player_langhus_population(player_id)
-	var can_swap_crop_slots: bool = pop > 0 and crops >= pop * FOOD_SUFFICIENT_TURNS
+	var can_swap_crop_slots: bool = pop > 0 and crops >= pop * FOOD_BUFFER_PER_FAMILY
 	var worst_rid: String = ""
 	var worst_gap: int = 0
 	for rid in cost:
@@ -162,7 +163,7 @@ func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 		if swap_missing_input:
 			swap_str = " (bytter ut %s – mangler input)" % swap_out
 		elif swap_out in ResourceConstants.FARMER_SLOTS:
-			swap_str = " (bytter ut %s – nok mat for %d runder)" % [swap_out, FOOD_SUFFICIENT_TURNS]
+			swap_str = " (bytter ut %s – nok mat for et halvt år)" % swap_out
 		else:
 			var produced: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(swap_out, "")
 			var had: int = res.get(produced, 0)
@@ -202,7 +203,7 @@ func _adjust_slots_for_market_value(player_id: String) -> void:
 	var slots: Dictionary = p.active_langhus_slots if p else {}
 	var pop: int = GameState.get_player_langhus_population(player_id)
 	var crops: int = res.get(ResourceConstants.Id.CROPS, 0)
-	var can_swap_crop_slots: bool = pop > 0 and crops >= pop * FOOD_SUFFICIENT_TURNS
+	var can_swap_crop_slots: bool = pop > 0 and crops >= pop * FOOD_BUFFER_PER_FAMILY
 	# Build resource → slots map
 	var rid_to_slots: Dictionary = {}
 	for sid in ResourceConstants.SLOT_TO_RESOURCE_ID:

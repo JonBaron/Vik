@@ -15,7 +15,7 @@ func _run_tests() -> void:
 		"without inputs only raw slots, the most valuable first")
 	check_eq(AiSlotPlanner.pick_slot_for_idle({"SlotLumber": true}, FARMS, {}, values), "SlotLumber2",
 		"second slot for the same resource")
-	check_eq(AiSlotPlanner.pick_slot_for_idle({}, FARMS, {"lumber": 2}, values), "SlotLumber",
+	check_eq(AiSlotPlanner.pick_slot_for_idle({}, FARMS, {"lumber": 1}, values), "SlotLumber",
 		"refined slot needs a full turn of input")
 
 	var food_first := values.duplicate()

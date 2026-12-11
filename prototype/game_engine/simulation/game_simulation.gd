@@ -40,7 +40,6 @@ func start(parent: Node, p_world_seed: int, grid_size: int = 0, player_count: in
 	GameSession.pending_player_count = player_count
 	ShipNameGenerator.reset()
 	GameState.tick_count = 0
-	GameState.season = 0
 	GameState.ship_spawned.connect(_on_ship_spawned)
 	GameState.shipwrecked.connect(_on_shipwrecked)
 	GameState.game_over.connect(_on_game_over)

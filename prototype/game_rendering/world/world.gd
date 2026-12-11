@@ -760,7 +760,6 @@ func new_game() -> void:
 	_spawn_initial_ship = true
 	_langhus_opened_once = false
 	GameState.tick_count = 0
-	GameState.season = 1
 	ShipNameGenerator.reset()
 	_show_loading_screen()
 	await get_tree().process_frame
