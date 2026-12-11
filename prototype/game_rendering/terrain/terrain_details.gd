@@ -8,10 +8,10 @@ extends Node
 ## Quaternius FBX and billboard dimensions share the NaturePack world scale.
 ##
 ## LOD strategy: Godot visibility_range + VISIBILITY_RANGE_FADE_SELF (screen-space dither) on trees/billboards.
-##   Full mesh trees: per-tree visibility_range_end = BILLBOARD_START_DISTANCE; fade out at outer band
-##   Billboard quads: visibility_range_begin = BILLBOARD_LOD_BEGIN .. far; fade in; overlap hides gaps
-##   Scatter (rocks, grass): visible 0..SCATTER_VISIBILITY_DISTANCE per-tree (hard cutoff, no tree LOD fade)
-##   Require BILLBOARD_LOD_BEGIN < BILLBOARD_START_DISTANCE so mesh and billboard overlap and crossfade
+##   Full mesh trees: visible until BILLBOARD_START_DISTANCE, fading across TREE_LOD_FADE_M
+##   Billboard quads: fade in from BILLBOARD_LOD_BEGIN across the same band, then stay to the map edge
+##   Scatter (rocks, grass): visible 0..SCATTER_VISIBILITY_DISTANCE (hard cutoff, no tree LOD fade)
+##   BILLBOARD_LOD_BEGIN + TREE_LOD_FADE_M == BILLBOARD_START_DISTANCE, so the two crossfade instead of stacking
 
 const QuaterniusBillboard = preload("res://game_rendering/terrain/quaternius_billboard.gd")
 const QuaterniusScale = preload("res://game_rendering/terrain/quaternius_scale.gd")
@@ -77,8 +77,15 @@ const FOLIAGE_MAX_SLOPE: float = 0.65 # Max slope for placing FBX/foliage (0=fla
 ## Min horizontal distance (m) between any two tree / crop / scatter samples on the same tile.
 ## Without this, independent random loops often place a tree, rock, and bush at nearly the same XZ.
 const FOLIAGE_MIN_PLACEMENT_SEPARATION_M: float = 4.5
+## Trunk spacing for trees. Crowns are two thirds of the old size, so they can stand closer
+## and still read as one forest instead of isolated stems.
+const TREE_MIN_PLACEMENT_SEPARATION_M: float = 3.0
 const FOLIAGE_PLACEMENT_MAX_ATTEMPTS: int = 36
+## Scatter, crops and the odd tree on open land.
 const FOLIAGE_DENSITY_FACTOR: float = 0.5
+## Forest tiles only. Linear size 2/3 leaves 4/9 of the canopy area, so counts rise by (3/2)^2
+## over the shared factor. Tree meshes stay at QuaterniusScale.SIZE_FACTOR.
+const FOREST_DENSITY_FACTOR: float = 0.5 * (3.0 / 2.0) * (3.0 / 2.0)
 ## Grid size above which foliage density is scaled down to keep object count manageable.
 const DENSITY_SCALE_GRID_THRESHOLD: int = 64
 ## Grid size above which chunk-based lazy loading is used. Chunk mode = per-chunk billboard visibility.
@@ -90,11 +97,13 @@ const CHUNK_SIZE: int = 8
 const CHUNK_LOAD_RADIUS: int = 16
 ## Seconds between chunk update checks (throttle _process).
 const CHUNK_UPDATE_INTERVAL: float = 0.5
-## Full mesh trees: GeometryInstance3D visibility_range_end (m). Fades out near limit via FADE_SELF (dither).
-const BILLBOARD_START_DISTANCE: float = 980.0
-## Billboard batch visibility_range_begin (m). Lower than mesh end so overlap band crossfades (dither).
-## Chunk-sized billboard AABB can still cause edge cases; wider overlap reduces bare patches.
-const BILLBOARD_LOD_BEGIN: float = 640.0
+## Full mesh trees: GeometryInstance3D visibility_range_end (m).
+## The default orbit is 400 m, so the forest you are looking at stays a mesh. Beyond this, billboards.
+const BILLBOARD_START_DISTANCE: float = 520.0
+## Width of the dithered crossfade (m). Mesh end margin and billboard begin margin both use it.
+const TREE_LOD_FADE_M: float = 100.0
+## Billboard batch visibility_range_begin (m). Meshes are still full here and gone TREE_LOD_FADE_M later.
+const BILLBOARD_LOD_BEGIN: float = BILLBOARD_START_DISTANCE - TREE_LOD_FADE_M
 ## Scatter (rocks, grass, bushes) visibility: shorter than trees but far enough to avoid empty terrain.
 const SCATTER_VISIBILITY_DISTANCE: float = 500.0
 ## Fallback when map size unknown. Normally computed from grid_size * tile_size (map diagonal * 1.5).
@@ -158,6 +167,43 @@ func clear_foliage_tracking() -> void:
 	_terrain_renderer = null
 	_world_grid = null
 	_foliage_container = null
+
+
+## How many trees a tile asks for before slope, water and spacing reject some.
+## Forest uses FOREST_DENSITY_FACTOR. Open land keeps FOLIAGE_DENSITY_FACTOR. A forest tile keeps at least one.
+static func scaled_tree_count(terrain_type: String, raw_count: int, density_scale: float) -> int:
+	var factor := FOLIAGE_DENSITY_FACTOR
+	if terrain_type == Tiles.HardWoodForest.Id or terrain_type == Tiles.SoftWoodForest.Id:
+		factor = FOREST_DENSITY_FACTOR
+	var count := maxi(0, int(round(float(raw_count) * density_scale * factor)))
+	if terrain_type == Tiles.HardWoodForest.Id or terrain_type == Tiles.SoftWoodForest.Id:
+		return maxi(1, count)
+	return count
+
+
+## One draw from the tile stream: the unscaled tree count for this terrain.
+static func raw_tree_count(terrain_type: String, rng: RandomNumberGenerator, foliage_density: float) -> int:
+	if terrain_type == Tiles.SoftWoodForest.Id:
+		return rng.randi_range(8, 14)
+	if terrain_type == Tiles.HardWoodForest.Id:
+		return rng.randi_range(10, 20)
+	if terrain_type == Tiles.Meadow.Id:
+		return rng.randi_range(1, 5)
+	if terrain_type == Tiles.Farmland.Id:
+		return rng.randi_range(0, 2)
+	if terrain_type == Tiles.Bog.Id:
+		return rng.randi_range(2, 5)
+	if terrain_type == Tiles.Rocks.Id:
+		return 0
+	if rng.randf() < foliage_density:
+		return rng.randi_range(0, 4)
+	return 0
+
+
+## Same count every time for a world seed and tile. Does not place anything.
+static func planned_tree_count(world_seed: int, tile: Vector2i, terrain_type: String, density_scale: float, foliage_density: float = 1.0) -> int:
+	var rng := TileFoliageRandom.for_tile(world_seed, tile)
+	return scaled_tree_count(terrain_type, raw_tree_count(terrain_type, rng, foliage_density), density_scale)
 
 
 ## Place trees and scatter on land tiles. Requires terrain mesh to exist for raycasts.
@@ -314,25 +360,8 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 			var density = tile_type.FoliageDensity
 
 			if not foliage_list.is_empty() and density > 0:
-				var trees_per_tile: int = 0
-				if terrain_type == Tiles.SoftWoodForest.Id:
-					trees_per_tile = tile_rng.randi_range(8, 14) # Fewer; birch adds variety
-				elif terrain_type == Tiles.HardWoodForest.Id:
-					trees_per_tile = tile_rng.randi_range(10, 20)
-				elif terrain_type == Tiles.Meadow.Id:
-					trees_per_tile = tile_rng.randi_range(1, 5)
-				elif terrain_type == Tiles.Farmland.Id:
-					trees_per_tile = tile_rng.randi_range(0, 2)
-				elif terrain_type == Tiles.Bog.Id:
-					trees_per_tile = tile_rng.randi_range(2, 5)
-				elif terrain_type == Tiles.Rocks.Id:
-					trees_per_tile = 0
-				else:
-					if tile_rng.randf() < density:
-						trees_per_tile = tile_rng.randi_range(0, 4)
-
-				trees_per_tile = max(0, int(round(trees_per_tile * density_scale * FOLIAGE_DENSITY_FACTOR)))
-				trees_per_tile = maxi(1, trees_per_tile) if terrain_type in [Tiles.HardWoodForest.Id, Tiles.SoftWoodForest.Id] else trees_per_tile
+				var density_value: float = density
+				var trees_per_tile := scaled_tree_count(terrain_type, raw_tree_count(terrain_type, tile_rng, density_value), density_scale)
 
 				var tree_types: Array = ["oak_tree", "ash_tree", "birch_tree", "pine_tree", "spruce_tree"]
 				var filtered_list: Array = []
@@ -355,7 +384,7 @@ func _place_foliage_in_tile_range(terrain_renderer: Node, world_grid: WorldGrid,
 
 				for _i in range(trees_per_tile):
 					var foliage_type: String = filtered_list[tile_rng.randi() % filtered_list.size()]
-					var sample_xz: Vector2 = _sample_tile_xz_avoiding_overlap(tile_occupied_xz, tile_size, fol_margin, FOLIAGE_MIN_PLACEMENT_SEPARATION_M, FOLIAGE_PLACEMENT_MAX_ATTEMPTS, tile_rng)
+					var sample_xz: Vector2 = _sample_tile_xz_avoiding_overlap(tile_occupied_xz, tile_size, fol_margin, TREE_MIN_PLACEMENT_SEPARATION_M, FOLIAGE_PLACEMENT_MAX_ATTEMPTS, tile_rng)
 					if is_inf(sample_xz.x):
 						continue
 					var local_x: float = sample_xz.x
@@ -792,6 +821,7 @@ func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_dat
 		billboard_foliage_materials.append(mat)
 		billboard_foliage_variants.append(variant)
 		mmi.visibility_range_begin = BILLBOARD_LOD_BEGIN
+		mmi.visibility_range_begin_margin = TREE_LOD_FADE_M
 		mmi.visibility_range_end = far_distance
 		mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 		result.append(mmi)
@@ -804,11 +834,13 @@ func _apply_visibility_range(node: Node3D, distance: float, use_distance_fade: b
 		gi.visibility_range_end = distance
 		if use_distance_fade:
 			gi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			gi.visibility_range_end_margin = TREE_LOD_FADE_M
 	for child in node.find_children("*", "GeometryInstance3D"):
 		var gic: GeometryInstance3D = child as GeometryInstance3D
 		gic.visibility_range_end = distance
 		if use_distance_fade:
 			gic.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			gic.visibility_range_end_margin = TREE_LOD_FADE_M
 
 
 func _instantiate_quaternius_decoration(scene_name: String, pos: Vector3, size_scale: float, rotation_y: float = 0.0) -> Node3D:
@@ -937,6 +969,7 @@ func get_debug_info() -> Dictionary:
 		"billboard_lod_begin": BILLBOARD_LOD_BEGIN,
 		"mesh_lod_end": BILLBOARD_START_DISTANCE,
 		"tree_billboard_overlap_m": BILLBOARD_START_DISTANCE - BILLBOARD_LOD_BEGIN,
+		"tree_lod_fade_m": TREE_LOD_FADE_M,
 		"tree_lod_fade": "VISIBILITY_RANGE_FADE_SELF",
 	}
 	for chunk_key in _chunks:

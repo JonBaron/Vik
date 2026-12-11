@@ -23,6 +23,18 @@ FPS: heng 2072 ms i StartScreen (prosess 1819.3 ms, fysikk 538.0 ms, 15 draw cal
 
 Test: `tests/test_fps_monitor.gd` (beregningene i `FrameStats`, av i headless, F4 i hjelpen).
 
+## Skog og billboard
+
+Trærne er to tredjedeler av den gamle størrelsen (`QuaterniusScale.SIZE_FACTOR`). Skogruter bruker
+`FOREST_DENSITY_FACTOR` (1.125) så kronedekket kommer tilbake, uten at stammen blir større.
+Eng, åker og småplanter blir på `FOLIAGE_DENSITY_FACTOR` 0.5. Avstanden mellom stammer i skog er 3 m.
+
+Nærskogen er mesh ut til 520 m, som er utenfor standardkameraet på 400 m. Billboards tones inn fra
+420 m, og de to kryssfader over 100 m i stedet for å ligge doble i et bredt belte. Samme plassering,
+skala og bakkefeste brukes for mesh og billboard. Tile-seed, tåke og ryddet gårdstun er uendret.
+
+Test: `tests/test_forest_density.gd`.
+
 ## Heng ved turbytte (#91)
 
 Målt headless i et AI-spill med verden-scenen over 60 turer. Turtiden er `GameState.advance_turn()`
