@@ -60,14 +60,18 @@ med 10 husholdninger kan ha to båter på 2 rom ute samtidig (5 + 5), eller én 
 
 `ShipCrewPlacer` plasserer mannskapet:
 
-- **Roere** sitter på kister ved hvert årepar, med ansiktet akterover.
+- **Roere** sitter ved hvert årepar, med ansiktet akterover.
 - **Styrmann** står akter ved styreåra.
+
+Alle figurer står med fotsålene på dekk. En sittende figur sitter på sin egen kiste («Seat» i
+`HumanGenerator`), som går fra fotsålene til setet og bare vises i sittende positurer. Roerne heves
+ikke, så årene ligger flatt fra hendene gjennom åregaffelen.
 
 Hver figur har en `crew_priority`: roerne par for par fra midten og utover, så styrmannen. Er det
 færre menn om bord enn plasser (for eksempel etter forlis), er det folk ved årene som prioriteres.
 
 Skip med familiemannskap, det vil si spillerens og AI-spillernes skip, viser de faktiske mennene
-(`apply_family_roster`). `man_stations` skjuler plasser uten mann, med kister og årer, så årene følger
+(`apply_family_roster`). `man_stations` skjuler plasser uten mann, med årene, så årene følger
 de synlige roerne. Fremmede skip viser anonyme figurer.
 
 Skipstestscenen (`dev_tools/ship_test.tscn`) viser samme mannskap som et husholdningsskip i spillet.
