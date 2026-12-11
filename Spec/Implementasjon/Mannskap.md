@@ -62,9 +62,14 @@ Hver figur har en `crew_priority`, som er rekkefølgen plassene fylles i: styrma
 par fra midten og utover, forut, mast, og til slutt andre styrmann.
 
 Skip med familiemannskap, det vil si spillerens og AI-spillernes skip, viser bare de faktiske mennene
-(`apply_family_roster`). De settes på plassene i prioritert rekkefølge, resten av figurene skjules,
-og årene følger de synlige roerne. Et skip på 4 rom med minste mannskap viser altså styrmann og fire
-roere på de to midterste årparene. Fremmede skip og testscener viser fullt mannskap.
+(`apply_family_roster`). De settes på plassene i prioritert rekkefølge, og `man_stations` skjuler
+resten av figurene med kister og årer, så årene følger de synlige roerne. Et skip på 4 rom med minste
+mannskap viser altså styrmann og fire roere på de to midterste årparene. Fremmede skip viser fullt
+mannskap.
+
+Skipstestscenen (`dev_tools/ship_test.tscn`) bruker samme `man_stations` (issue #47). Knappen
+«Mannskap» veksler mellom `Spill` (som et husholdningsskip i spillet, `FamilyCrew.required_count`),
+`Fullt` (alle plasser) og `AV`. Infopanelet viser `Mannskap: N i spillet (fullt: M)`.
 
 Naustet viser årepar med roere og `Mannskap: minste (fullt …)`.
 
@@ -86,3 +91,6 @@ Naustet viser årepar med roere og `Mannskap: minste (fullt …)`.
 - at et skip med familiemannskap bare viser de faktiske mennene.
 
 `test_family_crew.gd` sjekker uttaket fra husholdningene.
+
+`test_ship_test_scene_crew.gd` bygger testscenen og et skip med familiemannskap for 1–13 rom og
+sjekker at de viser de samme plassene, roerne og årene.
