@@ -8,6 +8,9 @@ const PlayerValueModel = preload("res://game_engine/economy/player_value_model.g
 const Player = preload("res://game_engine/player/player.gd")
 
 
+## Share of outside-ship visits that bring settlers (WorkSeekers): how small settlements grow.
+const SETTLER_CHANCE := 0.5
+
 ## Generate a ship_arrived event for a unit that is at goal. Call from GameState.advance_turn for units at goal without event.
 ## target_player_id: the player whose base the ship arrived at (receives the event).
 ## Returns event dict: { type, title, body, data, target_player_id }.
@@ -15,6 +18,10 @@ static func generate_ship_arrived_event(unit: ShipUnit, target_player_id: String
 	var ev: Dictionary
 	var is_outside: bool = unit.is_outside
 	if is_outside:
+		if randf() < SETTLER_CHANCE:
+			ev = _generate_work_seekers_event(target_player_id)
+			if not ev.is_empty():
+				return ev
 		# Fremmed skip: prefer trade (handel) when possible
 		ev = _generate_trade_event(unit, target_player_id)
 		if not ev.is_empty():
@@ -110,9 +117,7 @@ static func _generate_work_seekers_event(target_player_id: String) -> Dictionary
 		if amount > 0:
 			var take_amount: int = maxi(1, amount / 2)
 			player_offers.append({"id": rid, "amount": take_amount})
-	if player_offers.is_empty():
-		return {}
-	# Pick 1–3 resource types to request (random subset)
+	# Pick 1–3 resource types to request (random subset); a settlement with nothing to give takes them in for free
 	var num_wanted: int = mini(player_offers.size(), 1 + randi() % 3)
 	var shuffled: Array = player_offers.duplicate()
 	shuffled.shuffle()
@@ -122,6 +127,8 @@ static func _generate_work_seekers_event(target_player_id: String) -> Dictionary
 	for entry in requested:
 		parts.append("%d %s" % [entry.amount, _resource_name(entry.id)])
 	var body: String = "Reisende tilbyr seg å arbeide i langhuset ditt. De vil ha %s i bytte mot at en av dem blir. Vil du ta imot dem?" % [", ".join(parts)]
+	if parts.is_empty():
+		body = "Reisende ber om ly og tilbyr seg å arbeide i langhuset ditt. Vil du ta imot dem?"
 	return {
 		"type": "WorkSeekers",
 		"title": "Folk søker ly",
