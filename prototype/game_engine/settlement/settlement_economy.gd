@@ -8,6 +8,10 @@ const PlayerValueModel = preload("res://game_engine/economy/player_value_model.g
 
 ## Resources produced per active slot per turn (single source of truth for UI and production)
 const RESOURCES_PER_SLOT_PER_TURN := 3
+## Crops one family eats per turn.
+const FOOD_PER_FAMILY := 1
+## Farms open from the start; more open as the settlement grows (farmer_slots).
+const BASE_FARMER_SLOTS := 3
 
 signal slots_changed
 ## Crops were insufficient for the local player; event dict has type "GameOverNoFood", title, body.
@@ -60,13 +64,23 @@ func click_slot(player_id: String, slot_id: String) -> void:
 	slots_changed.emit()
 
 
-## Returns false if activating would exceed population.
+## Farms open for a population: enough to feed every family (one farm feeds
+## RESOURCES_PER_SLOT_PER_TURN / FOOD_PER_FAMILY families), at least BASE_FARMER_SLOTS.
+static func farmer_slots(population: int) -> Array[String]:
+	var families_per_farm := RESOURCES_PER_SLOT_PER_TURN / FOOD_PER_FAMILY
+	var count := clampi(ceili(population / float(families_per_farm)), BASE_FARMER_SLOTS, ResourceConstants.FARMER_SLOTS.size())
+	return ResourceConstants.FARMER_SLOTS.slice(0, count)
+
+
+## Returns false if activating would exceed population or the farm is not open yet.
 func set_slot_active(player_id: String, slot_id: String, active: bool) -> bool:
 	var p := _players.get_player(player_id)
 	if not p:
 		return false
 	if active:
 		if p.active_langhus_slots.size() >= p.langhus_population and not p.is_slot_active(slot_id):
+			return false
+		if slot_id in ResourceConstants.FARMER_SLOTS and slot_id not in farmer_slots(p.langhus_population):
 			return false
 		p.set_slot_active(slot_id, true)
 	else:
@@ -147,10 +161,20 @@ func idle_count(player_id: String) -> int:
 func process_turn() -> void:
 	var local_id: String = _players.get_turn_trigger_id()
 	for pid in _players.ids():
+		_close_unopened_farms(pid)
 		_produce(pid)
 		_feed(pid, pid == local_id)
 	if GameSession.has_human_player() and get_population(_players.get_human_id()) <= 0:
 		all_starved.emit("Alle er døde av sult")
+
+
+## A settlement that shrank keeps only the farms open for its population.
+func _close_unopened_farms(pid: String) -> void:
+	var p := _players.get_player(pid)
+	var open := farmer_slots(p.langhus_population)
+	for slot_id in p.active_langhus_slots.keys():
+		if slot_id in ResourceConstants.FARMER_SLOTS and slot_id not in open:
+			p.set_slot_active(slot_id, false)
 
 
 ## Consume inputs and produce only when all inputs are available.
@@ -173,7 +197,7 @@ func _feed(pid: String, is_local: bool) -> void:
 	var crops_id: String = ResourceConstants.Id.CROPS
 	var slots: Dictionary = p.active_langhus_slots
 	var pop: int = p.langhus_population
-	var food_needed: int = pop
+	var food_needed: int = pop * FOOD_PER_FAMILY
 	var food_consumed: int = mini(food_needed, _players.get_resource(pid, crops_id))
 	if food_consumed > 0:
 		_players.remove_resource(pid, crops_id, food_consumed)

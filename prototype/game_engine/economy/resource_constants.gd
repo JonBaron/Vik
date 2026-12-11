@@ -56,6 +56,11 @@ const SLOT_TO_RESOURCE_ID: Dictionary = {
 	"SlotFarmer": Id.CROPS,
 	"SlotFarmer2": Id.CROPS,
 	"SlotFarmer3": Id.CROPS,
+	"SlotFarmer4": Id.CROPS,
+	"SlotFarmer5": Id.CROPS,
+	"SlotFarmer6": Id.CROPS,
+	"SlotFarmer7": Id.CROPS,
+	"SlotFarmer8": Id.CROPS,
 	"SlotWeaver": Id.CLOTH,
 	"SlotJarl": Id.HONOR,
 	"SlotCarpenter": Id.PLANKS,
@@ -64,6 +69,11 @@ const SLOT_TO_RESOURCE_ID: Dictionary = {
 	"SlotSmith": Id.IRON,
 	"SlotShipbuilder": Id.SHIP_PARTS,
 }
+
+## Farms in the order they open; SettlementEconomy.farmer_slots() gives the ones open for a population.
+## The langhus UI shows the first three.
+const FARMER_SLOTS: Array[String] = ["SlotFarmer", "SlotFarmer2", "SlotFarmer3", "SlotFarmer4", "SlotFarmer5",
+	"SlotFarmer6", "SlotFarmer7", "SlotFarmer8"]
 
 # --- Production chain: slot → {input_resource_id: amount_per_turn}. Empty = no input (raw gathering).
 const SLOT_INPUT: Dictionary = {

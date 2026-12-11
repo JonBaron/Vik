@@ -12,7 +12,6 @@ const Resources = preload("res://game_engine/economy/resources.gd")
 
 ## Food sufficient: if crops >= pop * this, AI stops adding farmers and may swap farmer slots to shipbuilding.
 const FOOD_SUFFICIENT_TURNS := 4
-const CROP_SLOTS: Array[String] = ["SlotFarmer", "SlotFarmer2", "SlotFarmer3"]
 ## Ship resources → slot that produces them. AI switches to produce what it lacks.
 const SHIP_RESOURCE_TO_SLOT: Dictionary = {
 	"planks": "SlotCarpenter",
@@ -46,14 +45,15 @@ func _adjust_slots_for_food(player_id: String) -> void:
 		return  # Enough food for N turns – don't add more farmers
 	var p = GameState.get_player(player_id)
 	var slots: Dictionary = p.active_langhus_slots if p else {}
+	var farms := SettlementEconomy.farmer_slots(pop)
 	var farmer_count: int = 0
-	for sid in CROP_SLOTS:
+	for sid in farms:
 		if slots.get(sid, false):
 			farmer_count += 1
-	if farmer_count >= CROP_SLOTS.size():
+	if farmer_count >= farms.size():
 		return
 	var slot_to_activate: String = ""
-	for sid in CROP_SLOTS:
+	for sid in farms:
 		if not slots.get(sid, false):
 			slot_to_activate = sid
 			break
@@ -127,7 +127,7 @@ func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 	if at_capacity:
 		# First: swap out a refined slot that can't produce (missing inputs) – it yields 0 anyway
 		for sid in slots:
-			if sid in CROP_SLOTS and not can_swap_crop_slots:
+			if sid in ResourceConstants.FARMER_SLOTS and not can_swap_crop_slots:
 				continue
 			if ResourceConstants.SLOT_TO_RESOURCE_ID.get(sid, "") == target_rid:
 				continue
@@ -138,7 +138,7 @@ func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 		# Else: swap one that produces something we have excess of (or crop slot if food sufficient)
 		if swap_out.is_empty():
 			for sid in slots:
-				if sid in CROP_SLOTS and not can_swap_crop_slots:
+				if sid in ResourceConstants.FARMER_SLOTS and not can_swap_crop_slots:
 					continue
 				var produced: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(sid, "")
 				if produced.is_empty():
@@ -161,7 +161,7 @@ func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 	if not swap_out.is_empty():
 		if swap_missing_input:
 			swap_str = " (bytter ut %s – mangler input)" % swap_out
-		elif swap_out in CROP_SLOTS:
+		elif swap_out in ResourceConstants.FARMER_SLOTS:
 			swap_str = " (bytter ut %s – nok mat for %d runder)" % [swap_out, FOOD_SUFFICIENT_TURNS]
 		else:
 			var produced: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(swap_out, "")
