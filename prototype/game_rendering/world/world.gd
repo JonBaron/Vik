@@ -91,7 +91,9 @@ func _ready() -> void:
 	GameState.turn_advanced.connect(_on_turn_advanced)
 	GameState.resources_changed.connect(func(_rid: String, _amt: int): _hud.update_resources_info())
 	GameState.ship_spawned.connect(_ship_presenter.on_ship_spawned)
+	GameState.ship_spawned.connect(func(_unit: ShipUnit): _refresh_exploration_view.call_deferred())
 	GameState.unit_moved.connect(_ship_presenter.on_unit_moved)
+	GameState.unit_moved.connect(func(_unit: ShipUnit, _old: Vector2i, _new: Vector2i): _refresh_exploration_view.call_deferred())
 	GameState.ship_removed.connect(_ship_presenter.on_ship_removed)
 	GameState.ship_docked.connect(_ship_presenter.on_ship_docked)
 	GameState.langhus_slots_changed.connect(_village_people.refresh_families)
@@ -479,6 +481,8 @@ func _on_ship_hotkey(index: int) -> void:
 	var ship := _ship_by_index(index)
 	var cam_ctrl := _camera_controller()
 	if ship == null or cam_ctrl == null:
+		return
+	if GameSession.has_human_player() and not _exploration_view.ship_visible(WorldShipPresenter.get_unit_for_node(ship)):
 		return
 	if cam_ctrl.camera.current and cam_ctrl.get_follow_target() == ship:
 		print("World: Entering first-person on ship #%d '%s'" % [index + 1, ship.name])
