@@ -185,19 +185,9 @@ static func apply_family_roster(ship: Node3D, owner: Player, ids: Array[String],
 	if crew.get_meta("family_roster_signature", "!") == signature:
 		return
 	crew.set_meta("family_roster_signature", signature)
-	var stations: Array[Node3D] = []
-	for child in crew.get_children():
-		if child is Node3D and child.has_meta("height"):
-			stations.append(child)
-	stations.sort_custom(func(a: Node3D, b: Node3D) -> bool: return int(a.get_meta("crew_priority", 9999)) < int(b.get_meta("crew_priority", 9999)))
-	for i in stations.size():
+	var stations := crew_stations(ship)
+	for i in mini(stations.size(), records.size()):
 		var old := stations[i]
-		if i >= records.size():
-			old.hide()
-			var empty_chest := crew.get_node_or_null(str(old.name) + "_Chest") as Node3D
-			if empty_chest:
-				empty_chest.hide()
-			continue
 		var person := records[i]
 		var pose: String = old.get_meta("pose", "stand")
 		var replacement := HumanGenerator.lifecycle_person(person.seed, person.age_years(tick), person.sex, person.traits, _household_palette(owner, person.household_id), pose)
@@ -217,7 +207,35 @@ static func apply_family_roster(ship: Node3D, owner: Player, ids: Array[String],
 			var bottom := chest.position.y - box.size.y * 0.5
 			box.size.y = maxf(0.1, replacement.position.y - bottom + float(replacement.get_meta("seat_height")))
 			chest.position.y = bottom + box.size.y * 0.5
-			chest.show()
+	man_stations(ship, records.size())
+
+
+## Crew figures in the order they are manned (crew_priority): helmsman, rowers pair by pair, bow, mast.
+static func crew_stations(ship: Node3D) -> Array[Node3D]:
+	var stations: Array[Node3D] = []
+	var crew := ship.get_node_or_null("Crew")
+	if crew == null:
+		return stations
+	for child in crew.get_children():
+		if child is Node3D and child.has_meta("height"):
+			stations.append(child)
+	stations.sort_custom(func(a: Node3D, b: Node3D) -> bool: return int(a.get_meta("crew_priority", 9999)) < int(b.get_meta("crew_priority", 9999)))
+	return stations
+
+
+## Man the first `count` stations and hide the rest with their sea chests and oars, as a ship
+## sailing with that many men looks in the game (e.g. FamilyCrew.required_count).
+static func man_stations(ship: Node3D, count: int) -> void:
+	var crew := ship.get_node_or_null("Crew")
+	if crew == null:
+		return
+	var stations := crew_stations(ship)
+	for i in stations.size():
+		var manned := i < count
+		stations[i].visible = manned
+		var chest := crew.get_node_or_null(str(stations[i].name) + "_Chest") as Node3D
+		if chest:
+			chest.visible = manned
 	_sync_oars_with_rowers(ship)
 	var animator := crew.get_node_or_null("CrewAnimator") as CrewAnimator
 	if animator:
