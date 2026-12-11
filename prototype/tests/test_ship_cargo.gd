@@ -45,6 +45,7 @@ func _test_barrels(rom: int) -> void:
 		var p := (b as Node3D).position
 		var at := Vector2(p.x, p.z)
 		check(not (b as Node3D).visible, "rom %d: barrels hidden until loaded" % rom)
+		check(absf(p.z) < 0.001, "rom %d: %s in a row along the centre line" % [rom, b.name])
 		check(absf(p.y - height * 0.5 - deck_y) < 0.001, "rom %d: %s stands on the deck" % [rom, b.name])
 		check(absf(p.z) + r <= ShipCargoPlacer.half_width_at(outline, p.x), "rom %d: %s inside the deck" % [rom, b.name])
 		check(at.length() >= r + ShipCargoPlacer.MAST_CLEARANCE - 0.001, "rom %d: %s clear of the mast" % [rom, b.name])

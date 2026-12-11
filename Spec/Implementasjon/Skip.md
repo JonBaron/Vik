@@ -19,7 +19,7 @@ Alt om et skip følger av antall **rom** (#47). Motoren eier tallene; rendering 
 - Skrog: `ShipDesignParams.calculate_dimensions` (lengde `3,5 + 1,2 × rom`, 2 spant per rom).
 - Mannskap: `ShipCrewSpec` (`2 × rom + 1`), hentet fra husholdningene (`FamilyCrew`). Se `Mannskap.md`.
 - Last: `ShipUnit.cargo_capacity = rom × CARGO_PER_HOLD` (10). Et påbegynt lasterom vises som én
-  tønne på dekk (`ShipUnit.cargo_holds`, `ShipCargoPlacer`, #54).
+  tønne på dekk, på rad langs midtlinjen (`ShipUnit.cargo_holds`, `ShipCargoPlacer`, #54).
 - Kostnad: `BuildingConstants.get_ship_cost(rom, with_sail)`, lineær i rom. Seil koster duk.
 
 **Avvik fra issue-teksten:** issue #11 nevner 1–20 rom, ca. 5 personer per mannskapsrom og

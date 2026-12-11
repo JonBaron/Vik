@@ -1,8 +1,8 @@
 class_name ShipCargoPlacer
 extends RefCounted
 ## Cargo is shown as barrels on the deck, one per cargo hold in use (ShipUnit.cargo_holds), at most
-## one per rom. Barrels are plain wooden cylinders about half the crew's height, put where the deck is
-## free of crew and mast, midships first. Place after the crew (ShipCrewPlacer).
+## one per rom. Barrels are plain wooden cylinders about half the crew's height, put in a row along the
+## centre line where the deck is free of crew and mast, midships first. Place after the crew (ShipCrewPlacer).
 
 const BARREL_RADIUS: float = 0.27
 const DEFAULT_CREW_HEIGHT: float = 1.7
@@ -64,7 +64,7 @@ static func barrel_height(ship: Node3D) -> float:
 
 
 ## Up to `count` barrel centres (x, z) on the deck, clear of the obstacles (x, z, radius) and of
-## each other, nearest midships first.
+## each other: along the centre line from midships, then off it if the line is full.
 static func free_spots(outline: PackedVector2Array, obstacles: Array[Vector3], count: int) -> Array[Vector2]:
 	var spots: Array[Vector2] = []
 	if outline.size() < 2:
@@ -86,8 +86,9 @@ static func free_spots(outline: PackedVector2Array, obstacles: Array[Vector3], c
 				candidates.append(Vector2(x, -z))
 			z += STEP
 		x += STEP
+	# Along the centre line first (midships outward), off the centre line only when it is full.
 	candidates.sort_custom(func(a: Vector2, b: Vector2) -> bool:
-		return absf(a.x) + absf(a.y) * 0.5 < absf(b.x) + absf(b.y) * 0.5)
+		return absf(a.y) * 100.0 + absf(a.x) < absf(b.y) * 100.0 + absf(b.x))
 	for c in candidates:
 		if spots.size() >= count:
 			break
