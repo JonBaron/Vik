@@ -17,6 +17,12 @@ Alt om et skip følger av antall **rom** (#47). Motoren eier tallene; rendering 
 | 8 | 13,1 m | 8 | 17 | 8 | 80 | 64 / 48 / 32 / 24 |
 
 - Skrog: `ShipDesignParams.calculate_dimensions` (lengde `3,5 + 1,2 × rom`, 2 spant per rom).
+  Stavnhøyden, og dermed ripa, følger lengden (`ShipCurveData.calculate`: laveste stavn opp til
+  ca. 10 m, høyeste fra 38,5 m), ikke antall spant. Åregaflene ligger under 1,7 m over vannet opp
+  til 10 rom.
+- Årer: ett årepar per rom, ca. 1 m mellom parene rundt midtskips (`ShipAccessoryGenerator.oar_ship_t`).
+  Roerne sitter på egen kiste med føttene på dekk, så åren går flatt fra hendene gjennom
+  åregaffelen (under 50°, i praksis 10–43°).
 - Mannskap: `ShipCrewSpec` (`2 × rom + 1`), hentet fra husholdningene (`FamilyCrew`). Se `Mannskap.md`.
 - Last: `ShipUnit.cargo_capacity = rom × CARGO_PER_HOLD` (10). Et påbegynt lasterom vises som én
   tønne på dekk, på rad langs midtlinjen (`ShipUnit.cargo_holds`, `ShipCargoPlacer`, #54).
@@ -82,7 +88,10 @@ kan krysses av. Resten deles i egne oppgaver:
 
 ## Tester
 
-- `test_ship_crew`, `test_ship_cargo`: rom → årepar, mannskap, lasterom og tønner.
+- `test_ship_crew`, `test_ship_cargo`: rom → lengde, årepar, mannskap, lasterom og tønner.
+- `test_ship_rom_model`: flate årer, ripa ikke for høy, stavnhøyde etter lengde, samme tall i
+  testscenen og naustet, og at verdensskipene viser én tønne per lasterom i bruk.
+- `test_sea_chest`: sittende figurer har egen kiste, og mannskapet står på dekk.
 - `test_ship_progression`: AI-ens opplåsing av skipsstørrelser.
 - `test_engine_ships`, `test_simulation`: AI bygger, seiler og handler.
 - `test_ship_age`, `test_family_crew`: skip lagres og lastes med alder og mannskap.

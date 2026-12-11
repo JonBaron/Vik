@@ -91,6 +91,10 @@ de samme tallene.
 - at hvert årepar har roere, at alle årer er ute, og at årene står ca. 1 m fra hverandre (1–10 rom);
 - at et skip med familiemannskap bare viser de faktiske mennene.
 
+`test_sea_chest.gd` sjekker at sittende figurer har egen kiste fra fotsålene til setet, og at alle står
+på dekk. `test_ship_rom_model.gd` sjekker at årene ligger flatt (under 50°) og at testscenen og naustet
+viser samme rom, årepar og mannskap.
+
 `test_family_crew.gd` og `test_shipwreck_crew.gd` sjekker uttaket fra husholdningene.
 
 `test_ship_test_scene_crew.gd` bygger testscenen og et skip med familiemannskap for 1–13 rom og
