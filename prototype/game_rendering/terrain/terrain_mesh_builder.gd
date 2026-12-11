@@ -21,6 +21,13 @@ const SURFACE_NOISE_MIN_HEIGHT: float = 0.5  # below this (near water) noise fad
 const SURFACE_NOISE_JITTER_AMP: float = 0.7  # metres
 const SURFACE_NOISE_JITTER_FREQ: float = 0.11
 const SURFACE_NOISE_WARP_AMP: float = 18.0   # metres of domain warp, so bumps don't follow the grid axes
+## Soft shading for discrete terrain types (farmland, rocks): weight stays full near the tile
+## centre and fades into neighbour tiles so square tile edges are not visible in the albedo.
+## Distances are in tile units from the owning tile centre (0.5 = tile edge, 1.0 = neighbour centre).
+const FARMLAND_FULL_RADIUS: float = 0.38
+const FARMLAND_FADE_RADIUS: float = 0.95
+const ROCKS_FULL_RADIUS: float = 0.35
+const ROCKS_FADE_RADIUS: float = 0.85
 
 var world_grid: WorldGrid
 var height_field: TerrainHeightField
@@ -61,16 +68,17 @@ func build_terrain() -> MeshInstance3D:
 	var red_granite := _biome_grid(n, BiomeMap.Layer.RED_GRANITE)
 	var dry_grass := _biome_grid(n, BiomeMap.Layer.DRY_GRASS)
 	var yellow_moss := _biome_grid(n, BiomeMap.Layer.YELLOW_MOSS)
+	var farmland_w := _terrain_type_weight_grid(n, Tiles.Farmland.Id, FARMLAND_FULL_RADIUS, FARMLAND_FADE_RADIUS)
+	var rocks_w := _terrain_type_weight_grid(n, Tiles.Rocks.Id, ROCKS_FULL_RADIUS, ROCKS_FADE_RADIUS)
 
 	for x in range(grid_size):
 		for y in range(grid_size):
 			var terrain_type := world_grid.get_terrain_at(Vector2i(x, y))
-			# Vertex color encodes terrain info for the shader: A = bog, R = steep quad, G = rocks tile,
-			# B = red granite biome weight; UV = (dry grass, yellow moss) weights (per vertex, see BiomeMap)
+			# Vertex color encodes terrain info for the shader: A = bog, R = steep quad,
+			# G = rocks weight (soft across tile edges), B = red granite biome weight;
+			# UV = (dry grass, yellow moss); UV2 = farmland weight (x and y, soft across edges).
 			var color := _terrain_color(terrain_type)
 			color.a = 1.0 if terrain_type == Tiles.Bog.Id else 0.0
-			color.g = 1.0 if terrain_type == Tiles.Rocks.Id else 0.0
-			var is_farmland := terrain_type == Tiles.Farmland.Id
 			for sx in range(SUBDIVISIONS):
 				for sy in range(SUBDIVISIONS):
 					var wx0 := x * tile_size + sx * sub_size
@@ -84,22 +92,19 @@ func build_terrain() -> MeshInstance3D:
 					var h01: float = heights[vx0][vz0 + 1]
 					var h11: float = heights[vx0 + 1][vz0 + 1]
 					var max_h := maxf(maxf(absf(h00 - h10), absf(h00 - h01)), maxf(absf(h10 - h11), absf(h01 - h11)))
-					var quad_color := color
-					if max_h / sub_size > 0.4:
-						quad_color.r = 1.0
-					var c00 := _with_biome(quad_color, red_granite[vx0][vz0])
-					var c10 := _with_biome(quad_color, red_granite[vx0 + 1][vz0])
-					var c01 := _with_biome(quad_color, red_granite[vx0][vz0 + 1])
-					var c11 := _with_biome(quad_color, red_granite[vx0 + 1][vz0 + 1])
+					var steep_r := 1.0 if max_h / sub_size > 0.4 else color.r
+					var c00 := _vertex_terrain_color(color, steep_r, red_granite[vx0][vz0], rocks_w[vx0][vz0])
+					var c10 := _vertex_terrain_color(color, steep_r, red_granite[vx0 + 1][vz0], rocks_w[vx0 + 1][vz0])
+					var c01 := _vertex_terrain_color(color, steep_r, red_granite[vx0][vz0 + 1], rocks_w[vx0][vz0 + 1])
+					var c11 := _vertex_terrain_color(color, steep_r, red_granite[vx0 + 1][vz0 + 1], rocks_w[vx0 + 1][vz0 + 1])
 					var p00 := Vector3(wx0, h00, wy0)
 					var p10 := Vector3(wx1, h10, wy0)
 					var p01 := Vector3(wx0, h01, wy1)
 					var p11 := Vector3(wx1, h11, wy1)
-					# Per-vertex blend: 1 at tile center, 0 at edge (so farmland blends toward neighbor)
-					var uv2_00 := _farmland_uv2(is_farmland, sx, sy)
-					var uv2_10 := _farmland_uv2(is_farmland, sx + 1, sy)
-					var uv2_01 := _farmland_uv2(is_farmland, sx, sy + 1)
-					var uv2_11 := _farmland_uv2(is_farmland, sx + 1, sy + 1)
+					var uv2_00 := _farmland_uv2(farmland_w[vx0][vz0])
+					var uv2_10 := _farmland_uv2(farmland_w[vx0 + 1][vz0])
+					var uv2_01 := _farmland_uv2(farmland_w[vx0][vz0 + 1])
+					var uv2_11 := _farmland_uv2(farmland_w[vx0 + 1][vz0 + 1])
 					var uv_00 := Vector2(dry_grass[vx0][vz0], yellow_moss[vx0][vz0])
 					var uv_10 := Vector2(dry_grass[vx0 + 1][vz0], yellow_moss[vx0 + 1][vz0])
 					var uv_01 := Vector2(dry_grass[vx0][vz0 + 1], yellow_moss[vx0][vz0 + 1])
@@ -349,14 +354,36 @@ static func _smooth_height_grid(heights: Array, n: int, iterations: int, strengt
 			heights[vx] = next_heights[vx]
 
 
-static func _farmland_uv2(is_farmland: bool, corner_x: int, corner_y: int) -> Vector2:
-	if not is_farmland:
-		return Vector2.ZERO
-	var sub := float(SUBDIVISIONS)
-	var fx := clampf(corner_x / sub, 0.0, 1.0)
-	var fy := clampf(corner_y / sub, 0.0, 1.0)
-	var edge_dist := minf(minf(fx, 1.0 - fx), minf(fy, 1.0 - fy))
-	return Vector2(1.0, smoothstep(0.0, 0.25, edge_dist))
+## UV2.x and UV2.y both carry the soft farmland weight (shader reads either / both).
+static func _farmland_uv2(weight: float) -> Vector2:
+	var w := clampf(weight, 0.0, 1.0)
+	return Vector2(w, w)
+
+
+## Soft weight of a discrete terrain type at fractional tile coordinates.
+## full_radius: distance from owning tile centre where weight stays 1.
+## fade_radius: distance where weight reaches 0 (must be greater than full_radius).
+static func type_weight_at(occupancy: Array, fx: float, fy: float, full_radius: float, fade_radius: float) -> float:
+	var best_d := INF
+	var tx0 := int(floor(fx)) - 1
+	var ty0 := int(floor(fy)) - 1
+	var grid_w: int = occupancy.size()
+	for tx in range(tx0, tx0 + 4):
+		if tx < 0 or tx >= grid_w:
+			continue
+		var row: Array = occupancy[tx]
+		var grid_h: int = row.size()
+		for ty in range(ty0, ty0 + 4):
+			if ty < 0 or ty >= grid_h:
+				continue
+			if not bool(row[ty]):
+				continue
+			var d := Vector2(fx - (float(tx) + 0.5), fy - (float(ty) + 0.5)).length()
+			if d < best_d:
+				best_d = d
+	if best_d == INF:
+		return 0.0
+	return smoothstep(fade_radius, full_radius, best_d)
 
 
 static func _add_triangle(st: SurfaceTool, p1: Vector3, p2: Vector3, p3: Vector3, c1: Color, c2: Color, c3: Color, uv2_1: Vector2, uv2_2: Vector2, uv2_3: Vector2,
@@ -387,6 +414,42 @@ func _biome_grid(n: int, layer: int) -> Array:
 				float(vx) / SUBDIVISIONS, float(vz) / SUBDIVISIONS)
 		grid[vx] = col
 	return grid
+
+
+## Soft occupancy weight for a discrete terrain id at every mesh vertex.
+func _terrain_type_weight_grid(n: int, terrain_id: String, full_radius: float, fade_radius: float) -> Array:
+	var occupancy := _occupancy_for(terrain_id)
+	var grid: Array = []
+	grid.resize(n)
+	for vx in range(n):
+		var col := PackedFloat32Array()
+		col.resize(n)
+		for vz in range(n):
+			col[vz] = type_weight_at(occupancy, float(vx) / SUBDIVISIONS, float(vz) / SUBDIVISIONS,
+				full_radius, fade_radius)
+		grid[vx] = col
+	return grid
+
+
+func _occupancy_for(terrain_id: String) -> Array:
+	var grid_size: int = world_grid.grid_size
+	var occupancy: Array = []
+	occupancy.resize(grid_size)
+	for x in range(grid_size):
+		var row: Array = []
+		row.resize(grid_size)
+		for y in range(grid_size):
+			row[y] = world_grid.get_terrain_at(Vector2i(x, y)) == terrain_id
+		occupancy[x] = row
+	return occupancy
+
+
+static func _vertex_terrain_color(base: Color, steep_r: float, red_granite: float, rocks_weight: float) -> Color:
+	var c := base
+	c.r = steep_r
+	c.g = rocks_weight
+	c.b = red_granite
+	return c
 
 
 static func _with_biome(color: Color, red_granite: float) -> Color:
