@@ -59,6 +59,7 @@ func rebuild(world_root: Node3D, world_grid: WorldGrid, terrain_renderer: Terrai
 				entries)
 		var farm := SettlementGenerator.build_nodes(entries, ground)
 		farm.name = "Farmstead_%d" % i
+		farm.set_meta("exploration_settlement_index", i)
 		world_root.add_child(farm)
 		var node: Node3D = null
 		var naust: Node3D = null
