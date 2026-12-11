@@ -176,7 +176,6 @@ static func _serialize_game_state() -> Dictionary:
 			"sail_2": player.sail_color_2,
 			"top_strake": player.top_strake_color,
 			"stem_ornament": player.stem_ornament_color,
-			"preferred_wood_type": player.preferred_wood_type,
 		}
 	return data
 
