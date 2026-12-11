@@ -469,7 +469,8 @@ void fragment() {
 
     EMISSION = vec3(0.0);
 	if (exploration_enabled) {
-		float cloud = exploration_cloud(world_pos.xz, TIME);
+		vec3 deck = exploration_deck(world_pos, CAMERA_POSITION_WORLD);
+		float cloud = exploration_cloud(deck.xy, TIME);
 		vec2 fog = exploration_amounts(exploration_known(world_pos.xz), cloud);
 		float memory = mix(1.0, exploration_memory_brightness, fog.y);
 		ALBEDO = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.3, 0.59, 0.11))), fog.y * 0.4) * memory;
@@ -480,6 +481,6 @@ void fragment() {
 		METALLIC = mix(METALLIC, 0.0, fog.x);
 		SPECULAR = mix(SPECULAR, 0.0, fog.x);
 		ROUGHNESS = mix(ROUGHNESS, 1.0, fog.x);
-		ALPHA = mix(ALPHA, 1.0, fog.x);
+		ALPHA = mix(ALPHA, min(horizon_alpha, exploration_horizon_alpha(deck.z)), fog.x);
 	}
 }
