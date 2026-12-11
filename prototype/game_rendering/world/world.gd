@@ -553,12 +553,22 @@ func _toggle_orbital_ground_camera() -> void:
 
 func _focus_camera_on_settlement() -> void:
 	var cam_ctrl := get_node_or_null("CameraController") as CameraController
-	if langhus_marker == null or not is_instance_valid(langhus_marker):
+	var farm := _perspective_farm()
+	if farm == null:
 		return
 	if _ground_first_person_camera and _ground_first_person_camera.is_active():
-		_ground_first_person_camera.activate_at_marker(langhus_marker)
+		_ground_first_person_camera.activate_at_marker(farm)
 	elif cam_ctrl:
-		cam_ctrl.fly_to(langhus_marker.global_position)
+		cam_ctrl.fly_to(farm.global_position)
+
+
+## Longhouse of the player whose knowledge is shown; the first farm in observer mode.
+func _perspective_farm() -> Node3D:
+	for child in get_children():
+		if child is Node3D and String(child.name).begins_with("LanghusMarker") and child.has_meta("player_index") \
+				and GameState.get_player_id_at_index(int(child.get_meta("player_index"))) == _exploration_view.player_id:
+			return child
+	return langhus_marker if langhus_marker and is_instance_valid(langhus_marker) else null
 
 
 func _toggle_minimap() -> void:
@@ -825,7 +835,8 @@ func _setup_exploration_view() -> void:
 	_reset_exploration_view()
 
 func _reset_exploration_view() -> void:
-	_exploration_view.player_id = GameState.get_current_human_player_id() if GameSession.has_human_player() else ""
+	_exploration_view.player_id = ExplorationPerspective.start_player_id(GameSession.has_human_player(),
+		GameState.get_current_human_player_id(), GameState.get_player_id_at_index(0))
 	_refresh_exploration_view()
 
 func _select_ship_perspective(ship: Node3D) -> void:
@@ -841,6 +852,9 @@ func _on_perspective_selected(index: int) -> void:
 		_camera_controller().stop_follow()
 	_exploration_view.player_id = str(_perspective_picker.get_item_metadata(index))
 	_refresh_exploration_view()
+	var farm := _perspective_farm()
+	if farm and _camera_controller():
+		_camera_controller().fly_to(farm.global_position)
 
 func _refresh_exploration_view() -> void:
 	if not is_instance_valid(_exploration_fog):

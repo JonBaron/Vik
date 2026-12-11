@@ -126,6 +126,11 @@ nabosøkingen.
   kjent eier beholder perspektivet, og et fremmed skip som perspektivet ikke ser, kan ikke følges.
   ESC avslutter følging og førsteperson uten å bytte perspektiv. `tests/test_world_perspective_fog.gd`
   trykker alle skipstastene og ESC i verden og sjekker at tåken holdes på.
+- Et AI-spill starter i perspektivet til spiller 1 med kameraet over gården (#87). Valget holdes
+  over turer, og når skip bygges eller forsvinner, til man velger en annen spiller eller observatør.
+  Velger man en spiller i velgeren, flyr kameraet til gården. G går til gården i perspektivet, også
+  når spilleren ikke har skip. Kameraet følger et skip bare når man trykker skipstasten, og da
+  følger det det skipet; det velges ikke automatisk blant eierens skip.
 
 ## Testscener
 

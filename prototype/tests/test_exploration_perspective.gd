@@ -4,6 +4,8 @@ func _run_tests() -> void:
 	var sim := GameSimulation.new()
 	sim.start(self, 42)
 	var perspective := ExplorationPerspective.new()
+	check_eq(ExplorationPerspective.start_player_id(false, "", "p1"), "p1", "AI-only starts as player 1 (#87)")
+	check_eq(ExplorationPerspective.start_player_id(true, "me", "p1"), "me", "human game starts as the human")
 	var before := GameState.serialize_exploration()
 	var owner_id := GameState.get_player_id_at_index(0)
 	var owner := GameState.get_player(owner_id)
