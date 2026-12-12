@@ -65,6 +65,8 @@ var voyage_honor_paid: bool = false
 var cargo: Dictionary = {}
 ## Empty until a market voyage reaches the market (#13). Tests set PHASE_AT_MARKET as a fixture.
 var market_phase: String = ""
+## Silver a foreign ship carries for local trade. A home ship's silver stays on its owner.
+var trade_silver: int = 0
 ## Scale in `cargo_capacity_for`: round(CARGO_BASE × rom^1.5). A færing stays at 10.
 const CARGO_BASE := 10
 var cargo_capacity: int = CARGO_BASE
@@ -236,6 +238,7 @@ func to_dict() -> Dictionary:
 		"voyage_traded": voyage_traded, "voyage_discovered": voyage_discovered,
 		"voyage_honor_paid": voyage_honor_paid,
 		"market_phase": market_phase,
+		"trade_silver": trade_silver,
 		"has_rig": has_rig, "mounted_sails": mounted_sails,
 		"hull_invested": hull_invested.duplicate(), "is_gift": is_gift,
 		"look": look.to_dict(),
@@ -259,6 +262,7 @@ static func from_dict(d: Dictionary) -> ShipUnit:
 		if ResourceValues.is_cargo(str(rid)):
 			u.cargo[str(rid)] = int(cargo_in[rid])
 	u.market_phase = str(d.get("market_phase", ""))
+	u.trade_silver = maxi(0, int(d.get("trade_silver", 0)))
 	u.cargo_capacity = cargo_capacity_for(u.rom)
 	u.returning = d.get("returning", false)
 	u.event = _ints_from_json(d.get("event", {}))
