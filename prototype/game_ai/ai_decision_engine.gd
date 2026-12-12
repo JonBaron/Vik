@@ -245,9 +245,12 @@ func _adjust_slots_for_market_value(player_id: String) -> void:
 	var swap_out_sid: String = ""
 	var swap_out_rid: String = ""
 	var lowest_value: float = INF
+	var goal := str(p.ai_investment_goal)
 	for sid in slots:
 		if not slots.get(sid, false):
 			continue
+		if not goal.is_empty() and str(sid) == goal:
+			continue  # Keep staffing the sticky investment goal (#188).
 		var produced: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(sid, "")
 		if produced.is_empty():
 			continue
@@ -285,10 +288,11 @@ func _adjust_slots_for_market_value(player_id: String) -> void:
 				best_slot = sid
 	if best_slot.is_empty() or best_value <= lowest_value:
 		return
-	if not Workplace.can_staff(p, best_slot) and not PlayerCommand.apply(player_id, "build_workplace", {"slot_id": best_slot}).ok:
-		return
 	GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": swap_out_sid, "active": false})
-	AiWorkplace.staff(player_id, best_slot)
+	# staff() builds only when spendable stock covers the cost (respects investment reserve).
+	if not AiWorkplace.staff(player_id, best_slot):
+		GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": swap_out_sid, "active": true})
+		return
 	var rt = Resources.get_by_id(swap_out_rid)
 	var from_name: String = rt.name if rt else swap_out_rid
 	rt = Resources.get_by_id(best_rid)
