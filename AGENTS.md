@@ -50,8 +50,11 @@ Hotspots – files most PRs used to touch. A change to one of these is listed ex
 
 ### Issues (the organizing agent)
 
-- Every task issue states `Spor`, `Berører` (files or folders), `Avhenger av` and acceptance
-  criteria; use the "Oppgave" issue template.
+- New issues may be free-form ideas, bug reports or tasks. The "Oppgave" template only requires
+  a description; technical details are optional at intake.
+- Before releasing a task for implementation, the organizing agent clarifies scope and acceptance
+  criteria and records the lane (`Spor`), expected files/hotspots (`Berører`) and dependencies
+  (`Avhenger av`) where relevant. Keep simple tasks simple; no mandatory section format.
 - Release a task only when its dependencies are merged and no open PR touches the same hotspot.
   Tasks in different lanes without shared files may run in parallel; tasks in one lane run one after
   another.
