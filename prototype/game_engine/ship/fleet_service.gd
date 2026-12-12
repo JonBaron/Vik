@@ -121,6 +121,7 @@ func register_outside_ship(ship_name: String, rom: int, tile_pos: Vector2i, head
 	var unit := _fleet.create(ship_name, rom, tile_pos, heading_y, target_player_index)
 	unit.built_tick = _clock.tick_count
 	unit.is_outside = true
+	unit.trade_silver = TradeEvent.OUTSIDE_SILVER
 	if look:
 		unit.look = look
 	_trade.load_outside_ship_cargo(unit)
