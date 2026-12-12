@@ -221,7 +221,43 @@ static func _add_crops(root: Node3D, ground: Callable, size: Vector2, seed: int,
 	root.set_meta("crop_samples", samples)
 	root.set_meta("crop_heights", packed)
 	root.set_meta("crop_seed", seed)
+	_add_furrows(root, ground, size, rows)
 	_refresh_crops(root, phase)
+
+
+## Dark soil strips between crop rows so the field reads as tilled ground, not a solid carpet.
+static func _add_furrows(root: Node3D, ground: Callable, size: Vector2, rows: int) -> void:
+	var old := root.get_node_or_null("Furrows")
+	if old:
+		root.remove_child(old)
+		old.free()
+	var span := size.y * 0.62
+	var z_start := -size.y * 0.5 + 0.45
+	var samples := 6
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var half_w := 0.12
+	for r in rows - 1:
+		var z0 := z_start + span * (float(r) + 0.5) / float(rows)
+		var z1 := z_start + span * (float(r + 1) + 0.5) / float(rows)
+		var z := (z0 + z1) * 0.5
+		for s in samples - 1:
+			var x0 := lerpf(-size.x * 0.42, size.x * 0.42, float(s) / float(samples - 1))
+			var x1 := lerpf(-size.x * 0.42, size.x * 0.42, float(s + 1) / float(samples - 1))
+			var y0: float = ground.call(x0, z)
+			var y1: float = ground.call(x1, z)
+			var lift := 0.04
+			_quad(st,
+				Vector3(x0, y0 + lift, z - half_w),
+				Vector3(x1, y1 + lift, z - half_w),
+				Vector3(x1, y1 + lift, z + half_w),
+				Vector3(x0, y0 + lift, z + half_w))
+	var node := MeshInstance3D.new()
+	node.name = "Furrows"
+	node.mesh = st.commit()
+	node.material_override = _mat(Color(0.28, 0.20, 0.12))
+	node.visibility_range_end = LOD_DISTANCE
+	root.add_child(node)
 
 
 static func _refresh_crops(root: Node3D, phase: int) -> void:
@@ -238,7 +274,7 @@ static func _refresh_crops(root: Node3D, phase: int) -> void:
 	var z_start := -size.y * 0.5 + 0.45
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var half_w := 0.34
+	var half_w := 0.28
 	for r in rows:
 		var z := z_start + span * (float(r) + 0.5) / float(rows)
 		for s in samples - 1:

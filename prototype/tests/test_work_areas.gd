@@ -26,6 +26,8 @@ func _run_tests() -> void:
 	bog.free()
 
 	var winter := WorkArea.build("aker", 4, 1, BuildingSite.flat(), 1)
+	check_eq(int(winter.get_meta("crop_rows")), 4, "small field has four rows")
+	check(winter.get_node_or_null("Furrows") is MeshInstance3D, "furrows are one mesh between the rows")
 	var winter_h: float = winter.get_meta("crop_height")
 	WorkArea.apply_phase_under(winter, 4)
 	var summer_h: float = winter.get_meta("crop_height")
@@ -33,7 +35,38 @@ func _run_tests() -> void:
 	WorkArea.apply_phase_under(winter, 7)
 	check(float(winter.get_meta("crop_height")) < summer_h, "harvest leaves stubble")
 	check(winter.get_node_or_null("Crops") is MeshInstance3D, "the rows are one mesh")
+	var crops := winter.get_node("Crops") as MeshInstance3D
+	check(is_equal_approx(crops.visibility_range_end, WorkArea.LOD_DISTANCE), "crops follow the work-area LOD")
+	check(winter.get_node_or_null("Furrows") != null, "furrows stay when the season changes")
 	winter.free()
+
+	var large := WorkArea.build("aker", 4, 2, BuildingSite.flat(), 4)
+	check_eq(int(large.get_meta("crop_rows")), 7, "large field has more rows")
+	check(large.get_meta("footprint").x > WorkArea.footprint("aker", 1).x, "large field has a bigger footprint")
+	large.free()
+
+	var slope_field := func(x: float, z: float) -> float: return 2.0 + x * 0.15 + z * 0.08
+	var on_slope := WorkArea.build("aker", 9, 1, slope_field, 4)
+	var heights: PackedFloat32Array = on_slope.get_meta("crop_heights")
+	check(heights.size() == int(on_slope.get_meta("crop_rows")) * int(on_slope.get_meta("crop_samples")),
+		"every crop sample has a ground height")
+	var again_slope := WorkArea.build("aker", 9, 1, slope_field, 4)
+	var heights_b: PackedFloat32Array = again_slope.get_meta("crop_heights")
+	var same := heights.size() == heights_b.size()
+	if same:
+		for i in heights.size():
+			if not is_equal_approx(heights[i], heights_b[i]):
+				same = false
+				break
+	check(same, "the same seed and ground repeat the crop sampling")
+	var min_h := heights[0]
+	var max_h := heights[0]
+	for h in heights:
+		min_h = minf(min_h, h)
+		max_h = maxf(max_h, h)
+	check(max_h - min_h > 0.2, "crop rows follow the slope")
+	on_slope.free()
+	again_slope.free()
 
 	var fold := WorkArea.build("sauekve", 8, 2, BuildingSite.flat(), 4)
 	check(fold.get_node_or_null("Fjos") != null, "the fold reuses a barn")
