@@ -41,6 +41,12 @@ func _test_ai_only() -> void:
 	check(signs.get_node_or_null("FarmEvent_0_0") != null, "hunger label on the first farm")
 	check(signs.get_node_or_null("FarmEvent_0_1") != null, "a second event stacks on the same farm")
 	check_eq(String(signs.get_node("FarmEvent_0_0").text), "Sult", "the label says hunger")
+	var arrival := ShipUnit.new()
+	arrival.event = {"type": "Trade", "title": "Handel"}
+	GameState.ship_arrived.emit(arrival, 0)
+	notices.mark_dirty()
+	notices.follow(world, false)
+	check_eq(String(signs.get_node("FarmEvent_0_2").text), "Handel", "an outside arrival labels the farm")
 	_park(cam, _marker(world, 1))
 	notices.mark_dirty()
 	notices.follow(world, false)

@@ -160,6 +160,14 @@ func _present_founded_settlements() -> void:
 					cam_ctrl.focus_on(farm.global_position)
 	_presenting_founded = false
 
+func _on_ship_arrived(unit: ShipUnit, player_index: int) -> void:
+	if _host._event_notices == null or unit == null:
+		return
+	var title := str(unit.event.get("title", ""))
+	if title.is_empty():
+		title = "Fremmed skip"
+	_host._event_notices.post(player_index, title)
+
 func _on_shipwrecked(unit: ShipUnit, _snapshot: Dictionary) -> void:
 	if _host._event_notices and unit != null:
 		_host._event_notices.post(unit.home_player_index, "Forlis")

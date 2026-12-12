@@ -236,7 +236,7 @@ func get_goal_water_tiles() -> Array:
 	if not world_grid or not world_grid.has_method("get_human_settlement_tile") or not world_grid.has_method("get_water_tiles_in_radius"):
 		return []
 	var langhus_tile: Vector2i = world_grid.get_human_settlement_tile()
-	return world_grid.get_water_tiles_in_radius(langhus_tile, 1.0, 5.0, [])
+	return world_grid.get_water_tiles_in_radius(langhus_tile, 1.0, float(ExplorationKnowledge.HOME_RADIUS), [])
 
 
 func update_ships_arrival_visibility() -> void:
