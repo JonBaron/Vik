@@ -26,6 +26,8 @@ static func apply(player_id: String, action: String, data: Dictionary = {}) -> D
 			return _spend(player_id, data.get("cost", {}))
 		"build_ship":
 			return _build_ship(player_id, int(data.get("rom", 0)), bool(data.get("with_sail", true)), data.get("overrides", {}))
+		"scrap_ship":
+			return _scrap_ship(player_id, int(data.get("ship_id", -1)))
 		"launch_ship":
 			return _launch_ship(player_id, int(data.get("ship_id", -1)), data.get("tile", null), str(data.get("task", ShipUnit.TASK_TRADE)))
 		"found_settlement":
@@ -186,11 +188,54 @@ static func _build_ship(player_id: String, rom: int, with_sail: bool, overrides:
 		var amount := int(cost[rid])
 		if amount > 0:
 			GameState.remove_player_resource(player_id, rid, amount)
+	unit.record_hull_investment(BuildingConstants.get_ship_cost(rom, false))
 	if BuildingConstants.ship_wants_rig(rom, with_sail):
 		unit.mount_full_rig()
 	else:
 		unit.has_rig = false
 		unit.mounted_sails = 0
+	return _yes()
+
+
+## Break up a docked own ship at home: unload cargo, free crew, refund scrap materials, remove (#118).
+static func _scrap_ship(player_id: String, ship_id: int) -> Dictionary:
+	var player := GameState.get_player(player_id)
+	if player == null:
+		return _no(INVALID_OWNER)
+	if not player.settlement_founded:
+		return _no(UNAVAILABLE)
+	var unit := GameState.get_ship(ship_id)
+	if unit == null or GameState.get_ship(unit.id) != unit:
+		return _no(UNKNOWN_ID)
+	if GameState.get_player_id_at_index(unit.home_player_index) != player_id:
+		return _no(INVALID_OWNER)
+	if unit.is_outside or not unit.docked:
+		return _no(UNAVAILABLE)
+	if unit.has_pending_event():
+		return _no(UNAVAILABLE)
+	var before := player.resources.duplicate()
+	var cargo_before := unit.cargo.duplicate()
+	var crew_before: Array[String] = unit.crew_ids.duplicate()
+	var refund := unit.scrap_refund()
+	# Unload hold into the settlement (same as docking home).
+	for rid in unit.cargo.keys():
+		var qty := int(unit.cargo[rid])
+		if qty > 0 and rid != ResourceConstants.Id.HONOR:
+			GameState.add_player_resource(player_id, rid, qty)
+	unit.cargo.clear()
+	FamilyCrew.release(unit)
+	for rid in refund:
+		var amount := int(refund[rid])
+		if amount > 0:
+			GameState.add_player_resource(player_id, rid, amount)
+	# Confirm the unit is still the fleet's ship before removing (no double scrap).
+	if GameState.get_ship(unit.id) != unit:
+		player.resources = before.duplicate()
+		unit.cargo = cargo_before
+		unit.crew_ids = crew_before
+		return _no(DUPLICATE)
+	player.ships.erase(unit.id)
+	GameState.fleet.remove(unit)
 	return _yes()
 
 

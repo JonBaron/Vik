@@ -45,6 +45,8 @@ func spawn_seeking_ship(home_idx: int, tile: Vector2i) -> void:
 		atan2(-dy, dx), home_idx, -1, GameState.fleet_service.make_ship_look(home_idx, {}), false)
 	if unit == null:
 		return
+	unit.is_gift = true
+	unit.hull_invested.clear()
 	unit.task = ShipUnit.TASK_SEEK
 	unit.docked = false
 	var crops: int = int(owner.resources.get(ResourceConstants.Id.CROPS, 0))

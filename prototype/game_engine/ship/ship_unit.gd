@@ -36,6 +36,10 @@ var rom: int = 4
 var has_rig: bool = false
 ## Sail units currently mounted (sail inventory spent at build). Zero on rowboats.
 var mounted_sails: int = 0
+## Hull materials actually paid at build (planks/iron/ship_parts). Empty for gifts (#118).
+var hull_invested: Dictionary = {}
+## Engine-gifted starter færing: scrap returns no hull materials.
+var is_gift: bool = false
 var tile_pos: Vector2i = Vector2i(-1, -1)
 ## Same convention as Node3D.rotation.y: tile-space forward = (cos, -sin).
 var heading_y: float = 0.0
@@ -106,6 +110,30 @@ func mount_full_rig() -> void:
 		return
 	has_rig = true
 	mounted_sails = sail_units_for(rom)
+
+
+## Record hull materials paid for this ship (sails are tracked separately as mounted_sails).
+func record_hull_investment(cost: Dictionary) -> void:
+	hull_invested.clear()
+	is_gift = false
+	for rid in ["planks", "iron", "ship_parts"]:
+		var amount := int(cost.get(rid, 0))
+		if amount > 0:
+			hull_invested[rid] = amount
+
+
+## Materials returned when scrapping: 40% of hull investment (floor) plus all mounted sails (#118).
+## Gifts return sails only (usually zero).
+func scrap_refund() -> Dictionary:
+	var out := {}
+	if not is_gift:
+		for rid in hull_invested:
+			var got := int(floor(float(int(hull_invested[rid])) * BuildingConstants.SCRAP_HULL_FRACTION))
+			if got > 0:
+				out[rid] = got
+	if mounted_sails > 0:
+		out[ResourceConstants.Id.SAIL] = int(out.get(ResourceConstants.Id.SAIL, 0)) + mounted_sails
+	return out
 
 
 ## Tiles covered this turn along the planned route.
@@ -206,6 +234,7 @@ func to_dict() -> Dictionary:
 		"voyage_traded": voyage_traded, "voyage_discovered": voyage_discovered,
 		"voyage_honor_paid": voyage_honor_paid,
 		"has_rig": has_rig, "mounted_sails": mounted_sails,
+		"hull_invested": hull_invested.duplicate(), "is_gift": is_gift,
 		"look": look.to_dict(),
 	}
 
@@ -246,6 +275,16 @@ static func from_dict(d: Dictionary) -> ShipUnit:
 		u.mounted_sails = int(d.get("mounted_sails", 0))
 	elif not is_rowboat_rom(u.rom):
 		u.mount_full_rig()
+	if d.has("hull_invested") or d.has("is_gift"):
+		u.is_gift = bool(d.get("is_gift", false))
+		var invested_in: Dictionary = d.get("hull_invested", {})
+		for rid in invested_in:
+			u.hull_invested[str(rid)] = int(invested_in[rid])
+	elif u.rom <= FamilyCrew.STARTER_BOAT_ROM and not u.has_rig:
+		u.is_gift = true
+	else:
+		# Legacy paid hull: assume standard hull cost was invested.
+		u.record_hull_investment(BuildingConstants.get_ship_cost(u.rom, false))
 	u.look = ShipLook.from_dict(d.get("look", {}))
 	return u
 

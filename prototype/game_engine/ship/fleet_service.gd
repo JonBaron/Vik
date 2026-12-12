@@ -84,7 +84,10 @@ func spawn_starter_boats() -> void:
 	for i in GameSession.players.size():
 		var owner := _player_at(i)
 		if owner and owner.settlement_founded:
-			spawn_ship(i, FamilyCrew.STARTER_BOAT_ROM)
+			var gift := spawn_ship(i, FamilyCrew.STARTER_BOAT_ROM)
+			if gift:
+				gift.is_gift = true
+				gift.hull_invested.clear()
 		else:
 			var tile := starts[i] if i < starts.size() else Vector2i(-1, -1)
 			GameState.founding.spawn_seeking_ship(i, tile)

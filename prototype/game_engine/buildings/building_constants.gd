@@ -22,6 +22,10 @@ static func ship_wants_rig(rom: int, with_sail: bool = true) -> bool:
 	return with_sail and not ShipUnit.is_rowboat_rom(rom)
 
 
+## Fraction of invested hull materials returned when scrapping a paid ship (#118).
+const SCRAP_HULL_FRACTION: float = 0.4
+
+
 ## Returns the largest rom value the player can afford, or 0 if none.
 static func max_affordable_rom(res: Dictionary, with_sail: bool = true) -> int:
 	for r in [8, 7, 6, 5, 4, 3, 2]:
