@@ -31,6 +31,9 @@ func _run_tests() -> void:
 		check(counts.mesh > 50, "World %d: teaser has terrain, buildings, trees and people" % world)
 		check_eq(counts.interactive, 0, "World %d: nothing clickable, no text, viewports or sound" % world)
 		check_eq(counts.scripted, 0, "World %d: no game scripts left in the teaser" % world)
+		var passing := content.get_node_or_null("PassingShips")
+		check(passing != null and passing.get_child_count() >= 1,
+			"World %d: decorative ships sail past offshore (#58)" % world)
 		check(GameSession.get_tile_world() == null, "World %d: session tile world released after build" % world)
 		check(GameSession.players.is_empty(), "World %d: session players released after build" % world)
 

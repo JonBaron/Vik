@@ -21,6 +21,8 @@ Issue #48: det lages en ny verden hver gang man går inn i åpningsmenyen.
   er fortsatt én familie, én færing og 5 mat + 5 tømmer
 - `WorldSettlementMarkers` (langhus, naust, røyk) og `WorldVillagePeople` (familiene). Kamerabane
   (`ORBIT_RADIUS` / `ORBIT_HEIGHT`) er justert så hele den utbygde gården får plass i bildet
+- `TeaserPassingShips` (#58) plasserer noen dekorative seilskip ute på havet som sirkler sakte
+  forbi under orbit; bare mesh, ingen spillogikk
 
 Høydene følger kartstørrelsen (`HeightmapGenerator.LAND_RISE`): landet stiger et fast antall meter
 per rute innover fra stranden, så øyene på det lille kartet blir lave åser (ca. 25–40 m) og ikke
