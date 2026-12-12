@@ -82,11 +82,27 @@ func _adjust_slots_for_food(player_id: String) -> void:
 ## May swap out crop slots when food buffer is sufficient (food >= pop * FOOD_BUFFER_PER_FAMILY).
 ## Understands production chain: if refined slot lacks inputs, activate raw slot first (lumber→planks, bog_iron→iron, etc.).
 func _adjust_slots_for_shipbuilding(player_id: String) -> void:
-	var cost: Dictionary = BuildingConstants.get_ship_cost(2, true)
+	var p = GameState.get_player(player_id)
+	if p == null:
+		return
+	var res: Dictionary = p.resources
+	var owned_roms: Array = []
+	var home_idx := -1
+	for i in GameSession.players.size():
+		if GameState.get_player_id_at_index(i) == player_id:
+			home_idx = i
+			break
+	if home_idx >= 0:
+		for unit in GameState.get_player_ships(home_idx):
+			owned_roms.append(unit.rom)
+	var honor := int(res.get(ResourceConstants.Id.HONOR, 0))
+	var prefer_rowboat := SettlementEconomy.food_in(res) < maxi(p.langhus_population, 0) * SettlementEconomy.FOOD_PER_FAMILY_PER_YEAR
+	var planned := BuildingConstants.choose_ai_ship_rom(BuildingConstants.MAX_SHIP_ROM, honor, owned_roms,
+		FamilyCrew.crew_households(p, GameState.tick_count), prefer_rowboat)
+	var need_rom := planned if planned > 0 else BuildingConstants.MIN_SHIP_ROM
+	var cost: Dictionary = BuildingConstants.get_ship_cost(need_rom, true)
 	if GameState.has_player_resources(player_id, cost):
 		return
-	var p = GameState.get_player(player_id)
-	var res: Dictionary = p.resources if p else {}
 	var food: int = SettlementEconomy.food_in(res)
 	var pop: int = GameState.get_player_langhus_population(player_id)
 	var can_swap_crop_slots: bool = pop > 0 and food >= pop * FOOD_BUFFER_PER_FAMILY

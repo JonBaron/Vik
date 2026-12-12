@@ -33,6 +33,8 @@ func _test_task() -> void:
 	check_eq(AiFishing.choose_task(0, 5, 0), ShipUnit.TASK_FISH, "hungry settlement fishes")
 	check_eq(AiFishing.choose_task(need, 5, 0), ShipUnit.TASK_TRADE, "a year of food: trade and explore")
 	check_eq(AiFishing.choose_task(need / 2, 5, need), ShipUnit.TASK_TRADE, "ships already fishing count")
+	check_eq(AiFishing.choose_task(need, 5, 0, true), ShipUnit.TASK_FISH, "rowboat keeps fishing with a small surplus")
+	check_eq(AiFishing.choose_task(need * 2, 5, 0, true), ShipUnit.TASK_TRADE, "rowboat trades when food is ample")
 
 
 func _test_ground() -> void:
