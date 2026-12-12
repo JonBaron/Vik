@@ -77,7 +77,7 @@ static func apply(target_player_id: String, ev: Dictionary, choice: String) -> v
 	var slot_ids: Array = []
 	var target_p = GameState.get_player(target_player_id)
 	for sid in ResourceConstants.SLOT_TO_RESOURCE_ID:
-		if target_p and not target_p.active_langhus_slots.has(sid):
+		if target_p and not target_p.active_langhus_slots.has(sid) and Workplace.can_staff(target_p, sid):
 			slot_ids.append(sid)
 	var chosen_slot: String = ""
 	if not slot_ids.is_empty():

@@ -109,6 +109,7 @@ func _test_farms_follow_population() -> void:
 	registry._players["ai_0"] = p
 	var economy := SettlementEconomy.new(registry)
 	p.langhus_population = 9
+	p.built_workplaces["SlotFarmer4"] = true
 	check(not economy.set_slot_active("ai_0", "SlotFarmer4", true), "Fourth farm is closed for 9 families")
 	p.langhus_population = 12
 	check(economy.set_slot_active("ai_0", "SlotFarmer4", true), "Fourth farm opens at 12 families")
