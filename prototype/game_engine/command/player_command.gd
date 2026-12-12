@@ -36,6 +36,8 @@ static func apply(player_id: String, action: String, data: Dictionary = {}) -> D
 			return _upgrade_longhouse(player_id)
 		"build_workplace":
 			return _build_workplace(player_id, str(data.get("slot_id", "")))
+		"market_voyage":
+			return _market_voyage(player_id, data)
 		"resolve_event":
 			return _resolve_event(player_id, data)
 		"advance_turn":
@@ -276,6 +278,11 @@ static func _scrap_ship(player_id: String, ship_id: int) -> Dictionary:
 	player.ships.erase(unit.id)
 	GameState.fleet.remove(unit)
 	return _yes()
+
+
+static func _market_voyage(player_id: String, data: Dictionary) -> Dictionary:
+	var reason := MarketVoyage.depart(player_id, int(data.get("ship_id", -1)), str(data.get("export_resource", "")), int(data.get("export_amount", 0)), str(data.get("import_resource", "")), int(data.get("import_max_amount", 0)))
+	return _yes() if reason == OK else _no(reason)
 
 
 static func _launch_ship(player_id: String, ship_id: int, tile: Variant, task: String) -> Dictionary:

@@ -134,7 +134,7 @@ func generate_arrival_events(world_grid) -> void:
 	if not world_grid or not world_grid.has_method("get_settlement_player_at_tile"):
 		return
 	for unit in _fleet.ships:
-		if unit.has_event() or unit.returning or unit.docked:
+		if unit.has_event() or unit.returning or unit.docked or unit.task == ShipUnit.TASK_MARKET:
 			continue
 		var near_idx: int = world_grid.get_settlement_player_at_tile(unit.tile_pos, 5.0)
 		if near_idx < 0 or near_idx == unit.home_player_index:
