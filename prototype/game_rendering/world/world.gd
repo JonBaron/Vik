@@ -111,7 +111,9 @@ func _ready() -> void:
 	_hud.setup(self, terrain_renderer)
 
 	GameState.turn_advanced.connect(_on_turn_advanced)
-	GameState.resources_changed.connect(func(_rid: String, _amt: int): _hud.update_resources_info())
+	GameState.resources_changed.connect(func(_rid: String, _amt: int):
+		_hud.update_resources_info()
+		_village_people.refresh_stockpiles())
 	GameState.ship_spawned.connect(_ship_presenter.on_ship_spawned)
 	GameState.ship_spawned.connect(func(_unit: ShipUnit): _refresh_exploration_view.call_deferred())
 	GameState.unit_moved.connect(_ship_presenter.on_unit_moved)
