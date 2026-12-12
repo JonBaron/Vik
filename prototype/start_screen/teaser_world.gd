@@ -9,7 +9,7 @@ signal shown
 
 ## Off for now (#48): a fresh world on every visit to the start screen.
 const USE_CACHE := false
-const CACHE_VERSION := 2
+const CACHE_VERSION := 3
 ## Many random worlds put the farm near the map edge; try this many seeds, then use FALLBACK_SEED.
 const MAX_SEED_ATTEMPTS := 8
 const FALLBACK_SEED := 4

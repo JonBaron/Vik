@@ -44,7 +44,7 @@ Ved dynamisk grunnleggelse remeshes terrenget før tunet bygges, og terrengveget
   | Arbeidsplass | Bygning | Rute |
   |---|---|---|
   | Seilmaker | langhus | midten |
-  | Båtbygger | naust, med kjøl på bukker og plankestabel på innsiden (mot tunet). Gavldøra mot sjøen er fortsatt der båtene ligger. | mot sjøen (`WorldGrid.sea_ring_index`: neste rute ut er åpent hav). Gården ligger på en lav terrasse, og vannet foran er hevet til en strand, så naustet står på slak grunn. |
+  | Båtbygger | naust, med kjøl på bukker og plankestabel på innsiden (mot tunet). Gavldøra mot sjøen er fortsatt der båtene ligger. | mot sjøen (`WorldGrid.sea_ring_index`: neste rute ut er åpent hav). Gården ligger på en terrasse (`SETTLEMENT_TERRACE` = 2,0 m over sjøens referansenivå, over normalt bølgetopp), og vannet foran er hevet til en strand, så naustet står på slak grunn. |
   | Åker | åker (`WorkArea`, rader og furer som følger bakken, vekst etter årstid; stubb om vinteren og etter innhøsting) | med klokka fra naustet |
   | Skog | hogstplass (trær, stubber, stokker, tømmerstabel) | |
   | Sauekve | kve med gjerde, sauer og et lite fjøs | |
