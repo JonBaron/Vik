@@ -55,6 +55,8 @@ func _test_scrap_paid_ship() -> void:
 		ship.tile_pos = Vector2i(-1, -1)
 		FamilyCrew.release(ship)
 	check(GameState.perform_action(player_id, "build_ship", {"rom": 3, "with_sail": true}), "build sailship to scrap")
+	for _month in BuildingConstants.ship_build_turns(3):
+		GameState.advance_ship_projects()
 	var built: ShipUnit = null
 	for ship in GameState.get_player_ships(0):
 		if ship.rom == 3 and ship.has_rig:

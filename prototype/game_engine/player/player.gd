@@ -21,6 +21,8 @@ var active_langhus_slots: Dictionary = {}
 var built_workplaces: Dictionary = {}
 ## Sticky AI investment target: workplace slot id, "longhouse", or "" (#188).
 var ai_investment_goal: String = ""
+## Naust order in progress. Empty when the yard is free. `reserved` is already out of `resources` (#135).
+var ship_project: Dictionary = {}
 ## Households making up langhus_population (one Family per unit); kept in step by sync_families().
 var families: Array[Family] = []
 ## Archived people from households removed by the economy.

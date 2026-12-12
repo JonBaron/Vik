@@ -27,6 +27,8 @@ static func apply(player_id: String, action: String, data: Dictionary = {}) -> D
 			return _spend(player_id, data.get("cost", {}))
 		"build_ship":
 			return _build_ship(player_id, int(data.get("rom", 0)), bool(data.get("with_sail", true)), data.get("overrides", {}))
+		"cancel_ship_project":
+			return _cancel_ship_project(player_id)
 		"scrap_ship":
 			return _scrap_ship(player_id, int(data.get("ship_id", -1)))
 		"launch_ship":
@@ -205,6 +207,8 @@ static func _build_ship(player_id: String, rom: int, with_sail: bool, overrides:
 		return _no(UNAVAILABLE)
 	if not Workplace.is_built(player, PlayerConstants.LanghusSlot.SHIPBUILDER):
 		return _no(UNAVAILABLE)
+	if not player.ship_project.is_empty():
+		return _no(UNAVAILABLE)
 	if rom < BuildingConstants.MIN_SHIP_ROM or rom > MAX_SHIP_ROM:
 		return _no(UNKNOWN_ID)
 	var honor := int(player.resources.get(ResourceConstants.Id.HONOR, 0))
@@ -222,26 +226,69 @@ static func _build_ship(player_id: String, rom: int, with_sail: bool, overrides:
 	if not _has_berth(home_idx):
 		return _no(UNAVAILABLE)
 	var look: Dictionary = overrides if overrides is Dictionary else {}
+	var reserved := {}
+	for rid in cost:
+		var amount := int(cost[rid])
+		if amount <= 0:
+			continue
+		if not GameState.remove_player_resource(player_id, str(rid), amount):
+			_refund(player_id, reserved)
+			return _no(INSUFFICIENT_RESOURCES)
+		reserved[str(rid)] = amount
+	player.ship_project = ShipProject.begin(rom, with_sail, reserved, look)
+	return _yes()
+
+
+## Launch a hull whose month count has reached 0. Materials stay reserved when the launch cannot happen yet.
+static func complete_ship_project(player_id: String) -> bool:
+	var player := GameState.get_player(player_id)
+	if player == null or not ShipProject.is_ready(player.ship_project):
+		return false
+	var rom := int(player.ship_project.get("rom", 0))
+	var with_sail := bool(player.ship_project.get("with_sail", true))
+	if not player.settlement_founded or not Workplace.is_built(player, PlayerConstants.LanghusSlot.SHIPBUILDER):
+		return false
+	var honor := int(player.resources.get(ResourceConstants.Id.HONOR, 0))
+	if honor < BuildingConstants.ship_honor_threshold(rom):
+		return false
+	var home_idx := _index_of(player_id)
+	if home_idx < 0 or not GameState.can_crew_ship(home_idx, rom) or not _has_berth(home_idx):
+		return false
+	var look: Dictionary = player.ship_project.get("overrides", {})
 	var before := player.resources.duplicate()
 	var unit := GameState.spawn_ship(home_idx, rom, look)
 	if unit == null:
 		player.resources = before.duplicate()
-		return _no(UNAVAILABLE)
-	if check_spend(player.resources, cost) != OK:
-		player.resources = before.duplicate()
-		_discard_ship(unit)
-		return _no(INSUFFICIENT_RESOURCES)
-	for rid in cost:
-		var amount := int(cost[rid])
-		if amount > 0:
-			GameState.remove_player_resource(player_id, rid, amount)
+		return false
 	unit.record_hull_investment(BuildingConstants.get_ship_cost(rom, false))
 	if BuildingConstants.ship_wants_rig(rom, with_sail):
 		unit.mount_full_rig()
 	else:
 		unit.has_rig = false
 		unit.mounted_sails = 0
+	player.ship_project = {}
+	ObserverLog.log_player(player_id, "  [Bygg] '%s' sjøsatte %s (rom %d)" % [
+		player.display_name, unit.name, rom])
+	return true
+
+
+static func _cancel_ship_project(player_id: String) -> Dictionary:
+	var player := GameState.get_player(player_id)
+	if player == null:
+		return _no(INVALID_OWNER)
+	if player.ship_project.is_empty():
+		return _no(UNAVAILABLE)
+	var reserved: Dictionary = player.ship_project.get("reserved", {})
+	player.ship_project = {}
+	_refund(player_id, reserved)
 	return _yes()
+
+
+static func _refund(player_id: String, reserved: Dictionary) -> void:
+	for rid in reserved:
+		var amount := int(reserved[rid])
+		if amount > 0:
+			GameState.add_player_resource(player_id, str(rid), amount)
 
 
 ## Break up a docked own ship at home: unload cargo, free crew, refund scrap materials, remove (#118).

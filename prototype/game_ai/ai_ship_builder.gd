@@ -26,6 +26,10 @@ static func try_build(player_idx: int) -> void:
 	if p == null or not p.settlement_founded:
 		return
 	var player_name: String = GameState.get_ai_player_name(player_idx)
+	if not p.ship_project.is_empty():
+		ObserverLog.log_player(player_id, "  [Bygg] '%s' – naustet er opptatt (rom %d)" % [
+			player_name, int(p.ship_project.get("rom", 0))])
+		return
 	var prefer_rowboat := _food_short(p)
 	_maybe_scrap_for_rowboat(player_idx, player_id, p, player_name, prefer_rowboat)
 	if not prefer_rowboat:

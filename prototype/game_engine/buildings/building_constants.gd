@@ -59,6 +59,11 @@ static func max_affordable_rom(res: Dictionary, with_sail: bool = true) -> int:
 	return 0
 
 
+## Months on the stocks. Plan2: a 2-rom hull and a 3-rom sailship take 2 months; 8 rom takes 6.
+static func ship_build_turns(rom: int) -> int:
+	return clampi(rom - 1, 2, 6)
+
+
 static func get_ship_type_name(rom: int) -> String:
 	if rom <= 2: return "Færing"
 	if rom <= 4: return "Snekke"

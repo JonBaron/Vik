@@ -80,6 +80,8 @@ func _test_build_mounts_sails() -> void:
 		GameState.clear_ships()
 		GameSession.clear_tile_world()
 		return
+	for _month in BuildingConstants.ship_build_turns(3):
+		GameState.advance_ship_projects()
 	check_eq(GameState.ships.size(), before_ships + 1, "one ship added")
 	check(player.get_resource(ResourceConstants.Id.SAIL) <= 40, "sail stock was spent on the rig")
 	var built: ShipUnit = null
@@ -96,6 +98,8 @@ func _test_build_mounts_sails() -> void:
 	for rid in row_cost:
 		player.resources[rid] = int(row_cost[rid]) + player.get_resource(rid)
 	check(GameState.perform_action(player_id, "build_ship", {"rom": 2, "with_sail": true}), "rowboat builds")
+	for _month in BuildingConstants.ship_build_turns(2):
+		GameState.advance_ship_projects()
 	var rowboat: ShipUnit = null
 	for ship in GameState.get_player_ships(0):
 		if ship.rom == 2 and not ship.has_rig:
