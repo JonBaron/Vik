@@ -1,66 +1,17 @@
 name: Oppgave
-description: En avgrenset oppgave som én agent kan løse i én PR
-title: "[P2] [Task] "
-labels: ["enhancement"]
+description: En idé, feil eller oppgave til Vik
 body:
-  - type: input
-    id: parent
-    attributes:
-      label: Parent
-      description: Epic eller overordnet issue
-      placeholder: "#71"
-  - type: dropdown
-    id: spor
-    attributes:
-      label: Spor
-      description: Se "Parallel work" i AGENTS.md. Oppgaver i samme spor gjøres etter hverandre.
-      options:
-        - motor-skip
-        - motor-bygd
-        - world-3d
-        - skip-3d
-        - terreng
-        - ui
-        - solo
-    validations:
-      required: true
-  - type: textarea
-    id: beroerer
-    attributes:
-      label: Berører
-      description: Filer eller mapper oppgaven forventes å endre. Nevn hotspots fra AGENTS.md eksplisitt.
-      placeholder: |
-        prototype/game_engine/ship/ship_unit.gd
-        prototype/system/save_system.gd (hotspot)
-    validations:
-      required: true
-  - type: input
-    id: avhenger
-    attributes:
-      label: Avhenger av
-      description: Issues eller PR-er som må være merget først. Skriv "ingen" hvis ingen.
-      placeholder: "#116, #118"
-    validations:
-      required: true
   - type: textarea
     id: beskrivelse
     attributes:
       label: Beskrivelse
-      description: Hva og hvorfor
+      description: Skriv fritt om hva du ønsker å endre, hva som ikke fungerer, eller en idé du har. Legg gjerne ved bilder.
     validations:
       required: true
   - type: textarea
-    id: akseptanse
+    id: merknader
     attributes:
-      label: Akseptanse
-      description: Sjekkliste som avgjør når oppgaven er ferdig, inkludert tester
-      placeholder: |
-        - [ ] ...
-        - [ ] Enhetstester i prototype/tests/test_<område>.gd
+      label: Tekniske merknader (valgfritt)
+      description: Hvis du vet det allerede, kan du nevne prioritet, agent/spor, berørte filer, avhengigheter, testgrunnlag eller ønsket resultat. Organiseringsagenten kan fylle inn dette senere.
     validations:
-      required: true
-  - type: textarea
-    id: utenfor
-    attributes:
-      label: Utenfor omfang
-      description: Hva som bevisst ikke skal gjøres i denne oppgaven
+      required: false
