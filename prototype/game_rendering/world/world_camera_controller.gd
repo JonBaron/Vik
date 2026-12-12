@@ -51,7 +51,7 @@ func _ship_by_index(index: int) -> Node3D:
 ## 1–9, 0: fly the overview camera to ship N and follow it; same key again while following boards it.
 func _on_ship_hotkey(index: int) -> void:
 	var ship := _ship_by_index(index)
-	var cam_ctrl := _host._camera_controller()
+	var cam_ctrl: CameraController = _host._camera_controller()
 	if ship == null or cam_ctrl == null:
 		return
 	var unit := WorldShipPresenter.get_unit_for_node(ship)
@@ -75,7 +75,7 @@ func _switch_to_overview_camera() -> void:
 		_host._ship_first_person_camera.exit_camera()
 	if is_ground_first_person_active():
 		_host._ground_first_person_camera.deactivate()
-	var cam_ctrl := _host._camera_controller()
+	var cam_ctrl: CameraController = _host._camera_controller()
 	if cam_ctrl and cam_ctrl.camera and not cam_ctrl.camera.current:
 		cam_ctrl.camera.make_current()
 		var listener = cam_ctrl.camera.get_node_or_null("AudioListener") as AudioListener3D
@@ -105,7 +105,7 @@ func _focus_camera_on_settlement() -> void:
 			return
 		_fly_camera_to(farm)
 		return
-	var cam_ctrl := _host._camera_controller()
+	var cam_ctrl: CameraController = _host._camera_controller()
 	if cam_ctrl:
 		cam_ctrl.fly_to(_player_focus_position(index))
 
@@ -138,7 +138,7 @@ func is_ground_first_person_active() -> bool:
 	return _host._ground_first_person_camera != null and _host._ground_first_person_camera.has_method("is_active") and _host._ground_first_person_camera.is_active()
 
 func _apply_first_person_mouse_cursor() -> void:
-	var ship_fp := _host._ship_first_person_camera != null and _host._ship_first_person_camera.camera.current
+	var ship_fp: bool = _host._ship_first_person_camera != null and _host._ship_first_person_camera.camera.current
 	var ground_fp := is_ground_first_person_active()
 	if not ship_fp and not ground_fp:
 		return
@@ -155,7 +155,7 @@ func _apply_first_person_mouse_cursor() -> void:
 
 ## Move the camera to one visible farm. A hidden farm, or a player still at sea, is left alone.
 func _focus_camera_on_farm(player_index: int) -> void:
-	var farm := _farm_marker(player_index) if player_index >= 0 else _host._perspective_farm()
+	var farm: Node3D = _farm_marker(player_index) if player_index >= 0 else _host._perspective_farm()
 	if farm == null or not farm.visible:
 		return
 	_fly_camera_to(farm)
@@ -164,7 +164,7 @@ func _fly_camera_to(farm: Node3D) -> void:
 	if _host._ground_first_person_camera and _host._ground_first_person_camera.is_active():
 		_host._ground_first_person_camera.activate_at_marker(farm)
 		return
-	var cam_ctrl := _host._camera_controller()
+	var cam_ctrl: CameraController = _host._camera_controller()
 	if cam_ctrl:
 		cam_ctrl.fly_to(farm.global_position)
 
@@ -176,7 +176,7 @@ func _farm_marker(player_index: int) -> Node3D:
 	return null
 
 func _viewed_player_index() -> int:
-	var index := _host._player_index(_host._exploration_view.player_id) if _host._exploration_view else -1
+	var index: int = _host._player_index(_host._exploration_view.player_id) if _host._exploration_view else -1
 	return index if index >= 0 else 0
 
 ## Bottom-of-screen hint follows the active camera, so it only lists keys that work right now.
@@ -191,8 +191,8 @@ func _update_controls_hint() -> void:
 		text = "WASD – Gå/fly | Shift – Opp | Ctrl – Ned og land | O / Esc – Oversikt | 1–9, 0 – Følg skip | Klikk skip – Om bord"
 	else:
 		var parts: Array[String] = []
-		var cam_ctrl := _host._camera_controller()
-		var followed := cam_ctrl.get_follow_target() if cam_ctrl else null
+		var cam_ctrl: CameraController = _host._camera_controller()
+		var followed: Node3D = cam_ctrl.get_follow_target() if cam_ctrl else null
 		if followed:
 			var idx := _host.get_tree().get_nodes_in_group("world_ships").find(followed)
 			parts.append("Følger skip %d: %s (samme tall – om bord, Esc/WASD – slipp)" % [idx + 1, followed.name])

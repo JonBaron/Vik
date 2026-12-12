@@ -124,7 +124,7 @@ func _on_ship_event_no(ship: Node) -> void:
 func _auto_open_pending_event() -> void:
 	if _host.event_modal_instance and is_instance_valid(_host.event_modal_instance):
 		return
-	var goal_tiles := _host._ship_presenter.get_goal_water_tiles()
+	var goal_tiles: Array = _host._ship_presenter.get_goal_water_tiles()
 	for unit in GameState.ships:
 		if not unit.has_pending_event() or unit.returning:
 			continue
@@ -132,7 +132,7 @@ func _auto_open_pending_event() -> void:
 			continue
 		if unit.event.get("target_player_id", "") != GameState.get_current_human_player_id():
 			continue
-		var node := _host._ship_presenter.get_node_for_unit(unit)
+		var node: Node3D = _host._ship_presenter.get_node_for_unit(unit)
 		if node:
 			open_ship_event_modal(node)
 			return
@@ -142,7 +142,7 @@ func _set_event_pause(paused: bool) -> void:
 
 func _on_event_no_food(event_dict: Dictionary) -> void:
 	var pid := str(event_dict.get("player_id", ""))
-	var index := _host._player_index(pid)
+	var index: int = _host._player_index(pid)
 	if _host._event_notices and index >= 0:
 		_host._event_notices.post(index, "Sult")
 	## The human still gets the modal for their own hunger. AI-only keeps the log and the label.

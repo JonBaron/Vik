@@ -16,7 +16,7 @@ func _toggle_farm_signs() -> void:
 ## Name and a few figures above farms the current perspective can already see.
 func _refresh_farm_signs() -> void:
 	if _host._farm_signs and is_instance_valid(_host._farm_signs):
-		var old := _host._farm_signs
+		var old: Node3D = _host._farm_signs
 		_host._farm_signs = null
 		if old.get_parent() == _host:
 			_host.remove_child(old)

@@ -78,8 +78,8 @@ func _on_perspective_selected(index: int) -> void:
 		_host._camera_controller().stop_follow()
 	_host._exploration_view.player_id = str(_host._perspective_picker.get_item_metadata(index))
 	_refresh_exploration_view()
-	var viewed := _host._viewed_player_index()
-	var farm := _host._farm_marker(viewed)
+	var viewed: int = _host._viewed_player_index()
+	var farm: Node3D = _host._farm_marker(viewed)
 	if _host._camera_controller():
 		if farm:
 			_host._camera_controller().fly_to(farm.global_position)

@@ -47,7 +47,7 @@ func _on_terrain_generated() -> void:
 	elif cam_ctrl and not GameState.ships.is_empty():
 		cam_ctrl.focus_on(_host._player_focus_position(0))
 	_host._setup_exploration_view()
-	var start_farm := _host._perspective_farm()
+	var start_farm: Node3D = _host._perspective_farm()
 	if cam_ctrl and start_farm:
 		cam_ctrl.focus_on(start_farm.global_position)
 	_host._hide_loading_screen()
@@ -122,9 +122,9 @@ func _on_settlement_founded(index: int) -> void:
 	_host._refresh_exploration_view()
 	if index != _host._viewed_player_index():
 		return
-	var farm := _host._farm_marker(index)
+	var farm: Node3D = _host._farm_marker(index)
 	if farm and farm.visible:
-		var cam_ctrl := _host._camera_controller()
+		var cam_ctrl: CameraController = _host._camera_controller()
 		if cam_ctrl:
 			cam_ctrl.focus_on(farm.global_position)
 

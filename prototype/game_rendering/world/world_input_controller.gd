@@ -56,7 +56,7 @@ func _handle_key(key_event: InputEventKey) -> void:
 		return
 	if (_host.langhus_instance and _host.langhus_instance.visible) or (_host.naust_instance and _host.naust_instance.visible) or (_host.event_modal_instance and _host.event_modal_instance.visible):
 		return
-	var ship_index := _host._ship_hotkey_index(key_event.keycode)
+	var ship_index: int = _host._ship_hotkey_index(key_event.keycode)
 	if ship_index >= 0:
 		_host._on_ship_hotkey(ship_index)
 		_host.get_viewport().set_input_as_handled()
