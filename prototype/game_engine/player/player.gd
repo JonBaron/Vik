@@ -14,6 +14,8 @@ var resources: Dictionary = {}
 ## Private map memory; observer rendering must never populate this.
 var exploration := ExplorationKnowledge.new()
 var langhus_population: int = 0
+## House size. 0 while still at sea. Founding sets 1. Later levels are #184.
+var longhouse_level: int = 0
 var active_langhus_slots: Dictionary = {}
 ## Households making up langhus_population (one Family per unit); kept in step by sync_families().
 var families: Array[Family] = []

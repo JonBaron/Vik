@@ -20,4 +20,5 @@ static func apply_game_state(gs: Dictionary) -> void:
 	LocalPlayerSaveSection.read_from(gs)
 	SettlementsSaveSection.read_from(gs)
 	FleetSaveSection.read_from(gs)
+	GameState.founding.migrate_old_seeking_holds()
 	ExplorationSaveSection.read_from(gs)

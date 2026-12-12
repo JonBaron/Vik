@@ -5,6 +5,7 @@ extends "res://tests/test_suite.gd"
 
 func _run_tests() -> void:
 	_test_edge_starts_are_deterministic()
+	_test_start_hold()
 	_test_unknown_site_leaks_nothing()
 	_test_rejection_and_competition()
 	_test_save_roundtrip()
@@ -22,6 +23,43 @@ func _test_edge_starts_are_deterministic() -> void:
 	grid.free()
 
 
+func _test_start_hold() -> void:
+	var grid := _session(4)
+	GameState.spawn_starter_boats()
+	for i in GameSession.players.size():
+		var owner := GameState.get_player(_id(i))
+		var ship: ShipUnit = GameState.get_player_ships(i)[0]
+		check_eq(owner.get_resource(ResourceConstants.Id.CROPS), 0, "player %d has no crops on land" % i)
+		check_eq(owner.get_resource(ResourceConstants.Id.LUMBER), 0, "player %d has no lumber on land" % i)
+		check_eq(owner.get_resource(ResourceConstants.Id.HONOR), 0, "player %d starts without honor" % i)
+		check_eq(int(ship.cargo.get(ResourceConstants.Id.CROPS, 0)), FoundingService.START_CROPS, "player %d carries the start crops" % i)
+		check_eq(int(ship.cargo.get(ResourceConstants.Id.LUMBER, 0)), FoundingService.HOUSE_LUMBER, "player %d carries the house lumber" % i)
+		check_eq(ship.cargo_total(), ship.cargo_capacity, "the start hold fills the færing")
+		check_eq(owner.longhouse_level, 0, "player %d has no house yet" % i)
+	var seeker_ship: ShipUnit = GameState.get_player_ships(0)[0]
+	seeker_ship.cargo[ResourceConstants.Id.LUMBER] = FoundingService.HOUSE_LUMBER - 1
+	var sites := SettlementSite.packed_centers(grid)
+	var landings := SettlementSite.open_landings(grid, sites[0])
+	_see(0, sites[0], landings[0])
+	seeker_ship.tile_pos = landings[0]
+	var crops_aboard := int(seeker_ship.cargo.get(ResourceConstants.Id.CROPS, 0))
+	var result := PlayerCommand.apply(_id(0), "found_settlement", {"ship_id": seeker_ship.id, "center": sites[0]})
+	check(not result.ok, "founding without the house lumber is refused")
+	check_eq(str(result.reason), PlayerCommand.INSUFFICIENT_RESOURCES, "the reason is missing lumber")
+	check(not GameState.get_player(_id(0)).settlement_founded, "missing lumber does not found")
+	check_eq(int(seeker_ship.cargo.get(ResourceConstants.Id.CROPS, 0)), crops_aboard, "a refusal keeps the crops aboard")
+	check_eq(int(seeker_ship.cargo.get(ResourceConstants.Id.LUMBER, 0)), FoundingService.HOUSE_LUMBER - 1, "a refusal keeps the short lumber")
+	check_eq(GameState.get_player(_id(0)).longhouse_level, 0, "a refusal does not raise the house")
+	check_eq(grid.get_settlement_tile(0), Vector2i(-1, -1), "a refusal does not place the farm")
+	seeker_ship.cargo.erase(ResourceConstants.Id.LUMBER)
+	GameState.get_player(_id(0)).resources[ResourceConstants.Id.CROPS] = 8
+	GameState.founding.migrate_old_seeking_holds()
+	check_eq(int(seeker_ship.cargo.get(ResourceConstants.Id.CROPS, 0)), FoundingService.START_CROPS, "an old seeking hold becomes the start crops")
+	check_eq(int(seeker_ship.cargo.get(ResourceConstants.Id.LUMBER, 0)), FoundingService.HOUSE_LUMBER, "an old seeking hold gains the house lumber")
+	check_eq(GameState.get_player(_id(0)).get_resource(ResourceConstants.Id.CROPS), 0, "the old land store is cleared")
+	_cleanup(grid)
+
+
 func _test_unknown_site_leaks_nothing() -> void:
 	var grid := _session(11)
 	GameState.spawn_starter_boats()
@@ -34,6 +72,7 @@ func _test_unknown_site_leaks_nothing() -> void:
 	check_eq(str(result.reason), SettlementSite.UNKNOWN, "the refusal does not describe the unseen coast")
 	check_eq(owner.exploration.discovered_count(), before, "the refusal adds no tiles")
 	check(not owner.settlement_founded, "still seeking")
+	check_eq(int(ship.cargo.get(ResourceConstants.Id.LUMBER, 0)), FoundingService.HOUSE_LUMBER, "an unseen site spends no lumber")
 	check_eq(ship.tile_pos, GameState.ships[0].tile_pos, "the ship stays")
 	_cleanup(grid)
 
@@ -65,6 +104,8 @@ func _test_rejection_and_competition() -> void:
 	var families_before := GameState.get_player(_id(0)).families.size()
 	var member := _member_ids(0)
 	var ships_before := GameState.ships.size()
+	var ship_id := first.id
+	check_eq(GameState.get_player(_id(0)).longhouse_level, 0, "the house is level 0 before founding")
 	result = PlayerCommand.apply(_id(0), "found_settlement", {"ship_id": first.id, "center": center})
 	check(bool(result.ok), "the ship at the shore founds (%s)" % str(result.reason))
 	var founder := GameState.get_player(_id(0))
@@ -73,17 +114,23 @@ func _test_rejection_and_competition() -> void:
 	check_eq(founder.langhus_population, SettlementEconomy.START_FAMILIES, "the same family, no new people")
 	check_eq(founder.families.size(), families_before, "no extra household")
 	check_eq(_member_ids(0), member, "the same people")
+	check_eq(founder.longhouse_level, 1, "the first house is level 1")
+	check_eq(first.id, ship_id, "the same ship stays")
 	check(founder.is_slot_active(PlayerConstants.LanghusSlot.FARMER), "the farm opens once")
 	check_eq(grid.get_terrain_at(center), Tiles.Farmland.Id, "the center becomes farmland")
 	check(first.docked, "the start ship is the farm's first boat")
 	check_eq(GameState.ships.size(), ships_before, "no free extra ship")
 	check_eq(int(first.cargo.get(ResourceConstants.Id.CROPS, 0)), 0, "provisions were unloaded")
+	check_eq(int(first.cargo.get(ResourceConstants.Id.LUMBER, 0)), 0, "the house lumber was spent from the hold")
+	check_eq(founder.get_resource(ResourceConstants.Id.CROPS), FoundingService.START_CROPS, "the start crops are in the farm store")
+	check_eq(founder.get_resource(ResourceConstants.Id.LUMBER), 0, "the house lumber is not stored on land")
 	check_eq(founder.get_resource(ResourceConstants.Id.HONOR), 0, "founding grants no honor")
 	var crops_after: int = founder.get_resource(ResourceConstants.Id.CROPS)
 	result = PlayerCommand.apply(_id(0), "found_settlement", {"ship_id": first.id, "center": center})
 	check(not result.ok, "a second founding is refused")
 	check_eq(str(result.reason), PlayerCommand.DUPLICATE, "the reason is duplicate")
 	check_eq(founder.get_resource(ResourceConstants.Id.CROPS), crops_after, "a repeated command adds no crops")
+	check_eq(founder.longhouse_level, 1, "a repeated command does not change the house")
 	check_eq(GameState.ships.size(), ships_before, "a repeated command adds no ship")
 
 	_see(1, center, landings[0])
@@ -93,6 +140,11 @@ func _test_rejection_and_competition() -> void:
 	check(str(result.reason) in [SettlementSite.OCCUPIED, SettlementSite.TOO_CLOSE], "the reason is that the site is taken")
 	check(not GameState.get_player(_id(1)).settlement_founded, "the loser is still seeking")
 	check_eq(int(second.cargo.get(ResourceConstants.Id.CROPS, 0)), cargo_before, "the loser's cargo is untouched")
+	check_eq(int(second.cargo.get(ResourceConstants.Id.LUMBER, 0)), FoundingService.HOUSE_LUMBER, "the loser's lumber is untouched")
+	var foreign := PlayerCommand.apply(_id(1), "found_settlement", {"ship_id": first.id, "center": sites[1]})
+	check(not foreign.ok, "another player's ship cannot found")
+	check_eq(str(foreign.reason), PlayerCommand.INVALID_OWNER, "the reason is that the ship is not theirs")
+	check_eq(int(second.cargo.get(ResourceConstants.Id.LUMBER, 0)), FoundingService.HOUSE_LUMBER, "a foreign ship spends nothing")
 	check_eq(_people(1), people_before, "the loser's family is untouched")
 	check_eq(grid.get_settlement_tile(1), Vector2i(-1, -1), "the loser gets no farm")
 
@@ -135,6 +187,7 @@ func _test_save_roundtrip() -> void:
 	owner = GameState.get_player(_id(0))
 	check(owner.settlement_founded, "loading a founded save stays founded")
 	check(owner.founded_tick >= 0, "the founding turn is kept")
+	check_eq(owner.longhouse_level, 1, "the house level is kept")
 
 	saved.family_states[_id(0)].erase("founded")
 	saved.family_states[_id(0)].erase("founded_tick")

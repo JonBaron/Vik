@@ -75,7 +75,7 @@ func spawn_outside_ship(target_idx: int, rom: int) -> ShipUnit:
 
 
 ## One gifted færing per player. A farm that already exists gets it beside the longhouse.
-## A player still seeking gets it on the map edge, with the start crops in the hold.
+## A player still seeking gets it on the map edge, with the start crops and house lumber in the hold.
 func spawn_starter_boats() -> void:
 	var grid := GameState.world_grid as WorldGrid
 	var starts: Array[Vector2i] = []
