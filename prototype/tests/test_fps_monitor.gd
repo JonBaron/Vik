@@ -22,7 +22,7 @@ func _run_tests() -> void:
 	check(not FpsMonitor.is_enabled(), "off in headless runs")
 	check(not FpsMonitor.is_processing(), "no per-frame work when off")
 	check(FpsMonitor.monitors().contains("draw calls"), "reports Godot's Performance monitors")
-	var keys := [InputActions.KEY_PAUSE, InputActions.KEY_NEXT_TURN, InputActions.KEY_HELP, InputActions.KEY_LOG,
+	var keys := [InputActions.KEY_PAUSE, InputActions.KEY_NEXT_TURN, InputActions.KEY_HELP,
 		InputActions.KEY_GRID, InputActions.KEY_SETTLEMENT, InputActions.KEY_MINIMAP, InputActions.KEY_ORBITAL,
 		InputActions.KEY_SCREENSHOT, InputActions.KEY_CLOSE]
 	check(not InputActions.KEY_FPS in keys, "F4 is free")

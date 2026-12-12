@@ -61,7 +61,6 @@ func _on_terrain_generated() -> void:
 	var langhus_btn = _host.get_node_or_null("UI/LanghusBtn") as Button
 	if langhus_btn:
 		langhus_btn.visible = GameSession.has_human_player()
-	_host._hud.create_observer_log_ui()
 	ObserverLog.log_tile_map(_host.world_grid)
 	_host._hud.create_paused_and_debug_labels()
 	_host._hud.start_auto_tick_timer()

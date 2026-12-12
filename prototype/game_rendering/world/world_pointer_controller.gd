@@ -1,8 +1,10 @@
 class_name WorldPointerController
 extends RefCounted
-## 3D raycast hover, tooltips (ships, naust), and clickable hint on langhus. Farmsteads show their
-## state in the world (WorldVillagePeople signs) instead of a tooltip.
+## 3D raycast hover, tooltips (ships, naust, langhus log), and clickable hint on langhus.
 
+
+## Last lines shown when hovering a longhouse (#173).
+const LANGHUS_LOG_LINES: int = 12
 
 var _host: Node3D
 var world_grid: WorldGrid
@@ -17,6 +19,8 @@ var naust_marker: Node3D = null
 var current_hover_tile: Vector2i = Vector2i(-1, -1)
 var current_hover_clickable: Node = null
 var _prev_hover_clickable: Node = null
+var _log_player_id: String = ""
+var _log_signal_connected: bool = false
 
 
 func setup(
@@ -31,6 +35,7 @@ func setup(
 	_fp_cam = p_fp_cam
 	_tooltip_panel = p_tooltip_panel
 	_tooltip_label = p_tooltip_label
+	_ensure_log_signal()
 
 
 func sync_markers(p_langhus: Node3D, p_naust: Node3D) -> void:
@@ -56,8 +61,7 @@ func update_hover() -> void:
 	if _modals_open():
 		_set_cursor_hand(false)
 		current_hover_clickable = null
-		if _tooltip_panel:
-			_tooltip_panel.visible = false
+		_hide_hover_tooltip()
 		if _prev_hover_clickable:
 			_apply_hover_effect(_prev_hover_clickable, false)
 			_prev_hover_clickable = null
@@ -93,24 +97,11 @@ func update_hover() -> void:
 			_apply_hover_effect(_prev_hover_clickable, false)
 		_apply_hover_effect(hovered, treat_as_clickable)
 		_prev_hover_clickable = hovered
-		if _tooltip_panel and _tooltip_label:
-			var tooltip_text := ""
-			if hovered.is_in_group("world_ships"):
-				tooltip_text = _get_ship_hover_text(hovered)
-			elif naust_marker and hovered == naust_marker:
-				tooltip_text = " ~ Naust ~\n\nKlikk for å bygge skip"
-			if not tooltip_text.is_empty():
-				_tooltip_label.text = tooltip_text
-				_tooltip_panel.reset_size()
-				_position_tooltip_deferred.call_deferred(mouse_pos)
-				_tooltip_panel.visible = true
-			else:
-				_tooltip_panel.visible = false
+		_show_hover_tooltip(hovered, mouse_pos)
 		return
 	_set_cursor_hand(false)
 	current_hover_clickable = null
-	if _tooltip_panel:
-		_tooltip_panel.visible = false
+	_hide_hover_tooltip()
 	if _prev_hover_clickable:
 		_apply_hover_effect(_prev_hover_clickable, false)
 		_prev_hover_clickable = null
@@ -131,8 +122,7 @@ func update_hover() -> void:
 
 func _clear_hover_tracking_for_first_person() -> void:
 	current_hover_clickable = null
-	if _tooltip_panel:
-		_tooltip_panel.visible = false
+	_hide_hover_tooltip()
 	if _prev_hover_clickable:
 		_apply_hover_effect(_prev_hover_clickable, false)
 		_prev_hover_clickable = null
@@ -164,23 +154,10 @@ func _update_hover_first_person(camera: Camera3D) -> void:
 				_apply_hover_effect(_prev_hover_clickable, false)
 			_apply_hover_effect(hovered, treat_as_clickable)
 			_prev_hover_clickable = hovered
-			if _tooltip_panel and _tooltip_label:
-				var tooltip_text := ""
-				if hovered.is_in_group("world_ships"):
-					tooltip_text = _get_ship_hover_text(hovered)
-				elif naust_marker and hovered == naust_marker:
-					tooltip_text = " ~ Naust ~\n\nKlikk for å bygge skip"
-				if not tooltip_text.is_empty():
-					_tooltip_label.text = tooltip_text
-					_tooltip_panel.reset_size()
-					_position_tooltip_deferred.call_deferred(center + Vector2(16, 20))
-					_tooltip_panel.visible = true
-				else:
-					_tooltip_panel.visible = false
+			_show_hover_tooltip(hovered, center + Vector2(16, 20))
 			return
 	current_hover_clickable = null
-	if _tooltip_panel:
-		_tooltip_panel.visible = false
+	_hide_hover_tooltip()
 	if _prev_hover_clickable:
 		_apply_hover_effect(_prev_hover_clickable, false)
 		_prev_hover_clickable = null
@@ -259,6 +236,61 @@ func _apply_hover_effect(node, enter: bool) -> void:
 			n3d.scale = Vector3.ONE * WorldClickableUtils.HOVER_SCALE
 		else:
 			n3d.scale = Vector3.ONE
+
+
+func _show_hover_tooltip(hovered: Node, mouse_pos: Vector2) -> void:
+	if not _tooltip_panel or not _tooltip_label:
+		return
+	var tooltip_text := ""
+	var log_id := ""
+	if hovered.is_in_group("world_ships"):
+		tooltip_text = _get_ship_hover_text(hovered)
+	elif naust_marker and hovered == naust_marker:
+		tooltip_text = " ~ Naust ~\n\nKlikk for å bygge skip"
+	elif hovered.has_meta("player_index"):
+		log_id = GameState.get_player_id_at_index(int(hovered.get_meta("player_index")))
+		tooltip_text = _get_langhus_log_text(log_id)
+	_log_player_id = log_id
+	if tooltip_text.is_empty():
+		_tooltip_panel.visible = false
+		return
+	_tooltip_label.text = tooltip_text
+	_tooltip_panel.reset_size()
+	_position_tooltip_deferred.call_deferred(mouse_pos)
+	_tooltip_panel.visible = true
+
+
+func _hide_hover_tooltip() -> void:
+	_log_player_id = ""
+	if _tooltip_panel:
+		_tooltip_panel.visible = false
+
+
+func _ensure_log_signal() -> void:
+	if _log_signal_connected:
+		return
+	if not ObserverLog.player_message_logged.is_connected(_on_player_log_message):
+		ObserverLog.player_message_logged.connect(_on_player_log_message)
+	_log_signal_connected = true
+
+
+func _on_player_log_message(player_id: String, _text: String) -> void:
+	if _log_player_id.is_empty() or player_id != _log_player_id:
+		return
+	if not _tooltip_panel or not _tooltip_panel.visible or not _tooltip_label:
+		return
+	_tooltip_label.text = _get_langhus_log_text(_log_player_id)
+	_tooltip_panel.reset_size()
+
+
+## Last lines for the society that owns this longhouse. Empty id yields an empty panel.
+static func _get_langhus_log_text(player_id: String) -> String:
+	if player_id.is_empty():
+		return ""
+	var name := GameState.get_player_display_name(player_id)
+	var lines: Array[String] = ObserverLog.recent(player_id, LANGHUS_LOG_LINES)
+	var body := "\n".join(lines) if not lines.is_empty() else "(ingen hendelser ennå)"
+	return " ~ %s ~\n\n%s" % [name, body]
 
 
 func _get_ship_hover_text(ship: Node) -> String:

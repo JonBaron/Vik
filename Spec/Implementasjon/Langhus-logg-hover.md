@@ -1,8 +1,10 @@
 # Langhus-logg ved hover (#173)
 
-Utkast. Plan:
+Global Logg-knapp, ObserverLogPanel og F3 er fjernet. Hover på et langhus (etter
+`can_inspect_world_node`) viser `ObserverLog.recent(player_id)` i eksisterende
+`HoverTooltipPanel` (`WorldPointerController`).
 
-- Fjern global Logg-knapp, ObserverLogPanel og F3-snarvei.
-- Ved hover på langhus (etter `can_inspect_world_node`) vis `ObserverLog.recent(player_id)` i eksisterende hover-tooltip.
-- Oppdater ved `player_message_logged` mens panelet vises; skjul når musen forlater langhuset.
-- Ingen motor-/diskendring; lesekontrakt fra #172.
+- Siste 12 linjer; nyeste nederst.
+- Oppdateres via `player_message_logged` mens panelet vises.
+- Skjules når musen forlater langhuset eller et modal åpnes.
+- Klikk på langhus er uendret. Ingen motor-/diskendring (#172 lesekontrakt).

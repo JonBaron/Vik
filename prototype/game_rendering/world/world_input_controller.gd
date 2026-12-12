@@ -45,10 +45,6 @@ func _handle_key(key_event: InputEventKey) -> void:
 		_host._toggle_help()
 		_host.get_viewport().set_input_as_handled()
 		return
-	if key_event.keycode == InputActions.KEY_LOG:
-		_host._hud.toggle_log_panel()
-		_host.get_viewport().set_input_as_handled()
-		return
 	if key_event.keycode == InputActions.KEY_ORBITAL:
 		if not (_host._ship_first_person_camera and _host._ship_first_person_camera.camera.current):
 			_host._toggle_orbital_ground_camera()
