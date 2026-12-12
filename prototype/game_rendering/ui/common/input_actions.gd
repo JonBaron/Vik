@@ -18,6 +18,7 @@ const KEY_LOG := KEY_F3
 const KEY_FPS := KEY_F4
 const KEY_GRID := KEY_T
 const KEY_SETTLEMENT := KEY_G
+const KEY_SIGN := KEY_K
 const KEY_MINIMAP := KEY_M
 const KEY_ORBITAL := KEY_O
 const KEY_SCREENSHOT := KEY_P
@@ -71,7 +72,8 @@ static var _bindings: Array[Binding] = [
 	Binding.new("ESC", "Gå tilbake til verdenskamera", CAT_SHIP),
 
 	# Buildings
-	Binding.new("L", "Åpne/lukke Langhus", CAT_BUILDINGS),
+	Binding.new("L", "Åpne/lukke langhus. Uten menneskespiller går kamera til valgt gård", CAT_BUILDINGS),
+	Binding.new("K", "Vis navn og nøkkeltall over gårder som er synlige", CAT_BUILDINGS),
 	Binding.new("N", "Åpne Naust (skipsbygging)", CAT_BUILDINGS),
 
 	# Game
