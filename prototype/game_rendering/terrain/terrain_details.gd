@@ -108,6 +108,10 @@ const BILLBOARD_LOD_BEGIN: float = BILLBOARD_START_DISTANCE - TREE_LOD_FADE_M
 const SCATTER_VISIBILITY_DISTANCE: float = 500.0
 ## Fallback when map size unknown. Normally computed from grid_size * tile_size (map diagonal * 1.5).
 const BILLBOARD_FAR_DISTANCE_FALLBACK: float = 5000.0
+## Spatial cell size for billboard MultiMeshes (#193). Godot visibility_range uses the MMI node
+## origin, so one map-/chunk-wide batch made distant forests vanish (or double-draw near trees)
+## when the camera moved relative to that single origin. ~4 tiles keeps cell radius under the fade band.
+const BILLBOARD_CELL_SIZE_M: float = 128.0
 ## Number of batches to spread billboard season updates over (avoids performance spike).
 const BILLBOARD_UPDATE_BATCHES: int = 8
 
@@ -837,30 +841,50 @@ func _billboard_far_distance(grid_size: int, tile_size: float) -> float:
 	return max(BILLBOARD_FAR_DISTANCE_FALLBACK, map_diagonal * 2.5)
 
 
-## Billboard multimeshes: one MultiMeshInstance3D per tree variant.
-## origin: container position (for local coords). far_distance: visibility end (m).
-## visibility_range_begin + FADE_SELF: dithered fade-in; overlaps full mesh fade-out in mid distance.
+## Cell key for a world XZ position (#193). Exposed for tests.
+static func billboard_cell_key(world_x: float, world_z: float, cell_size: float = BILLBOARD_CELL_SIZE_M) -> Vector2i:
+	return Vector2i(int(floor(world_x / cell_size)), int(floor(world_z / cell_size)))
+
+
+## World-space centre of a billboard cell.
+static func billboard_cell_center(cell: Vector2i, cell_size: float = BILLBOARD_CELL_SIZE_M) -> Vector3:
+	return Vector3((float(cell.x) + 0.5) * cell_size, 0.0, (float(cell.y) + 0.5) * cell_size)
+
+
+## Billboard multimeshes: one MultiMeshInstance3D per (spatial cell, tree variant).
+## Each MMI sits at its cell centre so visibility_range tracks nearby trees, not the whole map (#193).
+## origin: parent/container offset for local coords. far_distance: visibility end (m).
 func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_data: Array, origin: Vector3, far_distance: float) -> Array[Node3D]:
 	var result: Array[Node3D] = []
 	var billboard_mesh: Mesh = QuaterniusBillboard.create_mesh()
 	var phase: int = _get_current_phase()
 	var all_data: Array = deciduous_data.duplicate()
 	all_data.append_array(coniferous_data)
-	var by_variant: Dictionary = {}
+	# Bucket by cell + variant so LOD distance is local to the trees in the batch.
+	var by_bucket: Dictionary = {}
 	for d in all_data:
 		var variant: String = d.get("scene_name", "").get_basename()
 		if variant.is_empty():
 			continue
-		if not by_variant.has(variant):
-			by_variant[variant] = []
-		by_variant[variant].append(d)
-	for variant in by_variant:
-		var data_arr: Array = by_variant[variant]
+		var pos: Vector3 = d.pos
+		var cell := billboard_cell_key(pos.x, pos.z)
+		var key := "%d:%d:%s" % [cell.x, cell.y, variant]
+		if not by_bucket.has(key):
+			by_bucket[key] = {"cell": cell, "variant": variant, "trees": []}
+		(by_bucket[key]["trees"] as Array).append(d)
+	for key in by_bucket:
+		var bucket: Dictionary = by_bucket[key]
+		var data_arr: Array = bucket["trees"]
 		if data_arr.is_empty():
 			continue
+		var variant: String = bucket["variant"]
+		var cell: Vector2i = bucket["cell"]
+		var cell_center := billboard_cell_center(cell)
 		var is_deciduous: bool = QuaterniusBillboard.is_deciduous_tree(variant + ".fbx")
 		var mat: ShaderMaterial = QuaterniusBillboard.create_material_for_billboard(variant, phase, is_deciduous)
 		var mmi := MultiMeshInstance3D.new()
+		# Place the node at the cell centre (parent-local) so visibility_range uses that point.
+		mmi.position = cell_center - origin
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = billboard_mesh
@@ -869,8 +893,7 @@ func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_dat
 		var aabb_max := Vector3(-INF, -INF, -INF)
 		for i in data_arr.size():
 			var d: Dictionary = data_arr[i]
-			var local_pos: Vector3 = d.pos - origin
-			# Use per-tree size_scale so billboard matches mesh size
+			var local_pos: Vector3 = d.pos - cell_center
 			var size_scale: float = d.get("scale", 1.0)
 			var scale_val: float = QuaterniusBillboard.BILLBOARD_SCALE * size_scale
 			var ry: float = d.get("rotation_y", 0.0)
@@ -888,7 +911,6 @@ func _create_distant_billboard_multimeshes(deciduous_data: Array, coniferous_dat
 			aabb_max.z = maxf(aabb_max.z, instance_pos.z)
 		mmi.multimesh = mm
 		mmi.material_override = mat
-		# Explicit AABB covering all instances + billboard size padding to prevent frustum culling
 		var bb_pad := Vector3(QuaterniusBillboard.BILLBOARD_SIZE.x, QuaterniusBillboard.BILLBOARD_SIZE.y, QuaterniusBillboard.BILLBOARD_SIZE.x)
 		mmi.custom_aabb = AABB(aabb_min - bb_pad, (aabb_max - aabb_min) + bb_pad * 2.0)
 		_apply_billboard_fog(mat)
