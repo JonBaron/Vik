@@ -37,7 +37,7 @@ static func maybe_spawn() -> bool:
 		return false
 	var pl = GameSession.players[target_idx] if target_idx < GameSession.players.size() else null
 	var target_name: String = pl.display_name if pl else "?"
-	ObserverLog.log("  [Fremmed] Fremmed skip er på vei mot '%s'" % target_name)
+	ObserverLog.log_player(pl.id if pl else "", "  [Fremmed] Fremmed skip er på vei mot '%s'" % target_name)
 	return true
 
 

@@ -47,6 +47,8 @@ func _load_saved_game() -> void:
 	_host._loaded_notices = save_data.get("farm_notices", [])
 	_host._update_loading(30, "Gjenoppretter verden...")
 	await _host.get_tree().process_frame
+	# reset_for_new_game runs inside apply_world_data and consumes this note.
+	ObserverLog.expect_loaded_save(save_path)
 	SaveSystem.apply_world_data(_host.world_grid, save_data)
 	GameSession.pending_load_ai_observation = false
 	_host._update_loading(50, "Gjenoppretter spilltilstand...")

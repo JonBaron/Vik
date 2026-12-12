@@ -49,7 +49,7 @@ static func apply(target_player_id: String, ev: Dictionary, choice: String) -> v
 		return
 	var honor: int = GameState.get_player_resource(target_player_id, ResourceConstants.Id.HONOR)
 	if not FamilyDemographics.can_found_household(honor):
-		ObserverLog.log("    [Arbeidssøkere] '%s' har %d ære, trenger %d – tar ikke imot" % [
+		ObserverLog.log_player(target_player_id, "    [Arbeidssøkere] '%s' har %d ære, trenger %d – tar ikke imot" % [
 			_display_name(target_player_id), honor, FamilyDemographics.NEW_HOUSEHOLD_HONOR])
 		return
 	var data: Dictionary = ev.get("data", {})
@@ -81,7 +81,7 @@ static func apply(target_player_id: String, ev: Dictionary, choice: String) -> v
 		GameState.set_player_langhus_slot_active(target_player_id, chosen_slot, true)
 	var new_pop: int = old_pop + 1
 	var ws_name: String = _display_name(target_player_id)
-	ObserverLog.log("    [Arbeidssøkere] '%s': befolkning %d → %d, ny slot: %s" % [ws_name, old_pop, new_pop, chosen_slot if chosen_slot != "" else "ingen ledig"])
+	ObserverLog.log_player(target_player_id, "    [Arbeidssøkere] '%s': befolkning %d → %d, ny slot: %s" % [ws_name, old_pop, new_pop, chosen_slot if chosen_slot != "" else "ingen ledig"])
 
 
 static func _resource_name(resource_id: String) -> String:

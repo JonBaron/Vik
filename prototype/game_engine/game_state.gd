@@ -72,6 +72,7 @@ func register_turn_step(step: Callable) -> void:
 
 
 func reset_for_new_game() -> void:
+	ObserverLog.begin_session()
 	players.rebuild_from_session()
 	founding.mark_settlement_progress()
 	fleet.clear()

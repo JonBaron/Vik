@@ -76,7 +76,10 @@ static func apply(unit: ShipUnit, ev: Dictionary, choice: String, target_player_
 		unit.cargo.erase(cargo_res)
 	unit.add_cargo(want_res, want_amt)
 	unit.voyage_traded = true
-	ObserverLog.log("    [Handel] skip gir %d %s, tar %d %s" % [cargo_amt, cargo_res, want_amt, want_res])
+	var trader_id := ""
+	if unit.home_player_index >= 0:
+		trader_id = GameState.get_player_id_at_index(unit.home_player_index)
+	ObserverLog.log_players([target_player_id, trader_id], "    [Handel] skip gir %d %s, tar %d %s" % [cargo_amt, cargo_res, want_amt, want_res])
 
 
 static func _resource_name(resource_id: String) -> String:

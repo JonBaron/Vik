@@ -44,10 +44,11 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 			continue
 		occupied.append(launch_tile)
 		if task == ShipUnit.TASK_FISH:
-			ObserverLog.log("  [Fiske] '%s' settes på sjøen for å fiske" % unit.name)
+			ObserverLog.log_player(owner_id, "  [Fiske] '%s' settes på sjøen for å fiske" % unit.name)
 			continue
 		var target_pl = GameSession.players[unit.target_player_index] if unit.target_player_index >= 0 and unit.target_player_index < GameSession.players.size() else null
-		ObserverLog.log("  [Skip] '%s' settes på sjøen igjen → mål '%s'" % [unit.name, target_pl.display_name if target_pl else "?"])
+		var target_id: String = target_pl.id if target_pl else ""
+		ObserverLog.log_players([owner_id, target_id], "  [Skip] '%s' settes på sjøen igjen → mål '%s'" % [unit.name, target_pl.display_name if target_pl else "?"])
 
 	# A voyage may last through one winter; by the next autumn the ship heads home.
 	# A ship with no farm yet keeps exploring. There is nowhere to turn home to.
@@ -59,7 +60,7 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 			continue
 		if VoyageRules.should_turn_home(unit, GameState.tick_count) and not unit.has_pending_event():
 			unit.returning = true
-			ObserverLog.log("  [Skip] '%s' har vært ute i %d turer – snur hjem" % [unit.name, GameState.tick_count - unit.voyage_start_tick()])
+			ObserverLog.log_player(GameState.get_player_id_at_index(unit.home_player_index), "  [Skip] '%s' har vært ute i %d turer – snur hjem" % [unit.name, GameState.tick_count - unit.voyage_start_tick()])
 
 	# Ships that have reached home (dock on land) or, for outside ships, the map edge (leave).
 	var to_exit: Array[ShipUnit] = []
@@ -113,7 +114,7 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 					unit.returning = true
 				elif unit.explore_target == old_pos:
 					var caught := FishingRules.fish(unit)
-					ObserverLog.log("  [Fiske] '%s' fanget %d fisk (i lasten: %d)" % [unit.name, caught, unit.cargo_total()])
+					ObserverLog.log_player(owner.id, "  [Fiske] '%s' fanget %d fisk (i lasten: %d)" % [unit.name, caught, unit.cargo_total()])
 					continue
 			var route := _plan_owned_route(world_grid, unit, owner, ships, occupied)
 			if route.is_empty():
@@ -165,7 +166,7 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 					unit.target_player_index = new_target
 					var pl = GameSession.players[new_target] if new_target < GameSession.players.size() else null
 					var new_target_name: String = pl.display_name if pl else ("ai_%d" % new_target)
-					ObserverLog.log("  [Skip] '%s' sitter fast — ny destinasjon: '%s'" % [unit.name, new_target_name])
+					ObserverLog.log_players([GameState.get_player_id_at_index(unit.home_player_index), GameState.get_player_id_at_index(new_target)], "  [Skip] '%s' sitter fast — ny destinasjon: '%s'" % [unit.name, new_target_name])
 			continue
 		unit.stuck_turns = 0
 
