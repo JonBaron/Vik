@@ -60,6 +60,44 @@ func _check_game(sim: GameSimulation) -> void:
 			rows += 1
 	var idle_avg := float(idle) / maxi(rows, 1)
 	check(idle_avg < 1.0, "%s: AI puts idle families to work (%.1f idle per settlement and turn)" % [tag, idle_avg])
+	_check_measurements(sim)
+
+
+## Measurements added for the fleet baseline. They read the same game; they do not change it.
+func _check_measurements(sim: GameSimulation) -> void:
+	var tag := "seed %d" % sim.world_seed
+	for row in sim.summary():
+		var pid: String = row.player
+		var earliest := -1
+		var earliest_rom := 0
+		var biggest := 0
+		var departures := 0
+		for e in sim.events:
+			if str(e.get("player", "")) != pid:
+				continue
+			if e.type == "voyage":
+				departures += 1
+			elif e.type == "ship_built":
+				biggest = maxi(biggest, int(e.rom))
+				if int(e.tick) > 0 and (earliest < 0 or int(e.tick) < earliest):
+					earliest = int(e.tick)
+					earliest_rom = int(e.rom)
+		check_eq(int(row.max_rom), biggest, "%s: max rom follows the built ships for %s" % [tag, pid])
+		check_eq(int(row.first_ship_tick), earliest, "%s: first new ship tick for %s" % [tag, pid])
+		check_eq(int(row.first_ship_rom), earliest_rom, "%s: first new ship size for %s" % [tag, pid])
+		check_eq(row.fleet_roms.size(), int(row.ships_end), "%s: fleet list matches the ships left for %s" % [tag, pid])
+		check_eq(int(row.crew_aboard_end), int(row.crew_seats_end), "%s: seats at sea are filled for %s" % [tag, pid])
+		var voyages: Dictionary = row.voyages
+		check_eq(int(voyages.fish) + int(voyages.trade) + int(voyages.explore), departures,
+			"%s: voyage kinds cover every departure for %s" % [tag, pid])
+		var honor_sum := 0
+		for key in row.honor:
+			honor_sum += int(row.honor[key])
+		check_eq(honor_sum, int(row.resources_end.get("honor", 0)), "%s: honor sources add up for %s" % [tag, pid])
+		check(int(row.food_min) <= int(row.food_end), "%s: food minimum is within the run for %s" % [tag, pid])
+		for rid in row.resources_min:
+			check(int(row.resources_min[rid]) >= 0, "%s: %s never went negative for %s" % [tag, rid, pid])
+			check(int(row.resources_min[rid]) <= int(row.resources_max[rid]), "%s: %s minimum is within the maximum for %s" % [tag, rid, pid])
 
 
 ## Same seed, same game: equal snapshots turn by turn.

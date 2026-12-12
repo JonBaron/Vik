@@ -27,6 +27,10 @@ var game_over_reason: String = ""
 ## population (change in families), contact (first contact), game_over, log (observer log line).
 var events: Array[Dictionary] = []
 var _contacts: Dictionary = {}
+## Ship-months at sea, per player: fish, trade, explore, return. Measurement only.
+var _months: Dictionary = {}
+## Crew deaths from the log line that immediately precedes the wreck signal.
+var _pending_crew: Dictionary = {}
 
 
 ## New AI-only game on a fresh world. grid_size 0 = WorldGrid.DEFAULT_GRID_SIZE;
@@ -46,6 +50,8 @@ func start(parent: Node, p_world_seed: int, grid_size: int = 0, player_count: in
 	ObserverLog.message_logged.connect(_on_log)
 	GameSession.create_ai_only_session(grid, world_seed)
 	GameState.spawn_starter_boats()
+	_record_departures()
+	_record_voyage_months()
 	stats.append(snapshot())
 	check_invariants()
 
@@ -57,6 +63,8 @@ func run(turns: int) -> void:
 
 func step() -> void:
 	GameState.advance_turn()
+	_record_departures()
+	_record_voyage_months()
 	stats.append(snapshot())
 	_record_changes(stats[stats.size() - 2], stats.back())
 	check_invariants()
@@ -83,6 +91,18 @@ func snapshot() -> Dictionary:
 		var people := 0
 		for f in p.families:
 			people += f.members.size()
+		var owned := GameState.get_player_ships(i)
+		var aboard := 0
+		var seats := 0
+		var at_sea := 0
+		var roms: Array[int] = []
+		for unit in owned:
+			roms.append(unit.rom)
+			if not unit.docked:
+				at_sea += 1
+				aboard += unit.crew_ids.size()
+				seats += FamilyCrew.required_count(unit.rom)
+		roms.sort()
 		player_rows.append({
 			"id": p.id,
 			"name": p.display_name,
@@ -90,7 +110,12 @@ func snapshot() -> Dictionary:
 			"families": p.families.size(),
 			"slots": p.active_langhus_slots.size(),
 			"people": people,
-			"ships": GameState.get_player_ships(i).size(),
+			"ships": owned.size(),
+			"ships_at_sea": at_sea,
+			"ship_roms": roms,
+			"crew_aboard": aboard,
+			"crew_seats": seats,
+			"rowers": FamilyCrew.crew_households(p, GameState.tick_count),
 			"resources": p.resources.duplicate(),
 			"explored_tiles": p.exploration.discovered_count(),
 			"known_settlements": p.exploration.known_settlements().size(),
@@ -182,18 +207,69 @@ func summary() -> Array[Dictionary]:
 			for rid in s.players[i].resources:
 				max_resources[rid] = maxi(int(max_resources.get(rid, 0)), int(s.players[i].resources[rid]))
 		var counts := {"ship_built": 0, "shipwrecked": 0, "families_lost": 0, "families_gained": 0}
+		var first_ship_tick := -1
+		var first_ship_rom := 0
+		var max_rom := 0
+		var voyages := {"fish": 0, "trade": 0, "explore": 0}
+		var honor := {"fish": 0, "discovery": 0, "trade": 0, "contact": 0, "other": 0}
+		var family := {"marriage": 0, "birth": 0, "death": 0}
+		var starvation := 0
+		var wreck_deaths := 0
+		var refusals := {"resources": 0, "crew": 0, "berth": 0}
 		for e in events:
 			if e.get("player", "") != pid:
 				continue
-			match e.type:
+			match str(e.type):
 				"population":
 					if e.change < 0:
 						counts.families_lost -= e.change
 					else:
 						counts.families_gained += e.change
-				_:
-					if counts.has(e.type):
-						counts[e.type] += 1
+				"ship_built":
+					counts.ship_built += 1
+					max_rom = maxi(max_rom, int(e.rom))
+					if int(e.tick) > 0 and (first_ship_tick < 0 or int(e.tick) < first_ship_tick):
+						first_ship_tick = int(e.tick)
+						first_ship_rom = int(e.rom)
+				"shipwrecked":
+					counts.shipwrecked += 1
+					wreck_deaths += int(e.get("died", 0))
+				"voyage":
+					var kind := str(e.get("kind", ""))
+					if voyages.has(kind):
+						voyages[kind] += 1
+				"honor":
+					var hk := str(e.get("kind", "other"))
+					if not honor.has(hk):
+						hk = "other"
+					honor[hk] += int(e.amount)
+				"family":
+					var fk := str(e.get("kind", ""))
+					if not family.has(fk):
+						family[fk] = 0
+					family[fk] += 1
+				"starvation":
+					starvation += 1
+				"build_refused":
+					var rk := str(e.get("reason", ""))
+					if refusals.has(rk):
+						refusals[rk] += 1
+		var food_min := SettlementEconomy.food_in(row.resources)
+		var min_resources := {}
+		var use_sum := 0.0
+		var use_n := 0
+		for s in stats:
+			var sample: Dictionary = s.players[i]
+			food_min = mini(food_min, SettlementEconomy.food_in(sample.resources))
+			for rid in sample.resources:
+				var amount := int(sample.resources[rid])
+				min_resources[rid] = amount if not min_resources.has(rid) else mini(int(min_resources[rid]), amount)
+			var rowers := int(sample.rowers)
+			if rowers > 0:
+				use_sum += float(sample.crew_aboard) / float(rowers)
+				use_n += 1
+		var stored: Dictionary = _months.get(pid, {"fish": 0, "trade": 0, "explore": 0, "return": 0})
+		var months := stored.duplicate()
 		out.append({
 			"player": pid,
 			"name": row.name,
@@ -203,13 +279,35 @@ func summary() -> Array[Dictionary]:
 			"families_end": row.population,
 			"families_lost": counts.families_lost,
 			"families_gained": counts.families_gained,
+			"marriages": int(family.marriage),
+			"births": int(family.birth),
+			"deaths": int(family.death),
+			"starvation": starvation,
+			"wreck_deaths": wreck_deaths,
 			"ships_built": counts.ship_built,
 			"ships_wrecked": counts.shipwrecked,
 			"ships_end": row.ships,
+			"ships_at_sea": row.ships_at_sea,
+			"first_ship_tick": first_ship_tick,
+			"first_ship_rom": first_ship_rom,
+			"max_rom": max_rom,
+			"fleet_roms": row.ship_roms,
+			"voyages": voyages,
+			"voyage_months": months,
+			"crew_aboard_end": row.crew_aboard,
+			"crew_seats_end": row.crew_seats,
+			"rowers_end": row.rowers,
+			"crew_use_end": float(row.crew_aboard) / float(row.rowers) if int(row.rowers) > 0 else 0.0,
+			"crew_use_mean": use_sum / float(use_n) if use_n > 0 else 0.0,
+			"build_refusals": refusals,
+			"honor": honor,
 			"explored_tiles": row.explored_tiles,
 			"contacts": row.contacts,
 			"first_contact_tick": row.first_contact_tick,
+			"food_min": food_min,
+			"food_end": SettlementEconomy.food_in(row.resources),
 			"resources_end": row.resources,
+			"resources_min": min_resources,
 			"resources_max": max_resources,
 		})
 	return out
@@ -292,7 +390,12 @@ func _on_ship_spawned(unit: ShipUnit) -> void:
 
 func _on_shipwrecked(unit: ShipUnit, _snapshot: Dictionary) -> void:
 	ships_wrecked += 1
-	_event("shipwrecked", {"player": _owner_id(unit), "ship": unit.name, "rom": unit.rom})
+	var data := {"player": _owner_id(unit), "ship": unit.name, "rom": unit.rom}
+	if not _pending_crew.is_empty():
+		data["died"] = int(_pending_crew.get("died", 0))
+		data["survived"] = int(_pending_crew.get("survived", 0))
+		_pending_crew = {}
+	_event("shipwrecked", data)
 
 
 func _on_game_over(reason: String) -> void:
@@ -302,7 +405,157 @@ func _on_game_over(reason: String) -> void:
 
 
 func _on_log(text: String) -> void:
-	_event("log", {"text": text.strip_edges()})
+	var line := text.strip_edges()
+	_event("log", {"text": line})
+	_classify_log(line)
+
+
+## A ship that set out this tick. Kind is the departure, not a later change of course.
+func _record_departures() -> void:
+	var tick := GameState.tick_count
+	for unit in GameState.ships:
+		if unit.is_outside or unit.docked or unit.launched_tick != tick:
+			continue
+		_event("voyage", {
+			"player": _owner_id(unit),
+			"ship": unit.name,
+			"rom": unit.rom,
+			"task": unit.task,
+			"kind": _departure_kind(unit),
+			"fresh": unit.built_tick == tick,
+		})
+
+
+## One ship-month per ship that is away from home. Explore is a trade ship with a frontier target.
+func _record_voyage_months() -> void:
+	for unit in GameState.ships:
+		if unit.is_outside or unit.docked:
+			continue
+		_add_month(_owner_id(unit), _activity_kind(unit))
+
+
+func _departure_kind(unit: ShipUnit) -> String:
+	if unit.task == ShipUnit.TASK_FISH:
+		return "fish"
+	if unit.target_player_index >= 0 and unit.target_player_index != unit.home_player_index:
+		return "trade"
+	return "explore"
+
+
+func _activity_kind(unit: ShipUnit) -> String:
+	if unit.returning:
+		return "return"
+	if unit.task == ShipUnit.TASK_FISH:
+		return "fish"
+	if unit.explore_target != Vector2i(-1, -1):
+		return "explore"
+	if unit.target_player_index >= 0 and unit.target_player_index != unit.home_player_index:
+		return "trade"
+	return "explore"
+
+
+func _add_month(pid: String, kind: String) -> void:
+	if not _months.has(pid):
+		_months[pid] = {"fish": 0, "trade": 0, "explore": 0, "return": 0}
+	var row: Dictionary = _months[pid]
+	row[kind] = int(row.get(kind, 0)) + 1
+
+
+## Structured measurements taken from log lines the engine already writes. The lines themselves stay.
+func _classify_log(line: String) -> void:
+	if "[Ære]" in line:
+		_classify_honor(line)
+	elif "[Familie]" in line:
+		_classify_family(line)
+	elif "[Sult]" in line:
+		_event("starvation", {"player": _id_for_name(_quoted(line))})
+	elif "[VenterPåRessurser]" in line:
+		_event("build_refused", {"player": _id_for_name(_quoted(line)), "reason": "resources"})
+	elif "[VenterPåMannskap]" in line:
+		_event("build_refused", {"player": _id_for_name(_quoted(line)), "reason": "crew"})
+	elif "Ingen ledig vannflise" in line:
+		var marker := "boplass "
+		var at := line.find(marker)
+		var idx := _leading_int(line.substr(at + marker.length())) if at >= 0 else -1
+		_event("build_refused", {"player": GameState.get_player_id_at_index(idx), "reason": "berth"})
+	elif "[Forlis]" in line and "omkom" in line:
+		var body := line.substr(line.find("[Forlis]") + 8).strip_edges()
+		var comma := body.find(",")
+		var survived := _leading_int(body.substr(comma + 1)) if comma >= 0 else 0
+		_pending_crew = {"died": _leading_int(body), "survived": survived}
+
+
+func _classify_honor(line: String) -> void:
+	var rest := line.substr(line.find("[Ære]") + 5).strip_edges()
+	var plus := rest.find("+")
+	if plus < 0:
+		return
+	var pid := rest.substr(0, plus).strip_edges()
+	var amount := _leading_int(rest.substr(plus + 1))
+	var open := rest.find("(")
+	var comma := rest.find(",")
+	var source := ""
+	if open >= 0 and comma > open:
+		source = rest.substr(open + 1, comma - open - 1)
+	var kind := "other"
+	if source == "første kontakt":
+		kind = "contact"
+	elif amount == 1:
+		kind = "fish"
+	elif amount == 2:
+		kind = "discovery"
+	elif amount == 3:
+		kind = "trade"
+	_event("honor", {"player": pid, "amount": amount, "source": source, "kind": kind})
+
+
+func _classify_family(line: String) -> void:
+	var payload := line.substr(line.find("[Familie]") + 9).strip_edges()
+	var parsed = JSON.parse_string(payload)
+	if parsed is not Dictionary:
+		return
+	_event("family", {
+		"player": str(parsed.get("home_id", "")),
+		"kind": str(parsed.get("type", "")),
+		"person_id": str(parsed.get("person_id", "")),
+	})
+
+
+## First integer in the text. Godot's int() joins every digit in the string, so "3 ... 4" would become 34.
+static func _leading_int(text: String) -> int:
+	var digits := ""
+	var started := false
+	for i in text.length():
+		var ch := text.substr(i, 1)
+		if ch >= "0" and ch <= "9":
+			digits += ch
+			started = true
+		elif started:
+			break
+		elif ch != "+" and ch != " ":
+			break
+	return digits.to_int() if started else 0
+
+
+func _quoted(text: String) -> String:
+	var a := text.find("'")
+	if a < 0:
+		return ""
+	var b := text.find("'", a + 1)
+	if b < 0:
+		return ""
+	return text.substr(a + 1, b - a - 1)
+
+
+func _id_for_name(display_name: String) -> String:
+	if display_name.is_empty():
+		return ""
+	for i in GameSession.players.size():
+		var pid := GameState.get_player_id_at_index(i)
+		var player := GameState.get_player(pid)
+		if player and player.display_name == display_name:
+			return pid
+	return ""
 
 
 static func _first_contact_tick(knowledge: ExplorationKnowledge) -> int:
