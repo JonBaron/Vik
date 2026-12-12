@@ -31,7 +31,9 @@ Plasser prøves i et rutenett med 2 m mellomrom, nærmest ønsket side først, o
 økonomiregler.
 
 Ved dynamisk grunnleggelse remeshes terrenget før tunet bygges, og terrengvegetasjon på 3×3 ryddes
-(#171). Trær som hører til hogstplassen (`WorkArea`) står under `Farmstead_*` og blir værende.
+(#171). Gårdsterrassen i meshet holdes flat (uten overflatenoise / etter Laplacian), med en kort
+apron utenfor 3×3 så ledige familier får slak grunn. Trær som hører til hogstplassen (`WorkArea`)
+står under `Farmstead_*` og blir værende.
 
 ## Gårdstun i verden
 
