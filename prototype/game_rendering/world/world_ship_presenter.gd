@@ -246,6 +246,14 @@ func update_ships_arrival_visibility() -> void:
 			_sync_arrival(unit, node)
 
 
+## Refresh deck cargo without requiring a tile move (e.g. fishing in place, #136).
+func sync_all_cargo() -> void:
+	for unit in GameState.ships:
+		var node := get_node_for_unit(unit)
+		if node:
+			ShipCargoPlacer.show_cargo(node, unit.cargo_holds())
+
+
 func _sync_arrival(unit: ShipUnit, node: Node3D) -> void:
 	_sync_aboard(unit, node)
 	if ShipBeaching.is_beached(node):
