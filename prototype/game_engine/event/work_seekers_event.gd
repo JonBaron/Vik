@@ -52,6 +52,10 @@ static func apply(target_player_id: String, ev: Dictionary, choice: String) -> v
 		ObserverLog.log_player(target_player_id, "    [Arbeidssøkere] '%s' har %d ære, trenger %d – tar ikke imot" % [
 			_display_name(target_player_id), honor, FamilyDemographics.NEW_HOUSEHOLD_HONOR])
 		return
+	if not Longhouse.has_room(host):
+		ObserverLog.log_player(target_player_id, "    [Arbeidssøkere] '%s' har fullt langhus (nivå %d) – tar ikke imot" % [
+			_display_name(target_player_id), host.longhouse_level])
+		return
 	var data: Dictionary = ev.get("data", {})
 	var resources: Array = data.get("resources", [])
 	for entry in resources:

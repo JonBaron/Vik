@@ -32,6 +32,8 @@ func _run_tests() -> void:
 	check_eq(p.get_resource("crops"), crops_before, "a refused settler takes no goods")
 	check_eq(p.get_resource("honor"), 0, "honor stays at zero")
 	p.resources["honor"] = FamilyDemographics.NEW_HOUSEHOLD_HONOR
+	p.settlement_founded = true
+	p.longhouse_level = 2
 	check(resolver._can_receive_settlers(pid), "AI takes settlers in with food and honor")
 	var paid := ShipUnit.new(100, "Gjest", 2)
 	paid.event = ev.duplicate(true)

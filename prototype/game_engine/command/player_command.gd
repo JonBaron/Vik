@@ -32,6 +32,8 @@ static func apply(player_id: String, action: String, data: Dictionary = {}) -> D
 			return _launch_ship(player_id, int(data.get("ship_id", -1)), data.get("tile", null), str(data.get("task", ShipUnit.TASK_TRADE)))
 		"found_settlement":
 			return _found_settlement(player_id, int(data.get("ship_id", -1)), data.get("center", null))
+		"upgrade_longhouse":
+			return _upgrade_longhouse(player_id)
 		"resolve_event":
 			return _resolve_event(player_id, data)
 		"advance_turn":
@@ -146,6 +148,20 @@ static func _found_settlement(player_id: String, ship_id: int, center_value: Var
 		return _no(INSUFFICIENT_RESOURCES)
 	if not GameState.commit_founding(_index_of(player_id), unit, center):
 		return _no(UNAVAILABLE)
+	return _yes()
+
+
+static func _upgrade_longhouse(player_id: String) -> Dictionary:
+	var player := GameState.get_player(player_id)
+	if player == null:
+		return _no(INVALID_OWNER)
+	if not player.settlement_founded:
+		return _no(UNAVAILABLE)
+	if player.get_resource(ResourceConstants.Id.LUMBER) < Longhouse.lumber_cost():
+		return _no(INSUFFICIENT_RESOURCES)
+	if not Longhouse.upgrade(player):
+		return _no(UNAVAILABLE)
+	ObserverLog.log_player(player_id, "  [Langhus] '%s' utvider til nivå %d" % [player.display_name, player.longhouse_level])
 	return _yes()
 
 

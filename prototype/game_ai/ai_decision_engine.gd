@@ -304,6 +304,7 @@ func process_all_ai_decisions() -> void:
 		if owner == null or not owner.settlement_founded:
 			continue
 		_adjust_slots_for_food(pid)
+		AiHousing.consider(pid)
 		_adjust_slots_for_shipbuilding(pid)
 		_fill_idle_slots(pid)
 		_adjust_slots_for_market_value(pid)

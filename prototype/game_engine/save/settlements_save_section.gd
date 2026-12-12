@@ -49,6 +49,8 @@ static func read_from(data: Dictionary) -> void:
 				owner.longhouse_level = 1
 			else:
 				owner.longhouse_level = 0
+			if owner.settlement_founded:
+				owner.longhouse_level = maxi(owner.longhouse_level, maxi(1, owner.langhus_population))
 			owner.rejected_sites.clear()
 			for row in saved.get("rejected_sites", []):
 				if row is Array and row.size() >= 2:

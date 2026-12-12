@@ -124,6 +124,8 @@ func _run_pair(home: String, honor: int, years: int) -> Dictionary:
 func _two_adults(home: String, honor: int) -> Player:
 	var owner := Player.new(home)
 	owner.langhus_population = 2
+	owner.settlement_founded = true
+	owner.longhouse_level = 8
 	owner.resources[ResourceConstants.Id.HONOR] = honor
 	var year := TurnClock.TICKS_PER_YEAR
 	var hers := Family.new()
@@ -141,6 +143,8 @@ func _two_adults(home: String, honor: int) -> Player:
 func _widower(home: String) -> Player:
 	var owner := Player.new(home)
 	owner.langhus_population = 2
+	owner.settlement_founded = true
+	owner.longhouse_level = 2
 	owner.resources[ResourceConstants.Id.HONOR] = 0
 	var year := TurnClock.TICKS_PER_YEAR
 	var his := Family.new()
@@ -185,6 +189,8 @@ func _cross(n: int, contacts_open: bool, man_honor: int) -> Dictionary:
 func _one_adult(home: String, sex: String, honor: int) -> Player:
 	var owner := Player.new(home)
 	owner.langhus_population = 1
+	owner.settlement_founded = true
+	owner.longhouse_level = 4
 	owner.resources[ResourceConstants.Id.HONOR] = honor
 	var year := TurnClock.TICKS_PER_YEAR
 	var house := Family.new()
