@@ -10,18 +10,23 @@ func _init(host: Node3D) -> void:
 
 
 func open_langhus(player_index: int = -1) -> void:
+	# AI-only / observer: camera fly only — farm state is in 3D (#121/#173), no 2D overlay (#123).
 	if not GameSession.has_human_player():
 		_host._focus_camera_on_farm(player_index)
 		return
-	var player_id := GameState.get_player_id_at_index(player_index) if player_index >= 0 else (GameState.get_current_human_player_id() if GameSession.has_human_player() else "")
+	var human_id := GameState.get_current_human_player_id()
+	var player_id := GameState.get_player_id_at_index(player_index) if player_index >= 0 else human_id
+	# Human games only open the interactive langhus for their own farm.
+	if player_id.is_empty() or player_id != human_id:
+		_host._focus_camera_on_farm(player_index)
+		return
 	var p := GameState.get_player(player_id)
-	if p == null:
+	if p == null or not p.is_human:
 		return
 	if _host.langhus_instance:
 		return
 	_host.langhus_instance = _host.langhus_scene.instantiate()
 	_host.langhus_instance.set("inspected_player_id", player_id)
-	_host.langhus_instance.set("read_only", not p.is_human or not GameSession.has_human_player())
 	_host.langhus_instance.closed.connect(close_langhus)
 	_host.get_node("UI").add_child(_host.langhus_instance)
 	if _host.loading_screen and is_instance_valid(_host.loading_screen) and _host.loading_screen.visible:
@@ -36,9 +41,6 @@ func close_langhus() -> void:
 		if _host._loading_screen_hidden_for_langhus and _host.loading_screen and is_instance_valid(_host.loading_screen):
 			_host.loading_screen.visible = true
 			_host._loading_screen_hidden_for_langhus = false
-		var en_turn_btn = _host.get_node_or_null("UI/EnTurnBtn") as BaseButton
-		if en_turn_btn:
-			en_turn_btn.grab_focus()
 		print("Langhus closed")
 
 func open_naust() -> void:
@@ -61,9 +63,6 @@ func close_naust() -> void:
 		if _host._loading_screen_hidden_for_langhus and _host.loading_screen and is_instance_valid(_host.loading_screen):
 			_host.loading_screen.visible = true
 			_host._loading_screen_hidden_for_langhus = false
-		var en_turn_btn = _host.get_node_or_null("UI/EnTurnBtn") as BaseButton
-		if en_turn_btn:
-			en_turn_btn.grab_focus()
 		print("Naust closed")
 
 func open_ship_event_modal(ship: Node) -> void:
@@ -93,9 +92,6 @@ func close_ship_event_modal() -> void:
 		_host.event_modal_instance.queue_free()
 		_host.event_modal_instance = null
 		_host._event_modal_is_no_food = false
-		var en_turn_btn = _host.get_node_or_null("UI/EnTurnBtn") as BaseButton
-		if en_turn_btn:
-			en_turn_btn.grab_focus()
 	if was_no_food and _host._pending_game_over_reason != "":
 		_show_game_over_dialog(_host._pending_game_over_reason)
 		_host._pending_game_over_reason = ""

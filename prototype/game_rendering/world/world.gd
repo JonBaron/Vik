@@ -125,22 +125,12 @@ func _ready() -> void:
 	GameState.game_over.connect(_on_game_over)
 	world_grid.terrain_generated.connect(_on_terrain_generated)
 
-	var new_game_btn = get_node_or_null("UI/NewGameBtn") as Button
-	if new_game_btn:
-		new_game_btn.pressed.connect(new_game)
 	var save_game_btn = get_node_or_null("UI/SaveGameBtn") as Button
 	if save_game_btn:
 		save_game_btn.pressed.connect(_on_save_and_exit)
-	var langhus_btn = get_node_or_null("UI/LanghusBtn") as Button
-	if langhus_btn:
-		langhus_btn.pressed.connect(open_langhus)
 	var help_btn = get_node_or_null("UI/HelpBtn") as Button
 	if help_btn:
 		help_btn.pressed.connect(_on_help_pressed)
-	var en_turn_btn = get_node_or_null("UI/EnTurnBtn") as BaseButton
-	if en_turn_btn:
-		en_turn_btn.mouse_entered.connect(func(): _hud.on_turn_button_hover(true))
-		en_turn_btn.mouse_exited.connect(func(): _hud.on_turn_button_hover(false))
 
 	_ship_hover_panel = PanelContainer.new()
 	_ship_hover_panel.name = "HoverTooltipPanel"

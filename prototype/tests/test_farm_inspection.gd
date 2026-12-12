@@ -85,6 +85,12 @@ func _test_human_overlay() -> void:
 	check(GameSession.has_human_player(), "the human game has a human")
 	world.call("open_langhus")
 	check(world.get("langhus_instance") != null, "the human still gets the longhouse overlay")
+	world.call("close_langhus")
+	await get_tree().process_frame
+	# Neighbor farms: camera only, no read-only 2D overlay (#123).
+	if GameSession.players.size() > 1:
+		world.call("open_langhus", 1)
+		check(world.get("langhus_instance") == null, "inspecting another farm opens no overlay")
 	world.queue_free()
 	await get_tree().process_frame
 
