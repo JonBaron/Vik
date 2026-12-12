@@ -31,10 +31,71 @@ Godot 4.7 / GDScript project in `prototype/`. Specs live in `Spec/`, game data i
   Wait for the other PR, or keep the dependent work as a draft until it is merged, then rebase and
   retarget to `main`.
 
+## Linear issue queue (authoritative work order)
+
+GitHub Issues is the continuously maintained work queue. The product owner and issue coordinator
+choose scope and priority; agents implement the queue. This section supersedes older priority
+rounds in issues/specs and the default parallel-lane workflow below when running one agent.
+
+- A ready task has a title starting with `[P<number>]`, followed by its type (e.g. `[Task]` or
+  `[Bug]`). Parse the number as an integer, NOT as a string. Lowest number goes first;
+  ties: lowest GitHub issue number. Do not confuse the P number with the issue number.
+- P0000–P0999 is reserved for urgent fixes, P1000–P1999 for stabilization,
+  P2000–P2999 for economy/AI, P3000–P3999 for ships/trade, P4000–P4999 for settlements,
+  P5000–P5999 for events/social gameplay, P6000–P6999 for families, P7000–P8999 for
+  future mechanics, P9000–P9999 for deferred visual work. These are planning conventions,
+  not hard phase gates. Numbers may extend beyond P9999 indefinitely. Normally leave gaps
+  of 50–100; the coordinator can insert a higher-priority task at any available lower number.
+  Never renumber or create new gameplay scope on your own.
+- Skip `[Epic]`, `[Vision]`, unnumbered ideas and explicitly blocked tasks. Epics are design
+  references, not implementation work, even if they have P numbers. Only concrete scoped
+  tasks with sufficient acceptance criteria are eligible. Check current issue status,
+  dependencies, comments, merged PRs and actual code in main before starting.
+  An old plan/epic checklist is not a second work queue. The latest binding product decision
+  and current issue status take precedence over superseded historical text.
+- In single-agent mode, work across all `agent:` labels (they classify responsibility);
+  have only one active implementation task/PR at a time. If explicitly assigned a lane/label
+  by the coordinator, apply the same numeric ordering within that scope, respecting file
+  reservations. No stacked PRs; all PRs target main.
+- A task is eligible if its required concrete dependencies are integrated and no other PR
+  reserves its files. An open parent epic is not a blocking dependency. If a dependency is
+  already implemented in main but its issue is stale, reconcile evidence and status rather
+  than repeating implementation. If a task requires missing manual/visual verification,
+  a product decision or unavailable environment, leave a precise comment identifying
+  what remains, the prerequisite/unblock condition and any evidence; skip it and proceed
+  with the next eligible task. Do not reattempt the same blocker in a tight loop; reconsider
+  when its prerequisite changes or the coordinator updates the issue. Never claim visual
+  acceptance from headless tests alone.
+- Before work, refresh main and the open PR/issue list; announce the issue, scope, files and
+  create a draft PR immediately. Work on the smallest coherent slice. Avoid speculative
+  mechanics, broad refactors and changes to binding gameplay/balance rules (#182 and newer
+  product decisions). Use `Resolves #N` only for a full deliverable; use `Part of #N` when
+  acceptance remains open.
+- Run relevant tests, update Spec as needed and complete the acceptance criteria; mark the PR
+  ready only then. Wait for actual merge to main with green CI before moving to the next
+  implementation. If CI/conflicts can be fixed within scope, do so; if genuinely blocked,
+  leave the PR draft and document the blocker before moving on. A merge into a feature
+  branch is NOT completion. Do not bypass branch protection or weaken tests.
+- After merge, verify the merge target and CI, add an issue comment with PR, test evidence
+  and remaining acceptance work, and close the issue as completed only if all its
+  acceptance criteria are met (including any required visual checks). If only partly done,
+  leave it open and explicitly record the remaining work; do not reimplement merged code.
+  Reconcile parent epic status and dependent issues as relevant. Never close an epic solely
+  because a subset was implemented.
+- Refresh the GitHub queue after every finished/blocked task. A newly inserted lower P
+  number takes precedence at the next task boundary, not by interrupting work mid-PR.
+  Continue while eligible work exists; if the queue is exhausted or all work is blocked,
+  report the blockers and stop cleanly. Do not invent work, poll endlessly or claim that
+  a session will run forever without platform support.
+
+Suggested queue query: `gh issue list --state open --limit 1000 --json number,title,labels,body`.
+Sort by the integer captured from the title prefix; inspect the selected issue and PRs in detail.
+The queue lives in GitHub, not in a frozen copy of the roadmap.
+
 ## Parallel work
 
-Several agents work at the same time. Most merge conflicts come from a few shared files, so work
-is split into lanes by the files it touches, not by topic.
+When multiple agents are explicitly assigned work concurrently, most merge conflicts come from a few shared files. Work
+is split into lanes by the files it touches, not by topic. A single queue agent uses the linear rules above.
 
 | Lane | Typical files |
 |---|---|
@@ -62,9 +123,8 @@ large test files were split; prefer the new area files over growing these leftov
 - Before releasing a task for implementation, the organizing agent clarifies scope and acceptance
   criteria and records the lane (`Spor`), expected files/hotspots (`Berører`) and dependencies
   (`Avhenger av`) where relevant. Keep simple tasks simple; no mandatory section format.
-- Release a task only when its dependencies are merged and no open PR touches the same hotspot.
-  Tasks in different lanes without shared files may run in parallel; tasks in one lane run one after
-  another.
+- Assign a numeric P prefix with gaps and release a task only when its dependencies are merged and no open PR touches the same hotspot.
+  Tasks in different lanes without shared files may run in parallel only in explicitly assigned parallel mode; tasks in one lane run one after another.
 - After a merge, close the resolved issue (if `Resolves #N` did not), and update issues that
   depended on it or that describe the merged work as still open.
 - Split a task that needs both engine and rendering changes into an engine issue and a rendering
@@ -72,7 +132,7 @@ large test files were split; prefer the new area files over growing these leftov
 
 ### Pull requests (the implementing agents)
 
-- Take one task from your own lane. Before starting, check open PRs
+- Take the next eligible task by numeric P order (within your assigned lane only if explicitly scoped). Before starting, check open PRs
   (`gh pr list --json number,files`); if one touches the same hotspot, wait or pick another task.
 - Open a **draft PR immediately when starting an issue**, not when implementation is complete.
   Create the feature branch from current `main`, link the issue, and push the initial commit
