@@ -13,7 +13,7 @@ For hver bygning kontrolleres:
 
 - Roterte grunnflater inkludert takutstikk og 1,5 m klaring.
 - Fri inngangssone på 3 m foran hver dør.
-- Helning, med maks 1,2 m fall under veggene. Naustet tillater 2,0 m.
+- Helning under hele grunnflaten, samme grense som tunet: under 30° fra horisontalen. Naustet kan stå brattere i strandkanten, inntil 75°. Fundamentet tar høydeforskjellen.
 - Tørr grunn under veggene.
 
 Hver bygning får RNG fra `(seed, id)`. `layout(seed, n + k, existing = layout(seed, n))` beholder
@@ -25,15 +25,15 @@ av et 3 × 3-tun (`plan`: `[{function, tile}]`). Midtbygningen står midt i midt
 `front`. De andre står på siden av ruta nærmest midten, med døra mot tunet, slik at de til sammen
 lukker et tun rundt midtbygningen. Et naust står på yttersiden av sin rute med gavldøra utover.
 Plasser prøves i et rutenett med 2 m mellomrom, nærmest ønsket side først, og døra kan dreies
-±0,3 rad. Siden gårdsrutene kan helle, tillates 2,5 m fall under veggene (`TILE_MAX_DROP`).
+±0,3 rad. Gårdsrutene kan helle inntil 30°. Gulvet legges på det høyeste punktet under grunnflaten, og fundamentet føres ned til det laveste.
 
 `GameState` og `GameSession` er ikke endret. Tunet er bare grafikk; det gir ingen nye bygge- eller
 økonomiregler.
 
 Ved dynamisk grunnleggelse remeshes terrenget før tunet bygges, og terrengvegetasjon på 3×3 ryddes
-(#171). Motoren endrer ikke høydekartet. Meshet kan fortsatt flate ut tunet visuelt, med en kort
-apron utenfor 3×3, inntil grafikkoppfølgingen av #210 tar det bort. Trær som hører til hogstplassen (`WorkArea`)
-står under `Farmstead_*` og blir værende.
+(#171). Motoren endrer ikke høydekartet, og meshet flater heller ikke ut tunet eller en apron
+utenfor 3×3 (#210). Bygninger leser den ferdige overflaten (glatting og støymønster), ikke et
+raycast hver ramme. Trær som hører til hogstplassen (`WorkArea`) står under `Farmstead_*` og blir værende.
 
 ## Gårdstun i verden
 
@@ -78,7 +78,7 @@ står under `Farmstead_*` og blir værende.
   settes det ved siden av langhuset. Starterbåten kan ligge på stranden uten naust.
 - De andre bygningene ligger i `Farmstead_<i>`. De er i gruppen `farmstead_buildings` og er ikke
   klikkbare.
-- `WorldVillagePeople` plasserer ikke folk innenfor 1,5 m av noen bygning i tunet. Ledige familier står utenfor 3×3-tunet. Landet like utenfor gården jevnes til samme terrasse, så det finnes tørr og slak grunn der selv om kysten er bratt.
+- `WorldVillagePeople` plasserer ikke folk innenfor 1,5 m av noen bygning i tunet. Ledige familier står utenfor 3×3-tunet, på den naturlige overflaten. Landet utenfor gården jevnes ikke.
 
 ### Arbeid i tunet (#71)
 

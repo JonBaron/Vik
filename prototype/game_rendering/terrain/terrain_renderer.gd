@@ -24,6 +24,8 @@ var terrain_details: Node  # TerrainDetails - loaded dynamically to avoid parse-
 
 ## Height lookup for the current world; rebuilt on each generate_terrain().
 var height_field: TerrainHeightField
+## Finished mesh surface (smooth + noise). Building placement reads this, not a raycast.
+var surface: TerrainMeshBuilder
 var season := TerrainSeason.new()
 
 # Raycast onto terrain mesh (e.g. for foliage placement and surface queries)
@@ -63,6 +65,7 @@ func _setup_containers() -> void:
 ## Clear all terrain meshes and foliage
 func clear_terrain() -> void:
 	print("TerrainRenderer: Clearing terrain...")
+	surface = null
 	if terrain_mesh_instance:
 		terrain_mesh_instance.queue_free()
 		terrain_mesh_instance = null
@@ -100,6 +103,7 @@ func generate_terrain(progress_callback: Callable = Callable()) -> void:
 	height_field = TerrainHeightField.new(world_grid)
 	var builder := TerrainMeshBuilder.new(world_grid, height_field)
 	terrain_mesh_instance = builder.build_terrain()
+	surface = builder
 	add_child(terrain_mesh_instance)
 	seabed_expanse_mesh_instance = builder.build_seabed_expanse()
 	add_child(seabed_expanse_mesh_instance)
@@ -214,8 +218,8 @@ func clear_foliage_zone(a: Vector2, b: Vector2, radius: float) -> void:
 		terrain_details.add_clear_zone(a, b, radius, foliage_container)
 
 
-## After founding flattens the heightmap: rebuild the land and water meshes so buildings sit on the
-## visible terrace. Leaves foliage in place; call clear_settlement_foliage next.
+## Rebuild the land and water meshes from the heightmap after a farm is founded. The mesh keeps
+## the natural slope, including surface noise. Leaves foliage in place; call clear_settlement_foliage next.
 func remesh_from_heightmap() -> void:
 	if not world_grid:
 		var node = get_node_or_null(world_grid_path)
@@ -233,6 +237,7 @@ func remesh_from_heightmap() -> void:
 	height_field = TerrainHeightField.new(world_grid)
 	var builder := TerrainMeshBuilder.new(world_grid, height_field)
 	terrain_mesh_instance = builder.build_terrain()
+	surface = builder
 	add_child(terrain_mesh_instance)
 	seabed_expanse_mesh_instance = builder.build_seabed_expanse()
 	add_child(seabed_expanse_mesh_instance)
@@ -253,12 +258,11 @@ func clear_settlement_foliage(center: Vector2i) -> void:
 		terrain_details.clear_settlement_yard(center, world_grid, foliage_container)
 
 
-## Terrain surface height at (world_x, world_z). Use for placing buildings (e.g. longhouse) on the mesh.
-## Raycasts onto terrain; if no hit, falls back to the height field so the value is always valid.
+## Terrain surface height at (world_x, world_z). The finished mesh (smooth + noise), sampled once
+## from the vertex grid. Not a per-frame raycast. Falls back to the height field before the mesh exists.
 func get_terrain_surface_height_at(world_x: float, world_z: float) -> float:
-	var surface := get_terrain_surface_at(world_x, world_z)
-	if not surface.is_empty():
-		return (surface.position as Vector3).y
+	if surface:
+		return surface.surface_height_at(world_x, world_z)
 	if not height_field:
 		height_field = TerrainHeightField.new(world_grid)
 	return height_field.height_at(world_x, world_z)

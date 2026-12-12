@@ -29,8 +29,7 @@ func rebuild(world_root: Node3D, world_grid: WorldGrid, terrain_renderer: Terrai
 		return
 
 	var tile_size = world_grid.TILE_SIZE
-	# Prefer the remeshed surface after founding (#171). Fall back to the heightmap terrace when the
-	# mesh is not ready yet (tests / first frame).
+	# Finished mesh surface (smooth + noise). Before the mesh exists, the height field is used.
 	var ground := func(x: float, z: float) -> float:
 		return terrain_renderer.get_terrain_surface_height_at(x, z)
 	var water: float = terrain_renderer.get_water_level()
@@ -156,8 +155,8 @@ func _create_naust_marker(house_center: Vector3, building_seed: int, terrain_ren
 	return node
 
 
-## Builds a log building at `at` (XZ) with the given yaw. The floor is set at the highest ground
-## under its walls (BuildingSite) and the foundation reaches down to the terrain everywhere else.
+## Builds a log building at `at` (XZ) with the given yaw. The floor is the highest ground under the
+## whole footprint, and the foundation reaches down to the terrain everywhere else.
 static func _build_on_ground(params: Dictionary, at: Vector3, yaw: float, terrain_renderer: TerrainRenderer) -> Node3D:
 	var basis := Basis(Vector3.UP, yaw)
 	var world_ground := func(x: float, z: float) -> float:

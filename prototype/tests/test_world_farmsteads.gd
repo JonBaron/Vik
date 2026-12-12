@@ -1,6 +1,6 @@
 extends "res://tests/support/world_farmstead_harness.gd"
 ## Farmstead placement in the real world scene: longhouse and yard buildings inside the cleared
-## 3×3 tiles (naust may stand on the shore), remeshed terrace, no overlap, nobody inside a building.
+## 3×3 tiles (naust may stand on the shore), finished natural surface, no overlap, nobody inside a building.
 
 
 func _run_tests() -> void:
@@ -22,10 +22,18 @@ func _run_tests() -> void:
 		if terrain:
 			var hit: Dictionary = terrain.get_terrain_surface_at(langhus.global_position.x, langhus.global_position.z)
 			check(not hit.is_empty(), "longhouse of settlement %d has a terrain raycast hit after remesh" % i)
-			var surface_y: float = terrain.get_terrain_surface_height_at(langhus.global_position.x, langhus.global_position.z)
-			check(absf(langhus.global_position.y - surface_y) < 0.75,
-				"longhouse of settlement %d sits on the remeshed terrace (Δ=%.2f)" % [
-					i, absf(langhus.global_position.y - surface_y)])
+			var floor_y: float = langhus.global_position.y
+			var wall: Vector2 = langhus.get_meta("wall_size") if langhus.has_meta("wall_size") else langhus.get_meta("footprint")
+			var basis := langhus.global_transform.basis
+			var origin := langhus.global_position
+			var local_ground := func(x: float, z: float) -> float:
+				var at: Vector3 = origin + basis * Vector3(x, 0.0, z)
+				return terrain.get_terrain_surface_height_at(at.x, at.z)
+			var site := BuildingSite.evaluate(local_ground, wall.x, wall.y)
+			check(site.ok, "longhouse of settlement %d stands on a legal slope (%s)" % [i, site.reason])
+			check(absf(floor_y - float(site.origin_y)) < 0.05,
+				"longhouse of settlement %d floor is the highest ground under the footprint (Δ=%.2f)" % [
+					i, absf(floor_y - float(site.origin_y))])
 			_check_yard_cleared_of_terrain_foliage(terrain, tile, tile_size, farm)
 		var buildings: Array[Node3D] = [langhus]
 		for b in farm.get_children():

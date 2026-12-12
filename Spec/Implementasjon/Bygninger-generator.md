@@ -119,12 +119,13 @@ spillparametere, ikke arkeologiske standardmål.
 
 ## Fundament og terreng
 
-`BuildingSite.evaluate(ground, length, width, max_drop = 1.2)` sjekker byggeplassen:
+`BuildingSite.evaluate(ground, length, width, max_slope_deg = 30)` sjekker byggeplassen:
 
-- Den måler høyeste og laveste bakkepunkt langs vegglinjene, med maks 0,5 m mellom målepunktene.
-- Byggeplassen avvises (`ok = false`) hvis høydeforskjellen overstiger `max_drop`, eller hvis
-  bakken ikke er endelig.
-- Origo legges i det høyeste punktet, så ingen trevegg graves ned.
+- Den måler hele grunnflaten, også inne i veggene, med maks 0,5 m mellom målepunktene.
+- Byggeplassen avvises (`ok = false`) hvis det bratteste nabosteppet er 30° eller mer, eller hvis
+  bakken ikke er endelig. Et naust kan stå inntil 75° i strandkanten.
+- Origo legges i det høyeste punktet under grunnflaten, så ingen trevegg graves ned. Fundamentet
+  føres ned til det laveste punktet.
 
 Generatorene tar `ground` som en `Callable(x, z)` i lokale koordinater, relativt til origo. Bruk
 `BuildingSite.relative()`. Ringmur, steinpunkter, dørtrinn og jordgravde vegger føres ned til og

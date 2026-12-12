@@ -5,7 +5,7 @@
 | Fil | Innhold |
 |---|---|
 | `tests/support/world_farmstead_harness.gd` | Felles boot/founding og geometri (kjøres ikke av CI) |
-| `tests/test_world_farmsteads.gd` | Tun-plassering, terrasse, foliage, naust, overlapp |
+| `tests/test_world_farmsteads.gd` | Tun-plassering, ferdig overflate, foliage, naust, overlapp |
 | `tests/test_world_farm_work.gd` | Arbeidsplasser, tegn, idle, rebuild |
 
 To world-loads (ikke mange små filer). Setup-asserts bare i plasseringsfilen, så sjekkantallet er uendret.
