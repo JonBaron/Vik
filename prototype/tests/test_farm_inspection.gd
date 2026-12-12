@@ -23,7 +23,7 @@ func _test_ai_only() -> void:
 	var tick := GameState.tick_count
 	var honor := GameState.get_player(before_id).get_resource(ResourceConstants.Id.HONOR)
 	check(world.get("langhus_instance") == null, "AI-only starts without the longhouse overlay")
-	_found_two(world)
+	await _found_two(world)
 	var farms := 0
 	for child in world.get_children():
 		if child is Node3D and child.has_meta("player_index"):
@@ -109,6 +109,13 @@ func _found_two(world: Node) -> void:
 		if index == 0 and viewer:
 			viewer.exploration.reveal(grid, center, 1)
 		world.call("_on_settlement_founded", index)
+	# Remesh + yard clear run asynchronously after founding (#171).
+	for _i in 180:
+		await get_tree().process_frame
+		if world.get_node_or_null("Farmstead_0") != null and world.get_node_or_null("Farmstead_1") != null:
+			await get_tree().process_frame
+			return
+	check(false, "founded farmsteads did not appear after remesh")
 
 
 func _marker(world: Node, index: int) -> Node3D:

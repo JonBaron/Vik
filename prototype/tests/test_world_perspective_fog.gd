@@ -40,6 +40,10 @@ func _run_tests() -> void:
 	check_eq(view.player_id, pid, "picker selects player 1")
 	check(mat.get_shader_parameter("exploration_enabled"), "fog on for player 1")
 	_found_player(GameSession.get_tile_world() as WorldGrid, 0)
+	# Founding remeshes asynchronously and replaces the terrain material (#171).
+	await _wait_for_farmstead(world, 0)
+	mat = terrain.terrain_mesh_instance.material_override as ShaderMaterial
+	check(mat.get_shader_parameter("exploration_enabled"), "fog survives remesh")
 	var visitor := GameState.spawn_outside_ship(0, 2)
 	check(visitor != null, "a foreign ship sails in")
 	var presenter := world.get("_ship_presenter") as WorldShipPresenter
@@ -97,6 +101,15 @@ func _home(world: Node, index: int) -> Vector3:
 		return Vector3(-9999, 0, -9999)
 	var tile: Vector2i = ships[0].tile_pos
 	return Vector3((float(tile.x) + 0.5) * grid.TILE_SIZE, 0.0, (float(tile.y) + 0.5) * grid.TILE_SIZE)
+
+
+func _wait_for_farmstead(world: Node, index: int) -> void:
+	for _i in 180:
+		await get_tree().process_frame
+		if world.get_node_or_null("Farmstead_%d" % index) != null:
+			await get_tree().process_frame
+			return
+	check(false, "founded farmstead did not appear after remesh")
 
 
 func _found_player(grid: WorldGrid, index: int) -> void:

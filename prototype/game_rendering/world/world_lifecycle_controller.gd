@@ -3,6 +3,10 @@ extends RefCounted
 ## Terrain startup, turns, founding and wreck notices. Talks to the world through _host, so world.gd only forwards.
 
 var _host: Node3D
+## Coalesce founding presentations: several farms in one turn remesh once.
+var _founded_dirty: bool = false
+var _founded_focus: int = -1
+var _presenting_founded: bool = false
 
 
 func _init(host: Node3D) -> void:
@@ -116,17 +120,36 @@ func _process(delta: float) -> void:
 func _on_settlement_founded(index: int) -> void:
 	if _host.terrain_renderer == null or _host.world_grid == null:
 		return
-	_host._settlement_markers.rebuild(_host, _host.world_grid, _host.terrain_renderer)
-	_sync_settlement_refs()
-	_host._village_people.rebuild(_host.world_grid)
-	_host._refresh_exploration_view()
-	if index != _host._viewed_player_index():
-		return
-	var farm: Node3D = _host._farm_marker(index)
-	if farm and farm.visible:
-		var cam_ctrl: CameraController = _host._camera_controller()
-		if cam_ctrl:
-			cam_ctrl.focus_on(farm.global_position)
+	_founded_dirty = true
+	_founded_focus = index
+	if not _presenting_founded:
+		_present_founded_settlements()
+
+
+## Remesh the terrace, clear yard foliage, then place buildings on the finished surface (#171).
+func _present_founded_settlements() -> void:
+	_presenting_founded = true
+	while _founded_dirty:
+		_founded_dirty = false
+		var focus: int = _founded_focus
+		await _host.terrain_renderer.remesh_from_heightmap()
+		for i in GameSession.players.size():
+			var tile: Vector2i = _host.world_grid.get_settlement_tile(i)
+			if tile.x >= 0 and tile.y >= 0:
+				_host.terrain_renderer.clear_settlement_foliage(tile)
+		_host.terrain_renderer.apply_season(GameState.get_phase(), false)
+		WorkArea.apply_phase_under(_host, GameState.get_phase())
+		_host._settlement_markers.rebuild(_host, _host.world_grid, _host.terrain_renderer)
+		_sync_settlement_refs()
+		_host._village_people.rebuild(_host.world_grid)
+		_host._refresh_exploration_view()
+		if focus == _host._viewed_player_index():
+			var farm: Node3D = _host._farm_marker(focus)
+			if farm and farm.visible:
+				var cam_ctrl: CameraController = _host._camera_controller()
+				if cam_ctrl:
+					cam_ctrl.focus_on(farm.global_position)
+	_presenting_founded = false
 
 func _on_shipwrecked(unit: ShipUnit, _snapshot: Dictionary) -> void:
 	if _host._event_notices and unit != null:

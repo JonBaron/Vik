@@ -70,8 +70,14 @@ skipet er fremme eller landingen er blokkert.
 `founded` i et gammelt spill, blir spilleren stående som grunnlagt når verden allerede har en gård.
 Et nytt spill kan lagre spillere som fortsatt leter, med slot `(-1, -1)`.
 
-Terrengmeshet bygges ved oppstart og tegnes ikke på nytt når gården kommer. Bygningene legges ut
-etter høydekartet, så tunet følger terrassen. Meshet viser terrassen ved neste fulle terrengbygg.
+Når en gård grunnlegges midt i spillet (#171):
+
+1. Motoren flatterer høydekartet (`place_founded_settlement`).
+2. Rendering bygger terreng- og vannmesh på nytt fra høydekartet (`TerrainRenderer.remesh_from_heightmap`).
+3. Terrengvegetasjon på 3×3-tunet fjernes (`clear_settlement_foliage`); hogstplassens WorkArea-trær beholdes.
+4. `WorldSettlementMarkers` og landsbyfolk bygges på den ferdige overflaten.
+
+Save/load er uendret: meshet bygges én gang ved lasting med gårdene allerede på plass.
 
 ## 600 måneder
 

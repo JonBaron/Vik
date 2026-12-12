@@ -555,6 +555,80 @@ func add_clear_zone(a: Vector2, b: Vector2, radius: float, foliage_root: Node3D)
 			_free_if_in_zone(n, zone)
 
 
+## Remove terrain foliage from a founded 3×3 yard (tagged meshes and billboard instances).
+## Does not touch WorkArea trees under Farmstead_* — those live outside the foliage root.
+func clear_settlement_yard(center: Vector2i, world_grid: WorldGrid, foliage_root: Node3D) -> void:
+	if foliage_root == null or world_grid == null or center.x < 0:
+		return
+	var tile_size: float = world_grid.TILE_SIZE
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			var p := Vector2i(center.x + dx, center.y + dy)
+			var cx := (float(p.x) + 0.5) * tile_size
+			var cz := (float(p.y) + 0.5) * tile_size
+			# Slightly past the tile edge so objects on the boundary leave with the yard.
+			add_clear_zone(Vector2(cx, cz), Vector2(cx, cz), tile_size * 0.55, foliage_root)
+	_free_tagged_in_settlement(foliage_root, center)
+	var min_x := float(center.x - 1) * tile_size
+	var max_x := float(center.x + 2) * tile_size
+	var min_z := float(center.y - 1) * tile_size
+	var max_z := float(center.y + 2) * tile_size
+	_cull_multimeshes_in_rect(foliage_root, min_x, max_x, min_z, max_z)
+
+
+func _free_tagged_in_settlement(root: Node, center: Vector2i) -> void:
+	for child in root.get_children():
+		if child is Node3D and child.has_meta("foliage_tile"):
+			var tile: Vector2i = child.get_meta("foliage_tile")
+			if absi(tile.x - center.x) <= 1 and absi(tile.y - center.y) <= 1:
+				for mi in _find_mesh_instances(child):
+					farmland_crops.erase(mi)
+				child.queue_free()
+		elif child is Node3D and not child is MultiMeshInstance3D:
+			_free_tagged_in_settlement(child, center)
+
+
+func _cull_multimeshes_in_rect(root: Node, min_x: float, max_x: float, min_z: float, max_z: float) -> void:
+	for child in root.get_children():
+		if child is MultiMeshInstance3D:
+			_filter_multimesh_rect(child as MultiMeshInstance3D, min_x, max_x, min_z, max_z)
+		elif child is Node3D and str(child.name).begins_with("Chunk_"):
+			_cull_multimeshes_in_rect(child, min_x, max_x, min_z, max_z)
+
+
+func _filter_multimesh_rect(mmi: MultiMeshInstance3D, min_x: float, max_x: float, min_z: float, max_z: float) -> void:
+	var mm := mmi.multimesh
+	if mm == null or mm.instance_count <= 0:
+		return
+	var kept: Array[Transform3D] = []
+	var to_world := mmi.global_transform
+	for i in mm.instance_count:
+		var local := mm.get_instance_transform(i)
+		var world: Vector3 = to_world * local.origin
+		if world.x >= min_x and world.x < max_x and world.z >= min_z and world.z < max_z:
+			continue
+		kept.append(local)
+	if kept.size() == mm.instance_count:
+		return
+	if kept.is_empty():
+		mmi.queue_free()
+		return
+	mm.instance_count = kept.size()
+	var aabb_min := Vector3(INF, INF, INF)
+	var aabb_max := Vector3(-INF, -INF, -INF)
+	for i in kept.size():
+		mm.set_instance_transform(i, kept[i])
+		var p: Vector3 = kept[i].origin
+		aabb_min.x = minf(aabb_min.x, p.x)
+		aabb_min.y = minf(aabb_min.y, p.y)
+		aabb_min.z = minf(aabb_min.z, p.z)
+		aabb_max.x = maxf(aabb_max.x, p.x)
+		aabb_max.y = maxf(aabb_max.y, p.y)
+		aabb_max.z = maxf(aabb_max.z, p.z)
+	var bb_pad := Vector3(2.0, 4.0, 2.0)
+	mmi.custom_aabb = AABB(aabb_min - bb_pad, (aabb_max - aabb_min) + bb_pad * 2.0)
+
+
 func is_cleared(world_x: float, world_z: float) -> bool:
 	var p := Vector2(world_x, world_z)
 	for z in _clear_zones:
