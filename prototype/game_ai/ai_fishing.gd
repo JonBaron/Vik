@@ -3,11 +3,14 @@ extends RefCounted
 ## AI decisions for fishing voyages: when a ship goes fishing, and where. Pure functions on known data.
 
 
-## Task for a ship setting out: fish while the food in store plus what the ships already fishing
-## bring in a year is less than a year's food for the settlement; otherwise trade and explore.
-static func choose_task(food: int, families: int, fishing_catch_per_year: int) -> String:
+## Task for a ship setting out: fish while food is short. Rowboats prefer fishing even with a
+## small surplus; sailships trade/explore once food is covered (#119).
+static func choose_task(food: int, families: int, fishing_catch_per_year: int,
+		is_rowboat: bool = false) -> String:
 	var yearly_need := maxi(families, 0) * SettlementEconomy.FOOD_PER_FAMILY_PER_YEAR
 	if food + fishing_catch_per_year < yearly_need:
+		return ShipUnit.TASK_FISH
+	if is_rowboat and food < yearly_need * 2:
 		return ShipUnit.TASK_FISH
 	return ShipUnit.TASK_TRADE
 

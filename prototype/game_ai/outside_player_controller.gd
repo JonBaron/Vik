@@ -28,11 +28,10 @@ static func maybe_spawn() -> bool:
 		return false
 	var target_idx: int = founded[randi() % founded.size()]
 
-	var elapsed_years := int(GameState.tick_count / TurnClock.TICKS_PER_YEAR)
-	var ceiling := BuildingConstants.unlocked_ship_rom(elapsed_years)
+	# Soft size mix without calendar locks (#119): mostly small, sometimes larger up to max.
 	var rom := BuildingConstants.MIN_SHIP_ROM
-	if ceiling > rom and randf() < 0.15:
-		rom = randi_range(rom + 1, ceiling)
+	if randf() < 0.15:
+		rom = randi_range(rom + 1, BuildingConstants.MAX_SHIP_ROM)
 	if GameState.spawn_outside_ship(target_idx, rom) == null:
 		return false
 	var pl = GameSession.players[target_idx] if target_idx < GameSession.players.size() else null

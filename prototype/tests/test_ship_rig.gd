@@ -67,6 +67,7 @@ func _test_build_mounts_sails() -> void:
 	# Extra stock so auto-loaded trade cargo cannot dip below the build cost.
 	for rid in cost:
 		player.resources[str(rid)] = int(cost[rid]) + 40
+	player.resources[ResourceConstants.Id.HONOR] = BuildingConstants.ship_honor_threshold(3)
 	# Dock the starter so a berth and crew are free for the new hull.
 	for ship in GameState.get_player_ships(0):
 		ship.docked = true

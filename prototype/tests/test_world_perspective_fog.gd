@@ -19,6 +19,11 @@ func _run_tests() -> void:
 	var pid := GameState.get_player_id_at_index(0)
 	check_eq(view.player_id, pid, "AI-only start shows player 1's knowledge, not observer (#87)")
 	check(mat.get_shader_parameter("exploration_enabled"), "AI-only start has fog (#87)")
+	var ocean := terrain.water_renderer.ocean_expanse_mesh_instance.material_override as ShaderMaterial
+	var tile_world := GameSession.get_tile_world() as WorldGrid
+	var map_size: float = float(tile_world.grid_size) * tile_world.TILE_SIZE
+	check(ocean.get_shader_parameter("exploration_enabled"), "ocean carries the fog map so the playable area is covered (#174)")
+	check_eq(ocean.get_shader_parameter("exploration_extent"), map_size, "ocean fog limited to the playable map (#174)")
 	var cam := world.call("_camera_controller") as CameraController
 	check(_flat_dist(cam.focus_point, _home(world, 0)) < 1.0, "camera starts at player 1's ship")
 	check(cam.get_follow_target() == null, "start stays on that ship instead of picking another")
@@ -80,7 +85,11 @@ func _run_tests() -> void:
 	check(mat.get_shader_parameter("exploration_enabled"), "fog stays on through a turn")
 	world.call("_on_perspective_selected", 0)
 	check_eq(view.player_id, "", "observer chosen in the picker")
+	# Founding by another player may have remeshed the land and water since `mat` was read.
+	mat = terrain.terrain_mesh_instance.material_override as ShaderMaterial
 	check(not mat.get_shader_parameter("exploration_enabled"), "observer sees the whole map")
+	ocean = terrain.water_renderer.ocean_expanse_mesh_instance.material_override as ShaderMaterial
+	check(not ocean.get_shader_parameter("exploration_enabled"), "observer keeps the plain ocean (#174)")
 	world.queue_free()
 	await get_tree().process_frame
 

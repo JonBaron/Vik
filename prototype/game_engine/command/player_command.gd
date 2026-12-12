@@ -11,9 +11,10 @@ const NEGATIVE_AMOUNT := "negative_amount"
 const DUPLICATE := "duplicate"
 const INSUFFICIENT_RESOURCES := "insufficient_resources"
 const INSUFFICIENT_CREW := "insufficient_crew"
+const INSUFFICIENT_HONOR := "insufficient_honor"
 
 ## Paid ships are the naust range. A færing is spawned by the engine, not bought.
-const MAX_SHIP_ROM := 8
+const MAX_SHIP_ROM := BuildingConstants.MAX_SHIP_ROM
 
 
 static func apply(player_id: String, action: String, data: Dictionary = {}) -> Dictionary:
@@ -202,6 +203,9 @@ static func _build_ship(player_id: String, rom: int, with_sail: bool, overrides:
 		return _no(UNAVAILABLE)
 	if rom < BuildingConstants.MIN_SHIP_ROM or rom > MAX_SHIP_ROM:
 		return _no(UNKNOWN_ID)
+	var honor := int(player.resources.get(ResourceConstants.Id.HONOR, 0))
+	if honor < BuildingConstants.ship_honor_threshold(rom):
+		return _no(INSUFFICIENT_HONOR)
 	var cost := BuildingConstants.get_ship_cost(rom, with_sail)
 	var afford := check_spend(player.resources, cost)
 	if afford != OK:
