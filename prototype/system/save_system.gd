@@ -19,7 +19,7 @@ static func save_exists() -> bool:
 ## Save game. Uses custom_filename if provided (e.g. from heightmap image name), else timestamped.
 ## Saves to user://saves/ (same as all other saves).
 ## height_offset: subtract from each tile height when saving (from heightmap tool sea level).
-static func save_game(world_grid: Node, custom_filename: String = "", height_offset: float = 0.0) -> bool:
+static func save_game(world_grid: Node, custom_filename: String = "", height_offset: float = 0.0, farm_notices: Array = []) -> bool:
 	_ensure_save_dir()
 	var filename: String
 	if not custom_filename.is_empty():
@@ -34,7 +34,8 @@ static func save_game(world_grid: Node, custom_filename: String = "", height_off
 		"version": 1,
 		"timestamp": Time.get_datetime_string_from_system(),
 		"game_state": _serialize_game_state(),
-		"world": _serialize_world(world_grid, height_offset)
+		"world": _serialize_world(world_grid, height_offset),
+		"farm_notices": farm_notices,
 	}
 
 	var json_string = JSON.stringify(save_data, "\t")

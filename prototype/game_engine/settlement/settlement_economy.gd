@@ -238,12 +238,13 @@ func _feed(pid: String, is_local: bool, tick: int) -> void:
 		slots.erase(pool[randi() % pool.size()])
 	if is_local:
 		slots_changed.emit()
-		no_food.emit({
-			"type": "GameOverNoFood",
-			"title": "Mangler mat",
-			"body": "Det var ikke nok mat. En familie i langhuset sultet ihjel.",
-			"data": {}
-		})
+	no_food.emit({
+		"type": "GameOverNoFood",
+		"title": "Mangler mat",
+		"body": "Det var ikke nok mat. En familie i langhuset sultet ihjel.",
+		"player_id": pid,
+		"data": {}
+	})
 
 
 ## Resource snapshot and subjective market values for every player.
