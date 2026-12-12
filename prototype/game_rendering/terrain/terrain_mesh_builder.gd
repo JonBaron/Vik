@@ -65,6 +65,8 @@ func build_terrain() -> MeshInstance3D:
 			heights[vx][vz] = height_field.height_at(vx * sub_size, vz * sub_size)
 	_smooth_height_grid(heights, n, MESH_SMOOTH_ITERATIONS, MESH_SMOOTH_STRENGTH)
 	_apply_surface_noise(heights, n, sub_size)
+	# Settlement yards stay at the logical terrace height so buildings sit on the visible mesh (#171).
+	_restore_settlement_terraces(heights, n, sub_size)
 	var red_granite := _biome_grid(n, BiomeMap.Layer.RED_GRANITE)
 	var dry_grass := _biome_grid(n, BiomeMap.Layer.DRY_GRASS)
 	var yellow_moss := _biome_grid(n, BiomeMap.Layer.YELLOW_MOSS)
@@ -301,6 +303,7 @@ func build_seabed_expanse() -> MeshInstance3D:
 
 
 ## Fades to zero at and below SURFACE_NOISE_MIN_HEIGHT so the waterline stays clean.
+## Settlement tiles skip noise — the yard must match the heightmap terrace for building placement.
 func _apply_surface_noise(heights: Array, n: int, sub_size: float) -> void:
 	var coarse_noise := _surface_noise(world_grid.world_seed, SURFACE_NOISE_FREQUENCY)
 	var fine_noise := _surface_noise(world_grid.world_seed + 7919, SURFACE_NOISE_FINE_FREQ)
@@ -312,9 +315,12 @@ func _apply_surface_noise(heights: Array, n: int, sub_size: float) -> void:
 			var h: float = heights[vx][vz]
 			if h <= SURFACE_NOISE_MIN_HEIGHT:
 				continue
-			var fade := clampf((h - SURFACE_NOISE_MIN_HEIGHT) / 3.0, 0.0, 1.0)
 			var wx := vx * sub_size
 			var wz := vz * sub_size
+			var tile := Vector2i(int(floor(wx / world_grid.TILE_SIZE)), int(floor(wz / world_grid.TILE_SIZE)))
+			if world_grid.is_tile_in_settlement(tile):
+				continue
+			var fade := clampf((h - SURFACE_NOISE_MIN_HEIGHT) / 3.0, 0.0, 1.0)
 			var coarse := coarse_noise.get_noise_2d(wx, wz) * SURFACE_NOISE_AMPLITUDE
 			var fine := fine_noise.get_noise_2d(wx, wz) * SURFACE_NOISE_FINE_AMP
 			var jitter := jitter_noise.get_noise_2d(wx, wz) * SURFACE_NOISE_JITTER_AMP
@@ -323,6 +329,22 @@ func _apply_surface_noise(heights: Array, n: int, sub_size: float) -> void:
 			affected += 1
 			max_displacement = maxf(max_displacement, absf(displacement))
 	print("  Surface noise: %d/%d vertices affected, max displacement %.2fm" % [affected, n * n, max_displacement])
+
+
+## Re-pin founded 3×3 yards to the height-field terrace after smooth/noise (#171).
+func _restore_settlement_terraces(heights: Array, n: int, sub_size: float) -> void:
+	var restored := 0
+	for vx in range(n):
+		for vz in range(n):
+			var wx := vx * sub_size
+			var wz := vz * sub_size
+			var tile := Vector2i(int(floor(wx / world_grid.TILE_SIZE)), int(floor(wz / world_grid.TILE_SIZE)))
+			if not world_grid.is_tile_in_settlement(tile):
+				continue
+			heights[vx][vz] = height_field.height_at(wx, wz)
+			restored += 1
+	if restored > 0:
+		print("  Settlement terraces restored: %d vertices" % restored)
 
 
 static func _surface_noise(noise_seed: int, frequency: float) -> FastNoiseLite:
