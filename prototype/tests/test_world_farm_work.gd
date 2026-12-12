@@ -78,6 +78,7 @@ func _check_work(world: Node, village: Node3D, index: int, center: Vector2, tile
 		check(near < 16.0, "worker of settlement %d by a workplace building (%.1f m)" % [index, near])
 	if index == 0:
 		await _check_build_field_appears(world, player, expected)
+		await _check_longhouse_grows(world, player)
 
 
 ## A family that loses its work leaves the yard and stands outside the 3x3 tiles.
@@ -195,6 +196,51 @@ func _check_build_field_appears(world: Node, player: Player, expected: Dictionar
 			still = node
 			break
 	check(still != null, "an unstaffed field stays built")
+
+
+## Upgrading longhouse_level lengthens the 3D house; forest stays put (#125).
+func _check_longhouse_grows(world: Node, player: Player) -> void:
+	var marker_name := "LanghusMarker" if player.is_human else "LanghusMarkerAI_0"
+	var before := world.get_node_or_null(marker_name) as Node3D
+	check(before != null, "level-1 longhouse marker exists")
+	if before == null:
+		return
+	var length1: float = float(before.get_meta("wall_size").x) if before.has_meta("wall_size") else 0.0
+	check(length1 >= LonghouseAppearance.length_for_level(1) - 0.5, "starts near level-1 length")
+	var forest_before: Node3D = null
+	var farm := world.get_node_or_null("Farmstead_0") as Node3D
+	if farm:
+		for b in farm.get_children():
+			if str(b.get_meta("workplace", "")) == "forest":
+				forest_before = b
+				break
+	var forest_pos := forest_before.global_position if forest_before else Vector3.ZERO
+	player.add_resource(ResourceConstants.Id.LUMBER, 10)
+	check(GameState.perform_action(player.id, "upgrade_longhouse"), "upgrade to level 2")
+	check(GameState.perform_action(player.id, "upgrade_longhouse"), "upgrade to level 3")
+	check_eq(player.longhouse_level, 3, "player is at level 3")
+	for _i in 40:
+		await get_tree().process_frame
+		var m := world.get_node_or_null(marker_name) as Node3D
+		if m and m.has_meta("wall_size") and float(m.get_meta("wall_size").x) >= LonghouseAppearance.length_for_level(3) - 0.5:
+			break
+	var after := world.get_node_or_null(marker_name) as Node3D
+	check(after != null, "longhouse marker survives upgrade rebuild")
+	if after == null:
+		return
+	var length3: float = float(after.get_meta("wall_size").x) if after.has_meta("wall_size") else 0.0
+	check(length3 >= LonghouseAppearance.length_for_level(3) - 0.5,
+		"level-3 house is longer (%.1f ≥ %.1f)" % [length3, LonghouseAppearance.length_for_level(3)])
+	check(length3 > length1 + 1.0, "upgrade visibly lengthens the house (%.1f → %.1f)" % [length1, length3])
+	var forest_after: Node3D = null
+	var farm2 := world.get_node_or_null("Farmstead_0") as Node3D
+	if farm2:
+		for b in farm2.get_children():
+			if str(b.get_meta("workplace", "")) == "forest":
+				forest_after = b
+				break
+	if forest_before and forest_after:
+		check(forest_after.global_position.distance_to(forest_pos) < 0.5, "logging stays put when the house grows")
 
 
 ## Ground height under a ship's click box is still the terrain, so the sea side of a farm (sampled two

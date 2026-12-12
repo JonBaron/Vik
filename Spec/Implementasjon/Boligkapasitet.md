@@ -9,3 +9,7 @@ Et nytt hushold, enten det kommer av ekteskap eller av arbeidssøkere, krever le
 En gammel grunnlagt gård lastes med nivå minst `max(1, folketall)`, så familiene som allerede bor der får plass.
 
 Inntil #188: når huset er fullt, æren er minst 3 og maten er minst 4 per familie inkludert den neste, prioriterer AI-en 5 tømmer til utvidelsen. Tømmeret hogges hjemme. Åkeren blir stående hvis en annen plass kan vike. Er åkeren den eneste plassen og matreserven holder, hogger den ene familien i stedet.
+
+## Visuell lengde (#125)
+
+`LonghouseAppearance.length_for_level`: nivå 1 = 14 m, +2 m per ekstra nivå. Samme seed beholder bredde og byggemetode. Verdensscenen regenererer markøren via `settlement_facilities_changed` etter `upgrade_longhouse` (`test_world_farm_work._check_longhouse_grows`).
