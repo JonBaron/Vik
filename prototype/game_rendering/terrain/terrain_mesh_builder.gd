@@ -331,17 +331,50 @@ func _apply_surface_noise(heights: Array, n: int, sub_size: float) -> void:
 	print("  Surface noise: %d/%d vertices affected, max displacement %.2fm" % [affected, n * n, max_displacement])
 
 
-## Re-pin founded 3×3 yards to the height-field terrace after smooth/noise (#171).
+## Re-pin founded yards to the height-field terrace after smooth/noise (#171).
+## A short apron outside the 3×3 keeps the first idle-family ring gentle (no cliff at the edge).
+const SETTLEMENT_MESH_APRON_M: float = 12.0
+
 func _restore_settlement_terraces(heights: Array, n: int, sub_size: float) -> void:
+	var centers: Array[Vector2i] = []
+	for i in world_grid.settlement_tiles.size():
+		var c: Vector2i = world_grid.settlement_tiles[i]
+		if c.x >= 0 and c.y >= 0:
+			centers.append(c)
+	if centers.is_empty():
+		return
+	var tile_size: float = world_grid.TILE_SIZE
+	var yard_half := tile_size * 1.5
 	var restored := 0
 	for vx in range(n):
 		for vz in range(n):
 			var wx := vx * sub_size
 			var wz := vz * sub_size
-			var tile := Vector2i(int(floor(wx / world_grid.TILE_SIZE)), int(floor(wz / world_grid.TILE_SIZE)))
-			if not world_grid.is_tile_in_settlement(tile):
+			var tile := Vector2i(int(floor(wx / tile_size)), int(floor(wz / tile_size)))
+			var best_center := Vector2i(-1, -1)
+			var best_d := INF
+			for c in centers:
+				var cx := (float(c.x) + 0.5) * tile_size
+				var cz := (float(c.y) + 0.5) * tile_size
+				var d := maxf(absf(wx - cx), absf(wz - cz))
+				if d < best_d:
+					best_d = d
+					best_center = c
+			if best_center.x < 0:
 				continue
-			heights[vx][vz] = height_field.height_at(wx, wz)
+			var on_yard := world_grid.is_tile_in_settlement(tile)
+			var on_apron := best_d <= yard_half + SETTLEMENT_MESH_APRON_M
+			if not on_yard and not on_apron:
+				continue
+			var terrace_h: float = height_field.height_at(
+				(float(best_center.x) + 0.5) * tile_size,
+				(float(best_center.y) + 0.5) * tile_size)
+			if on_yard:
+				heights[vx][vz] = terrace_h
+			else:
+				# Fade the apron so the surrounding hills still connect.
+				var t := 1.0 - (best_d - yard_half) / SETTLEMENT_MESH_APRON_M
+				heights[vx][vz] = lerpf(heights[vx][vz], terrace_h, clampf(t, 0.0, 1.0))
 			restored += 1
 	if restored > 0:
 		print("  Settlement terraces restored: %d vertices" % restored)
