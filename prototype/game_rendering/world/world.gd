@@ -917,6 +917,8 @@ func _refresh_exploration_view() -> void:
 			child.visible = _exploration_view.tile_state(world_grid.get_settlement_tile(idx)) == 2
 	if _event_notices:
 		_event_notices.mark_dirty()
+	if _hud:
+		_hud.update_resources_info()
 
 func can_inspect_world_node(node: Node) -> bool:
 	if node is Node3D and not node.is_visible_in_tree():
