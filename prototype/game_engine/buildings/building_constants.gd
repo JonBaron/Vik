@@ -25,10 +25,29 @@ static func ship_wants_rig(rom: int, with_sail: bool = true) -> bool:
 ## Fraction of invested hull materials returned when scrapping a paid ship (#118).
 const SCRAP_HULL_FRACTION: float = 0.4
 
+## Paid ships are the naust range. A færing is spawned by the engine, not bought.
+const MIN_SHIP_ROM := 2
+const MAX_SHIP_ROM := 8
 
-## Returns the largest rom value the player can afford, or 0 if none.
+
+## Honor threshold to build this rom. Rowboats: 0. Sailships: 10 + 5×(rom−3). Honor is not spent (#119).
+static func ship_honor_threshold(rom: int) -> int:
+	if rom < 3 or ShipUnit.is_rowboat_rom(rom):
+		return 0
+	return 10 + 5 * (rom - 3)
+
+
+## Largest rom the settlement's honor unlocks (at least a rowboat if materials allow).
+static func max_rom_for_honor(honor: int) -> int:
+	for r in range(MAX_SHIP_ROM, MIN_SHIP_ROM - 1, -1):
+		if honor >= ship_honor_threshold(r):
+			return r
+	return MIN_SHIP_ROM
+
+
+## Returns the largest rom value the player can afford in materials, or 0 if none.
 static func max_affordable_rom(res: Dictionary, with_sail: bool = true) -> int:
-	for r in [8, 7, 6, 5, 4, 3, 2]:
+	for r in range(MAX_SHIP_ROM, MIN_SHIP_ROM - 1, -1):
 		var c := get_ship_cost(r, with_sail)
 		var ok := true
 		for rid in c:
@@ -47,41 +66,43 @@ static func get_ship_type_name(rom: int) -> String:
 	return "Langskip"
 
 
-## Provisional gameplay progression, measured in elapsed simulation years.
-## Large ships remain late-game, independent of the largest ship elsewhere.
-const MIN_SHIP_ROM := 2
-
-static func unlocked_ship_rom(elapsed_years: int) -> int:
-	if elapsed_years < 10:
-		return 2
-	if elapsed_years < 20:
-		return 3
-	if elapsed_years < 35:
-		return 4
-	if elapsed_years < 50:
-		return 5
-	if elapsed_years < 70:
-		return 6
-	if elapsed_years < 90:
-		return 7
-	return 8
-
-## First ship is always small. Grow capacity only when an additional boat is justified.
-## crew_households: people older than 13 who can row (FamilyCrew.crew_households). The whole
-## fleet, the new ship included, must be crewable at once; otherwise the size steps down, or 0.
-static func choose_ai_ship_rom(affordable: int, elapsed_years: int, owned_roms: Array, crew_households: int) -> int:
+## First paid ship is a rowboat. Later growth is honor + materials + crew, one step above the
+## largest owned hull. prefer_rowboat keeps building fishing boats when food is tight (#119).
+## crew_households: people older than 13 who can row (FamilyCrew.crew_households).
+static func choose_ai_ship_rom(affordable: int, honor: int, owned_roms: Array, crew_households: int,
+		prefer_rowboat: bool = false) -> int:
 	if affordable < MIN_SHIP_ROM:
 		return 0
+	var cap := mini(affordable, max_rom_for_honor(honor))
 	var rom := MIN_SHIP_ROM
-	# Prefer another small boat until there is already a meaningful local fleet.
-	if owned_roms.size() >= 2:
-		var largest := MIN_SHIP_ROM
+	if prefer_rowboat:
+		rom = MIN_SHIP_ROM
+	elif owned_roms.is_empty():
+		rom = MIN_SHIP_ROM
+	else:
+		var largest := 0
+		var rowboats := 0
 		for r in owned_roms:
-			largest = maxi(largest, int(r))
-		rom = mini(mini(affordable, unlocked_ship_rom(elapsed_years)), largest + 1)
+			var rr := int(r)
+			largest = maxi(largest, rr)
+			if ShipUnit.is_rowboat_rom(rr):
+				rowboats += 1
+		if largest < MIN_SHIP_ROM:
+			rom = MIN_SHIP_ROM
+		elif prefer_rowboat or (rowboats < 1 and cap >= MIN_SHIP_ROM):
+			rom = MIN_SHIP_ROM
+		else:
+			rom = mini(cap, maxi(largest + 1, MIN_SHIP_ROM))
+			# Once fishing boats exist and honor allows, step into sailships.
+			if rom < 3 and cap >= 3 and rowboats >= 1:
+				rom = 3
 	var fleet_crew := 0
 	for r in owned_roms:
 		fleet_crew += FamilyCrew.required_count(int(r))
 	while rom >= MIN_SHIP_ROM and fleet_crew + FamilyCrew.required_count(rom) > crew_households:
 		rom -= 1
+	if rom >= 3 and honor < ship_honor_threshold(rom):
+		rom = MIN_SHIP_ROM
+		while rom >= MIN_SHIP_ROM and fleet_crew + FamilyCrew.required_count(rom) > crew_households:
+			rom -= 1
 	return rom if rom >= MIN_SHIP_ROM else 0

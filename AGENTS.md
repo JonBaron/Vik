@@ -120,9 +120,9 @@ large test files were split; prefer the new area files over growing these leftov
   extends "res://tests/test_suite.gd"
 
   func _run_tests() -> void:
-  	check_eq(BuildingConstants.unlocked_ship_rom(0), 2, "smallest class at start")
-  	check(not ShipwreckRisk.is_exposed(docked_unit), "docked ship is safe")
-  ```
+	check_eq(BuildingConstants.ship_honor_threshold(3), 10, "first sailship needs honor")
+	check(not ShipwreckRisk.is_exposed(docked_unit), "docked ship is safe")
+```
 
   Tests run inside `tests/test_runner.tscn`, so autoloads (`GameState`, `GameSession`, ...) exist.
   Do not write standalone `extends SceneTree` test scripts for `--script`: autoloads are missing

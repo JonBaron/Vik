@@ -40,10 +40,12 @@ per lasterom, og spillet handler foreløpig om skip opp til ca. 10 rom (naustet 
 1. Husholdningene produserer materialer i langhuset (`SlotShipbuilder` → skipsdeler, snekker, smed,
    vever). AI-en flytter folk til disse plassene når den vil bygge (`AiDecisionEngine`).
 2. Menneskespilleren velger størrelse i naustet (`naust_overlay.gd`); AI-en velger med
-   `BuildingConstants.choose_ai_ship_rom` (første båt 2 rom, større skip låses opp med årene og
-   når gården allerede har båter). Hele flåten, det nye skipet medregnet, skal kunne bemannes
-   samtidig: summen av mannskapet må ikke overstige personene over 13 år som kan ro
-   (`FamilyCrew.crew_households`). Ellers velges et mindre skip, eller ingen.
+   `BuildingConstants.choose_ai_ship_rom` (første betalte båt er robåt; seilskip krever ære
+   `10 + 5×(rom−3)` uten at æren brukes, maks 8 rom i denne runden; ved matknapphet prioriteres
+   fiskebåt). Hele flåten, det nye skipet medregnet, skal kunne bemannes samtidig: summen av
+   mannskapet må ikke overstige personene over 13 år som kan ro (`FamilyCrew.crew_households`).
+   Ellers velges et mindre skip, eller ingen. AI-en kan hugge et dokket betalt seilskip for
+   materialer til fiskebåt når maten er knapp (#118/#119).
 3. Det sjekkes at det finnes nok ressurser og folk som kan ro (`GameState.can_crew_ship`). Skipet lages
    **umiddelbart** med `GameState.spawn_ship`, mannskapet tas fra husholdningene og materialene trekkes.
 4. Skipet eies av gården (`Player.ships`, `ShipFleet`), har eget utseende fra frø (`ShipLook`) og
@@ -80,6 +82,6 @@ ikke lenger noe eget foretrukket treverk. Testscenene kan fortsatt vise alle tre
 - `test_ship_gallery`: alle visningene i skipsgeneratoren bygges, skipene overlapper ikke, og samme
   seed gir samme skip.
 - `test_ship_age`: nye skip er lyse, og skrog og dekk mørkner med alderen.
-- `test_ship_progression`: AI-ens opplåsing av skipsstørrelser.
+- `test_ship_progression`: ære-terskler, AI-valg uten årslås, mannskap og byggekommando.
 - `test_engine_ships`, `test_simulation`: AI bygger, seiler og handler.
 - `test_ship_age`, `test_family_crew`: skip lagres og lastes med alder og mannskap.
