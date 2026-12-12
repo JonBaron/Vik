@@ -186,6 +186,11 @@ static func _build_ship(player_id: String, rom: int, with_sail: bool, overrides:
 		var amount := int(cost[rid])
 		if amount > 0:
 			GameState.remove_player_resource(player_id, rid, amount)
+	if BuildingConstants.ship_wants_rig(rom, with_sail):
+		unit.mount_full_rig()
+	else:
+		unit.has_rig = false
+		unit.mounted_sails = 0
 	return _yes()
 
 

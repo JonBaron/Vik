@@ -53,10 +53,13 @@ static func create_ship(length: float, beam: float, rib_count: int,
 
 
 ## create_ship_from_rom as a ShipBuild, to build over several frames (see ShipBuild).
-static func build_from_rom(rom: int, flag_color: Color, stem_ornament_seed: int, wood_seed: int, wood_type: int) -> ShipBuild:
+## include_mast: false for unrigged rowboats (#116); full sail art is #136.
+static func build_from_rom(rom: int, flag_color: Color, stem_ornament_seed: int, wood_seed: int, wood_type: int,
+		include_mast: bool = true) -> ShipBuild:
 	var dims = ShipDesignParams.calculate_dimensions(rom * 2)
 	return ShipBuild.new(dims.length, dims.beam, rom * 2, {"flag_color": flag_color,
-		"stem_ornament_seed": stem_ornament_seed, "wood_seed": wood_seed, "wood_type": wood_type})
+		"stem_ornament_seed": stem_ornament_seed, "wood_seed": wood_seed, "wood_type": wood_type,
+		"include_mast": include_mast})
 
 
 ## Create a ship from rib count only (auto-calculates dimensions)

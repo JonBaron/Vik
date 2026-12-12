@@ -3,8 +3,10 @@
 Gjelder spillernes egne skip, styrt av AI-en. Utenlandske skip bruker fortsatt den gamle
 nabosøkingen.
 
-- Et skip seiler `ShipUnit.SAIL_TILES_PER_TURN` (6) ruter per tur (måned), målt langs ruten. En rute
-  kan svinge, så skipet kommer seg rundt nes og ut av fjorder på én tur.
+- Hastighet (#116): seilskip (`has_rig`, 3+ rom) seiler `ShipUnit.SAIL_TILES_PER_TURN` (6) ruter per
+  tur; robåter og uriggede skrog `ROW_TILES_PER_TURN` (3). Fra etablert gård holder robåter seg innen
+  `ROWBOAT_LOCAL_RADIUS` (8) Chebyshev fra hjemmet; hjemreise er alltid tillatt. Fremmede skip
+  beholder egen navigasjon. En rute kan svinge, så skipet kommer seg rundt nes og ut av fjorder.
 - Ruten planlegges bare over vann eieren kjenner (`ExplorationNavigation.plan_route`), og strammes inn
   til så få rette etapper som mulig. Skipet oppdager alt det passerer, ikke bare der det stopper.
   Etappene ligger i `ShipUnit.last_route`, og visningen seiler skipet gjennom hjørnene.
