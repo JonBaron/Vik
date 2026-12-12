@@ -214,6 +214,43 @@ func clear_foliage_zone(a: Vector2, b: Vector2, radius: float) -> void:
 		terrain_details.add_clear_zone(a, b, radius, foliage_container)
 
 
+## After founding flattens the heightmap: rebuild the land and water meshes so buildings sit on the
+## visible terrace. Leaves foliage in place; call clear_settlement_foliage next.
+func remesh_from_heightmap() -> void:
+	if not world_grid:
+		var node = get_node_or_null(world_grid_path)
+		if node is WorldGrid:
+			world_grid = node
+		else:
+			push_error("TerrainRenderer: No WorldGrid found for remesh")
+			return
+	if terrain_mesh_instance:
+		terrain_mesh_instance.queue_free()
+		terrain_mesh_instance = null
+	if seabed_expanse_mesh_instance:
+		seabed_expanse_mesh_instance.queue_free()
+		seabed_expanse_mesh_instance = null
+	height_field = TerrainHeightField.new(world_grid)
+	var builder := TerrainMeshBuilder.new(world_grid, height_field)
+	terrain_mesh_instance = builder.build_terrain()
+	add_child(terrain_mesh_instance)
+	seabed_expanse_mesh_instance = builder.build_seabed_expanse()
+	add_child(seabed_expanse_mesh_instance)
+	move_child(seabed_expanse_mesh_instance, 0)
+	if water_renderer:
+		water_renderer.clear_water()
+		water_renderer.show_water = show_water
+		water_renderer.generate_water(world_grid)
+	# Let physics register the new collision before buildings and people query the surface.
+	await get_tree().process_frame
+
+
+## Remove terrain trees/scatter/rocks from a founded 3×3 yard. WorkArea props under Farmstead_* stay.
+func clear_settlement_foliage(center: Vector2i) -> void:
+	if terrain_details and foliage_container and world_grid:
+		terrain_details.clear_settlement_yard(center, world_grid, foliage_container)
+
+
 ## Terrain surface height at (world_x, world_z). Use for placing buildings (e.g. longhouse) on the mesh.
 ## Raycasts onto terrain; if no hit, falls back to the height field so the value is always valid.
 func get_terrain_surface_height_at(world_x: float, world_z: float) -> float:

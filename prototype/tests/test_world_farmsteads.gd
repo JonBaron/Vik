@@ -14,9 +14,9 @@ func _run_tests() -> void:
 	check(grid != null, "world grid")
 	check(world.get_node_or_null("Farmstead_0") == null, "no farm until someone founds one")
 	_found_every_player(grid)
-	for _i in 5:
-		await get_tree().process_frame
+	await _wait_for_founded_presentation(world)
 	var tile_size: float = grid.TILE_SIZE
+	var terrain: TerrainRenderer = world.get_node_or_null("TerrainRenderer") as TerrainRenderer
 	for i in GameSession.players.size():
 		var tile := grid.get_settlement_tile(i)
 		var center := Vector2((tile.x + 0.5) * tile_size, (tile.y + 0.5) * tile_size)
@@ -27,6 +27,11 @@ func _run_tests() -> void:
 		check(langhus != null, "settlement %d has its longhouse marker" % i)
 		if farm == null or langhus == null:
 			continue
+		if terrain:
+			var surface_y: float = terrain.get_terrain_surface_height_at(langhus.global_position.x, langhus.global_position.z)
+			check(absf(langhus.global_position.y - surface_y) < 1.5,
+				"longhouse of settlement %d sits on the remeshed terrace" % i)
+			_check_yard_cleared_of_terrain_foliage(terrain, tile, tile_size, farm)
 		var buildings: Array[Node3D] = [langhus]
 		for b in farm.get_children():
 			buildings.append(b)
@@ -237,6 +242,64 @@ func _check_spread_rebuild(world: Node) -> void:
 	check_eq(HumanGenerator.visual_age(25.0), HumanGenerator.visual_age(39.0), "adults look the same 18-40")
 	check(HumanGenerator.visual_age(7.0) != HumanGenerator.visual_age(8.0), "children change every year")
 	check(HumanGenerator.visual_age(44.0) != HumanGenerator.visual_age(46.0), "greying in 5-year steps")
+
+
+## Founding remeshes and clears the yard asynchronously; wait until every farmstead is up.
+func _wait_for_founded_presentation(world: Node) -> void:
+	for _i in 180:
+		await get_tree().process_frame
+		var ready := true
+		for i in GameSession.players.size():
+			if world.get_node_or_null("Farmstead_%d" % i) == null:
+				ready = false
+				break
+		if ready:
+			# One more physics frame so raycasts hit the new mesh.
+			await get_tree().process_frame
+			return
+	check(false, "founded farmsteads did not appear after remesh")
+
+
+## Terrain foliage must leave the 3×3 yard; WorkArea logging trees under the farmstead may stay.
+func _check_yard_cleared_of_terrain_foliage(terrain: TerrainRenderer, center: Vector2i, tile_size: float, farm: Node3D) -> void:
+	var foliage: Node3D = terrain.get_node_or_null("Foliage") as Node3D
+	if foliage == null:
+		return
+	var min_x := float(center.x - 1) * tile_size
+	var max_x := float(center.x + 2) * tile_size
+	var min_z := float(center.y - 1) * tile_size
+	var max_z := float(center.y + 2) * tile_size
+	var stack: Array[Node] = [foliage]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		for child in node.get_children():
+			stack.append(child)
+			if child is MultiMeshInstance3D:
+				continue
+			if child is Node3D and child.has_meta("foliage_tile"):
+				var tile: Vector2i = child.get_meta("foliage_tile")
+				if absi(tile.x - center.x) <= 1 and absi(tile.y - center.y) <= 1:
+					check(false, "terrain foliage left the founded yard at tile %s" % tile)
+			elif child is MeshInstance3D:
+				var p: Vector3 = (child as Node3D).global_position
+				if p.x >= min_x and p.x < max_x and p.z >= min_z and p.z < max_z:
+					check(false, "loose terrain foliage still in the yard at %s" % p)
+	# Intentional logging vegetation lives under the farmstead, not under Foliage.
+	var hogst := _find_named(farm, "hogst")
+	if hogst:
+		check(hogst.get_child_count() > 0, "logging WorkArea kept its trees")
+
+
+func _find_named(root: Node, name: String) -> Node3D:
+	if root == null:
+		return null
+	if str(root.name) == name and root is Node3D:
+		return root as Node3D
+	for child in root.get_children():
+		var found := _find_named(child, name)
+		if found:
+			return found
+	return null
 
 
 ## The world starts with ships at sea. Put each one on a valid shore and found, so the farm view can be checked.
