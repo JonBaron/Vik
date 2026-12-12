@@ -22,8 +22,9 @@ const _STEPS: Dictionary = {
 		{"length": 16.0, "width": 11.0, "rows": 11},
 	],
 	"hogst": [
-		{"length": 9.0, "width": 7.0, "trees": 2, "stumps": 1, "logs": 2},
-		{"length": 12.0, "width": 9.0, "trees": 4, "stumps": 2, "logs": 4},
+		{"length": 9.0, "width": 7.0, "trees": 2, "stumps": 1, "logs": 2, "brush": 2},
+		{"length": 12.0, "width": 9.0, "trees": 4, "stumps": 2, "logs": 4, "brush": 3},
+		{"length": 14.0, "width": 10.5, "trees": 6, "stumps": 3, "logs": 6, "brush": 4},
 	],
 	"sauekve": [
 		{"length": 9.0, "width": 7.0, "sheep": 3},
@@ -314,20 +315,43 @@ static func _add_logging(root: Node3D, ground: Callable, size: Vector2, seed: in
 	for i in int(step.stumps):
 		var at := _scatter(rng, size, 0.8)
 		_add_nature(root, _STUMPS[rng.randi() % _STUMPS.size()], at, ground, rng.randf() * TAU, rng.randf_range(0.7, 1.0))
+	## Felled trunks from the Nature Pack, lying on the ground (#129).
 	for i in int(step.logs):
-		var at := _scatter(rng, size, 0.6)
+		var at := _scatter(rng, size, 0.55)
 		var y: float = ground.call(at.x, at.y)
-		var log := _instance(_box_mesh(Vector3(rng.randf_range(1.4, 2.2), 0.22, 0.22), Color(0.38, 0.28, 0.18)),
-			Vector3(at.x, y + 0.12, at.y))
-		log.rotation.y = rng.randf() * TAU
+		var packed := load(_NATURE + _LOGS[rng.randi() % _LOGS.size()]) as PackedScene
+		var log: Node3D
+		if packed:
+			log = packed.instantiate()
+			log.scale = Vector3.ONE * (QuaterniusScale.ASSET_SCALE * rng.randf_range(0.75, 1.05))
+		else:
+			log = _instance(_box_mesh(Vector3(rng.randf_range(1.4, 2.2), 0.22, 0.22), Color(0.38, 0.28, 0.18)), Vector3.ZERO)
+		log.name = "FeltStokk_%d" % i
+		log.position = Vector3(at.x, y, at.y)
+		log.rotation = Vector3(0.0, rng.randf() * TAU, rng.randf_range(-0.08, 0.08))
+		_cull(log)
 		root.add_child(log)
+	for i in int(step.get("brush", 0)):
+		var at := _scatter(rng, size, 0.5)
+		var y: float = ground.call(at.x, at.y)
+		var chip := _instance(_box_mesh(Vector3(rng.randf_range(0.25, 0.45), 0.06, rng.randf_range(0.2, 0.35)),
+			Color(0.33, 0.28, 0.18)), Vector3(at.x, y + 0.03, at.y))
+		chip.name = "Kvist_%d" % i
+		chip.rotation.y = rng.randf() * TAU
+		root.add_child(chip)
+	## Corded stack inland of the yard edge — separate from #120 store heaps.
 	var stack_at := Vector3(0.0, 0.0, -size.y * 0.18)
 	var base_y: float = ground.call(stack_at.x, stack_at.z)
-	for i in 3:
+	var layers := 3 + mini(capacity, 2)
+	for i in layers:
 		var beam := _instance(_box_mesh(Vector3(1.8, 0.16, 0.16), Color(0.42, 0.32, 0.2)),
 			Vector3(stack_at.x, base_y + 0.1 + float(i) * 0.16, stack_at.z))
+		beam.name = "Vedstabel_%d" % i
 		beam.rotation.y = (0.5 if i % 2 else 0.0) + rng.randf_range(-0.05, 0.05)
 		root.add_child(beam)
+	root.set_meta("logging_trees", trees)
+	root.set_meta("logging_stumps", int(step.stumps))
+	root.set_meta("logging_logs", int(step.logs))
 
 
 static func _add_fold(root: Node3D, ground: Callable, size: Vector2, seed: int, capacity: int) -> void:
