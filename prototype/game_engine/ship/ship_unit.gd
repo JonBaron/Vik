@@ -63,6 +63,8 @@ var voyage_traded: bool = false
 var voyage_discovered: bool = false
 var voyage_honor_paid: bool = false
 var cargo: Dictionary = {}
+## Empty until a market voyage reaches the market (#13). Tests set PHASE_AT_MARKET as a fixture.
+var market_phase: String = ""
 ## Scale in `cargo_capacity_for`: round(CARGO_BASE × rom^1.5). A færing stays at 10.
 const CARGO_BASE := 10
 var cargo_capacity: int = CARGO_BASE
@@ -205,7 +207,7 @@ func cargo_holds() -> int:
 
 ## Add to cargo, clamped to cargo_capacity. Returns amount actually added.
 func add_cargo(resource_id: String, amount: int) -> int:
-	if resource_id == "honor":
+	if not ResourceValues.is_cargo(resource_id):
 		return 0
 	var add: int = mini(amount, maxi(0, cargo_capacity - cargo_total()))
 	if add <= 0:
@@ -233,6 +235,7 @@ func to_dict() -> Dictionary:
 		"task": task, "fished_turns": fished_turns,
 		"voyage_traded": voyage_traded, "voyage_discovered": voyage_discovered,
 		"voyage_honor_paid": voyage_honor_paid,
+		"market_phase": market_phase,
 		"has_rig": has_rig, "mounted_sails": mounted_sails,
 		"hull_invested": hull_invested.duplicate(), "is_gift": is_gift,
 		"look": look.to_dict(),
@@ -253,8 +256,9 @@ static func from_dict(d: Dictionary) -> ShipUnit:
 	u.is_outside = d.get("is_outside", false)
 	var cargo_in: Dictionary = d.get("cargo", {})
 	for rid in cargo_in:
-		if rid != "honor":
-			u.cargo[rid] = int(cargo_in[rid])
+		if ResourceValues.is_cargo(str(rid)):
+			u.cargo[str(rid)] = int(cargo_in[rid])
+	u.market_phase = str(d.get("market_phase", ""))
 	u.cargo_capacity = cargo_capacity_for(u.rom)
 	u.returning = d.get("returning", false)
 	u.event = _ints_from_json(d.get("event", {}))

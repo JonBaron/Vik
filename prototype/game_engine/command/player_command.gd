@@ -259,7 +259,7 @@ static func _scrap_ship(player_id: String, ship_id: int) -> Dictionary:
 	# Unload hold into the settlement (same as docking home).
 	for rid in unit.cargo.keys():
 		var qty := int(unit.cargo[rid])
-		if qty > 0 and rid != ResourceConstants.Id.HONOR:
+		if qty > 0 and ResourceValues.is_cargo(str(rid)):
 			GameState.add_player_resource(player_id, rid, qty)
 	unit.cargo.clear()
 	FamilyCrew.release(unit)

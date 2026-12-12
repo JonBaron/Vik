@@ -3,7 +3,6 @@ class_name RaidEvent
 ## Ship-arrived raid: steal resources into ship cargo.
 
 const Resources = preload("res://game_engine/economy/resources.gd")
-const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
 const Player = preload("res://game_engine/player/player.gd")
 
 
@@ -20,7 +19,7 @@ static func apply(unit: ShipUnit, target_player_id: String) -> void:
 	var all_resources: Array = Resources.get_all()
 	var loot_parts: Array[String] = []
 	for rt in all_resources:
-		if rt.id == ResourceConstants.Id.HONOR:
+		if not ResourceValues.is_cargo(rt.id):
 			continue
 		var amount: int = GameState.get_player_resource(target_player_id, rt.id)
 		if amount > 0:
