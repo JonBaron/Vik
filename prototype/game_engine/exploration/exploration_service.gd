@@ -30,7 +30,7 @@ func refresh_visibility() -> void:
 		if p:
 			p.exploration.reveal(GameState.world_grid, GameState.world_grid.get_settlement_tile(i), ExplorationKnowledge.HOME_RADIUS)
 	for unit in _fleet.ships:
-		if unit.docked or unit.is_outside:
+		if unit.docked or unit.is_outside or unit.tile_pos.x < 0:
 			continue
 		var p := _player_at(unit.home_player_index)
 		if p:
@@ -52,7 +52,7 @@ func observe_ship_route(unit: ShipUnit, start: Vector2i, finish: Vector2i) -> vo
 	for i in range(1, corners.size()):
 		for pos in ExplorationKnowledge.route_tiles(corners[i - 1], corners[i]):
 			p.exploration.reveal(GameState.world_grid, pos, ExplorationKnowledge.SHIP_RADIUS)
-	if start != finish and p.exploration.discovered_count() > known_before:
+	if start != finish and unit.task != ShipUnit.TASK_MARKET and p.exploration.discovered_count() > known_before:
 		unit.voyage_discovered = true
 	discover_visible_settlements(p)
 

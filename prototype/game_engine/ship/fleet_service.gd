@@ -140,6 +140,9 @@ func dock_ship(unit: ShipUnit) -> void:
 		return
 	_trade.unload_cargo(unit)
 	FamilyCrew.release(unit)
+	if unit.task == ShipUnit.TASK_MARKET:
+		unit.task = ShipUnit.TASK_TRADE
+		unit.market_phase = ""
 	unit.docked = true
 	unit.returning = false
 	unit.event = {}

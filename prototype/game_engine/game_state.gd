@@ -151,6 +151,7 @@ func _turn_participants_start() -> void:
 
 
 func _turn_move_ships() -> void:
+	MarketVoyage.advance_all()
 	var occupied := fleet.occupied_tiles()
 	var ships_moved := 0
 	for tp in _turn_participants:
