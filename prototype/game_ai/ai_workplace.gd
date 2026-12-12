@@ -54,11 +54,17 @@ static func keep_the_field(player_id: String) -> void:
 
 
 ## Build a paid workplace when it is missing and affordable, then staff it. Never staff an unbuilt slot.
+## Respects lumber/planks reserved for the sticky investment goal (#188).
 static func staff(player_id: String, slot_id: String) -> bool:
 	var player := GameState.get_player(player_id)
 	if player == null or not Workplace.is_known(slot_id):
 		return false
 	if not Workplace.can_staff(player, slot_id):
+		var goal := str(player.ai_investment_goal)
+		if not goal.is_empty() and goal != slot_id:
+			for rid in Workplace.cost_of(slot_id):
+				if AiInvestment.spendable(player, goal, str(rid)) < int(Workplace.cost_of(slot_id)[rid]):
+					return false
 		var built := PlayerCommand.apply(player_id, "build_workplace", {"slot_id": slot_id})
 		if not built.ok:
 			return false
