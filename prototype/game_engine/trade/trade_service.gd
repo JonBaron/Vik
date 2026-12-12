@@ -136,7 +136,12 @@ func generate_arrival_events(world_grid) -> void:
 	for unit in _fleet.ships:
 		if unit.has_event() or unit.returning or unit.docked:
 			continue
-		var near_idx: int = world_grid.get_settlement_player_at_tile(unit.tile_pos, 5.0)
+		# Outside visitors must reach water the farm can see. The old 5-tile ring includes sea the
+		# watcher never sees, and on open water the ship stopped there.
+		var reach := 5.0
+		if unit.is_outside:
+			reach = float(ExplorationKnowledge.HOME_RADIUS)
+		var near_idx: int = world_grid.get_settlement_player_at_tile(unit.tile_pos, reach)
 		if near_idx < 0 or near_idx == unit.home_player_index:
 			continue
 		var target_player_id: String = _players.id_at_index(near_idx)
@@ -162,6 +167,7 @@ func generate_arrival_events(world_grid) -> void:
 			continue
 		unit.event = ev
 		unit.event_resolved = false
+		GameState.ship_arrived.emit(unit, near_idx)
 		var ev_type: String = ev.get("type", "?")
 		var target_name: String = _players.name_at_index(near_idx)
 		var home_id := _players.id_at_index(unit.home_player_index)

@@ -16,6 +16,8 @@ signal ship_docked(unit: ShipUnit)
 signal settlement_founded(player_index: int)
 signal langhus_slots_changed
 signal event_no_food(event_dict: Dictionary)
+## A ship reached someone else's farm and received an arrival event. Rendering shows it; AI still resolves.
+signal ship_arrived(unit: ShipUnit, player_index: int)
 signal game_over(reason: String)
 
 const HUMAN_ID := PlayerRegistry.HUMAN_ID
