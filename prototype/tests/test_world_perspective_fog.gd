@@ -82,10 +82,12 @@ func _run_tests() -> void:
 	GameState.advance_turn()
 	for i in 5:
 		await get_tree().process_frame
+	# Remesh replaces material_override; always read the live mesh material (#171/#199).
+	mat = terrain.terrain_mesh_instance.material_override as ShaderMaterial
 	check(mat.get_shader_parameter("exploration_enabled"), "fog stays on through a turn")
 	world.call("_on_perspective_selected", 0)
 	check_eq(view.player_id, "", "observer chosen in the picker")
-	# Founding by another player may have remeshed the land and water since `mat` was read.
+	# Founding/remesh may have replaced material_override since `mat` was last read (#171/#174).
 	mat = terrain.terrain_mesh_instance.material_override as ShaderMaterial
 	check(not mat.get_shader_parameter("exploration_enabled"), "observer sees the whole map")
 	ocean = terrain.water_renderer.ocean_expanse_mesh_instance.material_override as ShaderMaterial

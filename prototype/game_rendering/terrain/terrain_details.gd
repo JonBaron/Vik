@@ -565,13 +565,11 @@ func clear_settlement_yard(center: Vector2i, world_grid: WorldGrid, foliage_root
 	if foliage_root == null or world_grid == null or center.x < 0:
 		return
 	var tile_size: float = world_grid.TILE_SIZE
-	for dx in range(-1, 2):
-		for dy in range(-1, 2):
-			var p := Vector2i(center.x + dx, center.y + dy)
-			var cx := (float(p.x) + 0.5) * tile_size
-			var cz := (float(p.y) + 0.5) * tile_size
-			# Slightly past the tile edge so objects on the boundary leave with the yard.
-			add_clear_zone(Vector2(cx, cz), Vector2(cx, cz), tile_size * 0.55, foliage_root)
+	var cx := (float(center.x) + 0.5) * tile_size
+	var cz := (float(center.y) + 0.5) * tile_size
+	# One disc covering the full 3×3 (corner is ~1.5√2 tiles from centre) plus a small margin.
+	var yard_radius := tile_size * 2.25
+	add_clear_zone(Vector2(cx, cz), Vector2(cx, cz), yard_radius, foliage_root)
 	_free_tagged_in_settlement(foliage_root, center)
 	var min_x := float(center.x - 1) * tile_size
 	var max_x := float(center.x + 2) * tile_size

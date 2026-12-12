@@ -20,9 +20,12 @@ func _run_tests() -> void:
 		if farm == null or langhus == null:
 			continue
 		if terrain:
+			var hit: Dictionary = terrain.get_terrain_surface_at(langhus.global_position.x, langhus.global_position.z)
+			check(not hit.is_empty(), "longhouse of settlement %d has a terrain raycast hit after remesh" % i)
 			var surface_y: float = terrain.get_terrain_surface_height_at(langhus.global_position.x, langhus.global_position.z)
-			check(absf(langhus.global_position.y - surface_y) < 1.5,
-				"longhouse of settlement %d sits on the remeshed terrace" % i)
+			check(absf(langhus.global_position.y - surface_y) < 0.75,
+				"longhouse of settlement %d sits on the remeshed terrace (Δ=%.2f)" % [
+					i, absf(langhus.global_position.y - surface_y)])
 			_check_yard_cleared_of_terrain_foliage(terrain, tile, tile_size, farm)
 		var buildings: Array[Node3D] = [langhus]
 		for b in farm.get_children():

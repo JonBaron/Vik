@@ -242,7 +242,9 @@ func remesh_from_heightmap() -> void:
 		water_renderer.show_water = show_water
 		water_renderer.generate_water(world_grid)
 	# Let physics register the new collision before buildings and people query the surface.
-	await get_tree().process_frame
+	# Two physics frames: one to create shapes, one before raycasts used for placement (#171).
+	await get_tree().physics_frame
+	await get_tree().physics_frame
 
 
 ## Remove terrain trees/scatter/rocks from a founded 3×3 yard. WorkArea props under Farmstead_* stay.
