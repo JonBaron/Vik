@@ -4,13 +4,14 @@
 
 Alt om et skip følger av antall **rom** (#47). Motoren eier tallene; rendering leser dem.
 
-| Rom | Lengde | Årepar | Mannskap | Lasterom | Last (enheter) | Kostnad (planker/jern/skipsdeler/duk) |
-|---|---|---|---|---|---|---|
-| 1 | 4,7 m | 1 | 3 | 1 | 10 | 8 / 6 / 4 / 3 |
-| 2 | 5,9 m | 2 | 5 | 2 | 28 | 16 / 12 / 8 / 6 |
-| 4 | 8,3 m | 4 | 9 | 4 | 80 | 32 / 24 / 16 / 12 |
-| 6 | 10,7 m | 6 | 13 | 6 | 147 | 48 / 36 / 24 / 18 |
-| 8 | 13,1 m | 8 | 17 | 8 | 226 | 64 / 48 / 32 / 24 |
+| Rom | Klasse | Lengde | Årepar | Mannskap | Lasterom | Last | Kostnad (planker/jern/skipsdeler/seil) |
+|---|---|---|---|---|---|---|---|
+| 1 | robåt | 4,7 m | 1 | 3 | 1 | 10 | 8 / 6 / 4 / 0 |
+| 2 | robåt | 5,9 m | 2 | 5 | 2 | 28 | 16 / 12 / 8 / 0 |
+| 3 | seilskip | 7,1 m | 3 | 7 | 3 | 52 | 24 / 18 / 12 / 18 |
+| 4 | seilskip | 8,3 m | 4 | 9 | 4 | 80 | 32 / 24 / 16 / 24 |
+| 6 | seilskip | 10,7 m | 6 | 13 | 6 | 147 | 48 / 36 / 24 / 36 |
+| 8 | seilskip | 13,1 m | 8 | 17 | 8 | 226 | 64 / 48 / 32 / 48 |
 
 - Skrog: `ShipDesignParams.calculate_dimensions` (lengde `3,5 + 1,2 × rom`, 2 spant per rom).
   Stavnhøyden, og dermed ripa, følger lengden (`ShipCurveData.calculate`: laveste stavn opp til
@@ -24,7 +25,11 @@ Alt om et skip følger av antall **rom** (#47). Motoren eier tallene; rendering 
   4 er 80 og 8 er 226. Fisk, handel og AI leser `cargo_capacity` på skipet. Dekket har fortsatt
   ett tønnefeste per rom; synlige tønner følger fyllingsgraden (`cargo_holds`), ikke én node per
   vare (#114). Den fulle 3D-visningen av last hører til #136.
-- Kostnad: `BuildingConstants.get_ship_cost(rom, with_sail)`, lineær i rom. Seil koster duk.
+- Klasse (#116): 1–2 rom er robåt (uten mast/`has_rig`), 3+ er seilskip. Startfæringen er uten
+  rigg. Seilskip betaler og monterer `6 × rom` seilenheter (`ResourceConstants.Id.SAIL`), ikke duk.
+- Kostnad: `BuildingConstants.get_ship_cost(rom, with_sail)`, lineær i rom. Robåt er bare skrog;
+  seilskip med `with_sail` trekker seilenheter. Riggstatus lagres på `ShipUnit` (`has_rig`,
+  `mounted_sails`).
 
 **Avvik fra issue-teksten:** issue #11 nevner 1–20 rom, ca. 5 personer per mannskapsrom og
 10 duk per lasterom. Implementert er 2 personer per rom pluss styrmann, 10 lastenheter (uansett vare)
@@ -63,6 +68,7 @@ ikke lenger noe eget foretrukket treverk. Testscenene kan fortsatt vise alle tre
 
 ## Tester
 
+- `test_ship_rig`: robåt vs seilskip, seilkostnad (ikke duk), fart, montering ved bygg, save/load.
 - `test_ship_crew`, `test_ship_cargo`: rom → lengde, årepar, mannskap, lasterom og tønner.
 - `test_ship_rom_model`: flate årer, ripa ikke for høy, stavnhøyde etter lengde, samme tall i
   testscenen og naustet, og at verdensskipene viser én tønne per lasterom i bruk.

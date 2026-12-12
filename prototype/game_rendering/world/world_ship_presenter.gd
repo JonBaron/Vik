@@ -171,7 +171,8 @@ func _new_build(unit: ShipUnit) -> ShipBuild:
 	var look := unit.look
 	var n: int = ShipMaterials.TOP_STRAKE_COLORS.size()
 	var flag_color: Color = ShipMaterials.TOP_STRAKE_COLORS[maxi(0, look.flag_color) % n]
-	return ShipGenerator.build_from_rom(unit.rom, flag_color, look.stem_ornament_seed, look.wood_seed, look.wood_type)
+	return ShipGenerator.build_from_rom(unit.rom, flag_color, look.stem_ornament_seed, look.wood_seed, look.wood_type,
+		unit.has_rig)
 
 
 ## Ship node from a finished build, in the world on the water at the unit's tile and heading.
@@ -194,7 +195,7 @@ func _place_ship(unit: ShipUnit, ship: Node3D) -> void:
 	ship.set_meta("oar_pairs", dims.oar_pairs)
 	ship.set_meta("total_crew", dims.total_crew)
 	ship.set_meta("ship_type", ShipGenerator.get_ship_type_name(dims.length))
-	ship.set_meta("propulsion_sail", true)
+	ship.set_meta("propulsion_sail", unit.has_rig)
 	var box_size := Vector3(dims.length, dims.beam * 1.5, dims.beam * 1.5)
 	WorldClickableUtils.add_clickable_area(ship, box_size)
 	_bind_node(unit, ship)

@@ -12,8 +12,16 @@ const TASK_TRADE := "trade"
 const TASK_FISH := "fish"
 ## Looking for a first farm. Not a voyage home, and not a trade.
 const TASK_SEEK := "seek"
-## Distance in tiles a ship sails in one turn (month), measured along its route.
+## Distance in tiles a sailship covers in one turn (month), measured along its route.
 const SAIL_TILES_PER_TURN: float = 6.0
+## Rowboats (1–2 rom, or any unrigged hull) cover fewer tiles per month.
+const ROW_TILES_PER_TURN: float = 3.0
+## From a founded farm, rowboats stay within this Chebyshev radius of home (home return exempt).
+const ROWBOAT_LOCAL_RADIUS: int = 8
+## Sail units mounted per rom on a new sailship (#116).
+const SAIL_UNITS_PER_ROM: int = 6
+## Rom at or below this are rowboats; 3+ with a rig are sailships.
+const ROWBOAT_MAX_ROM: int = 2
 
 ## Birth tick is measured in the simulation calendar, not wall time.
 var built_tick: int = -1
@@ -24,6 +32,10 @@ var crew_ids: Array[String] = []
 var id: int = 0
 var name: String = ""
 var rom: int = 4
+## Mast and standing rigging present. Starter færing and paid rowboats stay false.
+var has_rig: bool = false
+## Sail units currently mounted (sail inventory spent at build). Zero on rowboats.
+var mounted_sails: int = 0
 var tile_pos: Vector2i = Vector2i(-1, -1)
 ## Same convention as Node3D.rotation.y: tile-space forward = (cos, -sin).
 var heading_y: float = 0.0
@@ -68,6 +80,43 @@ func _init(p_id: int = 0, p_name: String = "", p_rom: int = 4) -> void:
 	name = p_name
 	rom = p_rom
 	cargo_capacity = cargo_capacity_for(rom)
+
+
+## 1–2 rom, or any hull without a mast, rows. Sailships are 3+ rom with a rig.
+func is_rowboat() -> bool:
+	return rom <= ROWBOAT_MAX_ROM or not has_rig
+
+
+static func is_rowboat_rom(rom_count: int) -> bool:
+	return rom_count <= ROWBOAT_MAX_ROM
+
+
+## Sail units required to fully rig a sailship of this size (0 for rowboat hulls).
+static func sail_units_for(rom_count: int) -> int:
+	if is_rowboat_rom(rom_count):
+		return 0
+	return maxi(rom_count, 1) * SAIL_UNITS_PER_ROM
+
+
+## Mount a full sail set for this hull. No-op on rowboat rom.
+func mount_full_rig() -> void:
+	if is_rowboat_rom(rom):
+		has_rig = false
+		mounted_sails = 0
+		return
+	has_rig = true
+	mounted_sails = sail_units_for(rom)
+
+
+## Tiles covered this turn along the planned route.
+## Sailships always use SAIL_TILES_PER_TURN. Rowboats use ROW_TILES_PER_TURN once the farm also
+## owns a sailship; a lone færing keeps sail speed so seeking and early fishing stay viable (#116).
+func tiles_per_turn(fleet_has_sailship: bool = false) -> float:
+	if not is_rowboat():
+		return SAIL_TILES_PER_TURN
+	if task == TASK_SEEK or not fleet_has_sailship:
+		return SAIL_TILES_PER_TURN
+	return ROW_TILES_PER_TURN
 
 
 func voyage_start_tick() -> int:
@@ -156,6 +205,7 @@ func to_dict() -> Dictionary:
 		"task": task, "fished_turns": fished_turns,
 		"voyage_traded": voyage_traded, "voyage_discovered": voyage_discovered,
 		"voyage_honor_paid": voyage_honor_paid,
+		"has_rig": has_rig, "mounted_sails": mounted_sails,
 		"look": look.to_dict(),
 	}
 
@@ -190,6 +240,12 @@ static func from_dict(d: Dictionary) -> ShipUnit:
 	u.voyage_honor_paid = bool(d.get("voyage_honor_paid", true))
 	var et: Array = d.get("explore_target", [-1, -1])
 	u.explore_target = Vector2i(int(et[0]), int(et[1]))
+	# Old saves had no rig fields: treat 3+ rom as already-rigged sailships, 1–2 as rowboats.
+	if d.has("has_rig"):
+		u.has_rig = bool(d.get("has_rig", false))
+		u.mounted_sails = int(d.get("mounted_sails", 0))
+	elif not is_rowboat_rom(u.rom):
+		u.mount_full_rig()
 	u.look = ShipLook.from_dict(d.get("look", {}))
 	return u
 

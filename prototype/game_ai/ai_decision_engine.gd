@@ -19,6 +19,7 @@ const SHIP_RESOURCE_TO_SLOT: Dictionary = {
 	"iron": "SlotSmith",
 	"ship_parts": "SlotShipbuilder",
 	"cloth": "SlotWeaver",
+	"sail": "SlotSailmaker",
 }
 ## Raw input → slots that produce it (AI produces raw first when refined slot lacks inputs).
 const INPUT_TO_SLOTS: Dictionary = {

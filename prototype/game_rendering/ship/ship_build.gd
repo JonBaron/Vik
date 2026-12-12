@@ -147,12 +147,13 @@ func _add_rigging(oar_mat: StandardMaterial3D, preview_only: bool) -> void:
 		var oars = ShipAccessoryGenerator.create_oars(_design, _cd, oar_mat)
 		oars.visible = false
 		ship.add_child(oars)
-	# Always generate mast, yard, and sail; start with sail hidden
-	var mast = MastRiggingGenerator.create_mast(_design, _cd, _opts.get("flag_color", Color(0.8, 0.1, 0.1)))
-	ship.add_child(mast)
-	var sail_node = mast.find_child("Sail", true, false)
-	if sail_node:
-		sail_node.visible = false
+	# Mast/yard/sail only when the unit has a rig (#116). Sail stays hidden until under way.
+	if _opts.get("include_mast", true):
+		var mast = MastRiggingGenerator.create_mast(_design, _cd, _opts.get("flag_color", Color(0.8, 0.1, 0.1)))
+		ship.add_child(mast)
+		var sail_node = mast.find_child("Sail", true, false)
+		if sail_node:
+			sail_node.visible = false
 	# Steering oar (styrror) at stern starboard (all ships)
 	ship.add_child(ShipAccessoryGenerator.create_steering_oar(_design, _cd, oar_mat))
 

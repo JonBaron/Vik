@@ -5,16 +5,21 @@ class_name BuildingConstants
 ## All costs scale linearly with rom (rowing benches per side).
 
 ## Returns resource cost for building a ship of given rom.
-## with_sail=true adds cloth for the sail.
+## with_sail / wants_rig: sailships (3+ rom) pay sail units (not cloth). Rowboats are hull-only.
 static func get_ship_cost(rom: int, with_sail: bool = true) -> Dictionary:
 	var cost := {
 		"planks":     rom * 8,   # oak planks for hull strakes
 		"iron":       rom * 6,   # iron rivets/nails (Gokstad ~1500, rom=8)
 		"ship_parts": rom * 4,   # oars, rope, fittings
 	}
-	if with_sail:
-		cost["cloth"] = rom * 3  # sail cloth
+	if with_sail and not ShipUnit.is_rowboat_rom(rom):
+		cost[ResourceConstants.Id.SAIL] = ShipUnit.sail_units_for(rom)
 	return cost
+
+
+## True when this rom is built as a sailship (pays and mounts sail units).
+static func ship_wants_rig(rom: int, with_sail: bool = true) -> bool:
+	return with_sail and not ShipUnit.is_rowboat_rom(rom)
 
 
 ## Returns the largest rom value the player can afford, or 0 if none.
