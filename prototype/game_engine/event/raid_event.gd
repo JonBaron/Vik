@@ -32,7 +32,10 @@ static func apply(unit: ShipUnit, target_player_id: String) -> void:
 				break
 	var loot_str: String = ", ".join(loot_parts) if not loot_parts.is_empty() else "ingenting (tomt lager)"
 	var raid_name: String = _display_name(target_player_id)
-	ObserverLog.log("    [Raid] '%s' mistet: %s" % [raid_name, loot_str])
+	var raider_id := ""
+	if unit.home_player_index >= 0:
+		raider_id = GameState.get_player_id_at_index(unit.home_player_index)
+	ObserverLog.log_players([target_player_id, raider_id], "    [Raid] '%s' mistet: %s" % [raid_name, loot_str])
 
 
 static func _display_name(player_id: String) -> String:

@@ -36,7 +36,7 @@ func mark_settlement_progress() -> void:
 func spawn_seeking_ship(home_idx: int, tile: Vector2i) -> void:
 	var owner := _player_at(home_idx)
 	if owner == null or GameState.world_grid == null or tile.x < 0:
-		ObserverLog.log("  -> Ingen startskip (ingen kantflise for spiller %d)" % home_idx)
+		ObserverLog.log_player(owner.id if owner else "", "  -> Ingen startskip (ingen kantflise for spiller %d)" % home_idx)
 		return
 	var grid := GameState.world_grid as WorldGrid
 	var dx := float(grid.grid_size) * 0.5 - float(tile.x)
@@ -55,7 +55,7 @@ func spawn_seeking_ship(home_idx: int, tile: Vector2i) -> void:
 		owner.remove_resource(ResourceConstants.Id.CROPS, aboard)
 		unit.cargo[ResourceConstants.Id.CROPS] = aboard
 	GameState.ship_spawned.emit(unit)
-	ObserverLog.log("  -> Startskip '%s' ved kanten (%d,%d) med %d avling om bord, høvding '%s'" % [
+	ObserverLog.log_player(owner.id, "  -> Startskip '%s' ved kanten (%d,%d) med %d avling om bord, høvding '%s'" % [
 		unit.name, tile.x, tile.y, aboard, owner.display_name])
 
 
@@ -80,5 +80,5 @@ func commit_founding(player_index: int, unit: ShipUnit, center: Vector2i) -> boo
 	GameState.settlement_founded.emit(player_index)
 	unit.voyage_honor_paid = true
 	GameState.fleet_service.dock_ship(unit)
-	ObserverLog.log("  [Grunnleggelse] '%s' grunnla gård ved (%d,%d)" % [owner.display_name, center.x, center.y])
+	ObserverLog.log_player(owner.id, "  [Grunnleggelse] '%s' grunnla gård ved (%d,%d)" % [owner.display_name, center.x, center.y])
 	return true

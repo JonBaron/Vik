@@ -242,7 +242,7 @@ func _feed(pid: String, is_local: bool, tick: int) -> void:
 	if food_consumed >= needed or pop <= 0:
 		return
 	p.langhus_population = pop - 1
-	ObserverLog.log("    [Sult] '%s': ikke nok mat (hadde %d, trengte %d) – 1 familie døde, familier %d → %d" % [
+	ObserverLog.log_player(pid, "    [Sult] '%s': ikke nok mat (hadde %d, trengte %d) – 1 familie døde, familier %d → %d" % [
 		_players.display_name(pid), food_consumed, needed, pop, pop - 1])
 	# Drop slots if over population. Prefer dropping non-crop slots to preserve food production.
 	while slots.size() > maxi(0, pop - 1):
@@ -275,8 +275,9 @@ func log_snapshot() -> void:
 			if p.resources[rid] > 0:
 				non_zero.append("%s:%d" % [rid, p.resources[rid]])
 		var res_str: String = ", ".join(non_zero) if not non_zero.is_empty() else "tomt"
-		ObserverLog.log("  [Ressurser] '%s' · folk=%d slots=%d · %s" % [_players.display_name(pid), p.langhus_population, p.active_langhus_slots.size(), res_str])
-	# Relative vareverdier, ikke valuta.
-	ObserverLog.log("  [Marked] (relativ verdi/stk, endres hver runde)")
-	for pid in _players.ids():
-		ObserverLog.log("  [Marked] '%s': %s" % [_players.display_name(pid), PlayerValueModel.format_market_values(pid)])
+		ObserverLog.log_player(pid, "  [Ressurser] '%s' · folk=%d slots=%d · %s" % [_players.display_name(pid), p.langhus_population, p.active_langhus_slots.size(), res_str])
+	# Relative vareverdier, ikke valuta. Hvert samfunn får sin egen markedslinje.
+	var market_ids: Array = _players.ids()
+	ObserverLog.log_players(market_ids, "  [Marked] (relativ verdi/stk, endres hver runde)")
+	for pid in market_ids:
+		ObserverLog.log_player(pid, "  [Marked] '%s': %s" % [_players.display_name(pid), PlayerValueModel.format_market_values(pid)])

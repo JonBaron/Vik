@@ -64,7 +64,7 @@ func discover_visible_settlements(p: Player) -> void:
 			continue
 		var pos: Vector2i = GameState.world_grid.get_settlement_tile(i)
 		if p.exploration.discover_settlement(other_id, pos, _clock.tick_count):
-			ObserverLog.log("  [Oppdagelse] '%s' oppdaget '%s'" % [p.display_name, _players.display_name(other_id)])
+			ObserverLog.log_players([p.id, other_id], "  [Oppdagelse] '%s' oppdaget '%s'" % [p.display_name, _players.display_name(other_id)])
 			if GameState.game_log:
 				GameState.game_log.log_move(p.id, "settlement_discovered", {"settlement_id": other_id, "tile": [pos.x, pos.y], "tick": _clock.tick_count})
 

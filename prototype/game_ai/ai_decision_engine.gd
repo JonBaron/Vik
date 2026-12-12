@@ -74,7 +74,7 @@ func _adjust_slots_for_food(player_id: String) -> void:
 		GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": swap_out, "active": false})
 	GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": slot_to_activate, "active": true})
 	var swap_str: String = " (bytter ut %s)" % swap_out if not swap_out.is_empty() else ""
-	ObserverLog.log("  [AI Produksjon] '%s' prioriterer mat – aktiverer %s%s (mat=%d, folk=%d, trenger %d)" % [
+	ObserverLog.log_player(player_id, "  [AI Produksjon] '%s' prioriterer mat – aktiverer %s%s (mat=%d, folk=%d, trenger %d)" % [
 		GameState.get_player_display_name(player_id), slot_to_activate, swap_str, food, pop, pop * FOOD_BUFFER_PER_FAMILY])
 
 
@@ -169,7 +169,7 @@ func _adjust_slots_for_shipbuilding(player_id: String) -> void:
 			var produced: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(swap_out, "")
 			var had: int = res.get(produced, 0)
 			swap_str = " (bytter ut %s – hadde overskudd av %s: %d)" % [swap_out, produced, had]
-	ObserverLog.log("  [AI Produksjon] '%s' prioriterer skip – aktiverer %s for %s%s%s (har %d, trenger %d)" % [
+	ObserverLog.log_player(player_id, "  [AI Produksjon] '%s' prioriterer skip – aktiverer %s for %s%s%s (har %d, trenger %d)" % [
 		GameState.get_player_display_name(player_id), slot_to_activate, target_rid, chain_str, swap_str, have, need])
 
 
@@ -192,7 +192,7 @@ func _fill_idle_slots(player_id: String) -> void:
 			break
 		filled.append(slot_id)
 	if not filled.is_empty():
-		ObserverLog.log("  [AI Produksjon] '%s' setter %d ledige familier i arbeid: %s" % [
+		ObserverLog.log_player(player_id, "  [AI Produksjon] '%s' setter %d ledige familier i arbeid: %s" % [
 			GameState.get_player_display_name(player_id), filled.size(), ", ".join(filled)])
 
 
@@ -264,7 +264,7 @@ func _adjust_slots_for_market_value(player_id: String) -> void:
 	var from_name: String = rt.name if rt else swap_out_rid
 	rt = Resources.get_by_id(best_rid)
 	var to_name: String = rt.name if rt else best_rid
-	ObserverLog.log("  [AI Produksjon] '%s' marked flommet av %s (verdi %.2f) – bytter %s til %s (verdi %.2f)" % [
+	ObserverLog.log_player(player_id, "  [AI Produksjon] '%s' marked flommet av %s (verdi %.2f) – bytter %s til %s (verdi %.2f)" % [
 		GameState.get_player_display_name(player_id), from_name, lowest_value, swap_out_sid, to_name, best_value])
 
 
@@ -286,7 +286,7 @@ func process_ai_decisions(player_id: String) -> void:
 		var chieftain: String = GameState.get_ai_player_name(home_idx)
 		var choice = _resolver.resolve_event(unit, target_id)
 		var host_name: String = GameState.get_player_display_name(target_id)
-		ObserverLog.log("  [AI] '%s' sitt skip '%s' besøkte '%s' · hendelse='%s' → '%s'" % [chieftain, ship_name, host_name, ev_type, choice])
+		ObserverLog.log_players([GameState.get_player_id_at_index(home_idx), target_id], "  [AI] '%s' sitt skip '%s' besøkte '%s' · hendelse='%s' → '%s'" % [chieftain, ship_name, host_name, ev_type, choice])
 		GameState.perform_action(player_id, "resolve_event", {"unit": unit, "choice": choice})
 		return  # One event per AI per turn
 

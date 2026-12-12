@@ -81,13 +81,13 @@ func load_ship_cargo(unit: ShipUnit) -> void:
 	var reserve: Dictionary = _shipbuilding_reserve()
 	var best_rid: String = _surplus_resource(player_id, reserve)
 	if best_rid.is_empty():
-		ObserverLog.log("  [Last] '%s' sitt skip avgår uten last (kun overskudd sendes)" % owner_name)
+		ObserverLog.log_player(player_id, "  [Last] '%s' sitt skip avgår uten last (kun overskudd sendes)" % owner_name)
 		return
 	var excess: int = maxi(0, _players.get_resource(player_id, best_rid) - reserve.get(best_rid, 0))
 	var load_amount: int = mini(mini(maxi(1, excess / 2), unit.cargo_capacity), excess)
 	_players.remove_resource(player_id, best_rid, load_amount)
 	unit.cargo[best_rid] = load_amount
-	ObserverLog.log("  [Last] '%s' sitt skip laster %d %s (overskudd, kapasitet %d)" % [owner_name, load_amount, best_rid, unit.cargo_capacity])
+	ObserverLog.log_player(player_id, "  [Last] '%s' sitt skip laster %d %s (overskudd, kapasitet %d)" % [owner_name, load_amount, best_rid, unit.cargo_capacity])
 
 
 ## Outside visitors bring physical goods, not currency.
@@ -97,7 +97,7 @@ func load_outside_ship_cargo(unit: ShipUnit) -> void:
 		return
 	var rid: String = goods[randi() % goods.size()]
 	var amount := unit.add_cargo(rid, randi_range(10, 10 + unit.rom * 2))
-	ObserverLog.log("  [Last] Fremmed skip har %d %s for byttehandel" % [amount, rid])
+	ObserverLog.log_player(_players.id_at_index(unit.target_player_index), "  [Last] Fremmed skip har %d %s for byttehandel" % [amount, rid])
 
 
 ## Ship is back home: move its cargo into the home settlement.
@@ -116,12 +116,12 @@ func unload_cargo(unit: ShipUnit) -> void:
 			parts.append("%d %s" % [qty, rid])
 	unit.cargo.clear()
 	if not parts.is_empty():
-		ObserverLog.log("  [Hjemkomst] '%s' losser last: %s" % [_players.name_at_index(unit.home_player_index), ", ".join(parts)])
+		ObserverLog.log_player(player_id, "  [Hjemkomst] '%s' losser last: %s" % [_players.name_at_index(unit.home_player_index), ", ".join(parts)])
 
 
 func _award_honor(player_id: String, unit: ShipUnit, amount: int, source: String) -> void:
 	_players.add_resource(player_id, ResourceConstants.Id.HONOR, amount)
-	ObserverLog.log("  [Ære] %s +%d (%s, skip %d, ferd %d)" % [player_id, amount, source, unit.id, unit.voyage_start_tick()])
+	ObserverLog.log_player(player_id, "  [Ære] %s +%d (%s, skip %d, ferd %d)" % [player_id, amount, source, unit.id, unit.voyage_start_tick()])
 	if GameState.game_log:
 		GameState.game_log.log_move(player_id, "honor_earned", {"source": source, "amount": amount, "ship_id": unit.id, "voyage_tick": unit.voyage_start_tick()})
 
@@ -154,7 +154,7 @@ func generate_arrival_events(world_grid) -> void:
 				if first_contact:
 					if visitor_new:
 						_award_honor(visitor.id, unit, 5, "første kontakt")
-					ObserverLog.log("  [Kontakt] '%s' møtte '%s' (tur %d)" % [visitor.display_name, host.display_name, GameState.tick_count])
+					ObserverLog.log_players([visitor.id, host.id], "  [Kontakt] '%s' møtte '%s' (tur %d)" % [visitor.display_name, host.display_name, GameState.tick_count])
 					if GameState.game_log:
 						GameState.game_log.log_move(visitor.id, "settlement_contact", {"other_id": host.id, "ship_id": unit.id, "tick": GameState.tick_count})
 		var ev = Events.generate_ship_arrived_event(unit, target_player_id)
@@ -164,12 +164,13 @@ func generate_arrival_events(world_grid) -> void:
 		unit.event_resolved = false
 		var ev_type: String = ev.get("type", "?")
 		var target_name: String = _players.name_at_index(near_idx)
-		ObserverLog.log("  [Hendelse] '%s' sitt skip '%s' ankom '%s' sitt langhus → '%s'" % [_players.name_at_index(unit.home_player_index), unit.name, target_name, ev_type])
+		var home_id := _players.id_at_index(unit.home_player_index)
+		ObserverLog.log_players([home_id, target_player_id], "  [Hendelse] '%s' sitt skip '%s' ankom '%s' sitt langhus → '%s'" % [_players.name_at_index(unit.home_player_index), unit.name, target_name, ev_type])
 		if ev_type == "Trade":
-			_log_trade_offer(unit, ev.get("data", {}), target_name)
+			_log_trade_offer(unit, ev.get("data", {}), target_name, target_player_id)
 
 
-func _log_trade_offer(unit: ShipUnit, data: Dictionary, target_name: String) -> void:
+func _log_trade_offer(unit: ShipUnit, data: Dictionary, target_name: String, target_player_id: String) -> void:
 	var cargo_res: String = data.get("cargo_resource", "?")
 	var cargo_amt: int = int(data.get("cargo_amount", 0))
 	var want_res: String = data.get("want_resource", "?")
@@ -177,7 +178,7 @@ func _log_trade_offer(unit: ShipUnit, data: Dictionary, target_name: String) -> 
 	var owner_id: String = _players.id_at_index(unit.home_player_index)
 	var val_rec: float = PlayerValueModel.get_buy_value(owner_id, want_res) * want_amt if not owner_id.is_empty() else 0.0
 	var val_giv: float = PlayerValueModel.get_sell_value(owner_id, cargo_res) * cargo_amt if not owner_id.is_empty() else 0.0
-	ObserverLog.log("  [Handel] Skip tilbyr %d %s, vil ha %d %s fra '%s' (skip-eier: mottatt=%.1fæ gitt=%.1fæ)" % [cargo_amt, cargo_res, want_amt, want_res, target_name, val_rec, val_giv])
+	ObserverLog.log_players([owner_id, target_player_id], "  [Handel] Skip tilbyr %d %s, vil ha %d %s fra '%s' (skip-eier: mottatt=%.1fæ gitt=%.1fæ)" % [cargo_amt, cargo_res, want_amt, want_res, target_name, val_rec, val_giv])
 
 
 ## Apply player_id's choice to the ship's event; the ship then heads home.
@@ -188,7 +189,7 @@ func resolve_event(player_id: String, unit: ShipUnit, choice: String, world_grid
 	var ev_type: String = unit.event.get("type", "unknown")
 	var target_id: String = unit.event.get("target_player_id", PlayerRegistry.HUMAN_ID)
 	var home_idx: int = unit.home_player_index
-	ObserverLog.log("  [Løser] '%s' svarte '%s' på '%s' fra '%s'" % [_players.display_name(player_id), choice, ev_type, _players.name_at_index(home_idx)])
+	ObserverLog.log_players([player_id, _players.id_at_index(home_idx)], "  [Løser] '%s' svarte '%s' på '%s' fra '%s'" % [_players.display_name(player_id), choice, ev_type, _players.name_at_index(home_idx)])
 	Events.apply_event_choice(unit, choice, target_id)
 	unit.returning = true
 	unit.port_turns = ShipUnit.PORT_TURNS
@@ -200,4 +201,7 @@ func resolve_event(player_id: String, unit: ShipUnit, choice: String, world_grid
 func log_ship_states() -> void:
 	for unit in _fleet.ships:
 		var state := "hjemme på land" if unit.docked else ("returnerer" if unit.returning else ("har hendelse" if unit.has_pending_event() else "navigerer"))
-		ObserverLog.log("  [Skip] '%s' (hjem: '%s') pos=(%d,%d) · %s" % [unit.name, _players.name_at_index(unit.home_player_index), unit.tile_pos.x, unit.tile_pos.y, state])
+		var home_id := _players.id_at_index(unit.home_player_index)
+		if home_id.is_empty():
+			home_id = _players.id_at_index(unit.target_player_index)
+		ObserverLog.log_player(home_id, "  [Skip] '%s' (hjem: '%s') pos=(%d,%d) · %s" % [unit.name, _players.name_at_index(unit.home_player_index), unit.tile_pos.x, unit.tile_pos.y, state])

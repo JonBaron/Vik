@@ -27,7 +27,7 @@ func spawn_ship(home_idx: int, rom: int, color_overrides: Dictionary = {}) -> Sh
 		return null
 	var water_tiles: Array = GameState.world_grid.get_water_tiles_near_settlement(home_idx, 1.0, 4.0, _fleet.occupied_tiles())
 	if water_tiles.is_empty():
-		ObserverLog.log("  -> Ingen skip (ingen ledig vannflise ved boplass %d)" % home_idx)
+		ObserverLog.log_player(_players.id_at_index(home_idx), "  -> Ingen skip (ingen ledig vannflise ved boplass %d)" % home_idx)
 		return null
 	var tile_pos: Vector2i = water_tiles[randi() % water_tiles.size()]
 	var custom_name: String = str(color_overrides.get("ship_name", "")).strip_edges()
@@ -48,7 +48,7 @@ func spawn_ship(home_idx: int, rom: int, color_overrides: Dictionary = {}) -> Sh
 	if not cargo_rid.is_empty():
 		var rt = Resources.get_by_id(cargo_rid)
 		cargo_str = " med %s" % [rt.name if rt else cargo_rid]
-	ObserverLog.log("  -> Skip '%s' (seil, %s) spawnet ved (%d,%d) · høvding '%s' → mål '%s'%s" % [ship_name,
+	ObserverLog.log_player(_players.id_at_index(home_idx), "  -> Skip '%s' (seil, %s) spawnet ved (%d,%d) · høvding '%s' → mål '%s'%s" % [ship_name,
 		ShipLook.wood_type_name(look.wood_type).to_lower(), tile_pos.x, tile_pos.y, _players.name_at_index(home_idx),
 		_players.name_at_index(target_idx), cargo_str])
 	GameState.ship_spawned.emit(unit)
@@ -64,11 +64,11 @@ func spawn_outside_ship(target_idx: int, rom: int) -> ShipUnit:
 		return null
 	var spawn_tile: Vector2i = GameState.world_grid.get_random_edge_deep_sea_tile(_fleet.occupied_tiles())
 	if spawn_tile.x < 0:
-		ObserverLog.log("  [Fremmed] Ingen ledig kant-flise — fremmed skip avlyst")
+		ObserverLog.log_player(_players.id_at_index(target_idx), "  [Fremmed] Ingen ledig kant-flise — fremmed skip avlyst")
 		return null
 	var unit := register_outside_ship(ShipNameGenerator.get_unique_name(), rom, spawn_tile, 0.0, target_idx,
 		make_ship_look(-1, {}))
-	ObserverLog.log("  -> Fremmed skip '%s' spawnet ved kanten (%d,%d) → mål '%s'" % [unit.name, spawn_tile.x,
+	ObserverLog.log_player(_players.id_at_index(target_idx), "  -> Fremmed skip '%s' spawnet ved kanten (%d,%d) → mål '%s'" % [unit.name, spawn_tile.x,
 		spawn_tile.y, _players.name_at_index(target_idx)])
 	GameState.ship_spawned.emit(unit)
 	return unit
@@ -244,11 +244,15 @@ func wreck_ship(unit: ShipUnit) -> bool:
 		var seed_value: int = int(GameState.world_grid.world_seed) if GameState.world_grid != null else 0
 		snapshot["crew_outcome"] = ShipwreckCrewOutcomes.resolve(unit, owner, _clock.tick_count, seed_value)
 		var outcome: Dictionary = snapshot.crew_outcome
-		ObserverLog.log("  [Forlis] %d omkom, %d overlevde" % [outcome.died.size(), outcome.survived.size()])
+		ObserverLog.log_player(owner.id, "  [Forlis] %d omkom, %d overlevde" % [outcome.died.size(), outcome.survived.size()])
 	var pid := owner.id if owner else "outside"
 	if GameState.game_log:
 		GameState.game_log.log_move(pid, "shipwreck", snapshot)
-	ObserverLog.log("  [Forlis] '%s' · %.1f år · last tapt: %s" % [unit.name, unit.age_years(_clock.tick_count), str(unit.cargo)])
+	var wreck_line := "  [Forlis] '%s' · %.1f år · last tapt: %s" % [unit.name, unit.age_years(_clock.tick_count), str(unit.cargo)]
+	if owner:
+		ObserverLog.log_player(owner.id, wreck_line)
+	else:
+		ObserverLog.log(wreck_line)
 	# Removal is authoritative before notification; ship_removed carries the same unit.
 	unit.cargo.clear()
 	unit.event.clear()
@@ -271,7 +275,7 @@ func process_rescued_crew() -> void:
 	for pid in _players.ids():
 		var owner := _players.get_player(pid)
 		for person_id in ShipwreckCrewOutcomes.process_returns(owner, _clock.tick_count):
-			ObserverLog.log("  [Forlis] %s kom hjem" % person_id)
+			ObserverLog.log_player(pid, "  [Forlis] %s kom hjem" % person_id)
 			if GameState.game_log:
 				GameState.game_log.log_move(pid, "shipwreck_survivor_return", {"person_id": person_id, "tick": _clock.tick_count})
 
