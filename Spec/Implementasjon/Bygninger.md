@@ -194,7 +194,7 @@ Plasser prøves i et rutenett med 2 m mellomrom, nærmest ønsket side først, o
   |---|---|---|
   | Seilmaker | langhus | midten |
   | Båtbygger | naust, med kjøl på bukker og plankestabel på innsiden (mot tunet). Gavldøra mot sjøen er fortsatt der båtene ligger. | mot sjøen (`WorldGrid.sea_ring_index`: neste rute ut er åpent hav). Gården ligger på en lav terrasse, og vannet foran er hevet til en strand, så naustet står på slak grunn. |
-  | Åker | åker (`WorkArea`, rader som følger bakken, vekst etter årstid) | med klokka fra naustet |
+  | Åker | åker (`WorkArea`, rader og furer som følger bakken, vekst etter årstid; stubb om vinteren og etter innhøsting) | med klokka fra naustet |
   | Skog | hogstplass (trær, stubber, stokker, tømmerstabel) | |
   | Sauekve | kve med gjerde, sauer og et lite fjøs | |
   | Myr | myrmalmplass (groper og malmhaug, ikke et smiehus) | |
@@ -257,7 +257,8 @@ Start spillet, velg **Bygningstest** på startskjermen. Scenen ligger i
   beholder de eksisterende bygningene.
 - **Arbeidsområder:** åker, hogstplass, sauekve, myrmalm og båtbyggerens plass ved naustet.
   Raden foran er det lille steget, raden bak det store. Den lille åkeren er sommergrønn, den
-  store er stubb etter innhøsting.
+  store er stubb etter innhøsting. En tredje rad viser samme åker som vinterstubb, sommer og
+  innhøsting.
 
 ◀/▶ bytter seed og «Regenerer» velger en tilfeldig seed. Kameraet styres som i verden.
 
