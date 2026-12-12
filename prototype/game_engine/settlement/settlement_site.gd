@@ -1,11 +1,10 @@
 class_name SettlementSite
 extends RefCounted
 ## Where a first farm may stand. Absolute checks reject a site; the score only ranks the ones that pass.
-## The map is not changed here. Flattening a site that already passed is the existing farm model, and it
-## happens when the farm is founded, not while the world is generated.
+## The map is not changed here, and founding does not rewrite heights either.
 
-## Chebyshev distance between farm centers. The land terrace is the 3x3 itself, so 3 keeps the
-## yards from overlapping and one founding from rewriting the next yard.
+## Chebyshev distance between farm centers. The yard is the 3x3 itself, so 3 keeps the
+## yards from overlapping.
 const MIN_SEPARATION := 3
 
 const OK := "ok"
@@ -27,10 +26,10 @@ const PERMANENT: Array[String] = [OFF_MAP, NOT_LAND, TOO_STEEP, NO_SEA, TOO_CLOS
 static func assess(grid: WorldGrid, center: Vector2i, others: Array[Vector2i]) -> Dictionary:
 	if grid == null or center.x < 0 or center.y < 0 or center.x >= grid.grid_size or center.y >= grid.grid_size:
 		return _report(OFF_MAP, -1.0)
-	var rise: float = grid.land_rise(center)
-	if rise < 0.0:
+	var slope: float = grid.yard_slope_deg(center)
+	if slope < 0.0:
 		return _report(NOT_LAND, -1.0)
-	if rise > WorldGrid.SETTLEMENT_MAX_RISE:
+	if slope >= WorldGrid.SETTLEMENT_MAX_SLOPE_DEG:
 		return _report(TOO_STEEP, -1.0)
 	if grid.sea_ring_index(center) < 0:
 		return _report(NO_SEA, -1.0)
@@ -42,7 +41,7 @@ static func assess(grid: WorldGrid, center: Vector2i, others: Array[Vector2i]) -
 		if maxi(absi(center.x - other.x), absi(center.y - other.y)) < MIN_SEPARATION:
 			return _report(TOO_CLOSE, -1.0)
 	var landings := open_landings(grid, center)
-	var score := (WorldGrid.SETTLEMENT_MAX_RISE - rise) + float(landings.size()) * 0.5 + float(_shelter(grid, landings)) * 2.0
+	var score := (WorldGrid.SETTLEMENT_MAX_SLOPE_DEG - slope) + float(landings.size()) * 0.5 + float(_shelter(grid, landings)) * 2.0
 	return _report(OK, score)
 
 
@@ -63,15 +62,15 @@ static func fully_known(knowledge: ExplorationKnowledge, center: Vector2i) -> bo
 static func known_report(grid: WorldGrid, knowledge: ExplorationKnowledge, center: Vector2i) -> Dictionary:
 	if not fully_known(knowledge, center):
 		return _report(UNKNOWN, -1.0)
-	var rise: float = grid.land_rise(center)
-	if rise < 0.0:
+	var slope: float = grid.yard_slope_deg(center)
+	if slope < 0.0:
 		return _report(NOT_LAND, -1.0)
-	if rise > WorldGrid.SETTLEMENT_MAX_RISE:
+	if slope >= WorldGrid.SETTLEMENT_MAX_SLOPE_DEG:
 		return _report(TOO_STEEP, -1.0)
 	var landings := known_landings(knowledge, center)
 	if landings.is_empty():
 		return _report(NO_SEA, -1.0)
-	var score := (WorldGrid.SETTLEMENT_MAX_RISE - rise) + float(landings.size()) * 0.5 + float(_known_shelter(knowledge, landings)) * 2.0
+	var score := (WorldGrid.SETTLEMENT_MAX_SLOPE_DEG - slope) + float(landings.size()) * 0.5 + float(_known_shelter(knowledge, landings)) * 2.0
 	return _report(OK, score)
 
 
@@ -136,12 +135,12 @@ static func packed_centers(grid: WorldGrid) -> Array[Vector2i]:
 	for x in grid.grid_size:
 		for y in grid.grid_size:
 			var center := Vector2i(x, y)
-			var rise: float = grid.land_rise(center)
-			if rise < 0.0 or rise > WorldGrid.SETTLEMENT_MAX_RISE:
+			var slope: float = grid.yard_slope_deg(center)
+			if slope < 0.0 or slope >= WorldGrid.SETTLEMENT_MAX_SLOPE_DEG:
 				continue
 			if grid.sea_ring_index(center) < 0:
 				continue
-			raw.append({"pos": center, "score": WorldGrid.SETTLEMENT_MAX_RISE - rise})
+			raw.append({"pos": center, "score": WorldGrid.SETTLEMENT_MAX_SLOPE_DEG - slope})
 	raw.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var sa: float = a.score
 		var sb: float = b.score

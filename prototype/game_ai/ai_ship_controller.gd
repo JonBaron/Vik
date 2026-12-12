@@ -3,6 +3,16 @@ class_name AiShipController
 ## AI ship movement: process one turn for all AI units. Uses world_grid for water/path checks.
 ## Moved from game_engine/ai. Call from game_ai or GameState.advance_turn().
 
+## Step length bands, longest first. Open sea used to always take the first band that had any
+## water, so a ship five tiles from a farm jumped past the quay and stopped on the outer ring.
+const _STEP_BANDS: Array[Dictionary] = [
+	{"min": 4.5, "max": 5.5},
+	{"min": 3.5, "max": 4.5},
+	{"min": 2.5, "max": 3.5},
+	{"min": 1.5, "max": 2.5},
+	{"min": 0.5, "max": 1.5},
+]
+
 ## Process one AI turn: for each unit, find destination (forward only, path clear), update position, call on_unit_moved.
 ## world_grid: Node with get_water_tiles_in_radius, get_adjacent_water_tiles, is_path_clear, grid_size.
 ## occupied: Array of Vector2i (modified in place as units move).
@@ -82,7 +92,11 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 
 	# Second pass: move remaining ships.
 	for unit in ships:
-		if unit in to_exit or unit.docked:
+		if unit in to_exit or unit.docked or unit.tile_pos.x < 0:
+			continue
+		if unit.task == ShipUnit.TASK_MARKET and unit.market_phase == MarketVoyage.PHASE_TO_EDGE and unit.tile_pos == unit.market_edge:
+			occupied.erase(unit.tile_pos)
+			MarketVoyage.leave_map(unit)
 			continue
 		# In port at the destination after the arrival event: stay drawn up on the beach a while
 		if unit.port_turns > 0:
@@ -118,7 +132,7 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 					continue
 			var route := _plan_owned_route(world_grid, unit, owner, ships, occupied)
 			if route.is_empty():
-				if unit.task == ShipUnit.TASK_SEEK and not owner.settlement_founded:
+				if unit.task == ShipUnit.TASK_MARKET or (unit.task == ShipUnit.TASK_SEEK and not owner.settlement_founded):
 					unit.stuck_turns += 1
 					continue
 				if not unit.returning and unit.target_player_index < 0 and unit.explore_target == ExplorationNavigation.INVALID:
@@ -136,6 +150,9 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 			occupied.append(next)
 			on_unit_moved.call(unit, old_pos, next)
 			moved_count += 1
+			if unit.task == ShipUnit.TASK_MARKET and unit.market_phase == MarketVoyage.PHASE_TO_EDGE and unit.tile_pos == unit.market_edge:
+				occupied.erase(unit.tile_pos)
+				MarketVoyage.leave_map(unit)
 			continue
 
 		# Determine goal tiles based on ship state
@@ -190,6 +207,10 @@ static func _plan_owned_route(world_grid: Node, unit: ShipUnit, owner: Player, s
 		unit.explore_target = ExplorationNavigation.INVALID
 		# Home return is always allowed, even for rowboats past local radius.
 		return _authorize(world_grid, ExplorationNavigation.plan_route(knowledge, unit.tile_pos, blockers, home_tile, 4, budget), occupied)
+	if unit.task == ShipUnit.TASK_MARKET:
+		if unit.market_phase != MarketVoyage.PHASE_TO_EDGE or unit.market_edge.x < 0:
+			return []
+		return _authorize(world_grid, ExplorationNavigation.plan_route(knowledge, unit.tile_pos, blockers, unit.market_edge, 0, budget), occupied)
 	if unit.task == ShipUnit.TASK_SEEK and not owner.settlement_founded:
 		if unit.explore_target.x < 0 or unit.explore_target == unit.tile_pos:
 			return []
@@ -276,18 +297,25 @@ static func _is_at_map_edge(tile_pos: Vector2i, world_grid: Node) -> bool:
 	return tile_pos.x == 0 or tile_pos.x == gs - 1 or tile_pos.y == 0 or tile_pos.y == gs - 1
 
 
+## Water the farm can see. Visitors used to aim at a 5-tile ring; the outer tiles are outside
+## ExplorationKnowledge.HOME_RADIUS, so the ship arrived in the fog and the watcher saw nothing.
+static func _visit_reach() -> float:
+	return float(ExplorationKnowledge.HOME_RADIUS)
+
+
 ## Water tiles near this unit's target settlement. Falls back to human settlement if no target assigned.
 static func _get_goal_water_tiles_for_unit(world_grid: Node, unit: ShipUnit) -> Array:
+	var reach := _visit_reach()
 	var target_idx: int = unit.target_player_index
 	if target_idx >= 0 and world_grid.has_method("get_water_tiles_near_settlement"):
-		var tiles: Array = world_grid.get_water_tiles_near_settlement(target_idx, 1.0, 5.0, [])
+		var tiles: Array = world_grid.get_water_tiles_near_settlement(target_idx, 1.0, reach, [])
 		if not tiles.is_empty():
 			return tiles
 	# Fallback: human settlement (for normal play where target_idx may not be set)
 	if world_grid.has_method("get_human_settlement_tile") and world_grid.has_method("get_water_tiles_in_radius"):
 		var langhus_tile: Vector2i = world_grid.get_human_settlement_tile()
 		if langhus_tile.x >= 0:
-			return world_grid.get_water_tiles_in_radius(langhus_tile, 1.0, 5.0, [])
+			return world_grid.get_water_tiles_in_radius(langhus_tile, 1.0, reach, [])
 	return []
 
 
@@ -348,18 +376,21 @@ static func _filter_safe_water_candidates(world_grid: Node, current_pos: Vector2
 	return _filter_by_land_distance(world_grid, valid)
 
 
-## Find a destination for a ship, trying ~5 tiles away first, then shorter distances as fallback.
+## Find a destination for a ship.
+## With a goal, take the step that gets closest to it (a short step onto the quay beats a long
+## jump that only grazes the ring). Without a goal, keep the long step.
 ## Pass 1: heading-constrained (normal sailing forward).
 ## Pass 2: any direction + path-clear check (turn around / navigate out of bays).
 ## Pass 3: any adjacent water tile, no constraints (last resort in tight fjords).
 static func _find_ship_destination(world_grid: Node, current_pos: Vector2i, occupied: Array, heading_y: float = 0.0, goal_water_tiles: Array = []) -> Vector2i:
-	var distances = [
-		{"min": 4.5, "max": 5.5},
-		{"min": 3.5, "max": 4.5},
-		{"min": 2.5, "max": 3.5},
-		{"min": 1.5, "max": 2.5},
-		{"min": 0.5, "max": 1.5}
-	]
+	if not goal_water_tiles.is_empty():
+		var current_dist := _min_dist_sq_to_goals(current_pos, goal_water_tiles)
+		var closer := _improving_step(world_grid, current_pos, occupied, heading_y, goal_water_tiles, current_dist, true)
+		if closer.x < 0:
+			closer = _improving_step(world_grid, current_pos, occupied, heading_y, goal_water_tiles, current_dist, false)
+		if closer.x >= 0:
+			return closer
+	var distances: Array[Dictionary] = _STEP_BANDS
 
 	# Pass 1: prefer forward movement (heading within 180°)
 	for dist in distances:
@@ -393,6 +424,34 @@ static func _find_ship_destination(world_grid: Node, current_pos: Vector2i, occu
 		return _pick_best_toward_goals(free_adjacent, goal_water_tiles)
 
 	return Vector2i(-1, -1)
+
+
+## A water step that ends strictly closer to the goals than `current_dist`. Forward only, or any heading.
+static func _improving_step(world_grid: Node, current_pos: Vector2i, occupied: Array, heading_y: float, goals: Array, current_dist: float, forward_only: bool) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var best_dist := current_dist
+	for band in _STEP_BANDS:
+		var min_r: float = float(band["min"])
+		var max_r: float = float(band["max"])
+		var candidates: Array = world_grid.get_water_tiles_in_radius(current_pos, min_r, max_r, occupied)
+		var valid: Array[Vector2i] = []
+		if forward_only:
+			valid = _filter_safe_water_candidates(world_grid, current_pos, heading_y, occupied, candidates)
+		else:
+			for c in candidates:
+				var tile: Vector2i = c
+				if tile in occupied:
+					continue
+				if not world_grid.is_path_clear(current_pos, tile):
+					continue
+				valid.append(tile)
+			valid = _filter_by_land_distance(world_grid, valid)
+		for step in valid:
+			var d: float = _min_dist_sq_to_goals(step, goals)
+			if d < best_dist:
+				best_dist = d
+				best = step
+	return best
 
 
 ## From valid candidates, pick the one with smallest distance to nearest goal; if no goals, random.
