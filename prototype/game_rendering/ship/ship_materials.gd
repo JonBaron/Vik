@@ -45,6 +45,11 @@ static func _muted_paint(color: Color) -> Color:
 	return color.darkened(0.12).lerp(Color(0.45, 0.45, 0.45), 0.15)
 
 
+## Muted palette color by index for buildings and ships (#218).
+static func muted_paint_color(index: int) -> Color:
+	return _muted_paint(TOP_STRAKE_COLORS[posmod(index, TOP_STRAKE_COLORS.size())])
+
+
 ## Create a simple wood material with the given color
 static func wood(color: Color) -> StandardMaterial3D:
 	var mat = StandardMaterial3D.new()

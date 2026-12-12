@@ -40,7 +40,9 @@ var rejected_sites: Array[Vector2i] = []
 ## How often a founding was refused, by reason. Measurement only.
 var founding_rejections: Dictionary = {}
 
-# --- Ship colors (0–11, ShipMaterials.TOP_STRAKE_COLORS). Set at new game, editable in naust. ---
+# --- Society paint identity A/B (0–11). Legacy ship prefs stay in sync for the naust UI (#218). ---
+var paint_color_a: int = -1
+var paint_color_b: int = -1
 var sail_color_1: int = 0
 var sail_color_2: int = 0
 var top_strake_color: int = 0
@@ -97,12 +99,9 @@ func is_slot_active(slot_id: String) -> bool:
 	return active_langhus_slots.get(slot_id, false)
 
 
-## Set ship colors to random values 0–11. Call when creating new game session.
+## Assign stable A/B paint identity for a new session. Does not use the game RNG.
 func init_ship_colors_random() -> void:
-	sail_color_1 = randi() % 12
-	sail_color_2 = randi() % 12
-	top_strake_color = randi() % 12
-	stem_ornament_color = randi() % 12
+	PlayerPaintIdentity.assign_new(self)
 
 
 ## Set slot active/inactive. Returns true if change was valid (capacity check is caller's responsibility).
@@ -213,6 +212,8 @@ func to_dict() -> Dictionary:
 		"is_human": is_human,
 		"name": display_name,
 		"color_index": color_index,
+		"paint_color_a": paint_color_a,
+		"paint_color_b": paint_color_b,
 		"sail_color_1": sail_color_1,
 		"sail_color_2": sail_color_2,
 		"top_strake_color": top_strake_color,
@@ -241,9 +242,12 @@ static func from_session_dict(d: Dictionary) -> Player:
 		d.get("name", pid),
 		d.get("color_index", 0)
 	)
+	p.paint_color_a = int(d.get("paint_color_a", -1))
+	p.paint_color_b = int(d.get("paint_color_b", -1))
 	p.sail_color_1 = d.get("sail_color_1", 0)
 	p.sail_color_2 = d.get("sail_color_2", 0)
 	p.top_strake_color = d.get("top_strake_color", 0)
 	p.stem_ornament_color = d.get("stem_ornament_color", 0)
 	p.naust_preferred_rom = clampi(d.get("naust_preferred_rom", 2), 2, 8)
+	PlayerPaintIdentity.ensure(p)
 	return p
