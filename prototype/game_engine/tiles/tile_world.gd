@@ -47,9 +47,11 @@ const SETTLEMENT_MAX_RISE: float = 16.0
 ## Shores steeper than this are cliffs and are not eased into a landing. Between the two, the gentlest
 ## shortfall is lowered so the map has enough places. See _ease_coastal_shelves.
 const SHELF_MAX_RISE: float = 48.0
-## The farm sits this far above sea level. Low enough that terrain micro-noise stays smaller than the
-## drop a boathouse wall may stand on, and high enough that the floor stays dry.
-const SETTLEMENT_TERRACE: float = 0.85
+## The farm sits this far above sea level (WaveModel.WATER_LEVEL). Must clear the default ocean crest
+## WaveModel.SURFACE_OFFSET + WaveModel.height ≈ -0.3 + 1.5 = 1.2, with margin for mesh smoothing
+## toward the beach and residual surface noise so the yard stays dry (#168 / #165). Still low enough
+## that a boathouse wall can step down to the foreshore without floating.
+const SETTLEMENT_TERRACE: float = 2.0
 ## Water tiles this far below sea level form the beach in front of the boathouse.
 const SETTLEMENT_BEACH_DEPTH: float = 0.25
 ## How many tiles out from the farm center the beach is raised. Two water rings keep mesh
