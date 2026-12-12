@@ -111,7 +111,7 @@ func unload_cargo(unit: ShipUnit) -> void:
 	var parts: Array[String] = []
 	for rid in unit.cargo:
 		var qty: int = unit.cargo[rid]
-		if qty > 0 and rid != ResourceConstants.Id.HONOR:
+		if qty > 0 and ResourceValues.is_cargo(str(rid)):
 			_players.add_resource(player_id, rid, qty)
 			parts.append("%d %s" % [qty, rid])
 	unit.cargo.clear()

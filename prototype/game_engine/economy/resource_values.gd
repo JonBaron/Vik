@@ -1,15 +1,15 @@
 extends RefCounted
 class_name ResourceValues
-## Relative commodity values, not currency.
-## Raw materials: 1, refined: 2.
+## Public base prices in silver. Local barter still uses the ratio between them.
+## Raw materials: 2. Refined: 4. A sail is two cloth, so 8.
 
 const ResourceConstants = preload("res://game_engine/economy/resource_constants.gd")
 const Resources = preload("res://game_engine/economy/resources.gd")
 
 # Raw materials: lumber, crops, fish, wool, bog_iron
-const BASE_VALUE_RAW := 1
+const BASE_VALUE_RAW := 2
 # Refined: cloth, planks, iron, ship_parts. A sail is two cloth.
-const BASE_VALUE_REFINED := 2
+const BASE_VALUE_REFINED := 4
 
 # Raw resource IDs
 const RAW_IDS: Array[String] = [
@@ -49,6 +49,11 @@ static func get_tradeable_resources() -> Array:
 	return out
 
 
-## Returns true if the resource is valid for trade (has a base value).
+## Returns true if the resource is valid for local trade (has a base value, and is not food).
 static func is_tradeable(resource_id: String) -> bool:
 	return resource_id not in ResourceConstants.FOOD_IDS and get_base_silver_value(resource_id) > 0
+
+
+## Honor and silver are balances. They are not loaded, raided or stored as cargo.
+static func is_cargo(resource_id: String) -> bool:
+	return resource_id != ResourceConstants.Id.HONOR and resource_id != ResourceConstants.Id.SILVER

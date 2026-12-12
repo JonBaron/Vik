@@ -30,7 +30,7 @@ func _init(players: PlayerRegistry) -> void:
 const START_FAMILIES := 1
 
 ## Population counts families; each active slot is worked by one whole family (Player.sync_families).
-## A player at sea keeps the one family and no workplace. The farmer opens when the farm is founded.
+## A player at sea keeps the one family and no workplace. A founded farm starts on the free logging slot.
 func setup_new_game_slots() -> void:
 	var Slot = PlayerConstants.LanghusSlot
 	for pid in _players.ids():
@@ -38,7 +38,7 @@ func setup_new_game_slots() -> void:
 		p.active_langhus_slots.clear()
 		p.langhus_population = START_FAMILIES
 		if p.settlement_founded:
-			p.set_slot_active(Slot.FARMER, true)
+			p.set_slot_active(Slot.LUMBER, true)
 	slots_changed.emit()
 
 
@@ -52,6 +52,8 @@ func click_slot(player_id: String, slot_id: String) -> bool:
 		return false
 	if p.is_slot_active(slot_id):
 		p.set_slot_active(slot_id, false)
+	elif not Workplace.can_staff(p, slot_id):
+		return false
 	elif p.active_langhus_slots.size() < p.langhus_population:
 		p.set_slot_active(slot_id, true)
 	else:
@@ -82,6 +84,8 @@ func set_slot_active(player_id: String, slot_id: String, active: bool) -> bool:
 		if p.active_langhus_slots.size() >= p.langhus_population and not p.is_slot_active(slot_id):
 			return false
 		if slot_id in ResourceConstants.FARMER_SLOTS and slot_id not in farmer_slots(p.langhus_population):
+			return false
+		if not Workplace.can_staff(p, slot_id):
 			return false
 		p.set_slot_active(slot_id, true)
 	else:

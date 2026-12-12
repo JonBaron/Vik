@@ -121,6 +121,7 @@ func register_outside_ship(ship_name: String, rom: int, tile_pos: Vector2i, head
 	var unit := _fleet.create(ship_name, rom, tile_pos, heading_y, target_player_index)
 	unit.built_tick = _clock.tick_count
 	unit.is_outside = true
+	unit.trade_silver = TradeEvent.OUTSIDE_SILVER
 	if look:
 		unit.look = look
 	_trade.load_outside_ship_cargo(unit)
@@ -201,7 +202,7 @@ func serialize_fleet() -> Dictionary:
 	var out: Array = []
 	for unit in _fleet.ships:
 		out.append(unit.to_dict())
-	return {"next_id": _fleet.next_id(), "ships": out}
+	return {"next_id": _fleet.next_id(), "ships": out, "market": Market.to_dict()}
 
 
 ## Replace the fleet with saved ships and give each player back its own. Call after players are set up.
@@ -215,6 +216,8 @@ func restore_fleet(data: Dictionary) -> void:
 				unit.built_tick = _clock.tick_count # legacy save: age unknown, start at zero
 			units.append(unit)
 	_fleet.restore(units, int(data.get("next_id", 1)))
+	var saved_market: Dictionary = data.get("market", {})
+	Market.restore(saved_market)
 	for unit in units:
 		var owner := _player_at(unit.home_player_index)
 		if owner and not unit.is_outside:

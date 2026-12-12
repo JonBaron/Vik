@@ -1,6 +1,6 @@
 # Ære og byttehandel (#103, del A)
 
-Ære er kollektiv, ikke valuta. Den produseres ikke av en arbeidsplass. Fremmede skip fører fysiske varer, og handel validerer lager, last og kapasitet før overføring. Mat handles ikke. Relative vareverdier er interne beregninger, ikke penger.
+Ære er kollektiv, ikke valuta. Den produseres ikke av en arbeidsplass. Fremmede skip fører fysiske varer, og handel validerer lager, last og kapasitet før overføring. Mat handles ikke lokalt. Grunnprisene er de offentlige markedsprisene (2 for råvarer, 4 for bearbeidet, 8 for seil). Når sølv rekker til minst én enhet, brukes gjeldende offentlige pris uten påslag. Ellers brukes varebytte etter forholdet mellom grunnprisene. Se Marked.md og Handel.md.
 
 Hjemkomst gir høyeste av fiske med fangst (1), oppdagelse av nye ruter (2) og gjennomført handel (3). Første faktiske kontakt gir 5 til den besøkende bygda. En ferds belønningsmarkør lagres, og nullstilles ved ny avreise. Gamle lagringer uten markør får ikke tilbakevirkende belønning. Gamle honor-lagre nullstilles ved innlasting uten settlement_honor-felt; honor i skipslast forkastes. Nytt settlement_honor-felt lagrer ære for alle bygder.
 

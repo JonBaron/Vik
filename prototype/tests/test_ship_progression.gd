@@ -52,6 +52,7 @@ func _test_build_command_honor_gate() -> void:
 	var player_id := GameState.get_player_id_at_index(0)
 	var player := GameState.get_player(player_id)
 	player.langhus_population = 20
+	player.built_workplaces[PlayerConstants.LanghusSlot.SHIPBUILDER] = true
 	for family in player.get_families():
 		family.ensure_people(player_id, GameState.tick_count)
 	for ship in GameState.get_player_ships(0):

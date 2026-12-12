@@ -20,19 +20,31 @@ func _run_tests() -> void:
 		if farm == null or langhus == null:
 			continue
 		if terrain:
+			var hit: Dictionary = terrain.get_terrain_surface_at(langhus.global_position.x, langhus.global_position.z)
+			check(not hit.is_empty(), "longhouse of settlement %d has a terrain raycast hit after remesh" % i)
 			var surface_y: float = terrain.get_terrain_surface_height_at(langhus.global_position.x, langhus.global_position.z)
-			check(absf(langhus.global_position.y - surface_y) < 1.5,
-				"longhouse of settlement %d sits on the remeshed terrace" % i)
+			check(absf(langhus.global_position.y - surface_y) < 0.75,
+				"longhouse of settlement %d sits on the remeshed terrace (Δ=%.2f)" % [
+					i, absf(langhus.global_position.y - surface_y)])
 			_check_yard_cleared_of_terrain_foliage(terrain, tile, tile_size, farm)
 		var buildings: Array[Node3D] = [langhus]
 		for b in farm.get_children():
 			buildings.append(b)
+		var naust := world.get_node_or_null("NaustMarker") as Node3D
 		if GameSession.players[i].is_human:
-			var naust := world.get_node_or_null("NaustMarker") as Node3D
-			check(naust != null, "human settlement has a naust marker")
-			if naust:
-				buildings.append(naust)
-		check(buildings.size() >= 3, "settlement %d has %d buildings" % [i, buildings.size()])
+			check(naust == null, "a new farm has no naust until SlotShipbuilder is built")
+		var workplaces := {}
+		for b in buildings:
+			if b.has_meta("workplace"):
+				workplaces[b.get_meta("workplace")] = true
+		check(workplaces.has("sailmaker") and workplaces.has("forest"),
+			"settlement %d starts with longhouse and logging" % i)
+		check(not workplaces.has("farm") and not workplaces.has("boatwright") and not workplaces.has("smithy"),
+			"settlement %d has no paid facilities yet" % i)
+		check(buildings.size() >= 2, "settlement %d has %d buildings" % [i, buildings.size()])
+		var length_meta: float = float(langhus.get_meta("wall_size").x) if langhus.has_meta("wall_size") else 0.0
+		check(length_meta >= LonghouseAppearance.BASE_LENGTH_M - 0.5,
+			"settlement %d longhouse is at least level-1 length" % i)
 		var rects: Array[Rect2] = []
 		for b in buildings:
 			var r := _wall_rect(b)

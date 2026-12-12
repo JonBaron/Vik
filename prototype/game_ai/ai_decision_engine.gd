@@ -61,6 +61,10 @@ func _adjust_slots_for_food(player_id: String) -> void:
 			break
 	if slot_to_activate.is_empty():
 		return
+	var owner := GameState.get_player(player_id)
+	if owner != null and not Workplace.can_staff(owner, slot_to_activate):
+		if not PlayerCommand.apply(player_id, "build_workplace", {"slot_id": slot_to_activate}).ok:
+			return
 	var at_capacity: bool = slots.size() >= pop
 	var swap_out: String = ""
 	if at_capacity:
@@ -72,7 +76,7 @@ func _adjust_slots_for_food(player_id: String) -> void:
 			return
 		swap_out = non_crop[randi() % non_crop.size()]
 		GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": swap_out, "active": false})
-	GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": slot_to_activate, "active": true})
+	AiWorkplace.staff(player_id, slot_to_activate)
 	var swap_str: String = " (bytter ut %s)" % swap_out if not swap_out.is_empty() else ""
 	ObserverLog.log_player(player_id, "  [AI Produksjon] '%s' prioriterer mat – aktiverer %s%s (mat=%d, folk=%d, trenger %d)" % [
 		GameState.get_player_display_name(player_id), slot_to_activate, swap_str, food, pop, pop * FOOD_BUFFER_PER_FAMILY])
@@ -204,9 +208,16 @@ func _fill_idle_slots(player_id: String) -> void:
 		var slot_id := AiSlotPlanner.pick_slot_for_idle(p.active_langhus_slots, open_farms, p.resources, values)
 		if slot_id.is_empty():
 			break
-		if not GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": slot_id, "active": true}):
-			break
-		filled.append(slot_id)
+		if AiWorkplace.staff(player_id, slot_id):
+			filled.append(slot_id)
+			continue
+		if AiWorkplace.staff(player_id, PlayerConstants.LanghusSlot.LUMBER):
+			filled.append(PlayerConstants.LanghusSlot.LUMBER)
+			continue
+		if AiWorkplace.staff(player_id, PlayerConstants.LanghusSlot.LUMBER2):
+			filled.append(PlayerConstants.LanghusSlot.LUMBER2)
+			continue
+		break
 	if not filled.is_empty():
 		ObserverLog.log_player(player_id, "  [AI Produksjon] '%s' setter %d ledige familier i arbeid: %s" % [
 			GameState.get_player_display_name(player_id), filled.size(), ", ".join(filled)])
@@ -242,11 +253,11 @@ func _adjust_slots_for_market_value(player_id: String) -> void:
 			continue
 		if produced == ResourceConstants.Id.CROPS and not can_swap_crop_slots:
 			continue
-		var base: int = ResourceValues.get_base_silver_value(produced)
-		if base <= 0:
+		var price: int = Market.public_price(produced)
+		if price <= 0:
 			continue
 		var value: float = PlayerValueModel.get_subjective_value(player_id, produced)
-		if value >= base * LOW_MARKET_VALUE_THRESHOLD:
+		if value >= float(price) * LOW_MARKET_VALUE_THRESHOLD:
 			continue  # Not low enough to swap
 		if value < lowest_value:
 			lowest_value = value
@@ -274,8 +285,10 @@ func _adjust_slots_for_market_value(player_id: String) -> void:
 				best_slot = sid
 	if best_slot.is_empty() or best_value <= lowest_value:
 		return
+	if not Workplace.can_staff(p, best_slot) and not PlayerCommand.apply(player_id, "build_workplace", {"slot_id": best_slot}).ok:
+		return
 	GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": swap_out_sid, "active": false})
-	GameState.perform_action(player_id, "langhus_slot_toggle", {"slot_id": best_slot, "active": true})
+	AiWorkplace.staff(player_id, best_slot)
 	var rt = Resources.get_by_id(swap_out_rid)
 	var from_name: String = rt.name if rt else swap_out_rid
 	rt = Resources.get_by_id(best_rid)
@@ -319,8 +332,14 @@ func process_all_ai_decisions() -> void:
 		var owner := GameState.get_player(pid)
 		if owner == null or not owner.settlement_founded:
 			continue
-		_adjust_slots_for_food(pid)
-		_adjust_slots_for_shipbuilding(pid)
-		_fill_idle_slots(pid)
-		_adjust_slots_for_market_value(pid)
+		if not AiWorkplace.guard_startup(pid):
+			_adjust_slots_for_food(pid)
+			AiInvestment.pursue(pid)
+			AiHousing.consider(pid)
+			# Ship material chain only when no sticky workplace goal (#119 owns fleet size).
+			if str(GameState.get_player(pid).ai_investment_goal).is_empty():
+				_adjust_slots_for_shipbuilding(pid)
+			_fill_idle_slots(pid)
+			_adjust_slots_for_market_value(pid)
 		process_ai_decisions(pid)
+		AiWorkplace.keep_the_field(pid)

@@ -17,6 +17,10 @@ var langhus_population: int = 0
 ## House size. 0 while still at sea. Founding sets 1. Later levels are #184.
 var longhouse_level: int = 0
 var active_langhus_slots: Dictionary = {}
+## Paid workplaces that exist even when nobody is staffing them. Logging is not listed; it is free.
+var built_workplaces: Dictionary = {}
+## Sticky AI investment target: workplace slot id, "longhouse", or "" (#188).
+var ai_investment_goal: String = ""
 ## Households making up langhus_population (one Family per unit); kept in step by sync_families().
 var families: Array[Family] = []
 ## Archived people from households removed by the economy.

@@ -24,9 +24,10 @@ Alt om et skip følger av antall **rom** (#47). Motoren eier tallene; rendering 
 - Last: `ShipUnit.cargo_capacity_for(rom)` = round(10 × rom^1,5). Færingen er 10, 2 rom er 28,
   4 er 80 og 8 er 226. Fisk, handel og AI leser `cargo_capacity` på skipet. Dekket har fortsatt
   ett tønnefeste per rom; synlige tønner følger fyllingsgraden (`cargo_holds`), ikke én node per
-  vare (#114). Den fulle 3D-visningen av last hører til #136.
-- Klasse (#116): 1–2 rom er robåt (uten mast/`has_rig`), 3+ er seilskip. Startfæringen er uten
-  rigg. Seilskip betaler og monterer `6 × rom` seilenheter (`ResourceConstants.Id.SAIL`), ikke duk.
+  vare (#114). Synlige tønner oppdateres hver tur (`WorldShipPresenter.sync_all_cargo`, #136).
+- Klasse (#116/#136): 1–2 rom er robåt (uten mast/`has_rig`), 3+ er seilskip. Startfæringen er uten
+  rigg. Naust-forhåndsvisning følger samme regel. Seilskip betaler og monterer `6 × rom`
+  seilenheter (`ResourceConstants.Id.SAIL`), ikke duk.
 - Kostnad: `BuildingConstants.get_ship_cost(rom, with_sail)`, lineær i rom. Robåt er bare skrog;
   seilskip med `with_sail` trekker seilenheter. Riggstatus lagres på `ShipUnit` (`has_rig`,
   `mounted_sails`).

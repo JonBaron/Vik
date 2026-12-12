@@ -86,7 +86,7 @@ func commit_founding(player_index: int, unit: ShipUnit, center: Vector2i) -> boo
 	owner.settlement_founded = true
 	owner.founded_tick = _clock.tick_count
 	owner.longhouse_level = 1
-	owner.set_slot_active(PlayerConstants.LanghusSlot.FARMER, true)
+	owner.set_slot_active(PlayerConstants.LanghusSlot.LUMBER, true)
 	GameState.settlement_founded.emit(player_index)
 	unit.voyage_honor_paid = true
 	GameState.fleet_service.dock_ship(unit)

@@ -119,6 +119,7 @@ func _ready() -> void:
 	GameState.ship_removed.connect(_ship_presenter.on_ship_removed)
 	GameState.ship_docked.connect(_ship_presenter.on_ship_docked)
 	GameState.langhus_slots_changed.connect(_village_people.refresh_families)
+	GameState.settlement_facilities_changed.connect(_on_settlement_facilities_changed)
 	GameState.event_no_food.connect(_on_event_no_food)
 	GameState.ship_arrived.connect(_on_ship_arrived)
 	GameState.shipwrecked.connect(_on_shipwrecked)
@@ -126,22 +127,12 @@ func _ready() -> void:
 	GameState.game_over.connect(_on_game_over)
 	world_grid.terrain_generated.connect(_on_terrain_generated)
 
-	var new_game_btn = get_node_or_null("UI/NewGameBtn") as Button
-	if new_game_btn:
-		new_game_btn.pressed.connect(new_game)
 	var save_game_btn = get_node_or_null("UI/SaveGameBtn") as Button
 	if save_game_btn:
 		save_game_btn.pressed.connect(_on_save_and_exit)
-	var langhus_btn = get_node_or_null("UI/LanghusBtn") as Button
-	if langhus_btn:
-		langhus_btn.pressed.connect(open_langhus)
 	var help_btn = get_node_or_null("UI/HelpBtn") as Button
 	if help_btn:
 		help_btn.pressed.connect(_on_help_pressed)
-	var en_turn_btn = get_node_or_null("UI/EnTurnBtn") as BaseButton
-	if en_turn_btn:
-		en_turn_btn.mouse_entered.connect(func(): _hud.on_turn_button_hover(true))
-		en_turn_btn.mouse_exited.connect(func(): _hud.on_turn_button_hover(false))
 
 	_ship_hover_panel = PanelContainer.new()
 	_ship_hover_panel.name = "HoverTooltipPanel"
@@ -232,6 +223,7 @@ func is_world_camera_movement_paused() -> bool: return _cam.is_world_camera_move
 func _toggle_orbital_ground_camera() -> void: _cam._toggle_orbital_ground_camera()
 func _focus_camera_on_settlement() -> void: _cam._focus_camera_on_settlement()
 func _on_settlement_founded(index: int) -> void: _life._on_settlement_founded(index)
+func _on_settlement_facilities_changed() -> void: _life._on_settlement_facilities_changed()
 func _viewed_player_index() -> int: return _cam._viewed_player_index()
 func _player_focus_position(player_index: int) -> Vector3: return _cam._player_focus_position(player_index)
 func _farm_marker(player_index: int) -> Node3D: return _cam._farm_marker(player_index)

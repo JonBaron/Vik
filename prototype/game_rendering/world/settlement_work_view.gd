@@ -54,13 +54,58 @@ static func sea_tile(ground: Callable, center: Vector2, tile_size: float) -> int
 	return sea
 
 
-## Buildings of the farm for SettlementGenerator.layout_tiles: [{function, tile, workplace}] in
-## WORKPLACES order.
-static func building_plan(sea_tile: int) -> Array:
+## Free logging is always shown. The longhouse is always shown. Paid workplaces only when built.
+## Sailmaker work uses the longhouse mesh; its established look is gated separately for signs.
+static func is_visible_workplace(player: Player, workplace_id: String) -> bool:
+	if workplace_id == "forest" or workplace_id == LONGHOUSE_WORKPLACE:
+		return true
+	if player == null:
+		return false
+	if workplace_id == "farm":
+		return built_farmer_count(player) > 0
+	for slot_id in ResourceConstants.SLOT_TO_RESOURCE_ID:
+		if workplace_of(slot_id) != workplace_id:
+			continue
+		if Workplace.is_built(player, slot_id):
+			return true
+	return false
+
+
+## How many farmer slots are paid for (one field grows with this count).
+static func built_farmer_count(player: Player) -> int:
+	if player == null:
+		return 0
+	var n := 0
+	for slot_id in ResourceConstants.FARMER_SLOTS:
+		if Workplace.is_built(player, slot_id):
+			n += 1
+	return n
+
+
+## True when the sailmaker workplace is paid for (house sign may list sail stock).
+static func sailmaker_established(player: Player) -> bool:
+	return player != null and Workplace.is_built(player, PlayerConstants.LanghusSlot.SAILMAKER)
+
+
+## Buildings of the farm for SettlementGenerator.layout_tiles: [{function, tile, workplace, ...}].
+## Without a player, every workplace is planned (legacy / tools). With a player, only visible ones.
+static func building_plan(sea_tile: int, player: Player = null) -> Array:
 	var tiles := tile_layout(sea_tile)
 	var out: Array = []
 	for w in WORKPLACES:
-		out.append({"function": w.building, "tile": tiles[w.id], "workplace": w.id})
+		if player != null and not is_visible_workplace(player, w.id):
+			continue
+		var item := {"function": w.building, "tile": tiles[w.id], "workplace": w.id}
+		if w.id == "farm":
+			item["capacity"] = maxi(1, built_farmer_count(player)) if player != null else 1
+		elif w.id == "forest":
+			item["capacity"] = 1
+		if w.id == LONGHOUSE_WORKPLACE:
+			var level := 1
+			if player != null:
+				level = maxi(1, player.longhouse_level)
+			item["overrides"] = {"length": LonghouseAppearance.length_for_level(level)}
+		out.append(item)
 	return out
 
 

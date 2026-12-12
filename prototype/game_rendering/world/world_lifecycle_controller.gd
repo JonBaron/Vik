@@ -58,9 +58,6 @@ func _on_terrain_generated() -> void:
 	if GameSession.has_human_player() and _host._ground_first_person_camera and _host.langhus_marker and is_instance_valid(_host.langhus_marker):
 		_host._ground_first_person_camera.activate_at_marker(_host.langhus_marker)
 	_host._hud.update_turn_info()
-	var langhus_btn = _host.get_node_or_null("UI/LanghusBtn") as Button
-	if langhus_btn:
-		langhus_btn.visible = GameSession.has_human_player()
 	ObserverLog.log_tile_map(_host.world_grid)
 	_host._hud.create_paused_and_debug_labels()
 	_host._hud.start_auto_tick_timer()
@@ -87,6 +84,7 @@ func _on_turn_advanced(_tick_count: int, _season: int) -> void:
 		_host.terrain_renderer.apply_season(phase, true)
 		WorkArea.apply_phase_under(_host, phase)
 	_host._ship_presenter.update_ships_arrival_visibility()
+	_host._ship_presenter.sync_all_cargo()
 	_host._village_people.refresh_families()
 	_host._refresh_exploration_view()
 	if _host._event_notices:
@@ -99,7 +97,7 @@ func advance_turn_from_hud() -> void:
 		return
 	if _host.loading_screen and is_instance_valid(_host.loading_screen):
 		return
-	if (_host.langhus_instance and _host.langhus_instance.visible and not _host.langhus_instance.get("read_only")) or (_host.naust_instance and _host.naust_instance.visible):
+	if (_host.langhus_instance and _host.langhus_instance.visible) or (_host.naust_instance and _host.naust_instance.visible):
 		return
 	var player_id: String = GameState.get_turn_trigger_player_id()
 	GameState.perform_action(player_id, "advance_turn", {})
@@ -123,6 +121,18 @@ func _on_settlement_founded(index: int) -> void:
 	_founded_focus = index
 	if not _presenting_founded:
 		_present_founded_settlements()
+
+
+## A paid workplace or longhouse level changed: rebuild meshes and village signs (#124/#125).
+func _on_settlement_facilities_changed() -> void:
+	if _host.terrain_renderer == null or _host.world_grid == null:
+		return
+	if _presenting_founded:
+		return
+	_host._settlement_markers.rebuild(_host, _host.world_grid, _host.terrain_renderer)
+	_sync_settlement_refs()
+	_host._village_people.rebuild(_host.world_grid)
+	WorkArea.apply_phase_under(_host, GameState.get_phase())
 
 
 ## Remesh the terrace, clear yard foliage, then place buildings on the finished surface (#171).

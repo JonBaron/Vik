@@ -52,6 +52,10 @@ static func apply(target_player_id: String, ev: Dictionary, choice: String) -> v
 		ObserverLog.log_player(target_player_id, "    [Arbeidssøkere] '%s' har %d ære, trenger %d – tar ikke imot" % [
 			_display_name(target_player_id), honor, FamilyDemographics.NEW_HOUSEHOLD_HONOR])
 		return
+	if not Longhouse.has_room(host):
+		ObserverLog.log_player(target_player_id, "    [Arbeidssøkere] '%s' har fullt langhus (nivå %d) – tar ikke imot" % [
+			_display_name(target_player_id), host.longhouse_level])
+		return
 	var data: Dictionary = ev.get("data", {})
 	var resources: Array = data.get("resources", [])
 	for entry in resources:
@@ -73,7 +77,7 @@ static func apply(target_player_id: String, ev: Dictionary, choice: String) -> v
 	var slot_ids: Array = []
 	var target_p = GameState.get_player(target_player_id)
 	for sid in ResourceConstants.SLOT_TO_RESOURCE_ID:
-		if target_p and not target_p.active_langhus_slots.has(sid):
+		if target_p and not target_p.active_langhus_slots.has(sid) and Workplace.can_staff(target_p, sid):
 			slot_ids.append(sid)
 	var chosen_slot: String = ""
 	if not slot_ids.is_empty():
