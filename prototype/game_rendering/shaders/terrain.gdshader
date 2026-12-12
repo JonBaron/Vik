@@ -97,8 +97,7 @@ uniform float grid_line_width : hint_range(0.001, 0.2) = 0.015;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
-varying float is_rocks_tile;
-varying float is_farmland;
+varying float rocks_tile_weight;
 varying float farmland_blend;
 varying float red_granite;
 varying vec2 ground_cover;
@@ -106,9 +105,9 @@ varying vec2 ground_cover;
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
-	is_rocks_tile = COLOR.g;
-	is_farmland = (UV2.x > 0.5) ? 1.0 : 0.0;
-	farmland_blend = UV2.y;
+	// COLOR.g / UV2 are soft weights that bleed into neighbour tiles (see TerrainMeshBuilder).
+	rocks_tile_weight = COLOR.g;
+	farmland_blend = max(UV2.x, UV2.y);
 	red_granite = COLOR.b;
 	ground_cover = UV;
 }
@@ -232,10 +231,8 @@ void fragment() {
 	float outcrop_thr = outcrop_threshold - red_t * red_outcrop_boost;
 	rock_t = max(rock_t, smoothstep(outcrop_thr, outcrop_thr + 0.06, outcrop) * outcrop_strength);
 
-	// Rocks tile gets a moderate extra rock bias – but NOT a hard floor, so scatter still works.
-	if (is_rocks_tile > 0.5) {
-		rock_t = clamp(rock_t + 0.45, 0.0, 1.0);
-	}
+	// Rocks tiles add a soft extra rock bias that fades across tile edges.
+	rock_t = clamp(rock_t + rocks_tile_weight * 0.45, 0.0, 1.0);
 
 	// --- Compose base color: sand only on flat surfaces, rock elsewhere at low height ---
 	// flatness = 1 on surfaces ≤ ~10°, fades to 0 on steeper slopes
@@ -274,19 +271,24 @@ void fragment() {
 		* (1.0 - underwater_t) * (1.0 - snow_amount * 0.5);
 	terrain_color *= mix(1.0, 0.75, wet_t);
 
-	// --- Farmland (skip when underwater) ---
-	if (is_farmland > 0.5 && underwater_t < 0.5) {
+	// --- Farmland (soft weight across tile edges; skip when underwater) ---
+	if (farmland_blend > 0.01 && underwater_t < 0.5) {
 		float farm_noise = fbm(world_pos.xz * 0.08);
 		vec3 farm_color = farmland_color.rgb * (0.92 + farm_noise * 0.16);
-		float fb = clamp(farmland_blend + (fbm(warped_xz * 0.045 + 300.0) - 0.5) * 0.8, 0.0, 1.0);
+		// Mild irregularity so the soft falloff does not look circular; keep amplitude low
+		// so neighbour bleed stays visible and square tile silhouettes do not return.
+		float edge_noise = (fbm(warped_xz * 0.045 + 300.0) - 0.5) * 0.28 * farmland_blend;
+		float fb = clamp(farmland_blend + edge_noise, 0.0, 1.0);
 		terrain_color = mix(terrain_color, farm_color, fb);
 	}
 
-	// Micro detail
-	if (is_farmland <= 0.5 || farmland_blend < 0.99) {
+	// Micro detail (fade out on solid farmland so the field stays calmer)
+	if (farmland_blend < 0.99) {
 		float detail = fbm(world_pos.xz * detail_scale * 5.0);
-		terrain_color *= 0.85 + detail * detail_strength;
-		terrain_color = mix(terrain_color, terrain_color * 1.1, fbm(world_pos.xz * 0.02) * 0.2);
+		float detail_mix = 1.0 - smoothstep(0.4, 0.99, farmland_blend);
+		vec3 detailed = terrain_color * (0.85 + detail * detail_strength);
+		detailed = mix(detailed, detailed * 1.1, fbm(world_pos.xz * 0.02) * 0.2);
+		terrain_color = mix(terrain_color, detailed, detail_mix);
 	}
 
 	// Edge fade at outer extent of seabed expanse (center ± edge_fade_outer)
@@ -316,12 +318,7 @@ void fragment() {
 
 	ALPHA = edge_alpha;
 
-	float roughness_value = base_roughness;
-	if (is_farmland > 0.5) {
-		roughness_value = 0.92;
-	} else {
-		roughness_value = base_roughness - slope * 0.2;
-	}
+	float roughness_value = mix(base_roughness - slope * 0.2, 0.92, farmland_blend);
 	ROUGHNESS = mix(roughness_value, 0.5, wet_t);
 	METALLIC = 0.0;
 
