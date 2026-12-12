@@ -226,6 +226,7 @@ func get_langhus_idle_count() -> int: return economy.local_idle_count()
 func spawn_ship(home_idx: int, rom: int, color_overrides: Dictionary = {}) -> ShipUnit: return fleet_service.spawn_ship(home_idx, rom, color_overrides)
 func spawn_outside_ship(target_idx: int, rom: int) -> ShipUnit: return fleet_service.spawn_outside_ship(target_idx, rom)
 func spawn_starter_boats() -> void: fleet_service.spawn_starter_boats()
+func _new_ship_look(home_idx: int, overrides: Dictionary) -> ShipLook: return fleet_service.make_ship_look(home_idx, overrides)
 func commit_founding(player_index: int, unit: ShipUnit, center: Vector2i) -> bool: return founding.commit_founding(player_index, unit, center)
 func register_ship(ship_name: String, rom: int, tile_pos: Vector2i, heading_y: float, home_player_index: int = -1, target_player_index: int = -1, look: ShipLook = null, load_cargo: bool = true) -> ShipUnit:
 	return fleet_service.register_ship(ship_name, rom, tile_pos, heading_y, home_player_index, target_player_index, look, load_cargo)
