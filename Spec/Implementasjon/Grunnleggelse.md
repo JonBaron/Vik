@@ -7,14 +7,12 @@ vanlige gården: de samme slottene, den samme sulten, de samme skipene.
 ## Start
 
 - `WorldGrid.generate_world` reserverer ett tomt slot per spiller, `(-1, -1)`. Indeksen er spillerens
-  og flyttes ikke når noen grunnlegger. Kartet flates ikke ut for å lage en plass.
+  og flyttes ikke når noen grunnlegger. Verken generering eller grunnleggelse flater, hever eller
+  senker kartet for å lage en plass. Høydekartgeneratoren er uendret.
 - `SettlementSite.packed_centers` teller steder som allerede oppfyller de absolutte kravene, med minst
-  3 ruters Chebyshev mellom sentrene. Landterrassen er selve 3×3, så én grunnleggelse skriver ikke om
+  3 ruters Chebyshev mellom sentrene. Tunet er selve 3×3, så én grunnleggelse skriver ikke om
   naboens tun. Er det færre steder enn spillere, skrives en advarsel, og de som ikke finner et sted
   blir på sjøen. Ingen får en skjult gård.
-- Fjordkyst er ofte brattere enn 16 m. `WorldGrid._ease_coastal_shelves` senker de slakeste av dem,
-  opp til 48 m, til ett høydenivå, bare så det finnes nok steder. De blir ikke gårder, og brattere
-  stup blir stående.
 - Startskipet er den vanlige færingen (`FamilyCrew.STARTER_BOAT_ROM`, lasteevne 10). Den er en gave:
   ingen materialkostnad, og det deles ikke ut en færing til når gården står. Rigg og lokal radius er
   ikke med (#116).
@@ -27,12 +25,19 @@ vanlige gården: de samme slottene, den samme sulten, de samme skipene.
 
 ## Krav og ønske
 
-Absolutt, i `SettlementSite.assess`: 3×3 på kartet og bare land, høydeforskjell høyst
-`WorldGrid.SETTLEMENT_MAX_RISE` (16 m), åpent hav ved siden av (ikke en dam), og minst
+Absolutt, i `SettlementSite.assess`: 3×3 på kartet og bare land, bratteste målte helning under
+`WorldGrid.SETTLEMENT_MAX_SLOPE_DEG` (30° fra horisontalen), åpent hav ved siden av (ikke en dam), og minst
 `MIN_SEPARATION` (3) fra en gård som allerede står. Opptatt senter avvises for seg.
 
-Ønske, bare blant steder som allerede er gyldige: lavere stigning, mer kjent sjø rett utenfor, og mer
-land rundt den sjøen (en vik). Lik score brytes med minst x, deretter minst y.
+Helningen er `WorldGrid.yard_slope_deg`. Hver rute i 3×3 har én høyde. Alle par av rutesentre
+samples. Horisontal avstand er `TILE_SIZE` (32 m) ganger ruteavstanden, og vinkelen er `atan2`
+av høydeforskjellen og den avstanden. Det bratteste paret gjelder. Et snitt kan ikke skjule ett
+bratt trinn. Akkurat 30° og brattere er `too_steep`. Samme mål brukes i `assess`, `known_report`
+og `packed_centers`.
+
+Ønske, bare blant steder som allerede er gyldige: slakere helning, mer kjent sjø rett utenfor, og mer
+land rundt den sjøen (en vik). Et gyldig ulendt sted tas med en gang det er det beste kjente.
+Lik score brytes med minst x, deretter minst y.
 
 AI-en rangerer bare fliser den har sett (`known_report`). Helning leses bare for en 3×3 som allerede
 er oppdaget. En kommando mot et usett sted svarer `unknown` og legger ikke til fliser. En avvisning
@@ -44,8 +49,9 @@ Et sted som er avvist for godt, huskes. Et skip som ikke er fremme ennå, prøve
 `found_settlement` går gjennom `PlayerCommand` for både AI og menneske. Den krever at spilleren ikke
 har gård, at eget startskip med mannskap ligger på åpent hav rett utenfor 3×3, og at stedet fortsatt
 er gyldig og ledig, og at skipet har minst 5 tømmer. Da trekkes de 5 tømmerne fra lasten, langhuset
-settes til nivå 1, stedet terrasseres som en vanlig gård, familien blir, resten av lasten (5 avling)
-losses én gang, og skipet trekkes opp som gårdens første båt. Hogsten bemannes. Åkeren kjøpes
+settes til nivå 1, senteret blir åker og ringen eng, familien blir, resten av lasten (5 avling)
+losses én gang, og skipet trekkes opp som gårdens første båt. Høydekart, kyst og farbarhet er
+de samme etterpå. Hogsten bemannes. Åkeren kjøpes
 etterpå (#185). Startseilasen gir ikke hjemkomstære. Æren er den de hadde,
 normalt 0. Tømmeret havner ikke på land.
 
@@ -76,18 +82,36 @@ leter, med slot `(-1, -1)` og nivå 0.
 
 Når en gård grunnlegges midt i spillet (#171):
 
-1. Motoren flatterer høydekartet (`place_founded_settlement`).
+1. Motoren merker tunet uten å endre høydekartet (`place_founded_settlement`).
 2. Rendering bygger terreng- og vannmesh på nytt fra høydekartet (`TerrainRenderer.remesh_from_heightmap`).
+   Meshet kan fortsatt vise en visuell terrasse til grafikkoppfølgingen av #210.
 3. Terrengvegetasjon på 3×3-tunet fjernes (`clear_settlement_foliage`); hogstplassens WorkArea-trær beholdes.
 4. `WorldSettlementMarkers` og landsbyfolk bygges på den ferdige overflaten.
 
 Save/load er uendret: meshet bygges én gang ved lasting med gårdene allerede på plass.
 
-## 600 måneder
+## Gyldige steder
+
+Uten å flate ut eller senke kysten teller `packed_centers` disse stedene på 60×60 med fem spillere.
+Alle er under 30°. Terskelen er ikke senket for å få flere.
+
+| Seed | Steder |
+|---|---|
+| 1 | 37 |
+| 2 | 52 |
+| 3 | 31 |
+| 42 | 44 |
+| 777 | 52 |
+
+`test_founding` sjekker at noen grunnlegger innen 80 måneder på seed 1. En ny 600-måneders kjøring
+er ikke tatt i denne endringen.
+
+## 600 måneder (terrassereglene, før #210)
 
 `tools/simulate.sh --seed 1,2,3,42,777 --turns 600`. Kart 60×60, fem spillere. Motorreglene holdt
 i alle fem. Tallene er lavere enn baseline i `Simulering.md` (#113), der gårdene stod fra første
 måned. Her går de første månedene med til å finne land. «Skip» teller med gave-færingen.
+Tallene under er fra da gården ble flatet ut og bratte hyller senket.
 
 | Seed | Grunnlagt (måned) | Folk | Skip bygd | Fast på sjøen | Avvist |
 |---|---|---|---|---|---|
