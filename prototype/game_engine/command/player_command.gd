@@ -142,6 +142,8 @@ static func _found_settlement(player_id: String, ship_id: int, center_value: Var
 		return _no(reason)
 	if not SettlementSite.ship_is_present(grid, unit, center):
 		return _no(SettlementSite.SHIP_ABSENT)
+	if int(unit.cargo.get(ResourceConstants.Id.LUMBER, 0)) < FoundingService.HOUSE_LUMBER:
+		return _no(INSUFFICIENT_RESOURCES)
 	if not GameState.commit_founding(_index_of(player_id), unit, center):
 		return _no(UNAVAILABLE)
 	return _yes()

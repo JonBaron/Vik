@@ -2,6 +2,12 @@ class_name FoundingService
 extends RefCounted
 ## First farm: the seeking ship, the coastal site, and drawing that ship up as the farm's boat.
 ## Signals are emitted on GameState. The fleet service owns the ship.
+## The start hold and the lumber spent on the first house live here (#183).
+
+## Crops in the færing at sea. Unloaded to the farm once, when the house is paid for.
+const START_CROPS := 5
+## Lumber in the færing, and the whole cost of the first house. It is not stored on land.
+const HOUSE_LUMBER := 5
 
 var _players: PlayerRegistry
 var _clock: TurnClock
@@ -29,10 +35,14 @@ func mark_settlement_progress() -> void:
 		var placed := tile.x >= 0 and tile.y >= 0
 		owner.settlement_founded = placed
 		owner.founded_tick = 0 if placed else -1
+		if placed:
+			owner.longhouse_level = maxi(owner.longhouse_level, 1)
+		else:
+			owner.longhouse_level = 0
 
 
-## Gift færing on an edge tile. Start crops ride in the hold, up to capacity; the rest waits on the player.
-## Other start goods stay put and are not produced or eaten until the farm exists. No second boat.
+## Gift færing on an edge tile. The hold is exactly the start crops and the house lumber.
+## Land storage stays empty. Nothing is produced or eaten until the farm exists. No second boat.
 func spawn_seeking_ship(home_idx: int, tile: Vector2i) -> void:
 	var owner := _player_at(home_idx)
 	if owner == null or GameState.world_grid == null or tile.x < 0:
@@ -49,14 +59,10 @@ func spawn_seeking_ship(home_idx: int, tile: Vector2i) -> void:
 	unit.hull_invested.clear()
 	unit.task = ShipUnit.TASK_SEEK
 	unit.docked = false
-	var crops: int = int(owner.resources.get(ResourceConstants.Id.CROPS, 0))
-	var aboard: int = mini(crops, unit.cargo_capacity)
-	if aboard > 0:
-		owner.remove_resource(ResourceConstants.Id.CROPS, aboard)
-		unit.cargo[ResourceConstants.Id.CROPS] = aboard
+	_load_start_hold(unit)
 	GameState.ship_spawned.emit(unit)
-	ObserverLog.log_player(owner.id, "  -> Startskip '%s' ved kanten (%d,%d) med %d avling om bord, høvding '%s'" % [
-		unit.name, tile.x, tile.y, aboard, owner.display_name])
+	ObserverLog.log_player(owner.id, "  -> Startskip '%s' ved kanten (%d,%d) med %d avling og %d tømmer, høvding '%s'" % [
+		unit.name, tile.x, tile.y, START_CROPS, HOUSE_LUMBER, owner.display_name])
 
 
 ## The shared founding. Caller has already checked the site. Still re-checks, and changes nothing if it fails.
@@ -73,12 +79,55 @@ func commit_founding(player_index: int, unit: ShipUnit, center: Vector2i) -> boo
 		return false
 	if not SettlementSite.ship_is_present(grid, unit, center):
 		return false
+	if int(unit.cargo.get(ResourceConstants.Id.LUMBER, 0)) < HOUSE_LUMBER:
+		return false
+	_spend_house_lumber(unit)
 	grid.place_founded_settlement(player_index, center)
 	owner.settlement_founded = true
 	owner.founded_tick = _clock.tick_count
+	owner.longhouse_level = 1
 	owner.set_slot_active(PlayerConstants.LanghusSlot.FARMER, true)
 	GameState.settlement_founded.emit(player_index)
 	unit.voyage_honor_paid = true
 	GameState.fleet_service.dock_ship(unit)
 	ObserverLog.log_player(owner.id, "  [Grunnleggelse] '%s' grunnla gård ved (%d,%d)" % [owner.display_name, center.x, center.y])
 	return true
+
+
+## Old seeking saves predate the start hold. A hold that already has the house lumber is left alone,
+## so a save written by this contract reloads exactly.
+func migrate_old_seeking_holds() -> void:
+	for i in GameSession.players.size():
+		var owner := _player_at(i)
+		if owner == null or owner.settlement_founded:
+			continue
+		var ship := _seeking_ship(i)
+		if ship == null:
+			continue
+		if int(ship.cargo.get(ResourceConstants.Id.LUMBER, 0)) >= HOUSE_LUMBER:
+			continue
+		for rid in owner.resources.keys():
+			if rid != ResourceConstants.Id.HONOR:
+				owner.resources[rid] = 0
+		_load_start_hold(ship)
+
+
+func _load_start_hold(unit: ShipUnit) -> void:
+	unit.cargo.clear()
+	unit.cargo[ResourceConstants.Id.CROPS] = START_CROPS
+	unit.cargo[ResourceConstants.Id.LUMBER] = HOUSE_LUMBER
+
+
+func _spend_house_lumber(unit: ShipUnit) -> void:
+	var left := int(unit.cargo.get(ResourceConstants.Id.LUMBER, 0)) - HOUSE_LUMBER
+	if left > 0:
+		unit.cargo[ResourceConstants.Id.LUMBER] = left
+	else:
+		unit.cargo.erase(ResourceConstants.Id.LUMBER)
+
+
+func _seeking_ship(player_index: int) -> ShipUnit:
+	for unit in GameState.ships:
+		if unit.home_player_index == player_index and not unit.is_outside:
+			return unit
+	return null

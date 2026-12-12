@@ -21,6 +21,7 @@ static func write_into(data: Dictionary) -> void:
 			"departed": owner.departed_people_to_array(),
 			"founded": owner.settlement_founded,
 			"founded_tick": owner.founded_tick,
+			"longhouse_level": owner.longhouse_level,
 			"rejected_sites": rejected,
 			"founding_rejections": owner.founding_rejections.duplicate(),
 		}
@@ -42,6 +43,12 @@ static func read_from(data: Dictionary) -> void:
 			if saved.has("founded"):
 				owner.settlement_founded = bool(saved.founded)
 				owner.founded_tick = int(saved.get("founded_tick", 0 if owner.settlement_founded else -1))
+			if saved.has("longhouse_level"):
+				owner.longhouse_level = maxi(0, int(saved.longhouse_level))
+			elif owner.settlement_founded:
+				owner.longhouse_level = 1
+			else:
+				owner.longhouse_level = 0
 			owner.rejected_sites.clear()
 			for row in saved.get("rejected_sites", []):
 				if row is Array and row.size() >= 2:

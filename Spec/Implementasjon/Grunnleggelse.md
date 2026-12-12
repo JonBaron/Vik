@@ -18,10 +18,9 @@ vanlige gården: de samme slottene, den samme sulten, de samme skipene.
 - Startskipet er den vanlige færingen (`FamilyCrew.STARTER_BOAT_ROM`, lasteevne 10). Den er en gave:
   ingen materialkostnad, og det deles ikke ut en færing til når gården står. Rigg og lokal radius er
   ikke med (#116).
-- Avlingen spilleren allerede fikk, lastes om bord opp til lasteevnen. Det som ikke får plass, blir
-  liggende på spilleren og verken spises eller produseres før grunnleggelse. Andre startvarer blir
-  også liggende. Ingenting dupliseres. Maten om bord spises ikke underveis: det finnes ingen gård å
-  sulte, og startfasen skal være kort.
+- Lasten er nøyaktig 5 avling og 5 tømmer, og den ligger i skipet. Landlageret er tomt, også stein,
+  og ære er 0. Det finnes ingen tilfeldige startvarer. 5 + 5 fyller færingen. Maten om bord spises
+  ikke underveis: det finnes ingen gård å sulte, og startfasen skal være kort. Langhuset er nivå 0.
 - Familien er mannskapet. Den eldes, gifter seg eller sulter ikke før gården er grunnlagt.
 - Kantflisene kommer fra frøet (`SettlementSite.edge_starts`), sortert og spredd, uten overlapp, og
   skrives ikke inn i de andres kart.
@@ -44,9 +43,11 @@ Et sted som er avvist for godt, huskes. Et skip som ikke er fremme ennå, prøve
 
 `found_settlement` går gjennom `PlayerCommand` for både AI og menneske. Den krever at spilleren ikke
 har gård, at eget startskip med mannskap ligger på åpent hav rett utenfor 3×3, og at stedet fortsatt
-er gyldig og ledig. Da skrives slotet, stedet terrasseres som en vanlig gård, familien blir, skipet
-losses én gang og trekkes opp som gårdens første båt, og bondeslottet åpnes. Startseilasen gir ikke
-hjemkomstære. Æren er den de hadde, normalt 0.
+er gyldig og ledig, og at skipet har minst 5 tømmer. Da trekkes de 5 tømmerne fra lasten, langhuset
+settes til nivå 1, stedet terrasseres som en vanlig gård, familien blir, resten av lasten (5 avling)
+losses én gang, og skipet trekkes opp som gårdens første båt. Bondeslottet åpnes fortsatt, inntil
+arbeidsplassene blir betalt (#185). Startseilasen gir ikke hjemkomstære. Æren er den de hadde,
+normalt 0. Tømmeret havner ikke på land.
 
 Avvist eller gjentatt kommando endrer ingenting. Hver spiller grunnlegger én gård. Nye kolonier er
 senere.
@@ -66,9 +67,12 @@ skipet er fremme eller landingen er blokkert.
 
 ## Lagring
 
-`family_states` har `founded`, `founded_tick`, `rejected_sites` og `founding_rejections`. Mangler
-`founded` i et gammelt spill, blir spilleren stående som grunnlagt når verden allerede har en gård.
-Et nytt spill kan lagre spillere som fortsatt leter, med slot `(-1, -1)`.
+`family_states` har `founded`, `founded_tick`, `longhouse_level`, `rejected_sites` og
+`founding_rejections`. Mangler `founded` i et gammelt spill, blir spilleren stående som grunnlagt når
+verden allerede har en gård. Mangler `longhouse_level` på en grunnlagt gård, blir nivået 1. En
+søker uten tømmer i lasten får startlasten én gang, og annet landlager enn ære nullstilles. En
+lagring som allerede har tømmeret, lastes uendret. Et nytt spill kan lagre spillere som fortsatt
+leter, med slot `(-1, -1)` og nivå 0.
 
 Når en gård grunnlegges midt i spillet (#171):
 
