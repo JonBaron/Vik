@@ -82,5 +82,5 @@ Gjenstår. Turen selv blokkerer i median 50 ms, med p95 på ca. 340 ms:
 - Skrogets mesh lages i ett steg på hovedtråden (ca. 15 ms for en færing, opp mot 50 ms for de
   største skipene). Det skjer én gang per skip.
 
-Test: `test_world_farmsteads` (kø og budsjett, visuell alder) og `test_tile_foliage` (rydding uten
+Test: `test_world_farm_work` (kø og budsjett, visuell alder) og `test_tile_foliage` (rydding uten
 duplikater og bare lokalt).

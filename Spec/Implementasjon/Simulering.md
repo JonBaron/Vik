@@ -2,7 +2,7 @@
 
 Issue #6. `GameSimulation` (`prototype/game_engine/simulation/game_simulation.gd`) spiller et helt
 AI-only-spill uten verdensscene: verdensgenerering, AI-turer, økonomi, familier og skip kjører bare i
-motoren. Den brukes av `tests/test_simulation.gd` og av konsollmodus.
+motoren. Den brukes av `tests/test_simulation*.gd` og av konsollmodus.
 
 ## Konsollmodus
 
