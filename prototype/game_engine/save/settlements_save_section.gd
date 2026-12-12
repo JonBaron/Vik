@@ -22,6 +22,7 @@ static func write_into(data: Dictionary) -> void:
 			"founded": owner.settlement_founded,
 			"founded_tick": owner.founded_tick,
 			"longhouse_level": owner.longhouse_level,
+			"built_workplaces": owner.built_workplaces.keys(),
 			"rejected_sites": rejected,
 			"founding_rejections": owner.founding_rejections.duplicate(),
 		}
@@ -51,6 +52,12 @@ static func read_from(data: Dictionary) -> void:
 				owner.longhouse_level = 0
 			if owner.settlement_founded:
 				owner.longhouse_level = maxi(owner.longhouse_level, maxi(1, owner.langhus_population))
+			owner.built_workplaces.clear()
+			if saved.has("built_workplaces"):
+				for slot_id in saved.get("built_workplaces", []):
+					owner.built_workplaces[str(slot_id)] = true
+			elif owner.settlement_founded:
+				Workplace.migrate_legacy(owner, SettlementEconomy.farmer_slots(owner.langhus_population))
 			owner.rejected_sites.clear()
 			for row in saved.get("rejected_sites", []):
 				if row is Array and row.size() >= 2:

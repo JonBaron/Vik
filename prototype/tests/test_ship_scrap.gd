@@ -43,6 +43,7 @@ func _test_scrap_paid_ship() -> void:
 	var player_id := GameState.get_player_id_at_index(0)
 	var player := GameState.get_player(player_id)
 	player.langhus_population = 12
+	player.built_workplaces[PlayerConstants.LanghusSlot.SHIPBUILDER] = true
 	for family in player.get_families():
 		family.ensure_people(player_id, GameState.tick_count)
 	var cost := BuildingConstants.get_ship_cost(3, true)

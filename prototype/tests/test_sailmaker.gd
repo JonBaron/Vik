@@ -20,6 +20,7 @@ func _run_tests() -> void:
 	var pid := "human"
 	var player := GameState.get_player(pid)
 	player.langhus_population = 2
+	player.built_workplaces["SlotSailmaker"] = true
 	check(GameState.perform_action(pid, "langhus_slot_toggle", {"slot_id": "SlotSailmaker", "active": true}), "the sailmaker can be staffed")
 	_sew(player, pid, 4, 0, 2, 0, "four cloth become two sails")
 	_sew(player, pid, 3, 0, 1, 1, "three cloth become one sail")

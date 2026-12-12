@@ -108,6 +108,7 @@ func _scripted_slots(player_id: String) -> String:
 
 func _test_build_and_ships(human_id: String, ai_id: String) -> void:
 	var player := GameState.get_player(human_id)
+	player.built_workplaces[PlayerConstants.LanghusSlot.SHIPBUILDER] = true
 	var cost := BuildingConstants.get_ship_cost(2, true)
 	for rid in cost:
 		player.resources[rid] = int(cost[rid])
