@@ -72,6 +72,8 @@ func register_turn_step(step: Callable) -> void:
 
 
 func reset_for_new_game() -> void:
+	Market.reset()
+	Market.last_tick = clock.tick_count
 	ObserverLog.begin_session()
 	players.rebuild_from_session()
 	founding.mark_settlement_progress()
@@ -124,6 +126,7 @@ func advance_turn() -> void:
 
 func _bind_turn_steps() -> void:
 	register_turn_step(func() -> void: clock.advance())
+	register_turn_step(func() -> void: Market.relax_month(clock.tick_count))
 	register_turn_step(exploration.refresh_visibility)
 	register_turn_step(fleet_service.process_rescued_crew)
 	register_turn_step(_turn_log_round)

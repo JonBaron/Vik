@@ -27,6 +27,7 @@ static func _static_init() -> void:
 
 	# Produced (from slot activity)
 	list.append(ResourceType.new(I.HONOR, "Ære", C.PRESTIGE, "Kollektiv anseelse opptjent gjennom sjøferder. Kan ikke handles.", "", "", "", "", "", "sjøferder → honor"))
+	list.append(ResourceType.new(I.SILVER, "Sølv", C.CURRENCY, "Betalingsmiddel hos eieren. Ikke last, ikke produksjon, ikke byttevare.", "", "", "", "", "", ""))
 	list.append(ResourceType.new(I.PLANKS, "Planker", C.WOOD, "Planker til skipsskrog.", "", "", "", I.LUMBER, B.CARPENTER, "2 lumber → 2 planks"))
 	list.append(ResourceType.new(I.CLOTH, "Vevd stoff", C.TEXTILE, "Stoff til seil og klær.", "", "", "", I.WOOL, B.WEAVER, "2 wool → 2 cloth"))
 	list.append(ResourceType.new(I.SAIL, "Seil", C.TEXTILE, "Seilenhet sydd av stoff. Monteres på skip senere.", "", "", "", I.CLOTH, B.SAILMAKER, "2 cloth → 1 sail"))

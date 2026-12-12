@@ -237,11 +237,11 @@ func _adjust_slots_for_market_value(player_id: String) -> void:
 			continue
 		if produced == ResourceConstants.Id.CROPS and not can_swap_crop_slots:
 			continue
-		var base: int = ResourceValues.get_base_silver_value(produced)
-		if base <= 0:
+		var price: int = Market.public_price(produced)
+		if price <= 0:
 			continue
 		var value: float = PlayerValueModel.get_subjective_value(player_id, produced)
-		if value >= base * LOW_MARKET_VALUE_THRESHOLD:
+		if value >= float(price) * LOW_MARKET_VALUE_THRESHOLD:
 			continue  # Not low enough to swap
 		if value < lowest_value:
 			lowest_value = value
