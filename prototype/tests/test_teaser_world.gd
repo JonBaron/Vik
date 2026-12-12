@@ -9,9 +9,13 @@ func _run_tests() -> void:
 
 	var fallback := await teaser.build(TeaserWorld.FALLBACK_SEED)
 	check(TeaserWorld.is_centered(fallback), "Fallback seed puts the farm inside the map")
+	check(TeaserWorld.is_dry_yard(fallback),
+		"Fallback yard clears the default wave crest (#168)")
 	var farm: Vector3 = fallback.get_meta("focus")
 	check(float(fallback.get_meta("camera_y", -INF)) >= farm.y + TeaserWorld.ORBIT_HEIGHT,
 		"Camera orbits at least ORBIT_HEIGHT above the farm")
+	check(farm.y >= TeaserWorld.ocean_crest() + TeaserWorld.DRY_YARD_MARGIN - 0.05,
+		"Langhus footing sits above peak waves on the menu (#168)")
 	fallback.free()
 
 	# A new random world on every visit: each must give the camera a farm inside the map.
@@ -26,6 +30,8 @@ func _run_tests() -> void:
 		focus = content.get_meta("focus", Vector3.ZERO)
 		check(TeaserWorld.is_centered(content),
 			"World %d: farm lies inside the map so the orbit stays over land and sea" % world)
+		check(TeaserWorld.is_dry_yard(content),
+			"World %d: showcase yard stays dry at peak waves (#168)" % world)
 		counts = {"mesh": 0, "interactive": 0, "scripted": 0}
 		_census(content, content, counts)
 		check(counts.mesh > 50, "World %d: teaser has terrain, buildings, trees and people" % world)
