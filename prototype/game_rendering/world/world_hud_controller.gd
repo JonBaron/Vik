@@ -94,12 +94,6 @@ func toggle_pause() -> void:
 			_auto_tick_timer.start()
 
 
-func on_turn_button_hover(entered: bool) -> void:
-	var btn = _host.get_node_or_null("UI/EnTurnBtn") as Control
-	if btn:
-		btn.modulate = Color(1.15, 1.15, 1.15) if entered else Color.WHITE
-
-
 func update_turn_info() -> void:
 	_prepare_readouts()
 	var label = _host.get_node_or_null("UI/TurnInfo") as Label
