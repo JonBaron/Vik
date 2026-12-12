@@ -252,9 +252,16 @@ func _build_work_areas() -> void:
 			var kind: String = WORK_KINDS[i]
 			var at := Vector3((i - 2) * 16.0, 0.0, z)
 			_place_work_area(kind, capacity, at)
+	# Third row: one field through the year (winter → summer → harvest stub).
+	var season_phases: Array[int] = [1, 4, 7]
+	var season_names: Array[String] = ["vinterstubb", "sommer", "innhøsting"]
+	for i in season_phases.size():
+		var at := Vector3((i - 1) * 16.0, 0.0, 36.0)
+		var node := _place_work_area("aker", 1, at, season_phases[i])
+		_label(node, "Åker\n%s" % season_names[i])
 
 
-func _place_work_area(kind: String, capacity: int, at: Vector3) -> void:
+func _place_work_area(kind: String, capacity: int, at: Vector3, phase: int = -1) -> Node3D:
 	var world_ground := func(x: float, z: float) -> float:
 		return showcase_ground(at.x + x, at.z + z)
 	var node: Node3D
@@ -265,12 +272,14 @@ func _place_work_area(kind: String, capacity: int, at: Vector3) -> void:
 		node.position = Vector3(at.x, site.origin_y, at.z)
 		WorkArea.attach_boatyard(node, _seed + capacity)
 	else:
-		var phase := 4 if capacity == 1 else 7
-		node = WorkArea.build(kind, _seed + capacity * 17, capacity, world_ground, phase)
+		var use_phase := phase if phase >= 0 else (4 if capacity == 1 else 7)
+		node = WorkArea.build(kind, _seed + capacity * 17, capacity, world_ground, use_phase)
 		node.position = at
 	_buildings.add_child(node)
-	var step := "lite" if capacity == 1 else "stort"
-	_label(node, "%s\n%s" % [WORK_NAMES[kind], step])
+	if phase < 0:
+		var step := "lite" if capacity == 1 else "stort"
+		_label(node, "%s\n%s" % [WORK_NAMES[kind], step])
+	return node
 
 
 func _describe(method: String, q: Dictionary) -> String:
