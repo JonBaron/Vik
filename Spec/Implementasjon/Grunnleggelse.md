@@ -1,0 +1,89 @@
+# Grunnleggelse
+
+Ingen gård finnes når spillet starter. Hver spiller, AI og menneske, har én familie om bord i ett skip
+på en farbar vannrute langs kartkanten. Første valg er hvor gården skal stå. Etterpå er det den
+vanlige gården: de samme slottene, den samme sulten, de samme skipene.
+
+## Start
+
+- `WorldGrid.generate_world` reserverer ett tomt slot per spiller, `(-1, -1)`. Indeksen er spillerens
+  og flyttes ikke når noen grunnlegger. Kartet flates ikke ut for å lage en plass.
+- `SettlementSite.packed_centers` teller steder som allerede oppfyller de absolutte kravene, med minst
+  3 ruters Chebyshev mellom sentrene. Landterrassen er selve 3×3, så én grunnleggelse skriver ikke om
+  naboens tun. Er det færre steder enn spillere, skrives en advarsel, og de som ikke finner et sted
+  blir på sjøen. Ingen får en skjult gård.
+- Fjordkyst er ofte brattere enn 16 m. `WorldGrid._ease_coastal_shelves` senker de slakeste av dem,
+  opp til 48 m, til ett høydenivå, bare så det finnes nok steder. De blir ikke gårder, og brattere
+  stup blir stående.
+- Startskipet er den vanlige færingen (`FamilyCrew.STARTER_BOAT_ROM`, lasteevne 10). Den er en gave:
+  ingen materialkostnad, og det deles ikke ut en færing til når gården står. Rigg og lokal radius er
+  ikke med (#116).
+- Avlingen spilleren allerede fikk, lastes om bord opp til lasteevnen. Det som ikke får plass, blir
+  liggende på spilleren og verken spises eller produseres før grunnleggelse. Andre startvarer blir
+  også liggende. Ingenting dupliseres. Maten om bord spises ikke underveis: det finnes ingen gård å
+  sulte, og startfasen skal være kort.
+- Familien er mannskapet. Den eldes, gifter seg eller sulter ikke før gården er grunnlagt.
+- Kantflisene kommer fra frøet (`SettlementSite.edge_starts`), sortert og spredd, uten overlapp, og
+  skrives ikke inn i de andres kart.
+
+## Krav og ønske
+
+Absolutt, i `SettlementSite.assess`: 3×3 på kartet og bare land, høydeforskjell høyst
+`WorldGrid.SETTLEMENT_MAX_RISE` (16 m), åpent hav ved siden av (ikke en dam), og minst
+`MIN_SEPARATION` (3) fra en gård som allerede står. Opptatt senter avvises for seg.
+
+Ønske, bare blant steder som allerede er gyldige: lavere stigning, mer kjent sjø rett utenfor, og mer
+land rundt den sjøen (en vik). Lik score brytes med minst x, deretter minst y.
+
+AI-en rangerer bare fliser den har sett (`known_report`). Helning leses bare for en 3×3 som allerede
+er oppdaget. En kommando mot et usett sted svarer `unknown` og legger ikke til fliser. En avvisning
+er en kode (`too_steep`, `no_sea`, `too_close`, `occupied`, `not_land`, `ship_absent`), ikke et kart.
+Et sted som er avvist for godt, huskes. Et skip som ikke er fremme ennå, prøver igjen.
+
+## Kommando
+
+`found_settlement` går gjennom `PlayerCommand` for både AI og menneske. Den krever at spilleren ikke
+har gård, at eget startskip med mannskap ligger på åpent hav rett utenfor 3×3, og at stedet fortsatt
+er gyldig og ledig. Da skrives slotet, stedet terrasseres som en vanlig gård, familien blir, skipet
+losses én gang og trekkes opp som gårdens første båt, og bondeslottet åpnes. Startseilasen gir ikke
+hjemkomstære. Æren er den de hadde, normalt 0.
+
+Avvist eller gjentatt kommando endrer ingenting. Hver spiller grunnlegger én gård. Nye kolonier er
+senere.
+
+Inntil det finnes en velger for mennesket, styres menneskets startskip av den samme søkeren som AI-en.
+
+## Måneden
+
+Én kalender. En grunnlagt gård produserer og spiser med en gang. En spiller på sjøen har ingen
+produksjon, ingen arbeidsplass og ingen gårdsvekst. Fremmede skip seiler bare mot gårder som står.
+Finner AI-en ingenting, seiler den mot ukjent vann. Før land er sett, er det kanten nærmest
+kartets midte. Etterpå holder den ett mål langs kysten til det er nådd, og velger deretter den
+kanten med mest land og mest ukjent ved siden av. Et mål den ikke kommer frem til, legges bort.
+
+## Lagring
+
+`family_states` har `founded`, `founded_tick`, `rejected_sites` og `founding_rejections`. Mangler
+`founded` i et gammelt spill, blir spilleren stående som grunnlagt når verden allerede har en gård.
+Et nytt spill kan lagre spillere som fortsatt leter, med slot `(-1, -1)`.
+
+Terrengmeshet bygges ved oppstart og tegnes ikke på nytt når gården kommer. Bygningene legges ut
+etter høydekartet, så tunet følger terrassen. Meshet viser terrassen ved neste fulle terrengbygg.
+
+## 600 måneder
+
+`tools/simulate.sh --seed 1,2,3,42,777 --turns 600`. Kart 60×60, fem spillere. Motorreglene holdt
+i alle fem. Tallene er lavere enn baseline i `Simulering.md` (#113), der gårdene stod fra første
+måned. Her går de første månedene med til å finne land. «Skip» teller med gave-færingen.
+
+| Seed | Grunnlagt (måned) | Folk | Skip bygd | Fast på sjøen | Avvist |
+|---|---|---|---|---|---|
+| 1 | 9, 15, 5, —, 8 | 293 | 21 | Ketill, forlis, `occupied` 1 | én |
+| 2 | 14, 2, 7, 52, 17 | 353 | 24 | ingen | ingen |
+| 3 | 53, 98, 46, 60, 8 | 186 | 20 | ingen | `too_close` / `occupied` |
+| 42 | 11, 5, 8, 3, 10 | 347 | 21 | ingen | ingen |
+| 777 | 5, 6, 26, 160, 3 | 248 | 23 | ingen | Flóki `too_close` 4, `occupied` 2 |
+
+Seed 3 hadde 4 pakkede steder ved generering og likevel fem grunnleggelser. Ketill i seed 1 mistet
+startskipet og fikk ingen gård. Det er ett av 25 startløp, ikke et mønster. To gårder døde ut etter
+grunnleggelse (Hallvarðr i seed 3, Egill i seed 777). Ingen fikk en skjult gård.

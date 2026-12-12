@@ -46,7 +46,7 @@ func clear_tile_world() -> void:
 	tile_world = null
 
 
-## Start a new game: set grid size on tile world, generate world, place one settlement per player, initialize players.
+## Start a new game: set grid size on tile world, generate world, one seeking player per slot, initialize players.
 ## Player count = (grid_size / 10) - 1 (e.g. 40 → 3). human_index=0 means first player is human.
 func start_new_game(tile_world_node: Node) -> void:
 	_start_session(tile_world_node, 0)
@@ -74,7 +74,7 @@ func setup_for_custom_world(tile_world_node: Node, human_index: int = 0) -> void
 	GameState.reset_for_new_game()
 
 
-## Shared session start: generate world (settlements placed inside), set players. human_index = which settlement is human (-1 = all AI).
+## Shared session start: generate world (empty farm slots), set players. human_index = which player is human (-1 = all AI).
 func _start_session(tile_world_node: Node, human_index: int, world_seed: int = 0) -> void:
 	if not tile_world_node.has_method("set_grid_size") or not tile_world_node.has_method("generate_world"):
 		push_error("GameSession: expects a tile world node (set_grid_size, generate_world)")

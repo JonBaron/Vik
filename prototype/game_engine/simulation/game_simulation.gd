@@ -121,6 +121,7 @@ func snapshot() -> Dictionary:
 			"known_settlements": p.exploration.known_settlements().size(),
 			"contacts": p.exploration.known_contacts().size(),
 			"first_contact_tick": _first_contact_tick(p.exploration),
+			"founded": p.settlement_founded,
 		})
 	var outside := 0
 	var cargo := 0
@@ -270,6 +271,12 @@ func summary() -> Array[Dictionary]:
 				use_n += 1
 		var stored: Dictionary = _months.get(pid, {"fish": 0, "trade": 0, "explore": 0, "return": 0})
 		var months := stored.duplicate()
+		var founder := GameState.get_player(pid)
+		var founded_tick := -1
+		var rejections := {}
+		if founder:
+			founded_tick = founder.founded_tick
+			rejections = founder.founding_rejections.duplicate()
 		out.append({
 			"player": pid,
 			"name": row.name,
@@ -309,6 +316,8 @@ func summary() -> Array[Dictionary]:
 			"resources_end": row.resources,
 			"resources_min": min_resources,
 			"resources_max": max_resources,
+			"founded_tick": founded_tick,
+			"founding_rejections": rejections,
 		})
 	return out
 

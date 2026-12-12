@@ -16,6 +16,8 @@ signal ship_removed(unit: ShipUnit)
 signal shipwrecked(unit: ShipUnit, snapshot: Dictionary)
 ## A player's ship came home and now lies on land by its longhouse.
 signal ship_docked(unit: ShipUnit)
+## The player at this index founded their first farm. Rendering builds the farm; the index does not move.
+signal settlement_founded(player_index: int)
 signal langhus_slots_changed
 ## Emitted when crops were insufficient; event dict has type "GameOverNoFood", title, body. Show event modal.
 signal event_no_food(event_dict: Dictionary)
@@ -68,6 +70,7 @@ func register_turn_participant(participant: TurnParticipant) -> void:
 
 func reset_for_new_game() -> void:
 	players.rebuild_from_session()
+	_mark_settlement_progress()
 	fleet.clear()
 	economy.setup_new_game_slots()
 	_refresh_exploration_visibility()
@@ -91,6 +94,14 @@ func apply_loaded_state(gs: Dictionary) -> void:
 			owner.active_langhus_slots = saved.get("slots", {}).duplicate()
 			owner.families_from_array(saved.get("families", []), int(saved.get("serial", 0)))
 			owner.departed_people_from_array(saved.get("departed", []))
+			if saved.has("founded"):
+				owner.settlement_founded = bool(saved.founded)
+				owner.founded_tick = int(saved.get("founded_tick", 0 if owner.settlement_founded else -1))
+			owner.rejected_sites.clear()
+			for row in saved.get("rejected_sites", []):
+				if row is Array and row.size() >= 2:
+					owner.rejected_sites.append(Vector2i(int(row[0]), int(row[1])))
+			owner.founding_rejections = saved.get("founding_rejections", {}).duplicate()
 		owner.migrate_legacy_slots()
 		var saved_honor: Dictionary = gs.get("settlement_honor", {})
 		owner.resources["honor"] = maxi(0, int(saved_honor.get(pid, 0)))
@@ -308,6 +319,9 @@ func spawn_ship(home_idx: int, rom: int, color_overrides: Dictionary = {}) -> Sh
 func spawn_outside_ship(target_idx: int, rom: int) -> ShipUnit:
 	if world_grid == null:
 		return null
+	var target := _player_at_index(target_idx)
+	if target == null or not target.settlement_founded:
+		return null
 	var spawn_tile: Vector2i = world_grid.get_random_edge_deep_sea_tile(fleet.occupied_tiles())
 	if spawn_tile.x < 0:
 		ObserverLog.log("  [Fremmed] Ingen ledig kant-flise — fremmed skip avlyst")
@@ -320,10 +334,86 @@ func spawn_outside_ship(target_idx: int, rom: int) -> ShipUnit:
 	return unit
 
 
-## Every settlement starts with a færing (FamilyCrew.STARTER_BOAT_ROM) that its one family can sail.
+## One gifted færing per player. A farm that already exists gets it beside the longhouse.
+## A player still seeking gets it on the map edge, with the start crops in the hold.
 func spawn_starter_boats() -> void:
+	var grid := world_grid as WorldGrid
+	var starts: Array[Vector2i] = []
+	if grid:
+		starts = SettlementSite.edge_starts(grid, GameSession.players.size(), grid.world_seed)
 	for i in GameSession.players.size():
-		spawn_ship(i, FamilyCrew.STARTER_BOAT_ROM)
+		var owner := _player_at_index(i)
+		if owner and owner.settlement_founded:
+			spawn_ship(i, FamilyCrew.STARTER_BOAT_ROM)
+		else:
+			var tile := starts[i] if i < starts.size() else Vector2i(-1, -1)
+			_spawn_seeking_ship(i, tile)
+
+
+## Players whose slot is still empty are seeking. A placed tile (heightmap tool, old save) is already founded.
+func _mark_settlement_progress() -> void:
+	var grid := world_grid as WorldGrid
+	if grid == null:
+		return
+	for i in GameSession.players.size():
+		var owner := _player_at_index(i)
+		if owner == null:
+			continue
+		var tile := grid.get_settlement_tile(i)
+		var placed := tile.x >= 0 and tile.y >= 0
+		owner.settlement_founded = placed
+		owner.founded_tick = 0 if placed else -1
+
+
+## Gift færing on an edge tile. Start crops ride in the hold, up to capacity; the rest waits on the player.
+## Other start goods stay put and are not produced or eaten until the farm exists. No second boat.
+func _spawn_seeking_ship(home_idx: int, tile: Vector2i) -> void:
+	var owner := _player_at_index(home_idx)
+	if owner == null or world_grid == null or tile.x < 0:
+		ObserverLog.log("  -> Ingen startskip (ingen kantflise for spiller %d)" % home_idx)
+		return
+	var grid := world_grid as WorldGrid
+	var dx := float(grid.grid_size) * 0.5 - float(tile.x)
+	var dy := float(grid.grid_size) * 0.5 - float(tile.y)
+	var unit := register_ship(ShipNameGenerator.get_unique_name(), FamilyCrew.STARTER_BOAT_ROM, tile,
+		atan2(-dy, dx), home_idx, -1, _new_ship_look(home_idx, {}), false)
+	if unit == null:
+		return
+	unit.task = ShipUnit.TASK_SEEK
+	unit.docked = false
+	var crops: int = int(owner.resources.get(ResourceConstants.Id.CROPS, 0))
+	var aboard: int = mini(crops, unit.cargo_capacity)
+	if aboard > 0:
+		owner.remove_resource(ResourceConstants.Id.CROPS, aboard)
+		unit.cargo[ResourceConstants.Id.CROPS] = aboard
+	ship_spawned.emit(unit)
+	ObserverLog.log("  -> Startskip '%s' ved kanten (%d,%d) med %d avling om bord, høvding '%s'" % [
+		unit.name, tile.x, tile.y, aboard, owner.display_name])
+
+
+## The shared founding. Caller has already checked the site. Still re-checks, and changes nothing if it fails.
+## The start ship is drawn up as the farm's first boat. Provisions unload once. No extra færing, no extra honor.
+func commit_founding(player_index: int, unit: ShipUnit, center: Vector2i) -> bool:
+	var grid := world_grid as WorldGrid
+	var owner := _player_at_index(player_index)
+	if grid == null or owner == null or unit == null or owner.settlement_founded:
+		return false
+	var others: Array[Vector2i] = []
+	for tile in grid.settlement_tiles:
+		others.append(tile)
+	if str(SettlementSite.assess(grid, center, others).reason) != SettlementSite.OK:
+		return false
+	if not SettlementSite.ship_is_present(grid, unit, center):
+		return false
+	grid.place_founded_settlement(player_index, center)
+	owner.settlement_founded = true
+	owner.founded_tick = clock.tick_count
+	owner.set_slot_active(PlayerConstants.LanghusSlot.FARMER, true)
+	settlement_founded.emit(player_index)
+	unit.voyage_honor_paid = true
+	dock_ship(unit)
+	ObserverLog.log("  [Grunnleggelse] '%s' grunnla gård ved (%d,%d)" % [owner.display_name, center.x, center.y])
+	return true
 
 
 ## Look for a new ship: light new wood (ShipLook.create_new); colors from the naust overrides or else
@@ -354,7 +444,7 @@ func _new_ship_look(home_idx: int, overrides: Dictionary) -> ShipLook:
 ## home_player_index: index into GameSession.players for the AI settlement this ship belongs to (-1 = unknown).
 ## heading_y: initial heading (Node3D.rotation.y convention). Cargo max: 10 × rom per ship.
 func register_ship(ship_name: String, rom: int, tile_pos: Vector2i, heading_y: float, home_player_index: int = -1,
-		target_player_index: int = -1, look: ShipLook = null) -> ShipUnit:
+		target_player_index: int = -1, look: ShipLook = null, load_cargo: bool = true) -> ShipUnit:
 	var unit := fleet.create(ship_name, rom, tile_pos, heading_y, target_player_index)
 	unit.built_tick = clock.tick_count
 	unit.launched_tick = clock.tick_count
@@ -364,7 +454,8 @@ func register_ship(ship_name: String, rom: int, tile_pos: Vector2i, heading_y: f
 		return null
 	if look:
 		unit.look = look
-	trade.load_ship_cargo(unit)
+	if load_cargo:
+		trade.load_ship_cargo(unit)
 	fleet.add(unit)
 	if owner:
 		owner.ships.append(unit.id)
@@ -507,8 +598,13 @@ func _advance_families(run_year: bool = true) -> void:
 			for family in player.get_families():
 				family.ensure_people(player.id, clock.tick_count)
 		return
+	# A family still at sea is kept as it boarded: no births, marriages or hunger on a farm that does not exist.
+	var settled: Array = []
+	for player in all_players:
+		if player.settlement_founded:
+			settled.append(player)
 	# Discovery/contact integration is deliberately deferred: no hidden map access.
-	for event in FamilyDemographics.advance(all_players, clock.tick_count, {},
+	for event in FamilyDemographics.advance(settled, clock.tick_count, {},
 			FamilyCrew.away_all_year_ids(fleet.ships, clock.tick_count)):
 		ObserverLog.log("  [Familie] %s" % JSON.stringify(event))
 		if game_log:

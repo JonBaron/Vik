@@ -158,10 +158,15 @@ static func _serialize_game_state() -> Dictionary:
 		var owner: Player = GameState.get_player(pid)
 		owner.sync_families()
 		settlement_honor[pid] = owner.get_resource("honor")
+		var rejected: Array = []
+		for site in owner.rejected_sites:
+			rejected.append([site.x, site.y])
 		family_states[pid] = {"population": owner.langhus_population,
 			"slots": owner.active_langhus_slots.duplicate(),
 			"families": owner.families_to_array(), "serial": owner.family_serial,
-			"departed": owner.departed_people_to_array()}
+			"departed": owner.departed_people_to_array(),
+			"founded": owner.settlement_founded, "founded_tick": owner.founded_tick,
+			"rejected_sites": rejected, "founding_rejections": owner.founding_rejections.duplicate()}
 	data["family_states"] = family_states
 	data["settlement_honor"] = settlement_honor
 	if player:

@@ -36,8 +36,11 @@ func rebuild(world_root: Node3D, world_grid: WorldGrid, terrain_renderer: Terrai
 			human_index = i
 			break
 
+	# The mesh is still the coast from generation. The terrace is in the heightmap, and the yard is
+	# laid out on that, so a building is not pushed into the yard by the old slope.
+	var field := TerrainHeightField.new(world_grid)
 	var ground := func(x: float, z: float) -> float:
-		return terrain_renderer.get_terrain_surface_height_at(x, z)
+		return field.height_at(x, z)
 	var water: float = terrain_renderer.get_water_level()
 	for i in range(GameSession.players.size()):
 		var tile: Vector2i = world_grid.get_settlement_tile(i)

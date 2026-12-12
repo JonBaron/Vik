@@ -28,6 +28,8 @@ static func apply(player_id: String, action: String, data: Dictionary = {}) -> D
 			return _build_ship(player_id, int(data.get("rom", 0)), bool(data.get("with_sail", true)), data.get("overrides", {}))
 		"launch_ship":
 			return _launch_ship(player_id, int(data.get("ship_id", -1)), data.get("tile", null), str(data.get("task", ShipUnit.TASK_TRADE)))
+		"found_settlement":
+			return _found_settlement(player_id, int(data.get("ship_id", -1)), data.get("center", null))
 		"resolve_event":
 			return _resolve_event(player_id, data)
 		"advance_turn":
@@ -62,6 +64,8 @@ static func _slot_toggle(player_id: String, slot_id: String, active: bool) -> Di
 	if gate != OK:
 		return _no(gate)
 	var player := GameState.get_player(player_id)
+	if not player.settlement_founded:
+		return _no(UNAVAILABLE)
 	if active == player.is_slot_active(slot_id):
 		return _no(DUPLICATE)
 	if active and not _farm_is_open(player, slot_id):
@@ -78,6 +82,8 @@ static func _slot_click(player_id: String, slot_id: String) -> Dictionary:
 	if gate != OK:
 		return _no(gate)
 	var player := GameState.get_player(player_id)
+	if not player.settlement_founded:
+		return _no(UNAVAILABLE)
 	if not player.is_slot_active(slot_id) and not _farm_is_open(player, slot_id):
 		return _no(UNAVAILABLE)
 	if not GameState.economy.click_slot(player_id, slot_id):
@@ -101,10 +107,58 @@ static func _spend(player_id: String, cost: Variant) -> Dictionary:
 	return _yes()
 
 
+static func _found_settlement(player_id: String, ship_id: int, center_value: Variant) -> Dictionary:
+	var player := GameState.get_player(player_id)
+	if player == null:
+		return _no(INVALID_OWNER)
+	if player.settlement_founded:
+		return _no(DUPLICATE)
+	var center := _center_of(center_value)
+	if center.x < 0 and not (center_value is Vector2i):
+		return _no(UNKNOWN_ID)
+	var unit := GameState.get_ship(ship_id)
+	if unit == null:
+		return _no(UNKNOWN_ID)
+	if GameState.get_player_id_at_index(unit.home_player_index) != player_id:
+		return _no(INVALID_OWNER)
+	if unit.docked:
+		return _no(UNAVAILABLE)
+	if unit.crew_ids.is_empty():
+		return _no(INSUFFICIENT_CREW)
+	var grid := GameState.world_grid as WorldGrid
+	if grid == null:
+		return _no(UNAVAILABLE)
+	if not SettlementSite.fully_known(player.exploration, center):
+		return _no(SettlementSite.UNKNOWN)
+	var others: Array[Vector2i] = []
+	for tile in grid.settlement_tiles:
+		others.append(tile)
+	var reason := str(SettlementSite.assess(grid, center, others).reason)
+	if reason != SettlementSite.OK:
+		if reason in SettlementSite.PERMANENT:
+			player.note_site_rejection(center, reason)
+		return _no(reason)
+	if not SettlementSite.ship_is_present(grid, unit, center):
+		return _no(SettlementSite.SHIP_ABSENT)
+	if not GameState.commit_founding(_index_of(player_id), unit, center):
+		return _no(UNAVAILABLE)
+	return _yes()
+
+
+static func _center_of(value: Variant) -> Vector2i:
+	if value is Vector2i:
+		return value
+	if value is Array and value.size() >= 2:
+		return Vector2i(int(value[0]), int(value[1]))
+	return Vector2i(-1, -1)
+
+
 static func _build_ship(player_id: String, rom: int, with_sail: bool, overrides: Variant) -> Dictionary:
 	var player := GameState.get_player(player_id)
 	if player == null:
 		return _no(INVALID_OWNER)
+	if not player.settlement_founded:
+		return _no(UNAVAILABLE)
 	if rom < BuildingConstants.MIN_SHIP_ROM or rom > MAX_SHIP_ROM:
 		return _no(UNKNOWN_ID)
 	var cost := BuildingConstants.get_ship_cost(rom, with_sail)

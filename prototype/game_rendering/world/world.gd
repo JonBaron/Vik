@@ -103,6 +103,7 @@ func _ready() -> void:
 	GameState.langhus_slots_changed.connect(_village_people.refresh_families)
 	GameState.event_no_food.connect(_on_event_no_food)
 	GameState.shipwrecked.connect(_on_shipwrecked)
+	GameState.settlement_founded.connect(_on_settlement_founded)
 	GameState.game_over.connect(_on_game_over)
 	world_grid.terrain_generated.connect(_on_terrain_generated)
 
@@ -234,8 +235,6 @@ func _on_terrain_generated() -> void:
 	_settlement_markers.rebuild(self, world_grid, terrain_renderer)
 	_sync_settlement_refs()
 	_village_people.rebuild(world_grid)
-	if cam_ctrl and langhus_marker and is_instance_valid(langhus_marker):
-		cam_ctrl.focus_on(langhus_marker.global_position)
 	if not GameSession.has_human_player():
 		if cam_ctrl and cam_ctrl.camera:
 			cam_ctrl.camera.make_current()
@@ -252,6 +251,10 @@ func _on_terrain_generated() -> void:
 	else:
 		GameState.spawn_starter_boats()
 		_ship_presenter.flush()
+	if cam_ctrl and langhus_marker and is_instance_valid(langhus_marker):
+		cam_ctrl.focus_on(langhus_marker.global_position)
+	elif cam_ctrl and not GameState.ships.is_empty():
+		cam_ctrl.focus_on(_player_focus_position(0))
 	_setup_exploration_view()
 	_hide_loading_screen()
 	if GameSession.has_human_player() and _ground_first_person_camera and langhus_marker and is_instance_valid(langhus_marker):
@@ -569,13 +572,55 @@ func _toggle_orbital_ground_camera() -> void:
 
 func _focus_camera_on_settlement() -> void:
 	var cam_ctrl := get_node_or_null("CameraController") as CameraController
-	var farm := _perspective_farm()
-	if farm == null:
+	var farm := _farm_marker(_viewed_player_index())
+	if farm:
+		if _ground_first_person_camera and _ground_first_person_camera.is_active():
+			_ground_first_person_camera.activate_at_marker(farm)
+		elif cam_ctrl:
+			cam_ctrl.fly_to(farm.global_position)
 		return
-	if _ground_first_person_camera and _ground_first_person_camera.is_active():
-		_ground_first_person_camera.activate_at_marker(farm)
-	elif cam_ctrl:
-		cam_ctrl.fly_to(farm.global_position)
+	if cam_ctrl:
+		cam_ctrl.fly_to(_player_focus_position(_viewed_player_index()))
+
+
+func _on_settlement_founded(index: int) -> void:
+	if terrain_renderer == null or world_grid == null:
+		return
+	_settlement_markers.rebuild(self, world_grid, terrain_renderer)
+	_sync_settlement_refs()
+	_village_people.rebuild(world_grid)
+	if index != _viewed_player_index():
+		return
+	var cam_ctrl := get_node_or_null("CameraController") as CameraController
+	var farm := _farm_marker(index)
+	if cam_ctrl and farm:
+		cam_ctrl.focus_on(farm.global_position)
+
+
+func _viewed_player_index() -> int:
+	var index := _player_index(_exploration_view.player_id) if _exploration_view else -1
+	return index if index >= 0 else 0
+
+
+## Farm when this player has one, otherwise the start ship. The camera uses this before a farm exists.
+func _player_focus_position(player_index: int) -> Vector3:
+	var farm := _farm_marker(player_index)
+	if farm:
+		return farm.global_position
+	var ships := GameState.get_player_ships(player_index)
+	if ships.is_empty() or world_grid == null:
+		return Vector3.ZERO
+	var tile: Vector2i = ships[0].tile_pos
+	var tile_size: float = world_grid.TILE_SIZE
+	return Vector3((float(tile.x) + 0.5) * tile_size, 0.0, (float(tile.y) + 0.5) * tile_size)
+
+
+func _farm_marker(player_index: int) -> Node3D:
+	for child in get_children():
+		if child is Node3D and String(child.name).begins_with("LanghusMarker") \
+				and int(child.get_meta("player_index", -1)) == player_index:
+			return child
+	return null
 
 
 ## Longhouse of the player whose knowledge is shown; the first farm in observer mode.
@@ -892,9 +937,13 @@ func _on_perspective_selected(index: int) -> void:
 		_camera_controller().stop_follow()
 	_exploration_view.player_id = str(_perspective_picker.get_item_metadata(index))
 	_refresh_exploration_view()
-	var farm := _perspective_farm()
-	if farm and _camera_controller():
-		_camera_controller().fly_to(farm.global_position)
+	var viewed := _viewed_player_index()
+	var farm := _farm_marker(viewed)
+	if _camera_controller():
+		if farm:
+			_camera_controller().fly_to(farm.global_position)
+		else:
+			_camera_controller().fly_to(_player_focus_position(viewed))
 
 func _refresh_exploration_view() -> void:
 	if not is_instance_valid(_exploration_fog):

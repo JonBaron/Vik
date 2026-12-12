@@ -50,7 +50,13 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 		ObserverLog.log("  [Skip] '%s' settes på sjøen igjen → mål '%s'" % [unit.name, target_pl.display_name if target_pl else "?"])
 
 	# A voyage may last through one winter; by the next autumn the ship heads home.
+	# A ship with no farm yet keeps exploring. There is nowhere to turn home to.
 	for unit in ships:
+		if unit.is_outside or unit.docked:
+			continue
+		var seeker := GameState.get_player(GameState.get_player_id_at_index(unit.home_player_index))
+		if seeker and not seeker.settlement_founded:
+			continue
 		if VoyageRules.should_turn_home(unit, GameState.tick_count) and not unit.has_pending_event():
 			unit.returning = true
 			ObserverLog.log("  [Skip] '%s' har vært ute i %d turer – snur hjem" % [unit.name, GameState.tick_count - unit.voyage_start_tick()])
@@ -93,6 +99,12 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 			var owner := GameState.get_player(GameState.get_player_id_at_index(home_idx))
 			if owner == null:
 				continue
+			if not owner.settlement_founded:
+				if world_grid is WorldGrid:
+					SettlementSeeker.direct(world_grid, unit, owner)
+				if owner.settlement_founded or unit.docked:
+					occupied.erase(old_pos)
+					continue
 			if unit.task == ShipUnit.TASK_FISH and not unit.returning:
 				var home_tile: Vector2i = world_grid.get_settlement_tile(home_idx)
 				unit.explore_target = AiFishing.choose_ground(owner.exploration, old_pos, home_tile,
@@ -105,6 +117,9 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 					continue
 			var route := _plan_owned_route(world_grid, unit, owner, ships, occupied)
 			if route.is_empty():
+				if unit.task == ShipUnit.TASK_SEEK and not owner.settlement_founded:
+					unit.stuck_turns += 1
+					continue
 				if not unit.returning and unit.target_player_index < 0 and unit.explore_target == ExplorationNavigation.INVALID:
 					unit.returning = true
 				else:
@@ -172,6 +187,10 @@ static func _plan_owned_route(world_grid: Node, unit: ShipUnit, owner: Player, s
 	if unit.returning:
 		unit.explore_target = ExplorationNavigation.INVALID
 		return _authorize(world_grid, ExplorationNavigation.plan_route(knowledge, unit.tile_pos, blockers, home_tile, 4, ShipUnit.SAIL_TILES_PER_TURN), occupied)
+	if unit.task == ShipUnit.TASK_SEEK and not owner.settlement_founded:
+		if unit.explore_target.x < 0 or unit.explore_target == unit.tile_pos:
+			return []
+		return _authorize(world_grid, ExplorationNavigation.plan_route(knowledge, unit.tile_pos, blockers, unit.explore_target, 0, ShipUnit.SAIL_TILES_PER_TURN), occupied)
 	if unit.task == ShipUnit.TASK_FISH:
 		return _authorize(world_grid, ExplorationNavigation.plan_route(knowledge, unit.tile_pos, blockers, unit.explore_target, 0, ShipUnit.SAIL_TILES_PER_TURN), occupied)
 	var target_id := GameState.get_player_id_at_index(unit.target_player_index)

@@ -10,6 +10,8 @@ const HOME_REST_TURNS: int = 4
 ## What a voyage is for: trade and exploration, or fishing near home (FishingRules).
 const TASK_TRADE := "trade"
 const TASK_FISH := "fish"
+## Looking for a first farm. Not a voyage home, and not a trade.
+const TASK_SEEK := "seek"
 ## Distance in tiles a ship sails in one turn (month), measured along its route.
 const SAIL_TILES_PER_TURN: float = 6.0
 
@@ -35,6 +37,10 @@ var home_player_index: int = -1
 var target_player_index: int = -1
 var is_outside: bool = false
 var task: String = TASK_TRADE
+## Landings this voyage already tried for a site. Not saved; a loaded ship may try them again.
+var seek_tried: Array[Vector2i] = []
+## Frontier tiles the ship could not sail to. Cleared when the map grows. Not saved.
+var seek_blocked: Array[Vector2i] = []
 ## Turns spent fishing on the fishing ground this voyage.
 var fished_turns: int = 0
 var voyage_traded: bool = false

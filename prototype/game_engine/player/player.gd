@@ -25,6 +25,14 @@ var bases: Array = []
 ## Ids of this player's ShipUnits (GameState.fleet); kept by GameState.register_ship / restore_fleet.
 var ships: Array = []
 var land_units: Array = []
+## False while this player is still at sea looking for a first farm. The autoload human starts founded.
+var settlement_founded: bool = true
+## Turn the farm was founded. -1 while still seeking. 0 for a farm that was already there when the save was old.
+var founded_tick: int = 0
+## Centers the command rejected for good. A ship that has not arrived yet is not listed.
+var rejected_sites: Array[Vector2i] = []
+## How often a founding was refused, by reason. Measurement only.
+var founding_rejections: Dictionary = {}
 
 # --- Ship colors (0–11, ShipMaterials.TOP_STRAKE_COLORS). Set at new game, editable in naust. ---
 var sail_color_1: int = 0
@@ -170,6 +178,13 @@ func families_from_array(arr: Array, serial: int) -> void:
 			families.append(Family.from_dict(d))
 	family_serial = maxi(serial, families.size())
 	sync_families()
+
+
+## Remember a site the command refused. The seeker will not sail back to it.
+func note_site_rejection(center: Vector2i, reason: String) -> void:
+	if center not in rejected_sites:
+		rejected_sites.append(center)
+	founding_rejections[reason] = int(founding_rejections.get(reason, 0)) + 1
 
 
 ## Old saves staffed SlotJarl. That seat is the sailmaker now; honor is not a workplace.

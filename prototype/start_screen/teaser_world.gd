@@ -117,6 +117,7 @@ func build(world_seed: int) -> Node3D:
 	grid.set_grid_size(GRID_SIZE)
 	grid.generate_world(world_seed, {}, 1)
 	GameSession.setup_for_custom_world(grid, 0)
+	_found_shown_farm(grid)
 
 	var terrain := TerrainRenderer.new()
 	terrain.name = "TerrainRenderer"
@@ -145,6 +146,44 @@ func build(world_seed: int) -> Node3D:
 	GameSession.clear_tile_world()
 	GameState.players.rebuild_from_session()
 	return build_root
+
+
+## The menu picture is one established farm. A new game still starts at sea; this only places the
+## farm the camera orbits, through the same command as play.
+static func _found_shown_farm(grid: WorldGrid) -> void:
+	GameState.spawn_starter_boats()
+	var sites := SettlementSite.packed_centers(grid)
+	var ships := GameState.get_player_ships(0)
+	if sites.is_empty() or ships.is_empty():
+		return
+	var owner := GameState.get_player(GameState.get_player_id_at_index(0))
+	if owner == null:
+		return
+	var ordered: Array[Vector2i] = []
+	var mid := float(grid.grid_size) * 0.5
+	for center in sites:
+		var inside := center.x > grid.grid_size * 0.25 and center.x < grid.grid_size * 0.75 \
+			and center.y > grid.grid_size * 0.25 and center.y < grid.grid_size * 0.75
+		if inside:
+			ordered.append(center)
+	if ordered.is_empty():
+		ordered = sites
+	ordered.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var da := Vector2(float(a.x) + 0.5 - mid, float(a.y) + 0.5 - mid).length_squared()
+		var db := Vector2(float(b.x) + 0.5 - mid, float(b.y) + 0.5 - mid).length_squared()
+		return da < db)
+	for center in ordered:
+		var landings := SettlementSite.open_landings(grid, center)
+		if landings.is_empty():
+			continue
+		ships[0].tile_pos = landings[0]
+		ships[0].docked = false
+		for dx in range(-1, 2):
+			for dy in range(-1, 2):
+				owner.exploration.reveal(grid, center + Vector2i(dx, dy), 0)
+		owner.exploration.reveal(grid, landings[0], 1)
+		if GameState.perform_action(owner.id, "found_settlement", {"ship_id": ships[0].id, "center": center}):
+			return
 
 
 ## Camera height for the whole orbit: ORBIT_HEIGHT above the farm, or higher where the land between

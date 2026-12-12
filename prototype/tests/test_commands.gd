@@ -18,6 +18,8 @@ func _run_tests() -> void:
 		elif ai_id.is_empty():
 			ai_id = player.id
 	check(not human_id.is_empty() and not ai_id.is_empty(), "both seats exist")
+	GameState.spawn_starter_boats()
+	_establish(grid)
 	_test_same_rules(human_id, ai_id)
 	_test_slots(human_id)
 	_test_replay(human_id)
@@ -30,6 +32,28 @@ func _run_tests() -> void:
 	GameState.clear_ships()
 	GameSession.clear_tile_world()
 	await get_tree().process_frame
+
+
+## The command checks below are the established farm. A new game is still at sea until this runs.
+func _establish(grid: WorldGrid) -> void:
+	var sites := SettlementSite.packed_centers(grid)
+	for index in GameSession.players.size():
+		var ships := GameState.get_player_ships(index)
+		var owner := GameState.get_player(GameState.get_player_id_at_index(index))
+		if owner == null or ships.is_empty():
+			continue
+		for center in sites:
+			var landings := SettlementSite.open_landings(grid, center)
+			if landings.is_empty():
+				continue
+			ships[0].tile_pos = landings[0]
+			ships[0].docked = false
+			for dx in range(-1, 2):
+				for dy in range(-1, 2):
+					owner.exploration.reveal(grid, center + Vector2i(dx, dy), 0)
+			owner.exploration.reveal(grid, landings[0], 1)
+			if GameState.perform_action(owner.id, "found_settlement", {"ship_id": ships[0].id, "center": center}):
+				break
 
 
 func _test_spend_rules() -> void:
@@ -114,7 +138,14 @@ func _test_build_and_ships(human_id: String, ai_id: String) -> void:
 	var after := GameState.ships.size()
 	check(not GameState.perform_action(human_id, "build_ship", {"rom": 2, "with_sail": true}), "a second ship is not built on empty stores")
 	check_eq(GameState.ships.size(), after, "the failed build adds no ship")
-	var unit: ShipUnit = GameState.get_player_ships(_index_of(human_id))[0]
+	var unit: ShipUnit = null
+	for ship in GameState.get_player_ships(_index_of(human_id)):
+		if not ship.docked:
+			unit = ship
+			break
+	check(unit != null, "the built ship is at sea")
+	if unit == null:
+		return
 	var tile := unit.tile_pos
 	check(not GameState.perform_action(ai_id, "launch_ship", {"ship_id": unit.id, "tile": Vector2i(1, 1)}), "the neighbour does not own the ship")
 	check(not GameState.perform_action(human_id, "launch_ship", {"ship_id": unit.id, "tile": Vector2i(1, 1)}), "a ship already at sea is not launched twice")
