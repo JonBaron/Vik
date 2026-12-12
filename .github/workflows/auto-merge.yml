@@ -1,12 +1,17 @@
 name: Auto-merge
 
-# Enables squash auto-merge on every ready pull request from a branch in this repository.
-# GitHub then merges it once the ruleset on main is satisfied (godot-tests green, branch up to date).
-# Pull requests from forks are never touched. Converting a pull request to draft stops auto-merge.
+# Enables squash auto-merge on every ready pull request from a branch in this repository that targets
+# the default branch. GitHub then merges it once the ruleset on main is satisfied (godot-tests green,
+# branch up to date). Pull requests from forks are never touched. Converting a pull request to draft
+# stops auto-merge.
+#
+# Stacked pull requests (based on another feature branch) are skipped: merging them would land the
+# work in the parent branch, which may already be merged and then never reaches main. They get
+# auto-merge once they are retargeted to main.
 
 on:
   pull_request:
-    types: [opened, reopened, ready_for_review]
+    types: [opened, reopened, ready_for_review, edited]
 
 permissions:
   contents: write
@@ -16,7 +21,10 @@ jobs:
   enable-auto-merge:
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
-      !github.event.pull_request.draft
+      !github.event.pull_request.draft &&
+      github.event.pull_request.base.ref == github.event.repository.default_branch &&
+      github.event.pull_request.auto_merge == null &&
+      (github.event.action != 'edited' || github.event.changes.base != null)
     runs-on: ubuntu-latest
     steps:
       - name: Enable auto-merge (squash)
