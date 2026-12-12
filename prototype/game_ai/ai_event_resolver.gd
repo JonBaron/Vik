@@ -23,11 +23,21 @@ func resolve_event(unit: ShipUnit, target_player_id: String) -> String:
 		"Raiders":
 			choice = "no"  # AI refuses; raid happens regardless
 		"WorkSeekers":
-			choice = "yes" if _can_feed_one_more(target_player_id) else "no"
+			choice = "yes" if _can_receive_settlers(target_player_id) else "no"
 		_:
 			choice = "no"
 	_log_event_effect(ev_type, ev.get("data", {}), choice, target_player_id)
 	return choice
+
+
+## Food for one more family, and enough collective honor to found the household.
+func _can_receive_settlers(player_id: String) -> bool:
+	if not _can_feed_one_more(player_id):
+		return false
+	var p: Player = GameState.get_player(player_id)
+	if p == null:
+		return false
+	return FamilyDemographics.can_found_household(FamilyDemographics.settlement_honor(p))
 
 
 ## Food for half a year for every family, the newcomers included.

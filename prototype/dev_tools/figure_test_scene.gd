@@ -245,6 +245,7 @@ func _reset_families() -> void:
 	for i in range(2):
 		var player := Player.new("demo_%d_%d" % [_seed, i])
 		player.langhus_population = 2
+		player.resources[ResourceConstants.Id.HONOR] = FamilyDemographics.NEW_HOUSEHOLD_HONOR
 		player.sync_families()
 		for family in player.families:
 			family.ensure_people(player.id, 0)

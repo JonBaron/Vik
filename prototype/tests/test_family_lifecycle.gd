@@ -26,6 +26,7 @@ func _run() -> String:
 	for i in range(2):
 		var p := Player.new("test_%d" % i)
 		p.langhus_population = 3
+		p.resources[ResourceConstants.Id.HONOR] = FamilyDemographics.NEW_HOUSEHOLD_HONOR
 		p.sync_families()
 		for f in p.families:
 			f.ensure_people(p.id, 0)

@@ -8,4 +8,6 @@ Høysetet og `SlotJarl` blir stående i langhuset og på skiltet til del B bytte
 
 50-års sjekk (seeds 1, 2, 3, 42 og 777, 600 måneder, fem bygder): motorreglene holdt, og ære bare økte. Sluttbeholdning per bygd lå mellom 14 og 556. Det er en sjekk av at ære samles fra ferder og ikke brukes som betaling, ikke en balanse av seilskip. 100-års sammenligning og flåtebalanse hører til senere deler.
 
-Del B–D gjenstår. Del A endrer ikke skipsbygging.
+Nye hushold (#117). Grunnleggerfamilien står uten ære. Et nytt hushold krever minst 3 ære (`FamilyDemographics.NEW_HOUSEHOLD_HONOR`), enten ekteparet stifter det eller bygda tar imot nybyggere. Æren brukes ikke opp. Matbuffer og slektskap er uendret. Lav ære oppløser ingen familie som allerede finnes. Ekteskap inn i et hushold som har barn, krever ikke ære og gir ikke en ny familie. Kjente naboer følger samme krav; ukjente bygder er ikke kandidater. Seilskipets æreterskel hører til senere. 50-årssjekk (seeds 1, 2, 3, 42 og 777, 600 måneder): 24 av 25 bygder vokser. Den ene som dør hadde allerede passert 3 ære. Terskelen beholdes.
+
+Del B, seilrigg og flåtestrategi gjenstår. Denne terskelen endrer ikke skipsbygging.

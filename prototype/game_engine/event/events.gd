@@ -219,6 +219,11 @@ static func _apply_raid(unit: ShipUnit, target_player_id: String) -> void:
 static func _apply_work_seekers(target_player_id: String, ev: Dictionary, choice: String) -> void:
 	if choice != "yes":
 		return
+	var honor: int = GameState.get_player_resource(target_player_id, ResourceConstants.Id.HONOR)
+	if not FamilyDemographics.can_found_household(honor):
+		ObserverLog.log("    [Arbeidssøkere] '%s' har %d ære, trenger %d – tar ikke imot" % [
+			_display_name(target_player_id), honor, FamilyDemographics.NEW_HOUSEHOLD_HONOR])
+		return
 	var data: Dictionary = ev.get("data", {})
 	var resources: Array = data.get("resources", [])
 	# Verify player still has enough of each resource, then deduct
