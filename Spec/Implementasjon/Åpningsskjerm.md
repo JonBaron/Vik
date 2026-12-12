@@ -15,7 +15,12 @@ Issue #48: det lages en ny verden hver gang man går inn i åpningsmenyen.
   nær kartkanten; da prøves en ny seed (`build_random`, opptil `MAX_SEED_ATTEMPTS`), og til slutt
   `FALLBACK_SEED`
 - `TerrainRenderer` med terreng, vann og vegetasjon, i tidlig sommer
-- `WorldSettlementMarkers` (langhus, naust, røyk) og `WorldVillagePeople` (familiene)
+- Etter grunnleggelse setter `TeaserFarmFixture` (#211) gården til langhusnivå 5, 5 familier og
+  bygde arbeidsplasser (åker, sauekve, snekker, smie, naust) via vanlige kommandoer med teaser-
+  ressurser. Dette påvirker ikke nytt spill: `GameSession` tømmes etter bygging, og vanlig start
+  er fortsatt én familie, én færing og 5 mat + 5 tømmer
+- `WorldSettlementMarkers` (langhus, naust, røyk) og `WorldVillagePeople` (familiene). Kamerabane
+  (`ORBIT_RADIUS` / `ORBIT_HEIGHT`) er justert så hele den utbygde gården får plass i bildet
 
 Høydene følger kartstørrelsen (`HeightmapGenerator.LAND_RISE`): landet stiger et fast antall meter
 per rute innover fra stranden, så øyene på det lille kartet blir lave åser (ca. 25–40 m) og ikke
@@ -62,6 +67,9 @@ meste av spillet er på plass.
 - det finnes mesher, men ingen klikkbare noder, tekst eller skript;
 - `GameSession` er tømt etterpå;
 - scenen kan pakkes og pakkes ut med alle mesher og kamerafokus.
+
+`tests/test_teaser_farm_fixture.gd` sjekker at teaser-fixturen gir nivå 5 / 5 familier / synlige
+arbeidsplasser, og at en ny sesjon etterpå ikke arver familier, lager eller bygninger.
 
 `tests/test_start_screen_menu.gd` sjekker at hovedmenyen bare har «Start», at «Nytt spill» og
 «Last spill» ligger blant dev-knappene, og at Vik-logoen ligger over scenen uten å ta klikk.

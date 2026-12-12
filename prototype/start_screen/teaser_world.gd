@@ -9,16 +9,17 @@ signal shown
 
 ## Off for now (#48): a fresh world on every visit to the start screen.
 const USE_CACHE := false
-const CACHE_VERSION := 3
+const CACHE_VERSION := 4
 ## Many random worlds put the farm near the map edge; try this many seeds, then use FALLBACK_SEED.
 const MAX_SEED_ATTEMPTS := 8
 const FALLBACK_SEED := 4
 const CACHE_DIR := "user://teaser"
 const GRID_SIZE := 16
-const ORBIT_RADIUS := 58.0
-const ORBIT_HEIGHT := 20.0
+## Wider orbit so a level-5 farm with workplaces stays in frame (#211).
+const ORBIT_RADIUS := 72.0
+const ORBIT_HEIGHT := 22.0
 const ORBIT_SPEED := 0.035  # radians per second
-const LOOK_HEIGHT := 4.0
+const LOOK_HEIGHT := 5.0
 ## The orbit is raised so the camera clears the land (and its trees) it passes over on the way round.
 const TREE_CLEARANCE := 26.0  # tallest trees: 18 m billboard height × 1.3
 const SUMMER_PHASE := 4  # SeasonPhase: early summer
@@ -183,6 +184,7 @@ static func _found_shown_farm(grid: WorldGrid) -> void:
 				owner.exploration.reveal(grid, center + Vector2i(dx, dy), 0)
 		owner.exploration.reveal(grid, landings[0], 1)
 		if GameState.perform_action(owner.id, "found_settlement", {"ship_id": ships[0].id, "center": center}):
+			TeaserFarmFixture.apply(owner.id)
 			return
 
 
