@@ -9,7 +9,7 @@ og fra issue-teksten, og hva som gjenstår, delt i egne oppgaver.
 | Punkt | Status | Merknad |
 |---|---|---|
 | Bygges i naust via gårdens logistikk; ressurser og arbeid bundet i et prosjekt over flere turer | Delvis | Materialene kommer fra langhuset, men skipet blir til på én tur. Ingen byggekø, ingen byggetid, arbeid reserveres ikke. |
-| Samme autoritative modell for AI og menneske | Delvis | Kostnad, kapasitet, mannskap og skrog er felles. Byggetid finnes ikke. Seil/årer-valget (`with_sail`) brukes ikke (alltid seil). Naustet har egen grense 2–8 og bruker ikke `unlocked_ship_rom` som AI-en. |
+| Samme autoritative modell for AI og menneske | Delvis | Kostnad, kapasitet, mannskap, skrog og ære-terskel er felles. Byggetid finnes ikke. Seil/årer-valget (`with_sail`) brukes ikke (alltid seil for seilskip). Naustet har egen grense 2–8. |
 | Parametrisk skrog og frøbaserte varianter; rendering leser designparametre | Ferdig | `ShipDesignParams` → `ShipCurveData` → `ShipGenerator`; variasjon via `ShipLook`. |
 | Mannskap og last adskilt; materialer reservert og forbrukt; ferdigstillelse og eierskap; flere skip per gård | Delvis | Mannskap/last, eierskap og flere skip er på plass. Materialer forbrukes ved bygging, men reserveres ikke i et prosjekt. |
 | Små båter først; store krever mer; tydelig dyphavsegnethet | Delvis | Progresjonen fra små båter finnes for AI. Det finnes ingen regel for hvilke skip som tåler dyphav (`deep_sea` er bare terreng). |

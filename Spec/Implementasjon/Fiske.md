@@ -17,8 +17,9 @@ Gårdene har et tak på åtte (24 familier, se `Mat-og-befolkning.md`).
 ## AI (`AiFishing`)
 
 - Når et skip skal ut, velger AI-en fiske hvis maten på lager pluss det skipene som alt fisker
-  fanger på et år, er mindre enn ett års forbruk (`choose_task`). Ellers handler og utforsker
-  skipet.
+  fanger på et år, er mindre enn ett års forbruk (`choose_task`). Robåter fortsetter å fiske
+  også med litt overskudd (under to års mat); seilskip går til handel/utforskning når maten
+  er dekket (#119).
 - Fiskefeltet (`choose_ground`) er det nærmeste kjente vannet innen avstanden. Åpent hav
   foretrekkes framfor kyst, og et felt et synlig skip ligger på, velges ikke. Et skjult skip
   flytter ikke feltet. Skipet holder på feltet (`ShipUnit.explore_target`) gjennom turen.
