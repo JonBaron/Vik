@@ -19,11 +19,17 @@ Godot 4.7 / GDScript project in `prototype/`. Specs live in `Spec/`, game data i
 - Ready (non-draft) PRs from branches in this repository get auto-merge (squash) enabled by
   `.github/workflows/auto-merge.yml`: GitHub merges them as soon as `godot-tests` is green and the
   branch is up to date with `main`. Open the PR as a draft, or convert it to draft, if it must not be
-  merged yet. When `main` has moved on, rebase on `origin/main`, resolve conflicts, rerun the tests and
-  push; the PR then merges without further action.
+  merged yet. `.github/workflows/update-pr-branches.yml` brings auto-merge PRs that fall behind
+  `main` up to date one at a time. It cannot resolve conflicts: when your PR conflicts with `main`,
+  rebase on `origin/main`, resolve the conflicts, rerun the tests and push; the PR then merges without
+  further action.
 - One logical change per commit, English commit messages. Keep PRs focused on one issue; reference it
   with `Resolves #N` / `Part of #N`.
 - A PR that depends on another PR says so, and is rebased on `main` once the other one is merged.
+  Do not base a PR on another feature branch: a PR merged into a feature branch never reaches
+  `main` if that branch was merged first, so auto-merge only applies to PRs that target `main`.
+  Wait for the other PR, or keep the dependent work as a draft until it is merged, then rebase and
+  retarget to `main`.
 
 ## Parallel work
 
