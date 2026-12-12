@@ -31,9 +31,11 @@ Eng, åker og småplanter blir på `FOLIAGE_DENSITY_FACTOR` 0.5. Avstanden mello
 
 Nærskogen er mesh ut til 520 m, som er utenfor standardkameraet på 400 m. Billboards tones inn fra
 420 m, og de to kryssfader over 100 m i stedet for å ligge doble i et bredt belte. Samme plassering,
-skala og bakkefeste brukes for mesh og billboard. Tile-seed, tåke og ryddet gårdstun er uendret.
+skala og bakkefeste brukes for mesh og billboard. Billboard-`MultiMeshInstance3D` er delt i romlige
+celler (~128 m) slik at `visibility_range` følger cellens midtpunkt, ikke hele kartet/chunken
+(#193). Tile-seed, tåke og ryddet gårdstun er uendret.
 
-Test: `tests/test_forest_density.gd`.
+Test: `tests/test_forest_density.gd`, `tests/test_billboard_lod.gd`.
 
 ## Heng ved turbytte (#91)
 
