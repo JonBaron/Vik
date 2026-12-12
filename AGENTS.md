@@ -25,6 +25,53 @@ Godot 4.7 / GDScript project in `prototype/`. Specs live in `Spec/`, game data i
   with `Resolves #N` / `Part of #N`.
 - A PR that depends on another PR says so, and is rebased on `main` once the other one is merged.
 
+## Parallel work
+
+Several agents work at the same time. Most merge conflicts come from a few shared files, so work
+is split into lanes by the files it touches, not by topic.
+
+| Lane | Typical files |
+|---|---|
+| `motor-skip` | `game_engine/ship/`, `game_engine/trade/`, ship parts of `game_ai/` |
+| `motor-bygd` | `game_engine/settlement/`, `game_engine/economy/`, `game_engine/player/`, `game_engine/event/` |
+| `world-3d` | `game_rendering/world/`, `game_rendering/buildings/` |
+| `skip-3d` | `game_rendering/ship/`, `game_rendering/people/` |
+| `terreng` | `game_rendering/terrain/`, `game_rendering/shaders/` |
+| `ui` | `game_rendering/ui/`, `start_screen/`, HUD |
+| `solo` | Refactorings and changes across many areas; nothing else in the touched files meanwhile |
+
+Hotspots – files most PRs used to touch. A change to one of these is listed explicitly under
+"Berører" in the issue, and only one open PR at a time may change it:
+`game_rendering/world/world.gd`, `game_rendering/world/world_village_people.gd`,
+`game_rendering/world/world_settlement_markers.gd`, `game_engine/game_state.gd`,
+`game_engine/simulation/game_simulation.gd`, `game_engine/settlement/settlement_economy.gd`,
+`game_engine/event/events.gd`, `system/save_system.gd`, `tests/test_world_farmsteads.gd`,
+`tests/test_simulation.gd`, `Spec/Implementasjon/Skip.md`, `Spec/Implementasjon/Bygninger.md`.
+
+### Issues (the organizing agent)
+
+- Every task issue states `Spor`, `Berører` (files or folders), `Avhenger av` and acceptance
+  criteria; use the "Oppgave" issue template.
+- Release a task only when its dependencies are merged and no open PR touches the same hotspot.
+  Tasks in different lanes without shared files may run in parallel; tasks in one lane run one after
+  another.
+- After a merge, close the resolved issue (if `Resolves #N` did not), and update issues that
+  depended on it or that describe the merged work as still open.
+- Split a task that needs both engine and rendering changes into an engine issue and a rendering
+  issue; the rendering issue depends on the engine issue.
+
+### Pull requests (the implementing agents)
+
+- Take one task from your own lane. Before starting, check open PRs
+  (`gh pr list --json number,files`); if one touches the same hotspot, wait or pick another task.
+- Stay within the files listed under `Berører`. If the task needs another hotspot, say so in the
+  issue instead of quietly widening the PR.
+- Keep PRs small: engine and rendering in separate PRs, preferably under ~10 files. No drive-by
+  reformatting or renames in shared files.
+- Add new code in new files where reasonable (a new presenter, controller, service or test file)
+  rather than growing a hotspot.
+- Before every push: `git fetch origin main && git rebase origin/main`, then rerun the tests.
+
 ## Architecture (separation of concerns)
 
 | Folder | Owns | May use |
