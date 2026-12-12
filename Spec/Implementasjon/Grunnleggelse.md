@@ -84,7 +84,8 @@ Når en gård grunnlegges midt i spillet (#171):
 
 1. Motoren merker tunet uten å endre høydekartet (`place_founded_settlement`).
 2. Rendering bygger terreng- og vannmesh på nytt fra høydekartet (`TerrainRenderer.remesh_from_heightmap`).
-   Meshet kan fortsatt vise en visuell terrasse til grafikkoppfølgingen av #210.
+   Meshet beholder helningen, inkludert overflatestøy. Gulvet ligger på det høyeste punktet under
+   grunnflaten, og fundamentet når bakken på den lave siden.
 3. Terrengvegetasjon på 3×3-tunet fjernes (`clear_settlement_foliage`); hogstplassens WorkArea-trær beholdes.
 4. `WorldSettlementMarkers` og landsbyfolk bygges på den ferdige overflaten.
 

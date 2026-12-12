@@ -10,23 +10,20 @@ extends RefCounted
 ## attempts is returned with "ok" = false (deterministically) and takes no space.
 ##
 ## Checks per building: rotated footprints incl. roof overhang and PADDING must not overlap, nor may
-## any footprint cover another building's entrance zone; the slope under the walls must be within
-## BuildingSite.DEFAULT_MAX_DROP (NAUST_MAX_DROP for the naust); the ground under the walls must be
+## any footprint cover another building's entrance zone; the steepest step under the footprint must
+## be under 30° (a naust may stand on a steeper beach); the ground under the footprint must be
 ## above the water; with max_radius, the whole footprint must lie within that distance of `center`.
 
 const MAX_TRIES: int = 40
 const PADDING: float = 1.5
 const ENTRANCE_DEPTH: float = 3.0
 const DRY_MARGIN: float = 0.3
-## A naust stands on the shore slope with its sea gable raised on taller stones.
-const NAUST_MAX_DROP: float = 2.0
 ## layout_tiles keeps buildings this far inside their tile, tries spots this far apart and doors
-## turned this much (radians) from facing the yard, and allows this drop under the walls (the
-## farm's tiles may slope).
+## turned this much (radians) from facing the yard. The farm's tiles may slope up to the same 30°
+## the yard itself allows; the foundation takes up the drop.
 const TILE_EDGE_MARGIN: float = 1.5
 const TILE_SAMPLE_STEP: float = 2.0
 const TILE_YAW_OFFSETS: Array[float] = [0.0, 0.3, -0.3]
-const TILE_MAX_DROP: float = 2.5
 ## Functions for ids 1, 2, ... (id 0 is always the langhus)
 const ORDER: Array = ["stue", "bur", "fjos", "smie", "bur", "stue", "fjos", "bur", "smie"]
 
@@ -129,7 +126,7 @@ static func _place_in_tile(e: Dictionary, ground: Callable, water: float, center
 	for pos in candidates:
 		for turn in TILE_YAW_OFFSETS:
 			var yaw := _yaw_facing(facing.rotated(turn), gable)
-			if _inside(tile_rect, pos, yaw, size) and _try(e, q, pos, yaw, ground, water, placed, bounds, TILE_MAX_DROP):
+			if _inside(tile_rect, pos, yaw, size) and _try(e, q, pos, yaw, ground, water, placed, bounds):
 				return
 	e.reason = "no room in tile %s" % tile
 
@@ -231,7 +228,7 @@ static func _yaw_facing(dir: Vector2, gable_door: bool) -> float:
 
 
 static func _try(e: Dictionary, q: Dictionary, pos: Vector2, yaw: float, ground: Callable, water: float, placed: Array,
-		bounds: Dictionary, max_drop: float = -1.0) -> bool:
+		bounds: Dictionary) -> bool:
 	var size: Vector2 = e.size
 	for corner in _rect(pos, yaw, size):
 		if corner.distance_to(bounds.center) > bounds.radius:
@@ -240,9 +237,8 @@ static func _try(e: Dictionary, q: Dictionary, pos: Vector2, yaw: float, ground:
 	var local := func(x: float, z: float) -> float:
 		var w: Vector3 = Vector3(pos.x, 0.0, pos.y) + basis * Vector3(x, 0.0, z)
 		return float(ground.call(w.x, w.z))
-	if max_drop < 0.0:
-		max_drop = NAUST_MAX_DROP if e.function == "naust" else BuildingSite.DEFAULT_MAX_DROP
-	var site := BuildingSite.evaluate(local, q.length, q.width, max_drop)
+	var max_slope := BuildingSite.NAUST_MAX_SLOPE_DEG if e.function == "naust" else BuildingSite.MAX_SLOPE_DEG
+	var site := BuildingSite.evaluate(local, q.length, q.width, max_slope)
 	if not site.ok or site.low_y < water + DRY_MARGIN:
 		return false
 	var rect := _rect(pos, yaw, size + Vector2(PADDING, PADDING))

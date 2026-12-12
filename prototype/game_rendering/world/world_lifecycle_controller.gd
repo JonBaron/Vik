@@ -135,7 +135,7 @@ func _on_settlement_facilities_changed() -> void:
 	WorkArea.apply_phase_under(_host, GameState.get_phase())
 
 
-## Remesh the terrace, clear yard foliage, then place buildings on the finished surface (#171).
+## Remesh the natural slope, clear yard foliage, then place buildings on the finished surface (#210).
 func _present_founded_settlements() -> void:
 	_presenting_founded = true
 	while _founded_dirty:

@@ -11,6 +11,7 @@ func _run_tests() -> void:
 	_test_winding()
 	_test_post_generator()
 	_test_foundation_terrain()
+	_test_yard_mesh_keeps_slope()
 	_test_facade()
 	_test_settlement()
 
@@ -205,10 +206,34 @@ func _test_foundation_terrain() -> void:
 	var q: Dictionary = LogBuildingGenerator.validate(p).params
 	var site := BuildingSite.evaluate(slope, q.length, q.width)
 	check(site.ok, "site: gentle slope rejected (%s)" % site.reason)
-	var steep := BuildingSite.evaluate(func(x: float, z: float) -> float: return 0.4 * z, q.length, q.width)
-	check(not steep.ok, "site: steep slope accepted")
+	var under_limit := tan(deg_to_rad(29.0))
+	var accepted := BuildingSite.evaluate(func(x: float, _z: float) -> float: return under_limit * x, q.length, q.width)
+	check(accepted.ok, "site: 29° rejected (%s)" % accepted.reason)
+	var measured: float = accepted.slope_deg
+	check(measured < 30.0, "site: 29° measured %.1f°" % measured)
+	var over_limit := tan(deg_to_rad(31.0))
+	var steep := BuildingSite.evaluate(func(x: float, _z: float) -> float: return over_limit * x, q.length, q.width)
+	check(not steep.ok, "site: 31° accepted")
+	var mound := func(x: float, z: float) -> float: return 0.15 * (2.0 - absf(x))
+	var peaked := BuildingSite.evaluate(mound, 4.0, 4.0)
+	check(peaked.ok, "site: gentle interior mound rejected (%s)" % peaked.reason)
+	check(peaked.origin_y > 0.25, "site: floor ignored the interior mound (%.2f)" % peaked.origin_y)
+	var beach := tan(deg_to_rad(40.0))
+	var naust := BuildingSite.evaluate(func(x: float, _z: float) -> float: return 8.0 + beach * x, 8.0, 4.0, BuildingSite.NAUST_MAX_SLOPE_DEG)
+	check(naust.ok, "site: naust refused a 40° beach (%s)" % naust.reason)
+	var house_on_beach := BuildingSite.evaluate(func(x: float, _z: float) -> float: return 8.0 + beach * x, 8.0, 4.0)
+	check(not house_on_beach.ok, "site: a house was allowed on a 40° beach")
 	var bad := BuildingSite.evaluate(func(_x: float, _z: float) -> float: return NAN, 5.0, 4.0)
 	check(not bad.ok, "site: NaN ground accepted")
+	var rise := tan(deg_to_rad(20.0))
+	var plan: Array = [{"function": "langhus", "tile": Vector2i.ZERO, "workplace": "sailmaker",
+		"overrides": {"length": 14.0}}]
+	var placed := SettlementGenerator.layout_tiles(3, plan, func(x: float, _z: float) -> float: return 12.0 + rise * x,
+		-50.0, Vector2.ZERO, 32.0)
+	check(placed[0].ok, "layout: longhouse refused a 20° yard (%s)" % placed[0].reason)
+	var too_steep := SettlementGenerator.layout_tiles(3, plan, func(x: float, _z: float) -> float: return 12.0 + over_limit * x,
+		-50.0, Vector2.ZERO, 32.0)
+	check(not too_steep[0].ok, "layout: longhouse accepted a 31° yard")
 	var ground := BuildingSite.relative(slope, site.origin_y)
 	for foundation in ["drystone", "pads"]:
 		p.foundation = foundation
@@ -235,6 +260,27 @@ func _test_foundation_terrain() -> void:
 		check(buried_wood == 0, "%s: %d wood vertices below the ground" % [foundation, buried_wood])
 		check(floating == 0, "%s: %d foundation vertices above the ground" % [foundation, floating])
 		node.free()
+
+
+## A founded yard is not pinned to one height. The finished mesh keeps the heightmap's slope.
+func _test_yard_mesh_keeps_slope() -> void:
+	var grid := WorldGrid.new()
+	grid.set_grid_size(8)
+	grid.world_seed = 7
+	for x in grid.grid_size:
+		for y in grid.grid_size:
+			grid.heightmap[x][y] = 30.0 + float(x) * 16.0
+			grid.terrain[x][y] = Tiles.Meadow.Id
+	grid.settlement_tiles.append(Vector2i(3, 3))
+	var field := TerrainHeightField.new(grid)
+	var builder := TerrainMeshBuilder.new(grid, field)
+	builder.build_terrain()
+	var left := Vector2(2.7 * grid.TILE_SIZE, 3.5 * grid.TILE_SIZE)
+	var right := Vector2(4.3 * grid.TILE_SIZE, 3.5 * grid.TILE_SIZE)
+	var low: float = builder.surface_height_at(left.x, left.y)
+	var high: float = builder.surface_height_at(right.x, right.y)
+	check(high - low > 8.0, "yard mesh was flattened (rise %.2f m over 51 m)" % (high - low))
+	grid.free()
 
 
 func _test_facade() -> void:
