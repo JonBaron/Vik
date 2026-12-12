@@ -17,8 +17,15 @@ static func consider(player_id: String) -> void:
 	var reserve := FOOD_PER_NEXT_FAMILY * (pop + 1)
 	if SettlementEconomy.food_in(player.resources) < reserve:
 		return
+	# Housing becomes the sticky goal so workplace spend respects the lumber reserve (#188).
+	var workplace_goal := str(player.ai_investment_goal)
+	if not workplace_goal.is_empty() and workplace_goal != AiInvestment.GOAL_LONGHOUSE:
+		if not AiInvestment.goal_materials(player, workplace_goal).is_empty():
+			return
+	player.ai_investment_goal = AiInvestment.GOAL_LONGHOUSE
 	if player.get_resource(ResourceConstants.Id.LUMBER) >= Longhouse.lumber_cost():
 		PlayerCommand.apply(player_id, "upgrade_longhouse")
+		player.ai_investment_goal = ""
 		return
 	if player.is_slot_active(PlayerConstants.LanghusSlot.LUMBER):
 		return
