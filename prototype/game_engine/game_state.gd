@@ -115,6 +115,8 @@ func _action_log(action: String, data: Dictionary) -> Dictionary:
 			return {"event_type": str(unit.event.get("type", "unknown")) if unit != null else "", "choice": str(data.get("choice", "")), "unit_id": label}
 		"build_ship":
 			return {"rom": int(data.get("rom", 0))}
+		"cancel_ship_project":
+			return {}
 		"launch_ship":
 			return {"ship_id": int(data.get("ship_id", 0)), "task": str(data.get("task", ""))}
 		"spend_resources":
@@ -128,12 +130,24 @@ func advance_turn() -> void:
 		step.call()
 
 
+## One month of naust work for every farm, then launch any hull whose time is up (#135).
+func advance_ship_projects() -> void:
+	for pid in players.ids():
+		var owner := get_player(pid)
+		if owner == null or owner.ship_project.is_empty():
+			continue
+		ShipProject.tick(owner.ship_project)
+		if ShipProject.is_ready(owner.ship_project):
+			PlayerCommand.complete_ship_project(pid)
+
+
 func _bind_turn_steps() -> void:
 	register_turn_step(func() -> void: clock.advance())
 	register_turn_step(func() -> void: Market.relax_month(clock.tick_count))
 	register_turn_step(exploration.refresh_visibility)
 	register_turn_step(fleet_service.process_rescued_crew)
 	register_turn_step(_turn_log_round)
+	register_turn_step(advance_ship_projects)
 	register_turn_step(_turn_participants_start)
 	register_turn_step(fleet_service.process_shipwrecks)
 	register_turn_step(_turn_move_ships)

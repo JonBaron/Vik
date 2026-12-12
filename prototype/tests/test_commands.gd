@@ -132,10 +132,13 @@ func _test_build_and_ships(human_id: String, ai_id: String) -> void:
 	for family in player.get_families():
 		family.ensure_people(human_id, GameState.tick_count)
 	var paid := player.resources.duplicate()
-	check(GameState.perform_action(human_id, "build_ship", {"rom": 2, "with_sail": true}), "a crewed ship is built and paid for")
-	check_eq(GameState.ships.size(), ships + 1, "one ship was added")
+	check(GameState.perform_action(human_id, "build_ship", {"rom": 2, "with_sail": true}), "a crewed ship is ordered and paid for")
+	check_eq(GameState.ships.size(), ships, "the order does not launch a hull yet")
 	for rid in cost:
 		check_eq(player.get_resource(rid), int(paid[rid]) - int(cost[rid]), "paid %s in full" % rid)
+	for _month in BuildingConstants.ship_build_turns(2):
+		GameState.advance_ship_projects()
+	check_eq(GameState.ships.size(), ships + 1, "one ship was added")
 	var after := GameState.ships.size()
 	check(not GameState.perform_action(human_id, "build_ship", {"rom": 2, "with_sail": true}), "a second ship is not built on empty stores")
 	check_eq(GameState.ships.size(), after, "the failed build adds no ship")
