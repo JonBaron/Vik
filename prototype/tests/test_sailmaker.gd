@@ -11,7 +11,8 @@ func _run_tests() -> void:
 	check_eq(SettlementEconomy.sail_units(3), 1, "a leftover cloth waits")
 	check_eq(SettlementEconomy.sail_units(4), 2, "a month caps at two sails")
 	check_eq(SettlementEconomy.sail_units(10), 2, "extra cloth does not raise the cap")
-	check_eq(ResourceValues.get_base_silver_value("sail"), 4, "a sail is worth its two cloth")
+	check_eq(ResourceValues.get_base_silver_value("sail"), 8, "a sail is worth its two cloth")
+	check_eq(ResourceValues.get_base_silver_value("cloth") * 2, 8, "cloth is 4 silver, and a sail is two cloth")
 	check(ResourceValues.is_tradeable("sail"), "sail is a physical good")
 	check(not ResourceValues.is_tradeable("honor"), "honor is still not goods")
 	var parts = Resources.get_by_id("ship_parts")
@@ -20,6 +21,7 @@ func _run_tests() -> void:
 	var pid := "human"
 	var player := GameState.get_player(pid)
 	player.langhus_population = 2
+	player.built_workplaces["SlotSailmaker"] = true
 	check(GameState.perform_action(pid, "langhus_slot_toggle", {"slot_id": "SlotSailmaker", "active": true}), "the sailmaker can be staffed")
 	_sew(player, pid, 4, 0, 2, 0, "four cloth become two sails")
 	_sew(player, pid, 3, 0, 1, 1, "three cloth become one sail")

@@ -33,6 +33,10 @@ static func apply(player_id: String, action: String, data: Dictionary = {}) -> D
 			return _launch_ship(player_id, int(data.get("ship_id", -1)), data.get("tile", null), str(data.get("task", ShipUnit.TASK_TRADE)))
 		"found_settlement":
 			return _found_settlement(player_id, int(data.get("ship_id", -1)), data.get("center", null))
+		"upgrade_longhouse":
+			return _upgrade_longhouse(player_id)
+		"build_workplace":
+			return _build_workplace(player_id, str(data.get("slot_id", "")))
 		"resolve_event":
 			return _resolve_event(player_id, data)
 		"advance_turn":
@@ -150,6 +154,39 @@ static func _found_settlement(player_id: String, ship_id: int, center_value: Var
 	return _yes()
 
 
+static func _upgrade_longhouse(player_id: String) -> Dictionary:
+	var player := GameState.get_player(player_id)
+	if player == null:
+		return _no(INVALID_OWNER)
+	if not player.settlement_founded:
+		return _no(UNAVAILABLE)
+	if player.get_resource(ResourceConstants.Id.LUMBER) < Longhouse.lumber_cost():
+		return _no(INSUFFICIENT_RESOURCES)
+	if not Longhouse.upgrade(player):
+		return _no(UNAVAILABLE)
+	ObserverLog.log_player(player_id, "  [Langhus] '%s' utvider til nivå %d" % [player.display_name, player.longhouse_level])
+	GameState.settlement_facilities_changed.emit()
+	return _yes()
+
+
+static func _build_workplace(player_id: String, slot_id: String) -> Dictionary:
+	var player := GameState.get_player(player_id)
+	if player == null:
+		return _no(INVALID_OWNER)
+	if not player.settlement_founded:
+		return _no(UNAVAILABLE)
+	if not Workplace.is_known(slot_id):
+		return _no(UNKNOWN_ID)
+	if slot_id in ResourceConstants.FARMER_SLOTS and slot_id not in SettlementEconomy.farmer_slots(player.langhus_population):
+		return _no(UNAVAILABLE)
+	var reason := Workplace.try_build(player, slot_id)
+	if reason != OK:
+		return _no(reason)
+	ObserverLog.log_player(player_id, "  [Arbeidsplass] '%s' bygde %s" % [player.display_name, slot_id])
+	GameState.settlement_facilities_changed.emit()
+	return _yes()
+
+
 static func _center_of(value: Variant) -> Vector2i:
 	if value is Vector2i:
 		return value
@@ -163,6 +200,8 @@ static func _build_ship(player_id: String, rom: int, with_sail: bool, overrides:
 	if player == null:
 		return _no(INVALID_OWNER)
 	if not player.settlement_founded:
+		return _no(UNAVAILABLE)
+	if not Workplace.is_built(player, PlayerConstants.LanghusSlot.SHIPBUILDER):
 		return _no(UNAVAILABLE)
 	if rom < BuildingConstants.MIN_SHIP_ROM or rom > MAX_SHIP_ROM:
 		return _no(UNKNOWN_ID)
@@ -226,7 +265,7 @@ static func _scrap_ship(player_id: String, ship_id: int) -> Dictionary:
 	# Unload hold into the settlement (same as docking home).
 	for rid in unit.cargo.keys():
 		var qty := int(unit.cargo[rid])
-		if qty > 0 and rid != ResourceConstants.Id.HONOR:
+		if qty > 0 and ResourceValues.is_cargo(str(rid)):
 			GameState.add_player_resource(player_id, rid, qty)
 	unit.cargo.clear()
 	FamilyCrew.release(unit)

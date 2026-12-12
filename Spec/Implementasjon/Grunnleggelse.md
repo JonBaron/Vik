@@ -45,8 +45,8 @@ Et sted som er avvist for godt, huskes. Et skip som ikke er fremme ennå, prøve
 har gård, at eget startskip med mannskap ligger på åpent hav rett utenfor 3×3, og at stedet fortsatt
 er gyldig og ledig, og at skipet har minst 5 tømmer. Da trekkes de 5 tømmerne fra lasten, langhuset
 settes til nivå 1, stedet terrasseres som en vanlig gård, familien blir, resten av lasten (5 avling)
-losses én gang, og skipet trekkes opp som gårdens første båt. Bondeslottet åpnes fortsatt, inntil
-arbeidsplassene blir betalt (#185). Startseilasen gir ikke hjemkomstære. Æren er den de hadde,
+losses én gang, og skipet trekkes opp som gårdens første båt. Hogsten bemannes. Åkeren kjøpes
+etterpå (#185). Startseilasen gir ikke hjemkomstære. Æren er den de hadde,
 normalt 0. Tømmeret havner ikke på land.
 
 Avvist eller gjentatt kommando endrer ingenting. Hver spiller grunnlegger én gård. Nye kolonier er

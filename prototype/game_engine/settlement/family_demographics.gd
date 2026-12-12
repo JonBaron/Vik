@@ -86,6 +86,8 @@ static func advance(players: Array, tick: int, contacts: Dictionary = {}, away: 
 			var forms_new := not _has_dependents(households[man.household_id], man, tick)
 			if forms_new and not can_found_household(settlement_honor(man_home)):
 				continue
+			if forms_new and not Longhouse.has_room(man_home):
+				continue
 			var score := (2.0 if cross else 0.0) + _roll(woman.id + man.id, tick, "match")
 			if score > best_score:
 				best_score = score

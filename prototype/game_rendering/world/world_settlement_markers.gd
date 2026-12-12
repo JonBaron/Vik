@@ -41,11 +41,15 @@ func rebuild(world_root: Node3D, world_grid: WorldGrid, terrain_renderer: Terrai
 		var center := Vector3((tile.x + 0.5) * tile_size, 0.0, (tile.y + 0.5) * tile_size)
 		var mid := Vector2(center.x, center.z)
 		var seed_base: int = world_grid.world_seed + i * 101
-		var is_human: bool = GameSession.players[i] != null and GameSession.players[i].is_human
+		var session_player = GameSession.players[i]
+		var is_human: bool = session_player != null and session_player.is_human
+		var owner: Player = null
+		if session_player != null:
+			owner = GameState.get_player(session_player.id)
 		var sea := world_grid.sea_ring_index(tile)
 		if sea < 0:
 			sea = SettlementWorkView.sea_tile(ground, mid, tile_size)
-		var plan := SettlementWorkView.building_plan(sea)
+		var plan := SettlementWorkView.building_plan(sea, owner)
 		var entries := SettlementGenerator.layout_tiles(seed_base, plan, ground, water, mid, tile_size,
 			SettlementWorkView.RING_TILES[sea])
 		var farm := SettlementGenerator.build_nodes(entries, ground)
@@ -54,6 +58,7 @@ func rebuild(world_root: Node3D, world_grid: WorldGrid, terrain_renderer: Terrai
 		world_root.add_child(farm)
 		var node: Node3D = null
 		var naust: Node3D = null
+		var want_naust := SettlementWorkView.is_visible_workplace(owner, "boatwright")
 		for b: Node3D in farm.get_children():
 			b.set_meta("settlement_index", i)
 			b.set_meta("workplace", plan[int(b.get_meta("layout_id"))].workplace)
@@ -61,13 +66,13 @@ func rebuild(world_root: Node3D, world_grid: WorldGrid, terrain_renderer: Terrai
 			var function: String = b.get_meta("function")
 			if function == "langhus" and node == null:
 				node = b
-			elif function == "naust" and is_human and naust == null:
+			elif function == "naust" and want_naust and naust == null:
 				naust = b
 		if node:
 			farm.remove_child(node)
 		else:
-			node = _build_on_ground(LogBuildingGenerator.params_for("langhus", {"seed": seed_base}), center, 0.0,
-				terrain_renderer)
+			var level := 1 if owner == null else maxi(1, owner.longhouse_level)
+			node = _build_langhus_fallback(seed_base, level, center, terrain_renderer)
 			node.set_meta("workplace", SettlementWorkView.LONGHOUSE_WORKPLACE)
 			node.set_meta("settlement_index", i)
 		node.name = "LanghusMarker" if is_human else "LanghusMarkerAI_%d" % i
@@ -79,29 +84,48 @@ func rebuild(world_root: Node3D, world_grid: WorldGrid, terrain_renderer: Terrai
 		WorldClickableUtils.add_clickable_area(node, Vector3(fp.x, ridge * 2.0, fp.y))
 		if is_human:
 			langhus_marker = node
+		if want_naust:
 			if naust:
 				farm.remove_child(naust)
-				naust.name = "NaustMarker"
-				WorldClickableUtils.add_clickable_area(naust, Vector3(naust.get_meta("footprint").x,
-					float(naust.get_meta("ridge_height")) * 2.0, naust.get_meta("footprint").y))
 			else:
 				# No room in its tile: place it beside the longhouse and drop scenery buildings in its way.
 				naust = _create_naust_marker(node.position, seed_base + 7, terrain_renderer)
-				naust.set_meta("settlement_index", i)
-				naust.set_meta("workplace", "boatwright")
-				naust.add_to_group(SCENERY_GROUP)
 				for b: Node3D in farm.get_children():
 					if _footprints_overlap(b, naust):
 						farm.remove_child(b)
 						b.queue_free()
-			naust_marker = naust
-			naust_marker.set_meta("exploration_settlement_index", i)
-			world_root.add_child(naust_marker)
+			naust.name = "NaustMarker" if is_human else "Naust_%d" % i
+			naust.set_meta("settlement_index", i)
+			naust.set_meta("workplace", "boatwright")
+			naust.set_meta("exploration_settlement_index", i)
+			naust.add_to_group(SCENERY_GROUP)
+			WorldClickableUtils.add_clickable_area(naust, Vector3(naust.get_meta("footprint").x,
+				float(naust.get_meta("ridge_height")) * 2.0, naust.get_meta("footprint").y))
+			world_root.add_child(naust)
+			if is_human:
+				naust_marker = naust
 		var smoke := RoofSmoke.create(seed_base, ShipSailingController.downwind_direction())
 		smoke.name = "LanghusSmoke" if is_human else "LanghusSmokeAI_%d" % i
 		smoke.position = world_root.to_local(node.to_global(node.get_meta("smoke_position")))
 		smoke.set_meta("exploration_settlement_index", i)
 		world_root.add_child(smoke)
+
+
+## Last-resort longhouse when layout_tiles could not place one (same seed/level contract as the plan).
+func _build_langhus_fallback(seed_base: int, level: int, center: Vector3, terrain_renderer: TerrainRenderer) -> Node3D:
+	var spec := BuildingGenerator.params("langhus", hash([seed_base, "sailmaker"]),
+		{"length": LonghouseAppearance.length_for_level(level)})
+	var basis := Basis.IDENTITY
+	var world_ground := func(x: float, z: float) -> float:
+		var w: Vector3 = center + basis * Vector3(x, 0.0, z)
+		return terrain_renderer.get_terrain_surface_height_at(w.x, w.z)
+	var site := BuildingSite.evaluate(world_ground, float(spec.params.length), float(spec.params.width))
+	var node := BuildingGenerator.generator_build(spec.method, spec.params, BuildingSite.relative(world_ground, site.origin_y))
+	node.set_meta("function", "langhus")
+	node.set_meta("method", spec.method)
+	node.set_meta("site", site)
+	node.transform = Transform3D(basis, Vector3(center.x, site.origin_y, center.z))
+	return node
 
 
 ## Naust (boat house) next to the longhouse, its gable door facing the lowest ground (towards the sea).

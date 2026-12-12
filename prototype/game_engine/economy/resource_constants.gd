@@ -11,16 +11,18 @@ class Category:
 	const SHIP_PARTS := "ship_parts"
 	const PRESTIGE := "prestige"
 	const FOOD := "food"
+	const CURRENCY := "currency"
 
 # --- Resource IDs (match langhus slot outputs: SlotLumber → lumber, SlotSmith → iron, ...) ---
 class Id:
-	const LUMBER := "lumber"         # SlotLumber (eik tømmer + kroker samlet)
+	const LUMBER := "lumber"         # SlotLumber (tømmer)
 	const CROPS := "crops"           # SlotFarmer (lin/korn)
 	const FISH := "fish"             # Fishing ships (ShipUnit.TASK_FISH)
 	const CLOTH := "cloth"           # SlotWeaver (vevd stoff)
 	const SAIL := "sail"             # SlotSailmaker (seilenheter)
 	const HONOR := "honor"           # Kollektiv anseelse fra sjøferder, ikke en arbeidsplass
-	const PLANKS := "planks"         # SlotCarpenter (eikplanker)
+	const SILVER := "silver"         # Betalingsmiddel. Ikke last, produksjon eller byttevare
+	const PLANKS := "planks"         # SlotCarpenter (planker)
 	const WOOL := "wool"             # SlotHearder (rå ull)
 	const BOG_IRON := "bog_iron"     # SlotBogiron (myrmalm)
 	const IRON := "iron"             # SlotSmith (smeltet jern)

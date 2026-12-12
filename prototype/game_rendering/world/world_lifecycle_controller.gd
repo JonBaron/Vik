@@ -122,6 +122,18 @@ func _on_settlement_founded(index: int) -> void:
 		_present_founded_settlements()
 
 
+## A paid workplace or longhouse level changed: rebuild meshes and village signs (#124/#125).
+func _on_settlement_facilities_changed() -> void:
+	if _host.terrain_renderer == null or _host.world_grid == null:
+		return
+	if _presenting_founded:
+		return
+	_host._settlement_markers.rebuild(_host, _host.world_grid, _host.terrain_renderer)
+	_sync_settlement_refs()
+	_host._village_people.rebuild(_host.world_grid)
+	WorkArea.apply_phase_under(_host, GameState.get_phase())
+
+
 ## Remesh the terrace, clear yard foliage, then place buildings on the finished surface (#171).
 func _present_founded_settlements() -> void:
 	_presenting_founded = true

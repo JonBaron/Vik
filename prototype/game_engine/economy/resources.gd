@@ -19,7 +19,7 @@ static func _static_init() -> void:
 
 	# Raw (gathered) – match langhus slots
 	var list: Array = []
-	list.append(ResourceType.new(I.LUMBER, "Tømmer", C.WOOD, "Eik tømmer og kroker fra skog. Grunnlag for planker og skip.", S.FOREST, G.LOGGING))
+	list.append(ResourceType.new(I.LUMBER, "Tømmer", C.WOOD, "Tømmer fra skogen. Grunnlag for planker og skip.", S.FOREST, G.LOGGING))
 	list.append(ResourceType.new(I.CROPS, "Avling", C.TEXTILE, "Lin og korn fra gård. Brukes til tau og mat.", S.FARMING, G.HARVESTING))
 	list.append(ResourceType.new(I.FISH, "Fisk", C.FOOD, "Fisk fra havet, fanget av fiskeskip. Mat.", S.SEA, G.FISHING))
 	list.append(ResourceType.new(I.WOOL, "Rå ull", C.TEXTILE, "Ull fra sau. Spinnes og veves til stoff.", S.SHEEP, G.SHEARING))
@@ -27,11 +27,12 @@ static func _static_init() -> void:
 
 	# Produced (from slot activity)
 	list.append(ResourceType.new(I.HONOR, "Ære", C.PRESTIGE, "Kollektiv anseelse opptjent gjennom sjøferder. Kan ikke handles.", "", "", "", "", "", "sjøferder → honor"))
-	list.append(ResourceType.new(I.PLANKS, "Eikplanker", C.WOOD, "Planker til skipsskrog.", "", "", "", I.LUMBER, B.CARPENTER, "1 lumber → 4 planks"))
-	list.append(ResourceType.new(I.CLOTH, "Vevd stoff", C.TEXTILE, "Stoff til seil og klær.", "", "", "", I.WOOL, B.WEAVER, "2 wool → 1 cloth"))
+	list.append(ResourceType.new(I.SILVER, "Sølv", C.CURRENCY, "Betalingsmiddel hos eieren. Ikke last, ikke produksjon, ikke byttevare.", "", "", "", "", "", ""))
+	list.append(ResourceType.new(I.PLANKS, "Planker", C.WOOD, "Planker til skipsskrog.", "", "", "", I.LUMBER, B.CARPENTER, "2 lumber → 2 planks"))
+	list.append(ResourceType.new(I.CLOTH, "Vevd stoff", C.TEXTILE, "Stoff til seil og klær.", "", "", "", I.WOOL, B.WEAVER, "2 wool → 2 cloth"))
 	list.append(ResourceType.new(I.SAIL, "Seil", C.TEXTILE, "Seilenhet sydd av stoff. Monteres på skip senere.", "", "", "", I.CLOTH, B.SAILMAKER, "2 cloth → 1 sail"))
-	list.append(ResourceType.new(I.IRON, "Jern", C.METAL, "Smeltet jern. Til nagler og verktøy.", "", "", "", I.BOG_IRON, B.SMITH, "1 bog_iron → 1 iron"))
-	list.append(ResourceType.new(I.SHIP_PARTS, "Skipsdeler", C.SHIP_PARTS, "Nagler, årer og tau til skip.", "", "", "", I.PLANKS, B.SHIPBUILDER, "lumber → ship_parts"))
+	list.append(ResourceType.new(I.IRON, "Jern", C.METAL, "Smeltet jern. Til nagler og verktøy.", "", "", "", I.BOG_IRON, B.SMITH, "2 bog_iron → 2 iron"))
+	list.append(ResourceType.new(I.SHIP_PARTS, "Skipsdeler", C.SHIP_PARTS, "Nagler, årer og tau til skip.", "", "", "", I.LUMBER, B.SHIPBUILDER, "2 lumber → 2 ship_parts"))
 
 	_all.clear()
 	for r in list:

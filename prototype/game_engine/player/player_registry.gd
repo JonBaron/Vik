@@ -123,7 +123,7 @@ func init_default() -> void:
 	human.init_resources(_all_resource_ids())
 	human.init_ship_colors_random()
 	human.langhus_population = SettlementEconomy.START_FAMILIES
-	human.set_slot_active(PlayerConstants.LanghusSlot.FARMER, true)
+	human.set_slot_active(PlayerConstants.LanghusSlot.LUMBER, true)
 	_players[HUMAN_ID] = human
 
 
