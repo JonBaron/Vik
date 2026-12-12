@@ -1,0 +1,1157 @@
+{
+  "commit": "459c4e7c22438d6f0ce0c172768b22827bd3a3b4",
+  "rules_commit": "459c4e7c22438d6f0ce0c172768b22827bd3a3b4",
+  "merknad": "Pre-#194 baseline for #189. Ingen balanseendring. Full V1-akseptanse etter #184/#185/#186/#187/#13.",
+  "commands": [
+    "tools/simulate.sh --seed 1,2,3,42,777 --turns 600 --csv logs/sim/issue189_y50.csv --events logs/sim/issue189_y50.jsonl"
+  ],
+  "horizons": {
+    "600": [
+      {
+        "seed": 1,
+        "grid": 60,
+        "players": 5,
+        "turns": 600,
+        "year": 51,
+        "ships_spawned": 158,
+        "ships_wrecked": 18,
+        "violations": [],
+        "game_over": "",
+        "people_end": 225,
+        "settlements": [
+          {
+            "player": "ai_0",
+            "name": "Álvir",
+            "founded_tick": 9,
+            "people_end": 49,
+            "people_min": 4,
+            "families_end": 16,
+            "starvation": 0,
+            "food_end": 145,
+            "ships_built": 13,
+            "ships_end": 6,
+            "voyages": {
+              "explore": 30,
+              "fish": 122,
+              "trade": 0
+            },
+            "honor": {
+              "contact": 0,
+              "discovery": 50,
+              "fish": 118,
+              "other": 0,
+              "trade": 9
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 430,
+              "resources": 0
+            },
+            "resources_end": {
+              "bog_iron": 90,
+              "cloth": 3,
+              "crops": 143,
+              "fish": 2,
+              "honor": 177,
+              "iron": 167,
+              "lumber": 41,
+              "planks": 69,
+              "sail": 278,
+              "ship_parts": 52,
+              "stone": 0,
+              "wool": 13
+            }
+          },
+          {
+            "player": "ai_1",
+            "name": "Hákon",
+            "founded_tick": -1,
+            "people_end": 5,
+            "people_min": 5,
+            "families_end": 1,
+            "starvation": 0,
+            "food_end": 0,
+            "ships_built": 1,
+            "ships_end": 0,
+            "voyages": {
+              "explore": 1,
+              "fish": 0,
+              "trade": 0
+            },
+            "honor": {
+              "contact": 0,
+              "discovery": 0,
+              "fish": 0,
+              "other": 0,
+              "trade": 0
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 0,
+              "resources": 0
+            },
+            "resources_end": {
+              "bog_iron": 0,
+              "cloth": 0,
+              "crops": 0,
+              "fish": 0,
+              "honor": 0,
+              "iron": 0,
+              "lumber": 0,
+              "planks": 0,
+              "sail": 0,
+              "ship_parts": 0,
+              "stone": 0,
+              "wool": 0
+            }
+          },
+          {
+            "player": "ai_2",
+            "name": "Víðarr",
+            "founded_tick": 5,
+            "people_end": 43,
+            "people_min": 6,
+            "families_end": 11,
+            "starvation": 0,
+            "food_end": 92,
+            "ships_built": 12,
+            "ships_end": 4,
+            "voyages": {
+              "explore": 32,
+              "fish": 147,
+              "trade": 0
+            },
+            "honor": {
+              "contact": 0,
+              "discovery": 64,
+              "fish": 141,
+              "other": 0,
+              "trade": 0
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 425,
+              "resources": 9
+            },
+            "resources_end": {
+              "bog_iron": 66,
+              "cloth": 3,
+              "crops": 81,
+              "fish": 11,
+              "honor": 205,
+              "iron": 416,
+              "lumber": 95,
+              "planks": 370,
+              "sail": 439,
+              "ship_parts": 445,
+              "stone": 0,
+              "wool": 4
+            }
+          },
+          {
+            "player": "ai_3",
+            "name": "Ketill",
+            "founded_tick": -1,
+            "people_end": 3,
+            "people_min": 3,
+            "families_end": 1,
+            "starvation": 0,
+            "food_end": 0,
+            "ships_built": 1,
+            "ships_end": 0,
+            "voyages": {
+              "explore": 1,
+              "fish": 0,
+              "trade": 0
+            },
+            "honor": {
+              "contact": 0,
+              "discovery": 0,
+              "fish": 0,
+              "other": 0,
+              "trade": 0
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 0,
+              "resources": 0
+            },
+            "resources_end": {
+              "bog_iron": 0,
+              "cloth": 0,
+              "crops": 0,
+              "fish": 0,
+              "honor": 0,
+              "iron": 0,
+              "lumber": 0,
+              "planks": 0,
+              "sail": 0,
+              "ship_parts": 0,
+              "stone": 0,
+              "wool": 0
+            }
+          },
+          {
+            "player": "ai_4",
+            "name": "Ragnarr",
+            "founded_tick": 8,
+            "people_end": 125,
+            "people_min": 2,
+            "families_end": 42,
+            "starvation": 0,
+            "food_end": 183,
+            "ships_built": 37,
+            "ships_end": 14,
+            "voyages": {
+              "explore": 81,
+              "fish": 185,
+              "trade": 31
+            },
+            "honor": {
+              "contact": 5,
+              "discovery": 158,
+              "fish": 173,
+              "other": 0,
+              "trade": 33
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 374,
+              "resources": 32
+            },
+            "resources_end": {
+              "bog_iron": 2,
+              "cloth": 0,
+              "crops": 183,
+              "fish": 0,
+              "honor": 369,
+              "iron": 126,
+              "lumber": 24,
+              "planks": 276,
+              "sail": 145,
+              "ship_parts": 305,
+              "stone": 0,
+              "wool": 4
+            }
+          }
+        ]
+      },
+      {
+        "seed": 2,
+        "grid": 60,
+        "players": 5,
+        "turns": 600,
+        "year": 51,
+        "ships_spawned": 231,
+        "ships_wrecked": 12,
+        "violations": [],
+        "game_over": "",
+        "people_end": 462,
+        "settlements": [
+          {
+            "player": "ai_0",
+            "name": "Álvir",
+            "founded_tick": 28,
+            "people_end": 97,
+            "people_min": 4,
+            "families_end": 27,
+            "starvation": 0,
+            "food_end": 264,
+            "ships_built": 19,
+            "ships_end": 8,
+            "voyages": {
+              "explore": 11,
+              "fish": 125,
+              "trade": 44
+            },
+            "honor": {
+              "contact": 0,
+              "discovery": 68,
+              "fish": 112,
+              "other": 0,
+              "trade": 24
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 371,
+              "resources": 39
+            },
+            "resources_end": {
+              "bog_iron": 6,
+              "cloth": 0,
+              "crops": 264,
+              "fish": 0,
+              "honor": 204,
+              "iron": 115,
+              "lumber": 7,
+              "planks": 32,
+              "sail": 18,
+              "ship_parts": 60,
+              "stone": 0,
+              "wool": 4
+            }
+          },
+          {
+            "player": "ai_1",
+            "name": "Ketill",
+            "founded_tick": 2,
+            "people_end": 85,
+            "people_min": 6,
+            "families_end": 21,
+            "starvation": 1,
+            "food_end": 285,
+            "ships_built": 45,
+            "ships_end": 8,
+            "voyages": {
+              "explore": 21,
+              "fish": 153,
+              "trade": 105
+            },
+            "honor": {
+              "contact": 5,
+              "discovery": 32,
+              "fish": 143,
+              "other": 0,
+              "trade": 117
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 354,
+              "resources": 50
+            },
+            "resources_end": {
+              "bog_iron": 1,
+              "cloth": 0,
+              "crops": 285,
+              "fish": 0,
+              "honor": 297,
+              "iron": 42,
+              "lumber": 8,
+              "planks": 21,
+              "sail": 74,
+              "ship_parts": 39,
+              "stone": 0,
+              "wool": 7
+            }
+          },
+          {
+            "player": "ai_2",
+            "name": "Flóki",
+            "founded_tick": 7,
+            "people_end": 152,
+            "people_min": 6,
+            "families_end": 36,
+            "starvation": 0,
+            "food_end": 267,
+            "ships_built": 42,
+            "ships_end": 13,
+            "voyages": {
+              "explore": 21,
+              "fish": 121,
+              "trade": 105
+            },
+            "honor": {
+              "contact": 5,
+              "discovery": 98,
+              "fish": 108,
+              "other": 0,
+              "trade": 87
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 349,
+              "resources": 53
+            },
+            "resources_end": {
+              "bog_iron": 45,
+              "cloth": 3,
+              "crops": 254,
+              "fish": 13,
+              "honor": 298,
+              "iron": 49,
+              "lumber": 15,
+              "planks": 64,
+              "sail": 183,
+              "ship_parts": 124,
+              "stone": 0,
+              "wool": 14
+            }
+          },
+          {
+            "player": "ai_3",
+            "name": "Ivarr",
+            "founded_tick": 33,
+            "people_end": 49,
+            "people_min": 4,
+            "families_end": 14,
+            "starvation": 0,
+            "food_end": 210,
+            "ships_built": 18,
+            "ships_end": 5,
+            "voyages": {
+              "explore": 34,
+              "fish": 111,
+              "trade": 0
+            },
+            "honor": {
+              "contact": 0,
+              "discovery": 60,
+              "fish": 106,
+              "other": 0,
+              "trade": 0
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 383,
+              "resources": 24
+            },
+            "resources_end": {
+              "bog_iron": 20,
+              "cloth": 3,
+              "crops": 210,
+              "fish": 0,
+              "honor": 166,
+              "iron": 149,
+              "lumber": 50,
+              "planks": 84,
+              "sail": 106,
+              "ship_parts": 145,
+              "stone": 0,
+              "wool": 9
+            }
+          },
+          {
+            "player": "ai_4",
+            "name": "Eiríkr",
+            "founded_tick": 11,
+            "people_end": 79,
+            "people_min": 2,
+            "families_end": 18,
+            "starvation": 0,
+            "food_end": 227,
+            "ships_built": 12,
+            "ships_end": 5,
+            "voyages": {
+              "explore": 9,
+              "fish": 117,
+              "trade": 14
+            },
+            "honor": {
+              "contact": 5,
+              "discovery": 14,
+              "fish": 103,
+              "other": 0,
+              "trade": 24
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 411,
+              "resources": 20
+            },
+            "resources_end": {
+              "bog_iron": 8,
+              "cloth": 0,
+              "crops": 227,
+              "fish": 0,
+              "honor": 146,
+              "iron": 51,
+              "lumber": 8,
+              "planks": 36,
+              "sail": 14,
+              "ship_parts": 163,
+              "stone": 0,
+              "wool": 6
+            }
+          }
+        ]
+      },
+      {
+        "seed": 3,
+        "grid": 60,
+        "players": 5,
+        "turns": 600,
+        "year": 51,
+        "ships_spawned": 210,
+        "ships_wrecked": 10,
+        "violations": [],
+        "game_over": "",
+        "people_end": 559,
+        "settlements": [
+          {
+            "player": "ai_0",
+            "name": "Hallvarðr",
+            "founded_tick": 26,
+            "people_end": 121,
+            "people_min": 4,
+            "families_end": 37,
+            "starvation": 2,
+            "food_end": 194,
+            "ships_built": 39,
+            "ships_end": 12,
+            "voyages": {
+              "explore": 35,
+              "fish": 118,
+              "trade": 72
+            },
+            "honor": {
+              "contact": 5,
+              "discovery": 60,
+              "fish": 111,
+              "other": 0,
+              "trade": 84
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 358,
+              "resources": 34
+            },
+            "resources_end": {
+              "bog_iron": 13,
+              "cloth": 1,
+              "crops": 193,
+              "fish": 1,
+              "honor": 260,
+              "iron": 82,
+              "lumber": 0,
+              "planks": 61,
+              "sail": 85,
+              "ship_parts": 197,
+              "stone": 0,
+              "wool": 21
+            }
+          },
+          {
+            "player": "ai_1",
+            "name": "Egill",
+            "founded_tick": -1,
+            "people_end": 6,
+            "people_min": 6,
+            "families_end": 1,
+            "starvation": 0,
+            "food_end": 0,
+            "ships_built": 1,
+            "ships_end": 0,
+            "voyages": {
+              "explore": 1,
+              "fish": 0,
+              "trade": 0
+            },
+            "honor": {
+              "contact": 0,
+              "discovery": 0,
+              "fish": 0,
+              "other": 0,
+              "trade": 0
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 0,
+              "resources": 0
+            },
+            "resources_end": {
+              "bog_iron": 0,
+              "cloth": 0,
+              "crops": 0,
+              "fish": 0,
+              "honor": 0,
+              "iron": 0,
+              "lumber": 0,
+              "planks": 0,
+              "sail": 0,
+              "ship_parts": 0,
+              "stone": 0,
+              "wool": 0
+            }
+          },
+          {
+            "player": "ai_2",
+            "name": "Helgi",
+            "founded_tick": 15,
+            "people_end": 203,
+            "people_min": 5,
+            "families_end": 54,
+            "starvation": 0,
+            "food_end": 114,
+            "ships_built": 45,
+            "ships_end": 22,
+            "voyages": {
+              "explore": 58,
+              "fish": 306,
+              "trade": 162
+            },
+            "honor": {
+              "contact": 10,
+              "discovery": 98,
+              "fish": 265,
+              "other": 0,
+              "trade": 249
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 375,
+              "resources": 19
+            },
+            "resources_end": {
+              "bog_iron": 24,
+              "cloth": 0,
+              "crops": 114,
+              "fish": 0,
+              "honor": 622,
+              "iron": 339,
+              "lumber": 100,
+              "planks": 83,
+              "sail": 121,
+              "ship_parts": 367,
+              "stone": 0,
+              "wool": 13
+            }
+          },
+          {
+            "player": "ai_3",
+            "name": "Yngvarr",
+            "founded_tick": 107,
+            "people_end": 227,
+            "people_min": 3,
+            "families_end": 51,
+            "starvation": 9,
+            "food_end": 189,
+            "ships_built": 24,
+            "ships_end": 20,
+            "voyages": {
+              "explore": 2,
+              "fish": 272,
+              "trade": 30
+            },
+            "honor": {
+              "contact": 0,
+              "discovery": 68,
+              "fish": 227,
+              "other": 0,
+              "trade": 12
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 200,
+              "resources": 147
+            },
+            "resources_end": {
+              "bog_iron": 3,
+              "cloth": 0,
+              "crops": 189,
+              "fish": 0,
+              "honor": 307,
+              "iron": 5,
+              "lumber": 4,
+              "planks": 1,
+              "sail": 19,
+              "ship_parts": 7,
+              "stone": 0,
+              "wool": 3
+            }
+          },
+          {
+            "player": "ai_4",
+            "name": "Eindriði",
+            "founded_tick": -1,
+            "people_end": 2,
+            "people_min": 2,
+            "families_end": 1,
+            "starvation": 0,
+            "food_end": 0,
+            "ships_built": 1,
+            "ships_end": 0,
+            "voyages": {
+              "explore": 1,
+              "fish": 0,
+              "trade": 0
+            },
+            "honor": {
+              "contact": 0,
+              "discovery": 0,
+              "fish": 0,
+              "other": 0,
+              "trade": 0
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 0,
+              "resources": 0
+            },
+            "resources_end": {
+              "bog_iron": 0,
+              "cloth": 0,
+              "crops": 0,
+              "fish": 0,
+              "honor": 0,
+              "iron": 0,
+              "lumber": 0,
+              "planks": 0,
+              "sail": 0,
+              "ship_parts": 0,
+              "stone": 0,
+              "wool": 0
+            }
+          }
+        ]
+      },
+      {
+        "seed": 42,
+        "grid": 60,
+        "players": 5,
+        "turns": 600,
+        "year": 51,
+        "ships_spawned": 156,
+        "ships_wrecked": 11,
+        "violations": [],
+        "game_over": "",
+        "people_end": 252,
+        "settlements": [
+          {
+            "player": "ai_0",
+            "name": "Dagfinnr",
+            "founded_tick": 11,
+            "people_end": 61,
+            "people_min": 4,
+            "families_end": 18,
+            "starvation": 0,
+            "food_end": 276,
+            "ships_built": 24,
+            "ships_end": 6,
+            "voyages": {
+              "explore": 13,
+              "fish": 95,
+              "trade": 51
+            },
+            "honor": {
+              "contact": 0,
+              "discovery": 34,
+              "fish": 91,
+              "other": 0,
+              "trade": 57
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 419,
+              "resources": 0
+            },
+            "resources_end": {
+              "bog_iron": 18,
+              "cloth": 0,
+              "crops": 276,
+              "fish": 0,
+              "honor": 182,
+              "iron": 121,
+              "lumber": 8,
+              "planks": 182,
+              "sail": 323,
+              "ship_parts": 290,
+              "stone": 0,
+              "wool": 4
+            }
+          },
+          {
+            "player": "ai_1",
+            "name": "Egill",
+            "founded_tick": 5,
+            "people_end": 102,
+            "people_min": 6,
+            "families_end": 28,
+            "starvation": 0,
+            "food_end": 261,
+            "ships_built": 34,
+            "ships_end": 10,
+            "voyages": {
+              "explore": 72,
+              "fish": 98,
+              "trade": 6
+            },
+            "honor": {
+              "contact": 5,
+              "discovery": 112,
+              "fish": 92,
+              "other": 0,
+              "trade": 27
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 357,
+              "resources": 55
+            },
+            "resources_end": {
+              "bog_iron": 7,
+              "cloth": 0,
+              "crops": 261,
+              "fish": 0,
+              "honor": 236,
+              "iron": 53,
+              "lumber": 16,
+              "planks": 18,
+              "sail": 22,
+              "ship_parts": 76,
+              "stone": 0,
+              "wool": 22
+            }
+          },
+          {
+            "player": "ai_2",
+            "name": "Eindriði",
+            "founded_tick": -1,
+            "people_end": 5,
+            "people_min": 5,
+            "families_end": 1,
+            "starvation": 0,
+            "food_end": 0,
+            "ships_built": 1,
+            "ships_end": 0,
+            "voyages": {
+              "explore": 1,
+              "fish": 0,
+              "trade": 0
+            },
+            "honor": {
+              "contact": 0,
+              "discovery": 0,
+              "fish": 0,
+              "other": 0,
+              "trade": 0
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 0,
+              "resources": 0
+            },
+            "resources_end": {
+              "bog_iron": 0,
+              "cloth": 0,
+              "crops": 0,
+              "fish": 0,
+              "honor": 0,
+              "iron": 0,
+              "lumber": 0,
+              "planks": 0,
+              "sail": 0,
+              "ship_parts": 0,
+              "stone": 0,
+              "wool": 0
+            }
+          },
+          {
+            "player": "ai_3",
+            "name": "Álvir",
+            "founded_tick": 3,
+            "people_end": 58,
+            "people_min": 3,
+            "families_end": 18,
+            "starvation": 0,
+            "food_end": 182,
+            "ships_built": 25,
+            "ships_end": 7,
+            "voyages": {
+              "explore": 36,
+              "fish": 81,
+              "trade": 0
+            },
+            "honor": {
+              "contact": 5,
+              "discovery": 58,
+              "fish": 77,
+              "other": 0,
+              "trade": 0
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 420,
+              "resources": 3
+            },
+            "resources_end": {
+              "bog_iron": 22,
+              "cloth": 0,
+              "crops": 182,
+              "fish": 0,
+              "honor": 140,
+              "iron": 46,
+              "lumber": 28,
+              "planks": 55,
+              "sail": 128,
+              "ship_parts": 81,
+              "stone": 0,
+              "wool": 7
+            }
+          },
+          {
+            "player": "ai_4",
+            "name": "Ragnarr",
+            "founded_tick": 10,
+            "people_end": 26,
+            "people_min": 2,
+            "families_end": 8,
+            "starvation": 0,
+            "food_end": 23,
+            "ships_built": 6,
+            "ships_end": 3,
+            "voyages": {
+              "explore": 13,
+              "fish": 94,
+              "trade": 0
+            },
+            "honor": {
+              "contact": 0,
+              "discovery": 26,
+              "fish": 87,
+              "other": 0,
+              "trade": 0
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 414,
+              "resources": 23
+            },
+            "resources_end": {
+              "bog_iron": 28,
+              "cloth": 2,
+              "crops": 23,
+              "fish": 0,
+              "honor": 113,
+              "iron": 240,
+              "lumber": 67,
+              "planks": 151,
+              "sail": 358,
+              "ship_parts": 104,
+              "stone": 0,
+              "wool": 30
+            }
+          }
+        ]
+      },
+      {
+        "seed": 777,
+        "grid": 60,
+        "players": 5,
+        "turns": 600,
+        "year": 51,
+        "ships_spawned": 206,
+        "ships_wrecked": 13,
+        "violations": [],
+        "game_over": "",
+        "people_end": 349,
+        "settlements": [
+          {
+            "player": "ai_0",
+            "name": "Egill",
+            "founded_tick": 5,
+            "people_end": 149,
+            "people_min": 4,
+            "families_end": 46,
+            "starvation": 0,
+            "food_end": 281,
+            "ships_built": 43,
+            "ships_end": 18,
+            "voyages": {
+              "explore": 34,
+              "fish": 256,
+              "trade": 94
+            },
+            "honor": {
+              "contact": 10,
+              "discovery": 144,
+              "fish": 239,
+              "other": 0,
+              "trade": 69
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 388,
+              "resources": 15
+            },
+            "resources_end": {
+              "bog_iron": 7,
+              "cloth": 2,
+              "crops": 275,
+              "fish": 6,
+              "honor": 462,
+              "iron": 64,
+              "lumber": 12,
+              "planks": 72,
+              "sail": 66,
+              "ship_parts": 79,
+              "stone": 0,
+              "wool": 8
+            }
+          },
+          {
+            "player": "ai_1",
+            "name": "Sigurðr",
+            "founded_tick": 6,
+            "people_end": 67,
+            "people_min": 6,
+            "families_end": 17,
+            "starvation": 0,
+            "food_end": 242,
+            "ships_built": 27,
+            "ships_end": 7,
+            "voyages": {
+              "explore": 47,
+              "fish": 146,
+              "trade": 0
+            },
+            "honor": {
+              "contact": 5,
+              "discovery": 84,
+              "fish": 138,
+              "other": 0,
+              "trade": 0
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 416,
+              "resources": 2
+            },
+            "resources_end": {
+              "bog_iron": 15,
+              "cloth": 0,
+              "crops": 242,
+              "fish": 0,
+              "honor": 227,
+              "iron": 262,
+              "lumber": 0,
+              "planks": 49,
+              "sail": 130,
+              "ship_parts": 289,
+              "stone": 0,
+              "wool": 25
+            }
+          },
+          {
+            "player": "ai_2",
+            "name": "Víðarr",
+            "founded_tick": -1,
+            "people_end": 5,
+            "people_min": 5,
+            "families_end": 1,
+            "starvation": 0,
+            "food_end": 0,
+            "ships_built": 1,
+            "ships_end": 0,
+            "voyages": {
+              "explore": 1,
+              "fish": 0,
+              "trade": 0
+            },
+            "honor": {
+              "contact": 0,
+              "discovery": 0,
+              "fish": 0,
+              "other": 0,
+              "trade": 0
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 0,
+              "resources": 0
+            },
+            "resources_end": {
+              "bog_iron": 0,
+              "cloth": 0,
+              "crops": 0,
+              "fish": 0,
+              "honor": 0,
+              "iron": 0,
+              "lumber": 0,
+              "planks": 0,
+              "sail": 0,
+              "ship_parts": 0,
+              "stone": 0,
+              "wool": 0
+            }
+          },
+          {
+            "player": "ai_3",
+            "name": "Flóki",
+            "founded_tick": 37,
+            "people_end": 0,
+            "people_min": 0,
+            "families_end": 0,
+            "starvation": 1,
+            "food_end": 0,
+            "ships_built": 1,
+            "ships_end": 1,
+            "voyages": {
+              "explore": 1,
+              "fish": 5,
+              "trade": 0
+            },
+            "honor": {
+              "contact": 5,
+              "discovery": 6,
+              "fish": 0,
+              "other": 0,
+              "trade": 0
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 422,
+              "resources": 0
+            },
+            "resources_end": {
+              "bog_iron": 0,
+              "cloth": 0,
+              "crops": 0,
+              "fish": 0,
+              "honor": 11,
+              "iron": 0,
+              "lumber": 0,
+              "planks": 0,
+              "sail": 0,
+              "ship_parts": 0,
+              "stone": 0,
+              "wool": 0
+            }
+          },
+          {
+            "player": "ai_4",
+            "name": "Hallvarðr",
+            "founded_tick": 3,
+            "people_end": 128,
+            "people_min": 2,
+            "families_end": 36,
+            "starvation": 0,
+            "food_end": 198,
+            "ships_built": 38,
+            "ships_end": 13,
+            "voyages": {
+              "explore": 58,
+              "fish": 143,
+              "trade": 55
+            },
+            "honor": {
+              "contact": 5,
+              "discovery": 96,
+              "fish": 130,
+              "other": 0,
+              "trade": 72
+            },
+            "build_refusals": {
+              "berth": 0,
+              "crew": 403,
+              "resources": 7
+            },
+            "resources_end": {
+              "bog_iron": 15,
+              "cloth": 1,
+              "crops": 198,
+              "fish": 0,
+              "honor": 303,
+              "iron": 204,
+              "lumber": 10,
+              "planks": 44,
+              "sail": 166,
+              "ship_parts": 119,
+              "stone": 0,
+              "wool": 2
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
