@@ -62,7 +62,6 @@ func _test_build_command_honor_gate() -> void:
 	var cost := BuildingConstants.get_ship_cost(3, true)
 	for rid in cost:
 		player.resources[str(rid)] = int(cost[rid]) + 40
-	player.built_workplaces[PlayerConstants.LanghusSlot.SHIPBUILDER] = true
 	player.resources[ResourceConstants.Id.HONOR] = 0
 	check_eq(PlayerCommand.apply(player_id, "build_ship", {"rom": 3, "with_sail": true}).reason,
 		PlayerCommand.INSUFFICIENT_HONOR, "sailship refused without honor")
