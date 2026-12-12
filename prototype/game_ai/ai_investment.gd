@@ -167,9 +167,14 @@ static func _ensure_staff_capacity(player_id: String, player: Player, goal: Stri
 	var pop := maxi(player.langhus_population, 0)
 	if player.active_langhus_slots.size() < pop or player.is_slot_active(goal):
 		return
+	var food := SettlementEconomy.food_in(player.resources)
+	var need_food := food < pop * (SettlementEconomy.FOOD_PER_FAMILY_PER_YEAR / 2)
 	for sid in player.active_langhus_slots.keys():
 		var slot := str(sid)
 		if slot == goal:
+			continue
+		var produced := str(ResourceConstants.SLOT_TO_RESOURCE_ID.get(slot, ""))
+		if need_food and produced == ResourceConstants.Id.CROPS:
 			continue
 		PlayerCommand.apply(player_id, "langhus_slot_toggle", {"slot_id": slot, "active": false})
 		return

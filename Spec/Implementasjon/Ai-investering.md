@@ -9,4 +9,8 @@ Etter oppstart (`AiWorkplace.guard_startup`) og matbuffer følger AI-en et stick
 - `AiDecisionEngine`: pursue → bolig → (skip materialer bare uten mål) → idle → marked.
 - Persistens: `ai_investment_goal` i `settlements_save_section`.
 
-Test: `test_ai_investment.gd`.
+Markedsswap deaktiverer ikke sticky-målet og bygger ikke med reserverte materialer
+(`AiWorkplace.staff` / `_adjust_slots_for_market_value`). Kapasitetsbytte dropper ikke
+åker mens matbufferen er lav.
+
+Test: `test_ai_investment.gd` (inkl. 12 startmåneder via full `AiDecisionEngine`).
