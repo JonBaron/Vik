@@ -43,6 +43,7 @@ var _job: Dictionary = {}
 var _spots := VillageSpotFinder.new()
 var _signs := VillageSigns.new()
 var _crew := VillageCrewPresenter.new()
+var _stockpiles := WorkplaceStockpiles.new()
 
 
 func setup(p_world_root: Node3D, p_terrain: TerrainRenderer) -> void:
@@ -144,6 +145,17 @@ func refresh_families() -> void:
 			v.families[f.looks_seed] = {"node": null, "spot": spot, "signature": signature, "idle": idle}
 			_queue(i, f.looks_seed)
 		_signs._refresh_signs(v, player)
+		_stockpiles.refresh(v, player, Callable(terrain, "get_terrain_surface_height_at"))
+
+
+## Rebuild heaps when store amounts change (#120). Tier-only; no mesh work if the step is unchanged.
+func refresh_stockpiles() -> void:
+	if terrain == null:
+		return
+	var height_at := Callable(terrain, "get_terrain_surface_height_at")
+	for i in _villages:
+		var v: Dictionary = _villages[i]
+		_stockpiles.refresh(v, _player_at(i), height_at)
 
 
 ## Build queued families, one person at a time, until `budget_usec` is spent (at least one step per
