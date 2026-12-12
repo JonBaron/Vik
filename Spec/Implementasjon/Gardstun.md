@@ -37,25 +37,30 @@ Ved dynamisk grunnleggelse remeshes terrenget før tunet bygges, og terrengveget
 
 `WorldSettlementMarkers` bygger et gårdstun ved hver boplass:
 
-- Seed er `world_seed + 101 × boplassindeks`.
-- Tunet har 9 bygninger, én i hver av gårdens 3 × 3 ruter og én for hver arbeidsplass
-  (`SettlementWorkView.building_plan`, `SettlementGenerator.layout_tiles`):
+- Seed er `world_seed + 101 × boplassindeks`. Variant-seed per bygning er `hash([seed, workplace])`,
+  så en ny fasilitet flytter ikke de som allerede står (#124).
+- Synlige bygninger kommer fra `SettlementWorkView.building_plan(sea, player)`:
+  gratis hogst og langhus alltid; betalte arbeidsplasser bare når `Workplace.is_built` sier det.
+  En ny gård har derfor langhus + hogst, ingen åker/naust/smie/vev før de er kjøpt.
+  Flere bygde `SlotFarmer*` utvider samme åker (`capacity`). Naust bare ved bygget `SlotShipbuilder`.
+  Seilmakerens arbeid bruker langhuset; seil-linjen på hus-skiltet kommer først når `SlotSailmaker` er bygget.
+  Fast rute-kart (`tile_layout`) er uendret, så plassen er stabil når fasiliteter legges til.
 
-  | Arbeidsplass | Bygning | Rute |
-  |---|---|---|
-  | Seilmaker | langhus | midten |
-  | Båtbygger | naust, med kjøl på bukker og plankestabel på innsiden (mot tunet). Gavldøra mot sjøen er fortsatt der båtene ligger. | mot sjøen (`WorldGrid.sea_ring_index`: neste rute ut er åpent hav). Gården ligger på en terrasse (`SETTLEMENT_TERRACE` = 2,0 m over sjøens referansenivå, over normalt bølgetopp), og vannet foran er hevet til en strand, så naustet står på slak grunn. |
-  | Åker | åker (`WorkArea`, rader og furer som følger bakken, vekst etter årstid; stubb om vinteren og etter innhøsting) | med klokka fra naustet |
-  | Skog | hogstplass (trær, stubber, stokker, tømmerstabel) | |
-  | Sauekve | kve med gjerde, sauer og et lite fjøs | |
-  | Myr | myrmalmplass (groper og malmhaug, ikke et smiehus) | |
-  | Smie | smie | |
-  | Vevstue, Snekker | stue | |
+  | Arbeidsplass | Bygning | Rute | Synlig når |
+  |---|---|---|---|
+  | Seilmaker | langhus | midten | alltid (nivå styrer lengde, #125) |
+  | Båtbygger | naust (kjøl/planker mot tunet, gavldør mot sjø) | mot sjøen | `SlotShipbuilder` bygget |
+  | Åker | `WorkArea` åker | med klokka fra naustet | minst én `SlotFarmer*` bygget |
+  | Skog | hogstplass | | alltid (gratis) |
+  | Sauekve / Myr / Smie / Vev / Snekker | kve / myr / smie / stue | | respektive slot bygget |
 
-  Åker, hogst, sauekve og myr bygges av `WorkArea`. Kapasitet 1 er det lille steget, 2 det store
-  (flere rader, trær, sauer eller groper). Samme seed gir samme grunnflate og arbeidsposisjoner.
-  Arbeidsposisjonene ligger i kanten mot tunet, og folk står der. Åkeren bygges på nytt når
-  årstiden skifter: stubb om vinteren og etter innhøsting, høyere og grønnere utover sommeren.
+  Åker, hogst, sauekve og myr bygges av `WorkArea`. Kapasitet følger bygde slots (åker 1–4 steg).
+  Samme seed gir samme grunnflate. `GameState.settlement_facilities_changed` (etter
+  `build_workplace` / `upgrade_longhouse`) bygger tunet på nytt.
+
+  Langhuslengde: `LonghouseAppearance` — nivå 1 er 14 m, hvert ekstra nivå +2 m seksjon. Bredde,
+  metode og materialer styres av seed; bare lengden følger `longhouse_level`. Befolkningsfall
+  endrer ikke lengden.
 
   Hver bygning har metadata `workplace` og `settlement_index`.
 - Langhuset er den klikkbare markøren (`LanghusMarker` / `LanghusMarkerAI_<i>`) med røyk. Det kan
@@ -66,8 +71,8 @@ Ved dynamisk grunnleggelse remeshes terrenget før tunet bygges, og terrengveget
   (`FarmEventNotices`) når gården er synlig og kameraet er i nærheten. Skiltet varer to runder,
   fryser mens spillet er pauset, og følger med i lagringen. Uten menneskespiller åpnes ingen modal.
   Observatørloggen er som før.
-- Spillerens naust (båtbyggerens bygning) er `NaustMarker`, som åpner naust-UI-et. Får det ikke plass
-  i ruta, settes det ved siden av langhuset, og hus som står i veien fjernes.
+- Spillerens naust er `NaustMarker` bare når båtbyggeren er bygget. Får det ikke plass i ruta,
+  settes det ved siden av langhuset. Starterbåten kan ligge på stranden uten naust.
 - De andre bygningene ligger i `Farmstead_<i>`. De er i gruppen `farmstead_buildings` og er ikke
   klikkbare.
 - `WorldVillagePeople` plasserer ikke folk innenfor 1,5 m av noen bygning i tunet. Ledige familier står utenfor 3×3-tunet. Landet like utenfor gården jevnes til samme terrasse, så det finnes tørr og slak grunn der selv om kysten er bratt.

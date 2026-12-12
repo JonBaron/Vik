@@ -268,7 +268,8 @@ static func _choose_task(unit: ShipUnit, ships: Array[ShipUnit]) -> String:
 	for other in ships:
 		if other != unit and other.home_player_index == unit.home_player_index and not other.docked and other.task == ShipUnit.TASK_FISH:
 			fishing += FishingRules.yearly_catch(other.rom)
-	return AiFishing.choose_task(SettlementEconomy.food_in(owner.resources), owner.langhus_population, fishing)
+	return AiFishing.choose_task(SettlementEconomy.food_in(owner.resources), owner.langhus_population, fishing,
+		unit.is_rowboat())
 
 
 ## The route if every leg is open water on the real map, else empty.

@@ -25,7 +25,7 @@ func _run_tests() -> void:
 		check_eq(layout.boatwright, SettlementWorkView.RING_TILES[sea], "the boatwright is toward the sea")
 	check_eq(SettlementWorkView.tile_layout(2).farm, SettlementWorkView.RING_TILES[3], "the field follows clockwise")
 	var plan := SettlementWorkView.building_plan(5)
-	check_eq(plan.size(), 9, "a building per workplace")
+	check_eq(plan.size(), 9, "legacy plan lists every workplace")
 	for item in plan:
 		check(BuildingGenerator.FUNCTIONS.has(item.function) or WorkArea.is_area(item.function),
 			"%s has a known building (%s)" % [item.workplace, item.function])
@@ -34,6 +34,32 @@ func _run_tests() -> void:
 	check_eq(plan[7].tile, SettlementWorkView.RING_TILES[5], "the naust toward the sea")
 	var slope := func(x: float, z: float) -> float: return x * 0.1 + absf(z) * 0.01
 	check_eq(SettlementWorkView.sea_tile(slope, Vector2.ZERO, 32.0), 6, "the sea lies where the ground is lowest (west)")
+
+	var fresh := Player.new("plan_view", false, "Plan", 0)
+	fresh.settlement_founded = true
+	fresh.longhouse_level = 1
+	fresh.built_workplaces.clear()
+	var starter := SettlementWorkView.building_plan(5, fresh)
+	check_eq(starter.size(), 2, "a new farm shows only logging and the longhouse")
+	var starter_ids := {}
+	for item in starter:
+		starter_ids[item.workplace] = true
+	check(starter_ids.has("forest") and starter_ids.has("sailmaker"), "free logging and the house")
+	check(not starter_ids.has("farm") and not starter_ids.has("boatwright"), "no paid facilities yet")
+	check_eq(float(starter[1].overrides.length), LonghouseAppearance.length_for_level(1), "level 1 house length")
+	fresh.built_workplaces["SlotFarmer"] = true
+	fresh.built_workplaces["SlotFarmer2"] = true
+	fresh.built_workplaces[PlayerConstants.LanghusSlot.SHIPBUILDER] = true
+	var grown := SettlementWorkView.building_plan(5, fresh)
+	var grown_ids := {}
+	for item in grown:
+		grown_ids[item.workplace] = item
+	check(grown_ids.has("farm") and grown_ids.has("boatwright"), "built field and naust appear")
+	check_eq(int(grown_ids.farm.capacity), 2, "the field grows with built farmer slots")
+	check_eq(grown_ids.farm.tile, SettlementWorkView.tile_layout(5).farm, "the field keeps its stable tile")
+	check_eq(grown_ids.boatwright.tile, SettlementWorkView.RING_TILES[5], "the naust keeps its sea tile")
+	check(SettlementWorkView.is_visible_workplace(fresh, "farm"), "built farm is visible")
+	check(not SettlementWorkView.sailmaker_established(fresh), "sail work is not established yet")
 
 	var active := {"SlotFarmer": true, "SlotFarmer2": true, "SlotLumber": true, "SlotSmith": false}
 	var rows := SettlementWorkView.rows(active, {"crops": 24, "iron": 3})

@@ -13,7 +13,7 @@ func _run_tests() -> void:
 		var center := Vector2((tile.x + 0.5) * tile_size, (tile.y + 0.5) * tile_size)
 		var village := world.get_node_or_null("Village_%d" % i) as Node3D
 		if village:
-			_check_work(world, village, i, center, tile_size)
+			await _check_work(world, village, i, center, tile_size)
 	await _check_ground_ignores_clickables(world, grid)
 	_check_spread_rebuild(world)
 	await _check_idle_outside(world, grid)
@@ -22,8 +22,7 @@ func _run_tests() -> void:
 	await get_tree().process_frame
 
 
-## One workplace building in each of the 3x3 tiles where SettlementWorkView puts it, its sign over the
-## roof, the longhouse sign, and the workers by their buildings.
+## Visible workplaces from built_workplaces, signs over those buildings, workers by them (#124).
 func _check_work(world: Node, village: Node3D, index: int, center: Vector2, tile_size: float) -> void:
 	var player: Player = GameState.get_player(GameSession.players[index].id)
 	var village_people: WorldVillagePeople = world.get("_village_people")
@@ -34,6 +33,7 @@ func _check_work(world: Node, village: Node3D, index: int, center: Vector2, tile
 	if sea < 0:
 		sea = SettlementWorkView.sea_tile(ground, center, tile_size)
 	var expected := SettlementWorkView.tile_layout(sea)
+	var plan := SettlementWorkView.building_plan(sea, player)
 	var buildings := {}
 	var candidates: Array[Node] = world.get_children()
 	var farm := world.get_node_or_null("Farmstead_%d" % index)
@@ -43,23 +43,27 @@ func _check_work(world: Node, village: Node3D, index: int, center: Vector2, tile
 		if node.has_meta("workplace") and node.get_meta("settlement_index", -1) == index:
 			buildings[node.get_meta("workplace")] = node
 	var tiles := {}
-	for w in SettlementWorkView.WORKPLACES:
-		var b := buildings.get(w.id) as Node3D
-		check(b != null, "settlement %d has a building for %s" % [index, w.id])
+	for item in plan:
+		var wid: String = item.workplace
+		var b := buildings.get(wid) as Node3D
+		check(b != null, "settlement %d has a building for %s" % [index, wid])
 		if b == null:
 			continue
 		var off := (Vector2(b.global_position.x, b.global_position.z) - center) / tile_size
 		var tile := Vector2i(roundi(off.x), roundi(off.y))
-		check_eq(tile, expected[w.id], "%s of settlement %d in its tile" % [w.id, index])
+		check_eq(tile, expected[wid], "%s of settlement %d in its tile" % [wid, index])
 		tiles[tile] = true
-		var sign_name := "Signs/HouseSign" if w.id == SettlementWorkView.LONGHOUSE_WORKPLACE else "Signs/Workplace_%s" % w.id
+		var sign_name := "Signs/HouseSign" if wid == SettlementWorkView.LONGHOUSE_WORKPLACE else "Signs/Workplace_%s" % wid
 		var sign := village.get_node_or_null(sign_name) as Label3D
 		check(sign != null and Vector2(sign.global_position.x - b.global_position.x, sign.global_position.z - b.global_position.z).length() < 0.1
-			and sign.global_position.y > b.global_position.y, "%s sign of settlement %d over its building" % [w.id, index])
-	check_eq(tiles.size(), 9, "settlement %d has a building in each of its 3x3 tiles" % index)
+			and sign.global_position.y > b.global_position.y, "%s sign of settlement %d over its building" % [wid, index])
+	check_eq(tiles.size(), plan.size(), "settlement %d shows only its visible workplaces" % index)
+	check(not buildings.has("farm"), "settlement %d has no field until a farmer slot is built" % index)
+	check(not buildings.has("boatwright"), "settlement %d has no naust until the shipbuilder is built" % index)
 	var house := village.get_node_or_null("Signs/HouseSign") as Label3D
 	check(house != null and house.text.begins_with(SettlementWorkView.house_text(player.display_name,
 		player.langhus_population, player.active_langhus_slots)), "settlement %d shows its chieftain and idle families" % index)
+	check(not house.text.contains("Seilmaker"), "sail stock is hidden until SlotSailmaker is built")
 	var workers := village.find_children("Worker", "", true, false)
 	var active := 0
 	for slot_id in player.active_langhus_slots:
@@ -72,6 +76,8 @@ func _check_work(world: Node, village: Node3D, index: int, center: Vector2, tile
 		for b: Node3D in buildings.values():
 			near = minf(near, Vector2(worker.global_position.x - b.global_position.x, worker.global_position.z - b.global_position.z).length())
 		check(near < 16.0, "worker of settlement %d by a workplace building (%.1f m)" % [index, near])
+	if index == 0:
+		await _check_build_field_appears(world, player, expected)
 
 
 ## A family that loses its work leaves the yard and stands outside the 3x3 tiles.
@@ -123,6 +129,72 @@ func _check_signs_near_only(world: Node, grid: WorldGrid) -> void:
 	village_people.update_signs(null)
 	check(not signs.visible, "no camera, no signs")
 	cam.queue_free()
+
+
+## Paying for the first field adds the åker mesh; unstaffing keeps the building (#124).
+func _check_build_field_appears(world: Node, player: Player, expected: Dictionary) -> void:
+	player.add_resource(ResourceConstants.Id.LUMBER, 4)
+	var before_forest: Node3D = null
+	var farm_node := world.get_node_or_null("Farmstead_0") as Node3D
+	if farm_node:
+		for b in farm_node.get_children():
+			if b.get_meta("workplace", "") == "forest":
+				before_forest = b
+				break
+	var forest_pos := before_forest.global_position if before_forest else Vector3.ZERO
+	check(GameState.perform_action(player.id, "build_workplace", {"slot_id": "SlotFarmer"}), "build first field")
+	for _i in 30:
+		await get_tree().process_frame
+		var found := false
+		for node in world.get_children():
+			if node.has_meta("workplace") and node.get_meta("workplace") == "farm" and int(node.get_meta("settlement_index", -1)) == 0:
+				found = true
+				break
+			if String(node.name) == "Farmstead_0":
+				for b in node.get_children():
+					if str(b.get_meta("workplace", "")) == "farm":
+						found = true
+						break
+		if found:
+			break
+	var field: Node3D = null
+	var forest_after: Node3D = null
+	var candidates: Array[Node] = world.get_children()
+	var farm_after := world.get_node_or_null("Farmstead_0")
+	if farm_after:
+		candidates.append_array(farm_after.get_children())
+	for node in candidates:
+		if int(node.get_meta("settlement_index", -1)) != 0:
+			continue
+		match str(node.get_meta("workplace", "")):
+			"farm":
+				field = node
+			"forest":
+				forest_after = node
+	check(field != null, "the field appears after it is built")
+	if field:
+		var grid: WorldGrid = GameSession.get_tile_world()
+		var tile_size: float = grid.TILE_SIZE
+		var center_tile: Vector2i = grid.get_settlement_tile(0)
+		var center := Vector2((center_tile.x + 0.5) * tile_size, (center_tile.y + 0.5) * tile_size)
+		var off := (Vector2(field.global_position.x, field.global_position.z) - center) / tile_size
+		check_eq(Vector2i(roundi(off.x), roundi(off.y)), expected.farm, "new field keeps the stable farm tile")
+	if before_forest and forest_after:
+		check(forest_after.global_position.distance_to(forest_pos) < 0.5, "logging stays put when the field is added")
+	player.set_slot_active("SlotFarmer", false)
+	GameState.langhus_slots_changed.emit()
+	(world.get("_village_people") as WorldVillagePeople).flush()
+	await get_tree().process_frame
+	var still: Node3D = null
+	var again: Array[Node] = world.get_children()
+	var farm2 := world.get_node_or_null("Farmstead_0")
+	if farm2:
+		again.append_array(farm2.get_children())
+	for node in again:
+		if str(node.get_meta("workplace", "")) == "farm" and int(node.get_meta("settlement_index", -1)) == 0:
+			still = node
+			break
+	check(still != null, "an unstaffed field stays built")
 
 
 ## Ground height under a ship's click box is still the terrain, so the sea side of a farm (sampled two

@@ -10,4 +10,4 @@ Hjemkomst gir høyeste av fiske med fangst (1), oppdagelse av nye ruter (2) og g
 
 Nye hushold (#117). Grunnleggerfamilien står uten ære. Et nytt hushold krever minst 3 ære (`FamilyDemographics.NEW_HOUSEHOLD_HONOR`), enten ekteparet stifter det eller bygda tar imot nybyggere. Æren brukes ikke opp. Matbuffer og slektskap er uendret. Lav ære oppløser ingen familie som allerede finnes. Ekteskap inn i et hushold som har barn, krever ikke ære og gir ikke en ny familie. Kjente naboer følger samme krav; ukjente bygder er ikke kandidater. Seilskipets æreterskel hører til senere. 50-årssjekk (seeds 1, 2, 3, 42 og 777, 600 måneder): 24 av 25 bygder vokser. Den ene som dør hadde allerede passert 3 ære. Terskelen beholdes.
 
-Seilmakeren (#115) endrer ikke skipsbygging, rigg eller æreterskel. Seilrigg og flåtestrategi gjenstår.
+Seilmakeren (#115) endrer ikke skipsbygging, rigg eller æreterskel. Æreterskel og flåtestrategi: #119.

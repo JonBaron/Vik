@@ -49,6 +49,7 @@ func _test_scrap_paid_ship() -> void:
 	var cost := BuildingConstants.get_ship_cost(3, true)
 	for rid in cost:
 		player.resources[str(rid)] = int(cost[rid]) + 40
+	player.resources[ResourceConstants.Id.HONOR] = BuildingConstants.ship_honor_threshold(3)
 	for ship in GameState.get_player_ships(0):
 		ship.docked = true
 		ship.tile_pos = Vector2i(-1, -1)

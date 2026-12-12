@@ -38,8 +38,10 @@ func _refresh_signs(v: Dictionary, player: Player) -> void:
 		sign.modulate = Color.WHITE if row.workers > 0 else SIGN_IDLE_COLOR
 	if is_instance_valid(v.get("house_sign")):
 		var chieftain: String = player.display_name if player else "?"
-		v.house_sign.text = SettlementWorkView.house_text(chieftain, player.langhus_population if player else 0, active) \
-			+ "\n" + SettlementWorkView.sign_text(longhouse_work)
+		var text := SettlementWorkView.house_text(chieftain, player.langhus_population if player else 0, active)
+		if SettlementWorkView.sailmaker_established(player) and not longhouse_work.is_empty():
+			text += "\n" + SettlementWorkView.sign_text(longhouse_work)
+		v.house_sign.text = text
 
 
 ## Show a farm's signs only while the camera is zoomed in on it.
