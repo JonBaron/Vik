@@ -94,6 +94,8 @@ Hotspots – files most PRs used to touch. A change to one of these is listed ex
 - Persisted fields go through `to_dict()` / `from_dict()` with defaults, so older saves still load.
 - Keep files focused. When a script grows beyond one responsibility, split it (see the
   `world_*_presenter.gd` / `world_*_controller.gd` split of `world.gd`).
+- A new feature gets its own specification file in `Spec/Implementasjon/`, instead of extending a
+  shared file. `Skip.md` and `Bygninger.md` are indexes that link to those files.
 
 ## Tests
 
