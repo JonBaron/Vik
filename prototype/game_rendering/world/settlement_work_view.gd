@@ -100,11 +100,16 @@ static func building_plan(sea_tile: int, player: Player = null) -> Array:
 			item["capacity"] = maxi(1, built_farmer_count(player)) if player != null else 1
 		elif w.id == "forest":
 			item["capacity"] = 1
+		var overrides: Dictionary = {}
+		if player != null:
+			overrides.merge(BuildingPaint.overrides_for(player, hash([w.id, player.id])))
 		if w.id == LONGHOUSE_WORKPLACE:
 			var level := 1
 			if player != null:
 				level = maxi(1, player.longhouse_level)
-			item["overrides"] = {"length": LonghouseAppearance.length_for_level(level)}
+			overrides["length"] = LonghouseAppearance.length_for_level(level)
+		if not overrides.is_empty():
+			item["overrides"] = overrides
 		out.append(item)
 	return out
 

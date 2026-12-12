@@ -140,11 +140,14 @@ func rebuild_from_session() -> void:
 			continue
 		var player := Player.new(p.id, p.is_human, p.display_name, p.color_index)
 		player.init_resources(_all_resource_ids())
+		player.paint_color_a = p.paint_color_a
+		player.paint_color_b = p.paint_color_b
 		player.sail_color_1 = p.sail_color_1
 		player.sail_color_2 = p.sail_color_2
 		player.top_strake_color = p.top_strake_color
 		player.stem_ornament_color = p.stem_ornament_color
 		player.naust_preferred_rom = clampi(p.naust_preferred_rom, 2, 8)
+		PlayerPaintIdentity.ensure(player)
 		player.langhus_population = p.langhus_population if p.langhus_population > 0 else SettlementEconomy.START_FAMILIES
 		_players[p.id] = player
 
@@ -169,3 +172,6 @@ func apply_loaded_human_state(gs: Dictionary) -> void:
 		human.sail_color_2 = sc.get("sail_2", 0)
 		human.top_strake_color = sc.get("top_strake", 0)
 		human.stem_ornament_color = sc.get("stem_ornament", 0)
+	human.paint_color_a = int(gs.get("paint_color_a", human.paint_color_a))
+	human.paint_color_b = int(gs.get("paint_color_b", human.paint_color_b))
+	PlayerPaintIdentity.ensure(human)
