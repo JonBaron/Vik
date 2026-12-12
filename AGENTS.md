@@ -24,6 +24,10 @@ Godot 4.7 / GDScript project in `prototype/`. Specs live in `Spec/`, game data i
 - One logical change per commit, English commit messages. Keep PRs focused on one issue; reference it
   with `Resolves #N` / `Part of #N`.
 - A PR that depends on another PR says so, and is rebased on `main` once the other one is merged.
+  Do not base a PR on another feature branch: a PR merged into a feature branch never reaches
+  `main` if that branch was merged first, so auto-merge only applies to PRs that target `main`.
+  Wait for the other PR, or keep the dependent work as a draft until it is merged, then rebase and
+  retarget to `main`.
 
 ## Parallel work
 
