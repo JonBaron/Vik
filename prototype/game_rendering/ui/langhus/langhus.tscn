@@ -137,7 +137,7 @@ offset_top = 504.5
 offset_right = 977.0
 offset_bottom = 588.5
 
-[node name="SlotJarl" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=220506007 instance=ExtResource("8_slot_jarl")]
+[node name="SlotSailmaker" parent="CenterContainer/MainPanel/ArtboardCenter/Artboard" unique_id=220506007 instance=ExtResource("8_slot_jarl")]
 layout_mode = 0
 anchors_preset = 0
 offset_left = 1136.0
@@ -342,6 +342,26 @@ expand_mode = 1
 stretch_mode = 5
 
 [node name="AmountLabel" type="Label" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/cloth" unique_id=656360122]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "0"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="sail" type="VBoxContainer" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow" unique_id=1902674399]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="ResourceIcon" type="TextureRect" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/sail" unique_id=1697520884]
+custom_minimum_size = Vector2(72, 72)
+layout_mode = 2
+size_flags_horizontal = 4
+texture = ExtResource("21_cloth")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="AmountLabel" type="Label" parent="CenterContainer/MainPanel/ResourcesBar/ResourcesRow/sail" unique_id=656360123]
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "0"

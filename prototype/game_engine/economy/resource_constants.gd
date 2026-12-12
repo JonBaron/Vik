@@ -18,12 +18,13 @@ class Id:
 	const CROPS := "crops"           # SlotFarmer (lin/korn)
 	const FISH := "fish"             # Fishing ships (ShipUnit.TASK_FISH)
 	const CLOTH := "cloth"           # SlotWeaver (vevd stoff)
-	const HONOR := "honor"           # SlotJarl (ære)
+	const SAIL := "sail"             # SlotSailmaker (seilenheter)
+	const HONOR := "honor"           # Kollektiv anseelse fra sjøferder, ikke en arbeidsplass
 	const PLANKS := "planks"         # SlotCarpenter (eikplanker)
 	const WOOL := "wool"             # SlotHearder (rå ull)
 	const BOG_IRON := "bog_iron"     # SlotBogiron (myrmalm)
 	const IRON := "iron"             # SlotSmith (smeltet jern)
-	const SHIP_PARTS := "ship_parts" # SlotShipbuilder (nagler, årer, seil, tau)
+	const SHIP_PARTS := "ship_parts" # SlotShipbuilder (nagler, årer, tau)
 
 ## Resources families eat, in the order they are eaten (fish first, it keeps worst). Food is not traded.
 const FOOD_IDS: Array[String] = [Id.FISH, Id.CROPS]
@@ -49,7 +50,7 @@ class Building:
 	const LUMBER := "lumber"
 	const FARMER := "farmer"
 	const WEAVER := "weaver"
-	const JARL := "jarl"
+	const SAILMAKER := "sailmaker"
 	const CARPENTER := "carpenter"
 	const HEARDER := "hearder"
 	const BOG_IRON := "bog_iron"
@@ -69,7 +70,7 @@ const SLOT_TO_RESOURCE_ID: Dictionary = {
 	"SlotFarmer7": Id.CROPS,
 	"SlotFarmer8": Id.CROPS,
 	"SlotWeaver": Id.CLOTH,
-	"SlotJarl": Id.HONOR,
+	"SlotSailmaker": Id.SAIL,
 	"SlotCarpenter": Id.PLANKS,
 	"SlotHearder": Id.WOOL,
 	"SlotBogiron": Id.BOG_IRON,
@@ -84,11 +85,16 @@ const FARMER_SLOTS: Array[String] = ["SlotFarmer", "SlotFarmer2", "SlotFarmer3",
 
 # --- Production chain: slot → {input_resource_id: amount_per_turn}, one input per unit produced
 # (SettlementEconomy.RESOURCES_PER_SLOT_PER_TURN). Empty = no input (raw gathering).
+## Cloth spent for one sail unit, and the most units one sailmaker makes in a month.
+const SAIL_CLOTH_PER_UNIT := 2
+const SAIL_UNITS_PER_TURN := 2
+
 const SLOT_INPUT: Dictionary = {
 	"SlotCarpenter": {Id.LUMBER: 2},
 	"SlotShipbuilder": {Id.LUMBER: 2},
 	"SlotWeaver": {Id.WOOL: 2},
 	"SlotSmith": {Id.BOG_IRON: 2},
+	"SlotSailmaker": {Id.CLOTH: SAIL_CLOTH_PER_UNIT},
 }
 
 # --- Refined resource → input needed. AI uses this to produce raw materials first.
@@ -96,5 +102,6 @@ const REFINED_TO_INPUT: Dictionary = {
 	"planks": "lumber",
 	"ship_parts": "lumber",
 	"cloth": "wool",
+	"sail": "cloth",
 	"iron": "bog_iron",
 }

@@ -12,7 +12,7 @@ static func pick_slot_for_idle(active: Dictionary, open_farms: Array, resources:
 	var best_slot := ""
 	var best_value := -INF
 	for slot_id in ResourceConstants.SLOT_TO_RESOURCE_ID:
-		if slot_id == "SlotJarl" or active.get(slot_id, false):
+		if active.get(slot_id, false):
 			continue
 		if slot_id in ResourceConstants.FARMER_SLOTS and slot_id not in open_farms:
 			continue

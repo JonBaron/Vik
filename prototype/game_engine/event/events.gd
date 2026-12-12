@@ -248,7 +248,7 @@ static func _apply_work_seekers(target_player_id: String, ev: Dictionary, choice
 	var slot_ids: Array = []
 	var target_p = GameState.get_player(target_player_id)
 	for sid in ResourceConstants.SLOT_TO_RESOURCE_ID:
-		if sid != "SlotJarl" and target_p and not target_p.active_langhus_slots.has(sid):
+		if target_p and not target_p.active_langhus_slots.has(sid):
 			slot_ids.append(sid)
 	var chosen_slot: String = ""
 	if not slot_ids.is_empty():

@@ -1,7 +1,7 @@
 extends RefCounted
 class_name Resources
 ## Static registry of resource types. Aligned with langhus slots (SlotLumber → lumber, etc.).
-## Raw: lumber, crops, fish, wool, bog_iron. Produced: planks, cloth, iron, ship_parts.
+## Raw: lumber, crops, fish, wool, bog_iron. Produced: planks, cloth, iron, ship_parts, sail.
 ## Honor is collective prestige from voyages, not a produced or traded good.
 
 static var _by_id: Dictionary = {}
@@ -29,8 +29,9 @@ static func _static_init() -> void:
 	list.append(ResourceType.new(I.HONOR, "Ære", C.PRESTIGE, "Kollektiv anseelse opptjent gjennom sjøferder. Kan ikke handles.", "", "", "", "", "", "sjøferder → honor"))
 	list.append(ResourceType.new(I.PLANKS, "Eikplanker", C.WOOD, "Planker til skipsskrog.", "", "", "", I.LUMBER, B.CARPENTER, "1 lumber → 4 planks"))
 	list.append(ResourceType.new(I.CLOTH, "Vevd stoff", C.TEXTILE, "Stoff til seil og klær.", "", "", "", I.WOOL, B.WEAVER, "2 wool → 1 cloth"))
+	list.append(ResourceType.new(I.SAIL, "Seil", C.TEXTILE, "Seilenhet sydd av stoff. Monteres på skip senere.", "", "", "", I.CLOTH, B.SAILMAKER, "2 cloth → 1 sail"))
 	list.append(ResourceType.new(I.IRON, "Jern", C.METAL, "Smeltet jern. Til nagler og verktøy.", "", "", "", I.BOG_IRON, B.SMITH, "1 bog_iron → 1 iron"))
-	list.append(ResourceType.new(I.SHIP_PARTS, "Skipsdeler", C.SHIP_PARTS, "Nagler, årer, seil, tau til skip.", "", "", "", I.PLANKS, B.SHIPBUILDER, "planks + iron + cloth → ship_parts"))
+	list.append(ResourceType.new(I.SHIP_PARTS, "Skipsdeler", C.SHIP_PARTS, "Nagler, årer og tau til skip.", "", "", "", I.PLANKS, B.SHIPBUILDER, "lumber → ship_parts"))
 
 	_all.clear()
 	for r in list:

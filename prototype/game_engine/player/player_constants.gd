@@ -19,7 +19,7 @@ class LanghusSlot:
 	const LUMBER := "SlotLumber"
 	const LUMBER2 := "SlotLumber2"
 	const WEAVER := "SlotWeaver"
-	const JARL := "SlotJarl"
+	const SAILMAKER := "SlotSailmaker"
 	const CARPENTER := "SlotCarpenter"
 	const HEARDER := "SlotHearder"
 	const BOGIRON := "SlotBogiron"

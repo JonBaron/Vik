@@ -91,7 +91,7 @@ func apply_loaded_state(gs: Dictionary) -> void:
 			owner.active_langhus_slots = saved.get("slots", {}).duplicate()
 			owner.families_from_array(saved.get("families", []), int(saved.get("serial", 0)))
 			owner.departed_people_from_array(saved.get("departed", []))
-		owner.set_slot_active("SlotJarl", false)
+		owner.migrate_legacy_slots()
 		var saved_honor: Dictionary = gs.get("settlement_honor", {})
 		owner.resources["honor"] = maxi(0, int(saved_honor.get(pid, 0)))
 		for family in owner.get_families():

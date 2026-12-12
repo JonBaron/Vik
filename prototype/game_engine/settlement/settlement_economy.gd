@@ -44,7 +44,7 @@ func setup_new_game_slots() -> void:
 ## Click active → deactivate. Click empty → activate (or swap a random active slot if at capacity).
 ## Returns false when the slot or the player is unknown. The caller rejects a closed farm first.
 func click_slot(player_id: String, slot_id: String) -> bool:
-	if slot_id == "SlotJarl" or slot_id not in ResourceConstants.SLOT_TO_RESOURCE_ID:
+	if slot_id not in ResourceConstants.SLOT_TO_RESOURCE_ID:
 		return false
 	var p := _players.get_player(player_id)
 	if not p:
@@ -76,7 +76,7 @@ func set_slot_active(player_id: String, slot_id: String, active: bool) -> bool:
 	if not p:
 		return false
 	if active:
-		if slot_id == "SlotJarl" or slot_id not in ResourceConstants.SLOT_TO_RESOURCE_ID:
+		if slot_id not in ResourceConstants.SLOT_TO_RESOURCE_ID:
 			return false
 		if p.active_langhus_slots.size() >= p.langhus_population and not p.is_slot_active(slot_id):
 			return false
@@ -126,9 +126,18 @@ func local_slot_production(slot_id: String) -> int:
 
 func slot_production(player_id: String, slot_id: String) -> int:
 	var p := _players.get_player(player_id)
-	if slot_id == "SlotJarl" or not p or not p.is_slot_active(slot_id) or not has_slot_inputs(p.id, slot_id):
+	if not p or not p.is_slot_active(slot_id):
+		return 0
+	if slot_id == PlayerConstants.LanghusSlot.SAILMAKER:
+		return sail_units(_players.get_resource(p.id, ResourceConstants.Id.CLOTH))
+	if not has_slot_inputs(p.id, slot_id):
 		return 0
 	return RESOURCES_PER_SLOT_PER_TURN
+
+
+## Sail units one sailmaker can sew from this much cloth, at most SAIL_UNITS_PER_TURN.
+static func sail_units(cloth: int) -> int:
+	return clampi(cloth / ResourceConstants.SAIL_CLOTH_PER_UNIT, 0, ResourceConstants.SAIL_UNITS_PER_TURN)
 
 
 func local_resource_production(resource_id: String) -> int:
@@ -161,7 +170,6 @@ func idle_count(player_id: String) -> int:
 func process_turn(tick: int) -> void:
 	var local_id: String = _players.get_turn_trigger_id()
 	for pid in _players.ids():
-		_players.get_player(pid).set_slot_active("SlotJarl", false)
 		_close_unopened_farms(pid)
 		_produce(pid)
 		_feed(pid, pid == local_id, tick)
@@ -184,6 +192,13 @@ func _produce(pid: String) -> void:
 	for slot_id in p.active_langhus_slots:
 		var resource_id: String = ResourceConstants.SLOT_TO_RESOURCE_ID.get(slot_id, "")
 		if resource_id == "" or resource_id == ResourceConstants.Id.HONOR:
+			continue
+		if resource_id == ResourceConstants.Id.SAIL:
+			var units := sail_units(_players.get_resource(pid, ResourceConstants.Id.CLOTH))
+			if units <= 0:
+				continue
+			_players.remove_resource(pid, ResourceConstants.Id.CLOTH, units * ResourceConstants.SAIL_CLOTH_PER_UNIT)
+			_players.add_resource(pid, resource_id, units)
 			continue
 		if not has_slot_inputs(pid, slot_id):
 			continue
