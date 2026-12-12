@@ -15,7 +15,7 @@ extends RefCounted
 ##   rib_count: Number of ribs (spant) used for mesh generation. Use create_ship_from_rom() for rom-based API (1 rom = 2 spant).
 ##   show_debug_curves: If true, adds debug curve visualization
 ##   curves_only: If true, only shows design curves (no mesh)
-##   include_mast: If true, sail is visible (sail propulsion). Mast and rigging are always added.
+##   include_mast: If true, mast/yard/sail are built (sailships). Rowboats omit them (#116/#136).
 ##   include_oars: If true, add oars (and oar wakes); when true, sail is hidden but mast/rigging stay visible.
 ##   flag_color: Color for the flag at mast top (player color in game).
 ##   preview_only: If true, skip crew, stern wake; force include_oars=false (for UI preview).
@@ -40,6 +40,8 @@ static func create_ship(length: float, beam: float, rib_count: int,
 	return ShipBuild.new(length, beam, rib_count, {
 		"show_debug_curves": show_debug_curves,
 		"curves_only": curves_only,
+		"include_mast": _include_mast,
+		"include_oars": _include_oars,
 		"flag_color": flag_color,
 		"preview_only": preview_only,
 		"enable_oar_wakes": enable_oar_wakes,
@@ -53,7 +55,7 @@ static func create_ship(length: float, beam: float, rib_count: int,
 
 
 ## create_ship_from_rom as a ShipBuild, to build over several frames (see ShipBuild).
-## include_mast: false for unrigged rowboats (#116); full sail art is #136.
+## include_mast: false for unrigged rowboats (#116/#136).
 static func build_from_rom(rom: int, flag_color: Color, stem_ornament_seed: int, wood_seed: int, wood_type: int,
 		include_mast: bool = true) -> ShipBuild:
 	var dims = ShipDesignParams.calculate_dimensions(rom * 2)

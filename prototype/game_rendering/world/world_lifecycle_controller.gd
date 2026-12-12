@@ -84,6 +84,7 @@ func _on_turn_advanced(_tick_count: int, _season: int) -> void:
 		_host.terrain_renderer.apply_season(phase, true)
 		WorkArea.apply_phase_under(_host, phase)
 	_host._ship_presenter.update_ships_arrival_visibility()
+	_host._ship_presenter.sync_all_cargo()
 	_host._village_people.refresh_families()
 	_host._refresh_exploration_view()
 	if _host._event_notices:
