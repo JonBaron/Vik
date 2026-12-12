@@ -29,13 +29,6 @@ func rebuild(world_root: Node3D, world_grid: WorldGrid, terrain_renderer: Terrai
 		return
 
 	var tile_size = world_grid.TILE_SIZE
-	var human_index: int = 0
-	for i in range(GameSession.players.size()):
-		var p = GameSession.players[i]
-		if p and p.is_human:
-			human_index = i
-			break
-
 	# The mesh is still the coast from generation. The terrace is in the heightmap, and the yard is
 	# laid out on that, so a building is not pushed into the yard by the old slope.
 	var field := TerrainHeightField.new(world_grid)
@@ -49,7 +42,7 @@ func rebuild(world_root: Node3D, world_grid: WorldGrid, terrain_renderer: Terrai
 		var center := Vector3((tile.x + 0.5) * tile_size, 0.0, (tile.y + 0.5) * tile_size)
 		var mid := Vector2(center.x, center.z)
 		var seed_base: int = world_grid.world_seed + i * 101
-		var is_human: bool = (i == human_index)
+		var is_human: bool = GameSession.players[i] != null and GameSession.players[i].is_human
 		var sea := world_grid.sea_ring_index(tile)
 		if sea < 0:
 			sea = SettlementWorkView.sea_tile(ground, mid, tile_size)

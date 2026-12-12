@@ -24,6 +24,8 @@ var naust_scene = preload("res://game_rendering/ui/naust/naust.tscn")
 var event_modal_scene = preload("res://game_rendering/ui/event/event.tscn")
 var help_dialog_scene = preload("res://game_rendering/ui/common/help_dialog.tscn")
 var langhus_instance: Control = null
+var _farm_signs: Node3D = null
+var _farm_signs_on: bool = false
 var naust_instance: Control = null
 var event_modal_instance: Control = null
 var _event_modal_is_no_food: bool = false
@@ -256,6 +258,9 @@ func _on_terrain_generated() -> void:
 	elif cam_ctrl and not GameState.ships.is_empty():
 		cam_ctrl.focus_on(_player_focus_position(0))
 	_setup_exploration_view()
+	var start_farm := _perspective_farm()
+	if cam_ctrl and start_farm:
+		cam_ctrl.focus_on(start_farm.global_position)
 	_hide_loading_screen()
 	if GameSession.has_human_player() and _ground_first_person_camera and langhus_marker and is_instance_valid(langhus_marker):
 		_ground_first_person_camera.activate_at_marker(langhus_marker)
@@ -430,10 +435,14 @@ func _handle_key(key_event: InputEventKey) -> void:
 			if key_event.ctrl_pressed:
 				save_game()
 		InputActions.KEY_LANGHUS:
-			if langhus_instance:
+			if not GameSession.has_human_player():
+				_focus_camera_on_settlement()
+			elif langhus_instance:
 				close_langhus()
 			else:
 				open_langhus()
+		InputActions.KEY_SIGN:
+			_toggle_farm_signs()
 		InputActions.KEY_GRID:
 			if terrain_renderer:
 				terrain_renderer.toggle_grid()
@@ -571,16 +580,16 @@ func _toggle_orbital_ground_camera() -> void:
 
 
 func _focus_camera_on_settlement() -> void:
-	var cam_ctrl := get_node_or_null("CameraController") as CameraController
-	var farm := _farm_marker(_viewed_player_index())
+	var index := _viewed_player_index()
+	var farm := _farm_marker(index)
 	if farm:
-		if _ground_first_person_camera and _ground_first_person_camera.is_active():
-			_ground_first_person_camera.activate_at_marker(farm)
-		elif cam_ctrl:
-			cam_ctrl.fly_to(farm.global_position)
+		if not farm.visible:
+			return
+		_fly_camera_to(farm)
 		return
+	var cam_ctrl := _camera_controller()
 	if cam_ctrl:
-		cam_ctrl.fly_to(_player_focus_position(_viewed_player_index()))
+		cam_ctrl.fly_to(_player_focus_position(index))
 
 
 func _on_settlement_founded(index: int) -> void:
@@ -589,12 +598,14 @@ func _on_settlement_founded(index: int) -> void:
 	_settlement_markers.rebuild(self, world_grid, terrain_renderer)
 	_sync_settlement_refs()
 	_village_people.rebuild(world_grid)
+	_refresh_exploration_view()
 	if index != _viewed_player_index():
 		return
-	var cam_ctrl := get_node_or_null("CameraController") as CameraController
 	var farm := _farm_marker(index)
-	if cam_ctrl and farm:
-		cam_ctrl.focus_on(farm.global_position)
+	if farm and farm.visible:
+		var cam_ctrl := _camera_controller()
+		if cam_ctrl:
+			cam_ctrl.focus_on(farm.global_position)
 
 
 func _viewed_player_index() -> int:
@@ -621,6 +632,81 @@ func _farm_marker(player_index: int) -> Node3D:
 				and int(child.get_meta("player_index", -1)) == player_index:
 			return child
 	return null
+
+
+## Move the camera to one visible farm. A hidden farm, or a player still at sea, is left alone.
+func _focus_camera_on_farm(player_index: int) -> void:
+	var farm := _farm_marker(player_index) if player_index >= 0 else _perspective_farm()
+	if farm == null or not farm.visible:
+		return
+	_fly_camera_to(farm)
+
+
+func _fly_camera_to(farm: Node3D) -> void:
+	if _ground_first_person_camera and _ground_first_person_camera.is_active():
+		_ground_first_person_camera.activate_at_marker(farm)
+		return
+	var cam_ctrl := _camera_controller()
+	if cam_ctrl:
+		cam_ctrl.fly_to(farm.global_position)
+
+
+func _toggle_farm_signs() -> void:
+	_farm_signs_on = not _farm_signs_on
+	_refresh_farm_signs()
+
+
+## Name and a few figures above farms the current perspective can already see.
+func _refresh_farm_signs() -> void:
+	if _farm_signs and is_instance_valid(_farm_signs):
+		var old := _farm_signs
+		_farm_signs = null
+		if old.get_parent() == self:
+			remove_child(old)
+		old.queue_free()
+	if not _farm_signs_on or world_grid == null:
+		return
+	_farm_signs = Node3D.new()
+	_farm_signs.name = "FarmSigns"
+	add_child(_farm_signs)
+	for child in get_children():
+		if not (child is Node3D) or not child.has_meta("player_index") or not child.visible:
+			continue
+		var idx := int(child.get_meta("player_index"))
+		var tile: Vector2i = world_grid.get_settlement_tile(idx)
+		if _exploration_view.knowledge() != null and _exploration_view.tile_state(tile) != 2:
+			continue
+		var label := Label3D.new()
+		label.name = "FarmSign_%d" % idx
+		label.text = _farm_sign_text(idx)
+		label.position = (child as Node3D).position + Vector3(0.0, 14.0, 0.0)
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.fixed_size = true
+		label.font_size = 32
+		label.pixel_size = 0.001
+		label.outline_size = 10
+		label.modulate = Color(0.96, 0.93, 0.84)
+		label.outline_modulate = Color(0.1, 0.08, 0.05)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.no_depth_test = true
+		label.render_priority = 100
+		label.outline_render_priority = 99
+		label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_farm_signs.add_child(label)
+
+
+func _farm_sign_text(player_index: int) -> String:
+	var player_id := GameState.get_player_id_at_index(player_index)
+	var player := GameState.get_player(player_id)
+	if player == null:
+		return ""
+	return "%s\n%d folk · %d skip\nmat %d · ære %d" % [
+		player.display_name,
+		player.langhus_population,
+		GameState.get_player_ships(player_index).size(),
+		SettlementEconomy.food_in(player.resources),
+		int(player.resources.get(ResourceConstants.Id.HONOR, 0)),
+	]
 
 
 ## Longhouse of the player whose knowledge is shown; the first farm in observer mode.
@@ -651,6 +737,9 @@ func _on_help_pressed() -> void:
 
 
 func open_langhus(player_index: int = -1) -> void:
+	if not GameSession.has_human_player():
+		_focus_camera_on_farm(player_index)
+		return
 	var player_id := GameState.get_player_id_at_index(player_index) if player_index >= 0 else (GameState.get_current_human_player_id() if GameSession.has_human_player() else "")
 	var p := GameState.get_player(player_id)
 	if p == null:
@@ -968,6 +1057,8 @@ func _refresh_exploration_view() -> void:
 		_event_notices.mark_dirty()
 	if _hud:
 		_hud.update_resources_info()
+	if _farm_signs_on:
+		_refresh_farm_signs()
 
 func can_inspect_world_node(node: Node) -> bool:
 	if node is Node3D and not node.is_visible_in_tree():
@@ -975,6 +1066,8 @@ func can_inspect_world_node(node: Node) -> bool:
 	if _exploration_view.knowledge() == null:
 		return true
 	if node.has_meta("player_index"):
+		if not GameSession.has_human_player():
+			return true
 		return GameState.get_player_id_at_index(int(node.get_meta("player_index"))) == _exploration_view.player_id
 	if node.is_in_group("world_ships"):
 		var unit := WorldShipPresenter.get_unit_for_node(node)

@@ -208,9 +208,13 @@ Plasser prøves i et rutenett med 2 m mellomrom, nærmest ønsket side først, o
 
   Hver bygning har metadata `workplace` og `settlement_index`.
 - Langhuset er den klikkbare markøren (`LanghusMarker` / `LanghusMarkerAI_<i>`) med røyk. Det kan
-  være laftet eller stolpebygd. Sult og forlis viser et kort skilt over gården (`FarmEventNotices`)
-  når gården er synlig og kameraet er i nærheten. Skiltet varer to runder, fryser mens spillet er
-  pauset, og følger med i lagringen. Uten menneskespiller åpnes ingen modal. Observatørloggen er som før.
+  være laftet eller stolpebygd. Med menneskespiller åpner klikket langhus-UI-et. Uten
+  menneskespiller flytter klikket kameraet til den gården og lar kunnskapsperspektivet stå.
+  En gård tåken skjuler, flyttes det ikke til. `K` viser navn, folk, skip, mat og ære over
+  gårdene som allerede er synlige. Sult og forlis viser et kort skilt over gården
+  (`FarmEventNotices`) når gården er synlig og kameraet er i nærheten. Skiltet varer to runder,
+  fryser mens spillet er pauset, og følger med i lagringen. Uten menneskespiller åpnes ingen modal.
+  Observatørloggen er som før.
 - Spillerens naust (båtbyggerens bygning) er `NaustMarker`, som åpner naust-UI-et. Får det ikke plass
   i ruta, settes det ved siden av langhuset, og hus som står i veien fjernes.
 - De andre bygningene ligger i `Farmstead_<i>`. De er i gruppen `farmstead_buildings` og er ikke
