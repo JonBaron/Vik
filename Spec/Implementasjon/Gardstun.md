@@ -30,6 +30,9 @@ Plasser prøves i et rutenett med 2 m mellomrom, nærmest ønsket side først, o
 `GameState` og `GameSession` er ikke endret. Tunet er bare grafikk; det gir ingen nye bygge- eller
 økonomiregler.
 
+Ved dynamisk grunnleggelse remeshes terrenget før tunet bygges, og terrengvegetasjon på 3×3 ryddes
+(#171). Trær som hører til hogstplassen (`WorkArea`) står under `Farmstead_*` og blir værende.
+
 ## Gårdstun i verden
 
 `WorldSettlementMarkers` bygger et gårdstun ved hver boplass:

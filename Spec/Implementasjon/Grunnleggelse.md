@@ -58,8 +58,11 @@ Inntil det finnes en velger for mennesket, styres menneskets startskip av den sa
 Én kalender. En grunnlagt gård produserer og spiser med en gang. En spiller på sjøen har ingen
 produksjon, ingen arbeidsplass og ingen gårdsvekst. Fremmede skip seiler bare mot gårder som står.
 Finner AI-en ingenting, seiler den mot ukjent vann. Før land er sett, er det kanten nærmest
-kartets midte. Etterpå holder den ett mål langs kysten til det er nådd, og velger deretter den
-kanten med mest land og mest ukjent ved siden av. Et mål den ikke kommer frem til, legges bort.
+kartets midte. Etterpå holder den ett mål langs kysten til det er nådd, avvist eller dokumentert
+utilgjengelig (#167). Den bytter ikke til en marginalt bedre kandidat midtveis, og teller ikke
+ukjente ruter utenfor kartet som frontier. Langs kysten foretrekkes fremover i skipets retning og
+nærmere mål. Et mål den ikke kommer frem til, legges bort. En kjent, gyldig landing beholdes til
+skipet er fremme eller landingen er blokkert.
 
 ## Lagring
 
@@ -67,8 +70,14 @@ kanten med mest land og mest ukjent ved siden av. Et mål den ikke kommer frem t
 `founded` i et gammelt spill, blir spilleren stående som grunnlagt når verden allerede har en gård.
 Et nytt spill kan lagre spillere som fortsatt leter, med slot `(-1, -1)`.
 
-Terrengmeshet bygges ved oppstart og tegnes ikke på nytt når gården kommer. Bygningene legges ut
-etter høydekartet, så tunet følger terrassen. Meshet viser terrassen ved neste fulle terrengbygg.
+Når en gård grunnlegges midt i spillet (#171):
+
+1. Motoren flatterer høydekartet (`place_founded_settlement`).
+2. Rendering bygger terreng- og vannmesh på nytt fra høydekartet (`TerrainRenderer.remesh_from_heightmap`).
+3. Terrengvegetasjon på 3×3-tunet fjernes (`clear_settlement_foliage`); hogstplassens WorkArea-trær beholdes.
+4. `WorldSettlementMarkers` og landsbyfolk bygges på den ferdige overflaten.
+
+Save/load er uendret: meshet bygges én gang ved lasting med gårdene allerede på plass.
 
 ## 600 måneder
 
