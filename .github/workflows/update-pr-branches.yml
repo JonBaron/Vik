@@ -1,0 +1,48 @@
+name: Update PR branches
+
+# main requires branches to be up to date, so every merge leaves the other auto-merge PRs behind.
+# This brings the oldest such PR up to date; its merge pushes to main and runs this again, so PRs
+# merge one after another without one CI run per PR per merge. The schedule picks things up again
+# if a run was missed or a PR failed its checks.
+#
+# Needs the AUTOMERGE_TOKEN secret (fine-grained token for this repository with Contents, Pull
+# requests and Workflows read/write). Updates made with github.token would not start godot-tests.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: update-pr-branches
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update-oldest-behind-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Update the oldest behind PR with auto-merge
+        env:
+          GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::AUTOMERGE_TOKEN is not set, no PR branches are updated."
+            exit 0
+          fi
+          number=$(gh pr list --repo "$REPO" --base main --state open --limit 100 \
+            --json number,isDraft,isCrossRepository,autoMergeRequest,mergeStateStatus \
+            --jq '[.[] | select((.isDraft | not) and (.isCrossRepository | not)
+                and .autoMergeRequest != null and .mergeStateStatus == "BEHIND")]
+                | sort_by(.number) | first | .number // empty')
+          if [ -z "$number" ]; then
+            echo "No auto-merge PR is behind main."
+            exit 0
+          fi
+          echo "Updating #$number"
+          gh api -X PUT "repos/$REPO/pulls/$number/update-branch"
