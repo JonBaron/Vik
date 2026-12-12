@@ -77,13 +77,18 @@ static func layout_tiles(seed: int, plan: Array, ground: Callable, water_level: 
 		var item: Dictionary = plan[id]
 		var function: String = item.function
 		var tile: Vector2i = item.tile
+		## Stable variant seed from workplace id so adding a building does not move the others (#124).
+		var variant_seed: int = hash([seed, str(item.get("workplace", id))])
 		var entry: Dictionary
 		if WorkArea.is_area(function):
-			var area := WorkArea.layout_spec(function, hash([seed, id]), int(item.get("capacity", 1)))
+			var area := WorkArea.layout_spec(function, variant_seed, int(item.get("capacity", 1)))
 			entry = {"id": id, "function": function, "method": "work", "params": area.params, "tile": tile,
 				"position": Vector3.ZERO, "yaw": 0.0, "size": area.size, "ok": false, "reason": ""}
 		else:
-			var spec := BuildingGenerator.params(function, hash([seed, id]))
+			var overrides: Dictionary = item.get("overrides", {})
+			if overrides is not Dictionary:
+				overrides = {}
+			var spec := BuildingGenerator.params(function, variant_seed, overrides)
 			entry = {"id": id, "function": function, "method": spec.method, "params": spec.params, "tile": tile,
 				"position": Vector3.ZERO, "yaw": 0.0, "size": BuildingGenerator.footprint(spec.method, spec.params),
 				"ok": false, "reason": ""}
