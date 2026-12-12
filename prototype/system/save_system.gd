@@ -141,48 +141,7 @@ static func delete_save(save_path: String) -> bool:
 
 
 static func _serialize_game_state() -> Dictionary:
-	var player: Player = GameState.get_local_player()
-	var data := {
-		"tick_count": GameState.tick_count,
-		"season": GameState.season,
-		"resources": {},
-		"langhus_population": 0,
-		"active_langhus_slots": [],
-		"ship_colors": {},
-		"fleet": GameState.serialize_fleet(),
-		"exploration": GameState.serialize_exploration(),
-	}
-	var family_states := {}
-	var settlement_honor := {}
-	for pid in GameState.players.ids():
-		var owner: Player = GameState.get_player(pid)
-		owner.sync_families()
-		settlement_honor[pid] = owner.get_resource("honor")
-		var rejected: Array = []
-		for site in owner.rejected_sites:
-			rejected.append([site.x, site.y])
-		family_states[pid] = {"population": owner.langhus_population,
-			"slots": owner.active_langhus_slots.duplicate(),
-			"families": owner.families_to_array(), "serial": owner.family_serial,
-			"departed": owner.departed_people_to_array(),
-			"founded": owner.settlement_founded, "founded_tick": owner.founded_tick,
-			"rejected_sites": rejected, "founding_rejections": owner.founding_rejections.duplicate()}
-	data["family_states"] = family_states
-	data["settlement_honor"] = settlement_honor
-	if player:
-		data.resources = player.resources.duplicate()
-		data.langhus_population = player.langhus_population
-		data.active_langhus_slots = player.active_langhus_slots.keys()
-		player.sync_families()
-		data.families = player.families_to_array()
-		data.family_serial = player.family_serial
-		data.ship_colors = {
-			"sail_1": player.sail_color_1,
-			"sail_2": player.sail_color_2,
-			"top_strake": player.top_strake_color,
-			"stem_ornament": player.stem_ornament_color,
-		}
-	return data
+	return GameStateSave.to_dict()
 
 
 static func _serialize_world(world_grid: Node, height_offset: float = 0.0) -> Dictionary:
