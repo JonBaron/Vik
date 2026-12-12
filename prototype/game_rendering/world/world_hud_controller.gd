@@ -69,8 +69,8 @@ func create_paused_and_debug_labels() -> void:
 	_debug_timer_label.anchor_right = 0.0
 	_debug_timer_label.anchor_bottom = 1.0
 	_debug_timer_label.offset_left = 10
-	_debug_timer_label.offset_top = -110
-	_debug_timer_label.offset_bottom = -40
+	_debug_timer_label.offset_top = -180
+	_debug_timer_label.offset_bottom = -96
 	_debug_timer_label.visible = false
 	ui.add_child(_debug_timer_label)
 
@@ -172,28 +172,143 @@ func on_turn_button_hover(entered: bool) -> void:
 
 
 func update_turn_info() -> void:
+	_prepare_readouts()
 	var label = _host.get_node_or_null("UI/TurnInfo") as Label
 	if label:
-		label.text = "Runde %d\n%s, år %d" % [GameState.tick_count, GameState.get_season_display_name(), GameState.get_year()]
+		label.text = calendar_line(GameState.tick_count)
 	update_resources_info()
 
 
 func update_resources_info() -> void:
+	_prepare_readouts()
 	var res_label = _host.get_node_or_null("UI/ResourcesInfo") as Label
 	if not res_label:
 		return
-	var player_id: String = GameState.get_turn_trigger_player_id()
+	res_label.text = status_text(_shown_player_id())
+
+
+## Month, season, year and turn from the engine clock. Tick 0 is March of year 1.
+static func calendar_line(tick: int) -> String:
+	var month := TurnClock.MONTH_NAMES[TurnClock.month_at(tick)]
+	month = month.substr(0, 1).to_upper() + month.substr(1)
+	var season := SeasonPhase.SEASON_NAMES[TurnClock.season_at(tick)].to_lower()
+	var year := tick / TurnClock.TICKS_PER_YEAR + 1
+	return "%s (%s) – år %d | Tur %d" % [month, season, year, tick]
+
+
+## Bottom readout for the knowledge perspective. An empty id is the observer and shows no settlement.
+static func status_text(player_id: String) -> String:
+	if player_id.is_empty():
+		return "Observer"
+	var player := GameState.get_player(player_id)
+	if player == null:
+		return "Observer"
+	var families := player.families.size() if not player.families.is_empty() else player.langhus_population
+	var header := "Spiller %d – %s | Folk: %d | Familier: %d | Ære: %d" % [
+		_player_number(player_id), player.display_name, _people_count(player), families,
+		player.get_resource(ResourceConstants.Id.HONOR)]
+	return header + "\n" + _goods_line(player)
+
+
+static func _player_number(player_id: String) -> int:
+	for i in GameSession.players.size():
+		var player = GameSession.players[i]
+		if player != null and player.id == player_id:
+			return i + 1
+	return 0
+
+
+static func _people_count(player: Player) -> int:
+	var count := 0
+	for family in player.families:
+		if family.people.is_empty():
+			count += family.members.size()
+			continue
+		for person in family.people:
+			if person.is_alive():
+				count += 1
+	return count
+
+
+## Every physical good in the registry, including zeroes. Prestige (honor) is not a good.
+static func _goods_line(player: Player) -> String:
 	var parts: PackedStringArray = []
-	for rt in Resources.get_all():
-		var amount: int = GameState.get_player_resource(player_id, rt.id)
-		parts.append("%s: %d" % [rt.name, amount])
-	var prefix: String = ""
-	if not GameSession.has_human_player():
-		prefix = "[%s] " % player_id
-	res_label.text = prefix + "\n".join(parts)
+	for resource in Resources.get_all():
+		if resource.category == ResourceConstants.Category.PRESTIGE:
+			continue
+		parts.append("%s: %d" % [resource.name, player.get_resource(resource.id)])
+	return " | ".join(parts)
+
+
+func _shown_player_id() -> String:
+	if _host == null:
+		return ""
+	var view = _host.get("_exploration_view")
+	if view == null:
+		return ""
+	return str(view.player_id)
+
+
+func _prepare_readouts() -> void:
+	for node_name in ["TurnInfo", "ControlsHint", "ResourcesInfo"]:
+		var label := _host.get_node_or_null("UI/" + node_name) as Label
+		if label == null:
+			continue
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.add_theme_color_override("font_color", Color(0.96, 0.93, 0.84))
+		label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+		label.add_theme_constant_override("shadow_offset_x", 1)
+		label.add_theme_constant_override("shadow_offset_y", 1)
+	layout_readouts()
+
+
+## Keep the calendar and the help text in the free band at the top, and the stats along the bottom.
+func layout_readouts() -> void:
+	if _host == null:
+		return
+	var turn := _host.get_node_or_null("UI/TurnInfo") as Label
+	var hint := _host.get_node_or_null("UI/ControlsHint") as Label
+	var stats := _host.get_node_or_null("UI/ResourcesInfo") as Label
+	var viewport := _host.get_viewport()
+	if turn == null or hint == null or stats == null or viewport == null:
+		return
+	var width := viewport.get_visible_rect().size.x
+	var top_left := 270.0
+	var top_right := 570.0
+	var turn_top := 8.0
+	if width < top_left + top_right + 120.0:
+		top_left = 12.0
+		top_right = 12.0
+		turn_top = 292.0
+	_pin_top(turn, top_left, top_right, turn_top, turn_top + 32.0)
+	_pin_top(hint, top_left, top_right, turn_top + 32.0, turn_top + 86.0)
+	stats.visible = true
+	stats.anchor_left = 0.0
+	stats.anchor_top = 1.0
+	stats.anchor_right = 1.0
+	stats.anchor_bottom = 1.0
+	stats.offset_left = 12.0
+	stats.offset_right = -12.0
+	stats.offset_top = -84.0
+	stats.offset_bottom = -8.0
+	stats.grow_horizontal = Control.GROW_DIRECTION_BOTH
+
+
+func _pin_top(label: Label, left: float, right: float, top: float, bottom: float) -> void:
+	label.anchor_left = 0.0
+	label.anchor_top = 0.0
+	label.anchor_right = 1.0
+	label.anchor_bottom = 0.0
+	label.offset_left = left
+	label.offset_right = -right
+	label.offset_top = top
+	label.offset_bottom = bottom
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 
 
 func update_debug_timer_label() -> void:
+	layout_readouts()
 	if not _debug_timer_label or not _auto_tick_timer:
 		return
 	var time_left: float = _auto_tick_timer.time_left if _auto_tick_timer.is_stopped() == false else 0.0
