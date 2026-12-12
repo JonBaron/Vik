@@ -92,7 +92,7 @@ Gården viser arbeidet sitt i 3D i stedet for i 2D-paneler. Hover-panelet over l
 - Skilt og folk oppdateres ved `langhus_slots_changed` og hver tur.
 - Lageret vises foreløpig bare som tekst. Hauger ved husene kommer senere.
 
-`tests/test_world_farmsteads.gd` laster verden og sjekker at alle boplasser har et tun innenfor de
+`tests/test_world_farmsteads.gd` / `test_world_farm_work.gd` laster verden og sjekker at alle boplasser har et tun innenfor de
 ryddede rutene, at bygningene ikke overlapper og at ingen står inne i et hus. Den sjekker også at
 hver arbeidsplass har sin bygning i riktig rute med skiltet over taket, at skiltet over langhuset
 stemmer, at det står folk i arbeid ved bygningene,

@@ -1,8 +1,23 @@
 # R6 – Del de store testfilene (#161)
 
-Utkast. Plan:
+## World-scene
 
-- `test_simulation.gd` → motorregler/balanse, reproduserbarhet, events/utforskning (få filer, samme sjekker).
-- `test_world_farmsteads.gd` → plassering/tun og arbeidsplasser/tegn (to world-scene-grupper, ikke mange små).
-- Felles hjelpere i base-script som ikke kjøres av CI.
-- Oppdater AGENTS.md: nye funksjoner får `test_<område>.gd`; fjern de gamle hotspotene etter split.
+| Fil | Innhold |
+|---|---|
+| `tests/support/world_farmstead_harness.gd` | Felles boot/founding og geometri (kjøres ikke av CI) |
+| `tests/test_world_farmsteads.gd` | Tun-plassering, terrasse, foliage, naust, overlapp |
+| `tests/test_world_farm_work.gd` | Arbeidsplasser, tegn, idle, rebuild |
+
+To world-loads (ikke mange små filer). Setup-asserts bare i plasseringsfilen, så sjekkantallet er uendret.
+
+## Simulering
+
+| Fil | Innhold |
+|---|---|
+| `tests/test_simulation.gd` | Motorregler hver tur + balanse (3 seeds × 20 år) |
+| `tests/test_simulation_reproducible.gd` | Samme seed → like snapshots |
+| `tests/test_simulation_events.gd` | Events/JSONL + lang utforskning |
+
+## AGENTS.md
+
+Nye funksjoner får `test_<område>.gd`. Hotspot-listen er oppdatert etter R1–R6.

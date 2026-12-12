@@ -42,11 +42,12 @@ is split into lanes by the files it touches, not by topic.
 
 Hotspots – files most PRs used to touch. A change to one of these is listed explicitly under
 "Berører" in the issue, and only one open PR at a time may change it:
-`game_rendering/world/world.gd`, `game_rendering/world/world_village_people.gd`,
-`game_rendering/world/world_settlement_markers.gd`, `game_engine/game_state.gd`,
-`game_engine/simulation/game_simulation.gd`, `game_engine/settlement/settlement_economy.gd`,
-`game_engine/event/events.gd`, `system/save_system.gd`, `tests/test_world_farmsteads.gd`,
-`tests/test_simulation.gd`, `Spec/Implementasjon/Skip.md`, `Spec/Implementasjon/Bygninger.md`.
+`game_rendering/world/world.gd`, `game_rendering/world/world_settlement_markers.gd`,
+`game_engine/game_state.gd`, `game_engine/simulation/game_simulation.gd`,
+`game_engine/settlement/settlement_economy.gd`, `Spec/Implementasjon/Skip.md`,
+`Spec/Implementasjon/Bygninger.md`.
+(R1–R6: `Skip.md`/`Bygninger.md`, `world.gd`, `game_state.gd`, save/events, village people and the
+large test files were split; prefer the new area files over growing these leftovers.)
 
 ### Issues (the organizing agent)
 
@@ -130,9 +131,14 @@ Hotspots – files most PRs used to touch. A change to one of these is listed ex
 - Bug fixes get a regression check that fails without the fix.
 - `test_load_all` loads every script/scene/shader/resource; `test_turn_smoke` plays 40 turns in the
   real world scene. Keep both green; they catch most integration errors.
-- `test_simulation` plays whole AI-only games without the world scene (`GameSimulation`) and checks
-  engine rules every turn, reproducibility from the seed and coarse balance. Game logic must therefore
-  work without rendering: put new rules in the engine and let rendering listen to signals.
+- New features get their own `prototype/tests/test_<area>.gd`. Do not grow `test_world_farmsteads.gd`,
+  `test_world_farm_work.gd` or the `test_simulation*.gd` suite with unrelated checks; add a sibling
+  file instead. World-scene coverage stays grouped (placement vs work) so CI does not multiply slow
+  scene loads.
+- `test_simulation` / `test_simulation_reproducible` / `test_simulation_events` play AI-only games
+  without the world scene (`GameSimulation`): engine rules and balance, seed reproducibility, and
+  events/exploration. Game logic must therefore work without rendering: put new rules in the engine
+  and let rendering listen to signals.
 - Balance and long games: console mode plays AI-only games without graphics in seconds and prints a
   table per year (ships, wrecks, cargo, population and resources per player), optionally a CSV:
 
