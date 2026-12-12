@@ -64,6 +64,17 @@ Hotspots – files most PRs used to touch. A change to one of these is listed ex
 
 - Take one task from your own lane. Before starting, check open PRs
   (`gh pr list --json number,files`); if one touches the same hotspot, wait or pick another task.
+- Open a **draft PR immediately when starting an issue**, not when implementation is complete.
+  Create the feature branch from current `main`, link the issue, and push the initial commit
+  as early as possible. If GitHub requires a commit before opening the draft, use an initial
+  task-specific commit; do not wait for the full solution. Until the draft exists, announce
+  the start and planned files in the issue.
+- The draft PR description states the issue, lane, planned files/hotspots and dependencies.
+  Treat these planned files as reserved even before they appear in the PR diff. Check other
+  drafts as well as ready PRs before starting or expanding work.
+- Keep the PR in draft while implementing, testing or awaiting required review. Mark it ready
+  only after the acceptance criteria are met, required tests have passed and any required
+  review is complete; ready PRs are eligible for auto-merge.
 - Stay within the files listed under `Berører`. If the task needs another hotspot, say so in the
   issue instead of quietly widening the PR.
 - Keep PRs small: engine and rendering in separate PRs, preferably under ~10 files. No drive-by
