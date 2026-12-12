@@ -9,10 +9,12 @@ signal shown
 
 ## Off for now (#48): a fresh world on every visit to the start screen.
 const USE_CACHE := false
-const CACHE_VERSION := 5
+const CACHE_VERSION := 6
 ## Many random worlds put the farm near the map edge; try this many seeds, then use FALLBACK_SEED.
 const MAX_SEED_ATTEMPTS := 8
 const FALLBACK_SEED := 4
+## Extra metres above the default ocean crest so the menu farm stays dry when waves peak (#168).
+const DRY_YARD_MARGIN := 0.35
 const CACHE_DIR := "user://teaser"
 const GRID_SIZE := 16
 ## Wider orbit so a level-5 farm with workplaces stays in frame (#211).
@@ -90,7 +92,7 @@ func _load_cached() -> Node3D:
 func build_random() -> Node3D:
 	for attempt in MAX_SEED_ATTEMPTS:
 		var node := await build(randi_range(1, 0x7fffffff))
-		if is_centered(node):
+		if is_centered(node) and is_dry_yard(node):
 			return node
 		node.free()
 	return await build(FALLBACK_SEED)
@@ -104,6 +106,25 @@ static func is_centered(node: Node3D) -> bool:
 	var span := GRID_SIZE * probe.TILE_SIZE
 	probe.free()
 	return focus.x > span * 0.25 and focus.x < span * 0.75 and focus.z > span * 0.25 and focus.z < span * 0.75
+
+
+## True when the showcase farm sits above the default wave crest (#168 / #165).
+static func is_dry_yard(node: Node3D) -> bool:
+	return float(node.get_meta("yard_clearance", -INF)) >= DRY_YARD_MARGIN
+
+
+## Rest surface + default WaveModel peak displacement.
+static func ocean_crest() -> float:
+	return WaveModel.WATER_LEVEL + WaveModel.SURFACE_OFFSET + WaveModel.new().height
+
+
+## Lowest tile in the 3×3 minus the ocean crest. Positive means the yard stays dry at peak waves.
+static func yard_clearance(grid: WorldGrid, center: Vector2i) -> float:
+	var lowest := INF
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			lowest = minf(lowest, grid.get_height_at(center + Vector2i(dx, dy)))
+	return lowest - ocean_crest()
 
 
 ## Generate the farm with the game's own world, terrain and settlement builders.
@@ -139,6 +160,9 @@ func build(world_seed: int) -> Node3D:
 		focus = markers.langhus_marker.global_position
 		build_root.set_meta("focus", focus)
 		build_root.set_meta("camera_y", orbit_camera_y(terrain.height_field, focus))
+	var farm_tile: Vector2i = grid.get_settlement_tile(0)
+	if farm_tile.x >= 0:
+		build_root.set_meta("yard_clearance", yard_clearance(grid, farm_tile))
 	TeaserPassingShips.spawn(build_root, terrain, focus, world_seed)
 	await get_tree().process_frame
 
@@ -172,7 +196,16 @@ static func _found_shown_farm(grid: WorldGrid) -> void:
 			ordered.append(center)
 	if ordered.is_empty():
 		ordered = sites
+	## Prefer a dry terrace over wave crest, then closer to map centre (#168).
 	ordered.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var ca := yard_clearance(grid, a)
+		var cb := yard_clearance(grid, b)
+		var dry_a := ca >= DRY_YARD_MARGIN
+		var dry_b := cb >= DRY_YARD_MARGIN
+		if dry_a != dry_b:
+			return dry_a
+		if not is_equal_approx(ca, cb):
+			return ca > cb
 		var da := Vector2(float(a.x) + 0.5 - mid, float(a.y) + 0.5 - mid).length_squared()
 		var db := Vector2(float(b.x) + 0.5 - mid, float(b.y) + 0.5 - mid).length_squared()
 		return da < db)

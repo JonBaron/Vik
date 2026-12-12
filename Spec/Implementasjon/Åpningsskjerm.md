@@ -26,7 +26,9 @@ Issue #48: det lages en ny verden hver gang man går inn i åpningsmenyen.
 
 Høydene følger kartstørrelsen (`HeightmapGenerator.LAND_RISE`): landet stiger et fast antall meter
 per rute innover fra stranden, så øyene på det lille kartet blir lave åser (ca. 25–40 m) og ikke
-100 m høye kupler.
+100 m høye kupler. Etter #210 flater ikke motoren lenger ut en terrasse; teaser velger blant gyldige
+steder det tørreste 3×3 over standard bølgetopp (`yard_clearance` / `DRY_YARD_MARGIN`, #168), så
+havet ikke ligger inne på tunet bak menyen.
 
 Etterpå fjernes alt som ikke tegnes: skript, kollisjon og klikkflater, tekst (`Label3D`), kamera,
 lyd og refleksjons-viewport. Byggingen tar ca. 2 s per forsøk.
@@ -66,6 +68,7 @@ meste av spillet er på plass.
 `tests/test_teaser_world.gd` bygger gården headless og sjekker:
 
 - cachen er av, og `FALLBACK_SEED` og tre tilfeldige verdener gir gården inne på kartet;
+- tunet ligger over standard bølgetopp (#168);
 - det finnes mesher, men ingen klikkbare noder, tekst eller skript;
 - `GameSession` er tømt etterpå;
 - scenen kan pakkes og pakkes ut med alle mesher og kamerafokus.
