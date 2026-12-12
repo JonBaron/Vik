@@ -62,7 +62,7 @@ func restore(units: Array[ShipUnit], saved_next_id: int) -> void:
 func occupied_tiles() -> Array:
 	var out: Array = []
 	for unit in ships:
-		if not unit.docked:
+		if not unit.docked and unit.tile_pos.x >= 0 and unit.tile_pos.y >= 0:
 			out.append(unit.tile_pos)
 	return out
 

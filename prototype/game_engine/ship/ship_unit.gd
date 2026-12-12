@@ -12,6 +12,8 @@ const TASK_TRADE := "trade"
 const TASK_FISH := "fish"
 ## Looking for a first farm. Not a voyage home, and not a trade.
 const TASK_SEEK := "seek"
+## Off to the market beyond the sea. The phases live on market_phase.
+const TASK_MARKET := "market"
 ## Distance in tiles a sailship covers in one turn (month), measured along its route.
 const SAIL_TILES_PER_TURN: float = 6.0
 ## Rowboats (1–2 rom, or any unrigged hull) cover fewer tiles per month.
@@ -63,8 +65,16 @@ var voyage_traded: bool = false
 var voyage_discovered: bool = false
 var voyage_honor_paid: bool = false
 var cargo: Dictionary = {}
-## Empty until a market voyage reaches the market (#13). Tests set PHASE_AT_MARKET as a fixture.
+## Empty while the ship is on an ordinary voyage. A market voyage uses to_edge, outbound, at_market, inbound, reentry.
 var market_phase: String = ""
+## Months already spent in the current off-map phase.
+var market_months: int = 0
+## The one sale and purchase at the market has been attempted.
+var market_done: bool = false
+## Edge tile this voyage leaves from and returns to.
+var market_edge: Vector2i = Vector2i(-1, -1)
+## Export and import decided at departure.
+var market_plan: Dictionary = {}
 ## Silver a foreign ship carries for local trade. A home ship's silver stays on its owner.
 var trade_silver: int = 0
 ## Scale in `cargo_capacity_for`: round(CARGO_BASE × rom^1.5). A færing stays at 10.
@@ -238,6 +248,10 @@ func to_dict() -> Dictionary:
 		"voyage_traded": voyage_traded, "voyage_discovered": voyage_discovered,
 		"voyage_honor_paid": voyage_honor_paid,
 		"market_phase": market_phase,
+		"market_months": market_months,
+		"market_done": market_done,
+		"market_edge": [market_edge.x, market_edge.y],
+		"market_plan": market_plan.duplicate(),
 		"trade_silver": trade_silver,
 		"has_rig": has_rig, "mounted_sails": mounted_sails,
 		"hull_invested": hull_invested.duplicate(), "is_gift": is_gift,
@@ -262,6 +276,13 @@ static func from_dict(d: Dictionary) -> ShipUnit:
 		if ResourceValues.is_cargo(str(rid)):
 			u.cargo[str(rid)] = int(cargo_in[rid])
 	u.market_phase = str(d.get("market_phase", ""))
+	u.market_months = maxi(0, int(d.get("market_months", 0)))
+	u.market_done = bool(d.get("market_done", false))
+	var edge: Array = d.get("market_edge", [-1, -1])
+	if edge.size() >= 2:
+		u.market_edge = Vector2i(int(edge[0]), int(edge[1]))
+	var plan: Dictionary = d.get("market_plan", {})
+	u.market_plan = plan.duplicate()
 	u.trade_silver = maxi(0, int(d.get("trade_silver", 0)))
 	u.cargo_capacity = cargo_capacity_for(u.rom)
 	u.returning = d.get("returning", false)

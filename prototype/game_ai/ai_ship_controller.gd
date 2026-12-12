@@ -92,7 +92,11 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 
 	# Second pass: move remaining ships.
 	for unit in ships:
-		if unit in to_exit or unit.docked:
+		if unit in to_exit or unit.docked or unit.tile_pos.x < 0:
+			continue
+		if unit.task == ShipUnit.TASK_MARKET and unit.market_phase == MarketVoyage.PHASE_TO_EDGE and unit.tile_pos == unit.market_edge:
+			occupied.erase(unit.tile_pos)
+			MarketVoyage.leave_map(unit)
 			continue
 		# In port at the destination after the arrival event: stay drawn up on the beach a while
 		if unit.port_turns > 0:
@@ -128,7 +132,7 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 					continue
 			var route := _plan_owned_route(world_grid, unit, owner, ships, occupied)
 			if route.is_empty():
-				if unit.task == ShipUnit.TASK_SEEK and not owner.settlement_founded:
+				if unit.task == ShipUnit.TASK_MARKET or (unit.task == ShipUnit.TASK_SEEK and not owner.settlement_founded):
 					unit.stuck_turns += 1
 					continue
 				if not unit.returning and unit.target_player_index < 0 and unit.explore_target == ExplorationNavigation.INVALID:
@@ -146,6 +150,9 @@ static func process_ai_turn(world_grid: Node, ships: Array[ShipUnit], occupied: 
 			occupied.append(next)
 			on_unit_moved.call(unit, old_pos, next)
 			moved_count += 1
+			if unit.task == ShipUnit.TASK_MARKET and unit.market_phase == MarketVoyage.PHASE_TO_EDGE and unit.tile_pos == unit.market_edge:
+				occupied.erase(unit.tile_pos)
+				MarketVoyage.leave_map(unit)
 			continue
 
 		# Determine goal tiles based on ship state
@@ -200,6 +207,10 @@ static func _plan_owned_route(world_grid: Node, unit: ShipUnit, owner: Player, s
 		unit.explore_target = ExplorationNavigation.INVALID
 		# Home return is always allowed, even for rowboats past local radius.
 		return _authorize(world_grid, ExplorationNavigation.plan_route(knowledge, unit.tile_pos, blockers, home_tile, 4, budget), occupied)
+	if unit.task == ShipUnit.TASK_MARKET:
+		if unit.market_phase != MarketVoyage.PHASE_TO_EDGE or unit.market_edge.x < 0:
+			return []
+		return _authorize(world_grid, ExplorationNavigation.plan_route(knowledge, unit.tile_pos, blockers, unit.market_edge, 0, budget), occupied)
 	if unit.task == ShipUnit.TASK_SEEK and not owner.settlement_founded:
 		if unit.explore_target.x < 0 or unit.explore_target == unit.tile_pos:
 			return []
