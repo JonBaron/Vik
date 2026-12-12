@@ -12,6 +12,10 @@ func _run_tests() -> void:
 		await get_tree().process_frame
 	var grid: WorldGrid = GameSession.get_tile_world()
 	check(grid != null, "world grid")
+	check(world.get_node_or_null("Farmstead_0") == null, "no farm until someone founds one")
+	_found_every_player(grid)
+	for _i in 5:
+		await get_tree().process_frame
 	var tile_size: float = grid.TILE_SIZE
 	for i in GameSession.players.size():
 		var tile := grid.get_settlement_tile(i)
@@ -233,3 +237,25 @@ func _check_spread_rebuild(world: Node) -> void:
 	check_eq(HumanGenerator.visual_age(25.0), HumanGenerator.visual_age(39.0), "adults look the same 18-40")
 	check(HumanGenerator.visual_age(7.0) != HumanGenerator.visual_age(8.0), "children change every year")
 	check(HumanGenerator.visual_age(44.0) != HumanGenerator.visual_age(46.0), "greying in 5-year steps")
+
+
+## The world starts with ships at sea. Put each one on a valid shore and found, so the farm view can be checked.
+func _found_every_player(grid: WorldGrid) -> void:
+	var sites := SettlementSite.packed_centers(grid)
+	for index in GameSession.players.size():
+		if index >= sites.size():
+			check(false, "no site for player %d" % index)
+			return
+		var landings := SettlementSite.open_landings(grid, sites[index])
+		var ships := GameState.get_player_ships(index)
+		if landings.is_empty() or ships.is_empty():
+			check(false, "no landing for player %d" % index)
+			return
+		ships[0].tile_pos = landings[0]
+		var owner := GameState.get_player(GameState.get_player_id_at_index(index))
+		for dx in range(-1, 2):
+			for dy in range(-1, 2):
+				owner.exploration.reveal(grid, sites[index] + Vector2i(dx, dy), 0)
+		owner.exploration.reveal(grid, landings[0], 1)
+		check(GameState.perform_action(owner.id, "found_settlement",
+			{"ship_id": ships[0].id, "center": sites[index]}), "player %d founds" % index)

@@ -51,11 +51,22 @@ func _check_game(sim: GameSimulation) -> void:
 		people_end += int(last.players[i].people)
 	check(people_end >= people_start, "%s: settlements do not shrink over %d turns (%d -> %d people)" % [tag, TURNS, people_start, people_end])
 	var stalled := sim.stalled_players(5 * TurnClock.TICKS_PER_YEAR)
-	check(stalled.is_empty(), "%s: no AI stands still for 5 years (%s)" % [tag, stalled])
+	var standing: PackedStringArray = PackedStringArray()
+	for id in stalled:
+		var lost_at_sea := false
+		for row in last.players:
+			if row.id == id:
+				lost_at_sea = not bool(row.founded) and int(row.ships) == 0
+				break
+		if not lost_at_sea:
+			standing.append(id)
+	check(standing.is_empty(), "%s: no AI stands still for 5 years (%s)" % [tag, ", ".join(standing)])
 	var idle := 0
 	var rows := 0
 	for s in sim.stats:
 		for row in s.players:
+			if not bool(row.get("founded", true)):
+				continue
 			idle += maxi(0, int(row.population) - int(row.slots))
 			rows += 1
 	var idle_avg := float(idle) / maxi(rows, 1)

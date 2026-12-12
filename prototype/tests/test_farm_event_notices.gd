@@ -17,6 +17,9 @@ func _test_ai_only() -> void:
 	var hud = world.get("_hud")
 	if hud and not hud.is_paused():
 		hud.toggle_pause()
+	_found_players(GameSession.get_tile_world() as WorldGrid)
+	for _i in 5:
+		await get_tree().process_frame
 	world.call("_on_perspective_selected", 0)
 	var notices: FarmEventNotices = world.get("_event_notices")
 	var tick := GameState.tick_count
@@ -92,6 +95,29 @@ func _test_human_modal() -> void:
 	check(world.get("event_modal_instance") != null, "the human still gets the hunger modal")
 	world.queue_free()
 	await get_tree().process_frame
+
+
+func _found_players(grid: WorldGrid) -> void:
+	if grid == null:
+		return
+	var sites := SettlementSite.packed_centers(grid)
+	for index in GameSession.players.size():
+		var ships := GameState.get_player_ships(index)
+		var owner := GameState.get_player(GameState.get_player_id_at_index(index))
+		if owner == null or owner.settlement_founded or ships.is_empty():
+			continue
+		for center in sites:
+			var landings := SettlementSite.open_landings(grid, center)
+			if landings.is_empty():
+				continue
+			ships[0].tile_pos = landings[0]
+			ships[0].docked = false
+			for dx in range(-1, 2):
+				for dy in range(-1, 2):
+					owner.exploration.reveal(grid, center + Vector2i(dx, dy), 0)
+			owner.exploration.reveal(grid, landings[0], 1)
+			if GameState.perform_action(owner.id, "found_settlement", {"ship_id": ships[0].id, "center": center}):
+				break
 
 
 func _park(cam: CameraController, marker: Node3D) -> void:

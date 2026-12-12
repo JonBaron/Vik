@@ -30,14 +30,15 @@ func _init(players: PlayerRegistry) -> void:
 const START_FAMILIES := 1
 
 ## Population counts families; each active slot is worked by one whole family (Player.sync_families).
-## Every settlement starts with START_FAMILIES on the farm (and a færing, GameState.spawn_starter_boats).
+## A player at sea keeps the one family and no workplace. The farmer opens when the farm is founded.
 func setup_new_game_slots() -> void:
 	var Slot = PlayerConstants.LanghusSlot
 	for pid in _players.ids():
 		var p: Player = _players.get_player(pid)
 		p.active_langhus_slots.clear()
-		p.set_slot_active(Slot.FARMER, true)
 		p.langhus_population = START_FAMILIES
+		if p.settlement_founded:
+			p.set_slot_active(Slot.FARMER, true)
 	slots_changed.emit()
 
 
@@ -170,6 +171,9 @@ func idle_count(player_id: String) -> int:
 func process_turn(tick: int) -> void:
 	var local_id: String = _players.get_turn_trigger_id()
 	for pid in _players.ids():
+		var owner := _players.get_player(pid)
+		if owner == null or not owner.settlement_founded:
+			continue
 		_close_unopened_farms(pid)
 		_produce(pid)
 		_feed(pid, pid == local_id, tick)

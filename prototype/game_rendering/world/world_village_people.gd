@@ -81,6 +81,10 @@ func rebuild(world_grid: WorldGrid) -> void:
 	_crews.clear()
 	for v in _villages.values():
 		if is_instance_valid(v.root):
+			# Detach first. queue_free waits until the frame ends, and a new village with the same
+			# name would otherwise be renamed while the old one still holds it.
+			if v.root.get_parent():
+				v.root.get_parent().remove_child(v.root)
 			v.root.queue_free()
 	_villages.clear()
 	_pending.clear()

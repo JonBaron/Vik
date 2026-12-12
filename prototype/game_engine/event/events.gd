@@ -219,6 +219,9 @@ static func _apply_raid(unit: ShipUnit, target_player_id: String) -> void:
 static func _apply_work_seekers(target_player_id: String, ev: Dictionary, choice: String) -> void:
 	if choice != "yes":
 		return
+	var host := GameState.get_player(target_player_id)
+	if host == null or not host.settlement_founded:
+		return
 	var honor: int = GameState.get_player_resource(target_player_id, ResourceConstants.Id.HONOR)
 	if not FamilyDemographics.can_found_household(honor):
 		ObserverLog.log("    [Arbeidssøkere] '%s' har %d ære, trenger %d – tar ikke imot" % [

@@ -18,10 +18,15 @@ static func maybe_spawn() -> bool:
 	if randf() > SPAWN_CHANCE:
 		return false
 
-	# Pick a random target settlement
-	if GameSession.players.is_empty():
+	# Only a founded farm can be visited. A player still at sea is not a destination.
+	var founded: Array[int] = []
+	for i in GameSession.players.size():
+		var owner := GameState.get_player(GameState.get_player_id_at_index(i))
+		if owner and owner.settlement_founded:
+			founded.append(i)
+	if founded.is_empty():
 		return false
-	var target_idx: int = randi() % GameSession.players.size()
+	var target_idx: int = founded[randi() % founded.size()]
 
 	var elapsed_years := int(GameState.tick_count / TurnClock.TICKS_PER_YEAR)
 	var ceiling := BuildingConstants.unlocked_ship_rom(elapsed_years)

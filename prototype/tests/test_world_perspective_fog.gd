@@ -10,6 +10,9 @@ func _run_tests() -> void:
 	add_child(world)
 	for i in 60:
 		await get_tree().process_frame
+	var auto := world.get_node_or_null("AutoTickTimer") as Timer
+	if auto:
+		auto.stop()
 	var view: ExplorationPerspective = world.get("_exploration_view")
 	var terrain := world.get_node("TerrainRenderer") as TerrainRenderer
 	var mat := terrain.terrain_mesh_instance.material_override as ShaderMaterial
@@ -17,12 +20,12 @@ func _run_tests() -> void:
 	check_eq(view.player_id, pid, "AI-only start shows player 1's knowledge, not observer (#87)")
 	check(mat.get_shader_parameter("exploration_enabled"), "AI-only start has fog (#87)")
 	var cam := world.call("_camera_controller") as CameraController
-	check(_flat_dist(cam.focus_point, _farm(world, 0)) < 1.0, "camera starts at player 1's farm (#87)")
-	check(cam.get_follow_target() == null, "start stays on the farm instead of picking a ship (#87)")
+	check(_flat_dist(cam.focus_point, _home(world, 0)) < 1.0, "camera starts at player 1's ship")
+	check(cam.get_follow_target() == null, "start stays on that ship instead of picking another")
 	world.call("_on_perspective_selected", 2)
 	check_eq(view.player_id, GameState.get_player_id_at_index(1), "picker selects player 2")
 	await _settle()
-	check(_flat_dist(cam.focus_point, _farm(world, 1)) < 1.0, "choosing player 2 flies to their farm (#87)")
+	check(_flat_dist(cam.focus_point, _home(world, 1)) < 1.0, "choosing player 2 flies to their ship")
 	GameState.advance_turn()
 	await _settle()
 	check_eq(view.player_id, GameState.get_player_id_at_index(1), "choice kept through a turn (#87)")
@@ -32,10 +35,11 @@ func _run_tests() -> void:
 	home.pressed = true
 	world.call("_handle_key", home)
 	await _settle()
-	check(_flat_dist(cam.focus_point, _farm(world, 1)) < 1.0, "settlement key goes to the chosen player's farm (#87)")
+	check(_flat_dist(cam.focus_point, _home(world, 1)) < 1.0, "settlement key goes to the chosen player's ship")
 	world.call("_on_perspective_selected", 1)
 	check_eq(view.player_id, pid, "picker selects player 1")
 	check(mat.get_shader_parameter("exploration_enabled"), "fog on for player 1")
+	_found_player(GameSession.get_tile_world() as WorldGrid, 0)
 	var visitor := GameState.spawn_outside_ship(0, 2)
 	check(visitor != null, "a foreign ship sails in")
 	var presenter := world.get("_ship_presenter") as WorldShipPresenter
@@ -81,6 +85,39 @@ func _settle() -> void:
 	for _i in 240:
 		await get_tree().process_frame
 	await get_tree().create_timer(3.2).timeout
+
+
+func _home(world: Node, index: int) -> Vector3:
+	var farm := _farm(world, index)
+	if farm.x > -1000.0:
+		return farm
+	var ships := GameState.get_player_ships(index)
+	var grid: WorldGrid = GameSession.get_tile_world()
+	if ships.is_empty() or grid == null:
+		return Vector3(-9999, 0, -9999)
+	var tile: Vector2i = ships[0].tile_pos
+	return Vector3((float(tile.x) + 0.5) * grid.TILE_SIZE, 0.0, (float(tile.y) + 0.5) * grid.TILE_SIZE)
+
+
+func _found_player(grid: WorldGrid, index: int) -> void:
+	var owner := GameState.get_player(GameState.get_player_id_at_index(index))
+	if owner == null or owner.settlement_founded:
+		return
+	var ships := GameState.get_player_ships(index)
+	if ships.is_empty():
+		return
+	for center in SettlementSite.packed_centers(grid):
+		var landings := SettlementSite.open_landings(grid, center)
+		if landings.is_empty():
+			continue
+		ships[0].tile_pos = landings[0]
+		ships[0].docked = false
+		for dx in range(-1, 2):
+			for dy in range(-1, 2):
+				owner.exploration.reveal(grid, center + Vector2i(dx, dy), 0)
+		owner.exploration.reveal(grid, landings[0], 1)
+		if GameState.perform_action(owner.id, "found_settlement", {"ship_id": ships[0].id, "center": center}):
+			return
 
 
 func _farm(world: Node, index: int) -> Vector3:

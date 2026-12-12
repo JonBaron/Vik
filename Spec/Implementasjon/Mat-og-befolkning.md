@@ -60,8 +60,8 @@ Taket på åtte gårder løses ikke med flere gårder, men med fiske: se `Fiske.
 
 ## Start med én familie
 
-Hver bygd starter med én familie på gården (`SettlementEconomy.START_FAMILIES`) og en færing på ett rom
-(`GameState.spawn_starter_boats`). Det gjelder også spilleren.
+Hver spiller starter med én familie (`SettlementEconomy.START_FAMILIES`) om bord i en færing
+(`GameState.spawn_starter_boats`). Gården finnes ikke ennå. Se `Grunnleggelse.md`. Det gjelder også spilleren.
 
 - En færing seiles av én person (`FamilyCrew.STARTER_BOAT_ROM`), så familien kan fiske og lete etter
   naboer. Alle over 13 år kan ro, flere fra samme husstand. Større skip krever fortsatt `2 × rom + 1`.

@@ -190,6 +190,13 @@ func _print_settlements(sim: GameSimulation) -> void:
 			int(row.marriages), int(row.births), int(row.deaths), int(row.starvation), int(row.wreck_deaths),
 			int(refused.resources), int(refused.crew), int(refused.berth),
 			int(row.food_min), int(row.food_end)])
+		var refused_sites: Dictionary = row.founding_rejections
+		var refusal_parts: PackedStringArray = PackedStringArray()
+		for reason in refused_sites:
+			refusal_parts.append("%s:%d" % [reason, int(refused_sites[reason])])
+		print("      grunnlagt %s  avvist %s" % [
+			"sjø" if int(row.founded_tick) < 0 else "t%d" % int(row.founded_tick),
+			"-" if refusal_parts.is_empty() else ", ".join(refusal_parts)])
 
 
 func _per_seed(path: String, world_seed: int) -> String:

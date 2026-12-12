@@ -299,6 +299,9 @@ func process_all_ai_decisions() -> void:
 		var pid: String = pl.id
 		if pid.is_empty() or pl.is_human:
 			continue
+		var owner := GameState.get_player(pid)
+		if owner == null or not owner.settlement_founded:
+			continue
 		_adjust_slots_for_food(pid)
 		_adjust_slots_for_shipbuilding(pid)
 		_fill_idle_slots(pid)
