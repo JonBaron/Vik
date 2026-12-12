@@ -1,0 +1,26 @@
+name: Auto-merge
+
+# Enables squash auto-merge on every ready pull request from a branch in this repository.
+# GitHub then merges it once the ruleset on main is satisfied (godot-tests green, branch up to date).
+# Pull requests from forks are never touched. Converting a pull request to draft stops auto-merge.
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  enable-auto-merge:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enable auto-merge (squash)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --squash "$PR_URL"
