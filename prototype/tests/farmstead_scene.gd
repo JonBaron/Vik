@@ -1,72 +1,15 @@
 extends "res://tests/test_suite.gd"
-## Farmsteads in the real world scene: every settlement gets a longhouse and a few other buildings
-## around a yard (SettlementGenerator), all inside the cleared 3x3 settlement tiles (the naust may stand
-## on the shore beyond), without overlap, and nobody of the village stands inside a building.
+## Shared world boot and geometry for the farmstead scene tests. Not a test file: CI only runs test_*.gd.
+## One world load per test file, so the scene tests stay in two groups instead of one file per check.
 
 
-func _run_tests() -> void:
+func open_world() -> Node:
 	GameSession.pending_action = "new_game"
 	var world: Node = load("res://game_rendering/world/world.tscn").instantiate()
 	add_child(world)
 	for i in 60:
 		await get_tree().process_frame
-	var grid: WorldGrid = GameSession.get_tile_world()
-	check(grid != null, "world grid")
-	check(world.get_node_or_null("Farmstead_0") == null, "no farm until someone founds one")
-	_found_every_player(grid)
-	await _wait_for_founded_presentation(world)
-	var tile_size: float = grid.TILE_SIZE
-	var terrain: TerrainRenderer = world.get_node_or_null("TerrainRenderer") as TerrainRenderer
-	for i in GameSession.players.size():
-		var tile := grid.get_settlement_tile(i)
-		var center := Vector2((tile.x + 0.5) * tile_size, (tile.y + 0.5) * tile_size)
-		var farm := world.get_node_or_null("Farmstead_%d" % i) as Node3D
-		check(farm != null, "settlement %d has a farmstead" % i)
-		var marker_name := "LanghusMarker" if GameSession.players[i].is_human else "LanghusMarkerAI_%d" % i
-		var langhus := world.get_node_or_null(marker_name) as Node3D
-		check(langhus != null, "settlement %d has its longhouse marker" % i)
-		if farm == null or langhus == null:
-			continue
-		if terrain:
-			var surface_y: float = terrain.get_terrain_surface_height_at(langhus.global_position.x, langhus.global_position.z)
-			check(absf(langhus.global_position.y - surface_y) < 1.5,
-				"longhouse of settlement %d sits on the remeshed terrace" % i)
-			_check_yard_cleared_of_terrain_foliage(terrain, tile, tile_size, farm)
-		var buildings: Array[Node3D] = [langhus]
-		for b in farm.get_children():
-			buildings.append(b)
-		if GameSession.players[i].is_human:
-			var naust := world.get_node_or_null("NaustMarker") as Node3D
-			check(naust != null, "human settlement has a naust marker")
-			if naust:
-				buildings.append(naust)
-		check(buildings.size() >= 3, "settlement %d has %d buildings" % [i, buildings.size()])
-		var rects: Array[Rect2] = []
-		for b in buildings:
-			var r := _wall_rect(b)
-			rects.append(r)
-			for corner in [r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y)]:
-				check(absf(corner.x - center.x) <= tile_size * 1.5 and absf(corner.y - center.y) <= tile_size * 1.5,
-					"%s of settlement %d inside the cleared tiles" % [b.name, i])
-		for a in rects.size():
-			for c in range(a + 1, rects.size()):
-				check(not _overlap(buildings[a], buildings[c]), "%s and %s do not overlap" % [buildings[a].name, buildings[c].name])
-		var village := world.get_node_or_null("Village_%d" % i) as Node3D
-		check(village != null, "settlement %d has its people" % i)
-		if village:
-			_check_work(world, village, i, center, tile_size)
-			for person in village.get_children():
-				var p := Vector2((person as Node3D).global_position.x, (person as Node3D).global_position.z)
-				for b in buildings.size():
-					if b == 0:
-						continue
-					check(not _inside_walls(buildings[b], p), "villager not inside %s" % buildings[b].name)
-	await _check_ground_ignores_clickables(world, grid)
-	_check_spread_rebuild(world)
-	await _check_idle_outside(world, grid)
-	_check_signs_near_only(world, grid)
-	world.queue_free()
-	await get_tree().process_frame
+	return world
 
 
 ## One workplace building in each of the 3x3 tiles where SettlementWorkView puts it, its sign over the
@@ -303,16 +246,19 @@ func _find_named(root: Node, name: String) -> Node3D:
 
 
 ## The world starts with ships at sea. Put each one on a valid shore and found, so the farm view can be checked.
-func _found_every_player(grid: WorldGrid) -> void:
+## report=false repeats the founding for another scene test without counting the same checks twice.
+func _found_every_player(grid: WorldGrid, report: bool = true) -> void:
 	var sites := SettlementSite.packed_centers(grid)
 	for index in GameSession.players.size():
 		if index >= sites.size():
-			check(false, "no site for player %d" % index)
+			if report:
+				check(false, "no site for player %d" % index)
 			return
 		var landings := SettlementSite.open_landings(grid, sites[index])
 		var ships := GameState.get_player_ships(index)
 		if landings.is_empty() or ships.is_empty():
-			check(false, "no landing for player %d" % index)
+			if report:
+				check(false, "no landing for player %d" % index)
 			return
 		ships[0].tile_pos = landings[0]
 		var owner := GameState.get_player(GameState.get_player_id_at_index(index))
@@ -320,5 +266,7 @@ func _found_every_player(grid: WorldGrid) -> void:
 			for dy in range(-1, 2):
 				owner.exploration.reveal(grid, sites[index] + Vector2i(dx, dy), 0)
 		owner.exploration.reveal(grid, landings[0], 1)
-		check(GameState.perform_action(owner.id, "found_settlement",
-			{"ship_id": ships[0].id, "center": sites[index]}), "player %d founds" % index)
+		var founded: bool = GameState.perform_action(owner.id, "found_settlement",
+			{"ship_id": ships[0].id, "center": sites[index]})
+		if report:
+			check(founded, "player %d founds" % index)

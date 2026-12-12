@@ -1,11 +1,9 @@
 extends "res://tests/test_suite.gd"
-## Plays whole AI-only games without the world scene (GameSimulation) and checks engine rules every turn,
-## that the game is reproducible from its seed, and coarse balance: the economy keeps going and ships
-## are built, sail and trade. The CI runner also fails on any SCRIPT ERROR during the turns.
+## Engine rules and coarse balance for whole AI-only games, one run per seed.
+## New balance or turn rules get their own test_<area>.gd instead of growing this file.
 
 const SEEDS: Array[int] = [1, 42, 182137]
 const TURNS: int = 20 * TurnClock.TICKS_PER_YEAR
-
 
 func _run_tests() -> void:
 	for world_seed in SEEDS:
@@ -15,10 +13,6 @@ func _run_tests() -> void:
 		_check_game(sim)
 		sim.finish()
 		await get_tree().process_frame
-	await _check_reproducible()
-	await _check_events_and_summary()
-	await _check_long_exploration()
-
 
 func _check_game(sim: GameSimulation) -> void:
 	var tag := "seed %d" % sim.world_seed
@@ -112,83 +106,3 @@ func _check_measurements(sim: GameSimulation) -> void:
 
 
 ## Same seed, same game: equal snapshots turn by turn.
-func _check_reproducible() -> void:
-	var runs: Array = []
-	for i in 2:
-		var sim := GameSimulation.new()
-		sim.start(self, 7)
-		sim.run(40)
-		runs.append(sim.stats)
-		sim.finish()
-		await get_tree().process_frame
-	for t in runs[0].size():
-		if runs[0][t] != runs[1][t]:
-			check(false, "seed 7 not reproducible from tick %d: %s vs %s" % [t, runs[0][t], runs[1][t]])
-			return
-	check(true, "seed 7 reproducible for 40 turns")
-
-
-## Configurable player count, events that agree with the counters, and the JSON lines file.
-func _check_events_and_summary() -> void:
-	var sim := GameSimulation.new()
-	sim.start(self, 3, 0, 3)
-	sim.run(60)
-	check_eq(GameSession.players.size(), 3, "--players: three settlements")
-	var built := 0
-	var wrecked := 0
-	var complete := 0
-	for e in sim.events:
-		if e.has("tick") and e.has("year") and e.has("type"):
-			complete += 1
-		if e.type == "ship_built":
-			built += 1
-		elif e.type == "shipwrecked":
-			wrecked += 1
-	check_eq(complete, sim.events.size(), "Every event has tick, year and type")
-	check_eq(built, sim.ships_spawned, "One ship_built event per spawned ship")
-	check_eq(wrecked, sim.ships_wrecked, "One shipwrecked event per wreck")
-	var families_change := 0
-	for e in sim.events:
-		if e.type == "population" and e.player == "ai_0":
-			families_change += int(e.change)
-	var summary := sim.summary()
-	check_eq(summary.size(), 3, "Summary row per settlement")
-	check_eq(int(sim.stats[0].players[0].population) + families_change, int(summary[0].families_end),
-		"Population events add up to the final family count")
-
-	var path := "user://test_simulation_events.jsonl"
-	check_eq(sim.write_jsonl(path), OK, "Events written as JSON lines")
-	var lines := FileAccess.get_file_as_string(path).strip_edges().split("\n")
-	check_eq(lines.size(), 1 + sim.events.size() + 3, "Game line, every event and a summary per settlement")
-	var types := {}
-	var objects := 0
-	for line in lines:
-		var parsed = JSON.parse_string(line)
-		if parsed is Dictionary:
-			objects += 1
-			types[parsed.type] = int(types.get(parsed.type, 0)) + 1
-	check_eq(objects, lines.size(), "Every line is a JSON object")
-	check_eq(types.get("game", 0), 1, "One game line")
-	check_eq(types.get("summary", 0), 3, "Three summary lines")
-	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
-	sim.finish()
-	await get_tree().process_frame
-
-
-## Longer run reuses the headless engine and validates exploration every turn.
-func _check_long_exploration() -> void:
-	var sim := GameSimulation.new()
-	sim.start(self, 1, 0, 3)
-	sim.run(400)
-	check(sim.violations.is_empty(), "400-turn exploration invariants: %s" % "; ".join(sim.violations.slice(0, 5)))
-	var last: Dictionary = sim.stats.back()
-	var growth := 0
-	var contacts := 0
-	for i in last.players.size():
-		growth += int(last.players[i].explored_tiles) - int(sim.stats[0].players[i].explored_tiles)
-		contacts += int(last.players[i].contacts)
-	check(growth > 0, "Long game discovers terrain")
-	check(contacts % 2 == 0, "Contact totals are reciprocal")
-	print("Exploration seed 1, 400 turns: growth=%d, contacts=%d" % [growth, contacts])
-	sim.finish()
-	await get_tree().process_frame

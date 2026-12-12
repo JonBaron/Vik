@@ -40,13 +40,14 @@ is split into lanes by the files it touches, not by topic.
 | `ui` | `game_rendering/ui/`, `start_screen/`, HUD |
 | `solo` | Refactorings and changes across many areas; nothing else in the touched files meanwhile |
 
-Hotspots – files most PRs used to touch. A change to one of these is listed explicitly under
+Hotspots – files most PRs still have to touch. A change to one of these is listed explicitly under
 "Berører" in the issue, and only one open PR at a time may change it:
 `game_rendering/world/world.gd`, `game_rendering/world/world_village_people.gd`,
 `game_rendering/world/world_settlement_markers.gd`, `game_engine/game_state.gd`,
 `game_engine/simulation/game_simulation.gd`, `game_engine/settlement/settlement_economy.gd`,
-`game_engine/event/events.gd`, `system/save_system.gd`, `tests/test_world_farmsteads.gd`,
-`tests/test_simulation.gd`, `Spec/Implementasjon/Skip.md`, `Spec/Implementasjon/Bygninger.md`.
+`game_engine/event/events.gd`, `system/save_system.gd`.
+`Skip.md` and `Bygninger.md` are indexes; a new spec is its own file. A new test is
+`tests/test_<area>.gd`, not another check in a shared farmstead or simulation file.
 
 ### Issues (the organizing agent)
 
@@ -113,7 +114,10 @@ Hotspots – files most PRs used to touch. A change to one of these is listed ex
 
 ## Tests
 
-- New or changed game logic gets unit tests in `prototype/tests/test_<area>.gd`:
+- New or changed game logic gets its own `prototype/tests/test_<area>.gd`. Do not add checks to
+  `test_farmstead_yard.gd`, `test_farmstead_people.gd`, `test_simulation_rules.gd`,
+  `test_simulation_repro.gd` or `test_simulation_events.gd`; those files are the split of the old
+  shared farmstead and simulation suites:
 
   ```gdscript
   extends "res://tests/test_suite.gd"
@@ -130,9 +134,11 @@ Hotspots – files most PRs used to touch. A change to one of these is listed ex
 - Bug fixes get a regression check that fails without the fix.
 - `test_load_all` loads every script/scene/shader/resource; `test_turn_smoke` plays 40 turns in the
   real world scene. Keep both green; they catch most integration errors.
-- `test_simulation` plays whole AI-only games without the world scene (`GameSimulation`) and checks
-  engine rules every turn, reproducibility from the seed and coarse balance. Game logic must therefore
-  work without rendering: put new rules in the engine and let rendering listen to signals.
+- `test_simulation_rules` plays whole AI-only games without the world scene (`GameSimulation`) and checks
+  engine rules every turn and coarse balance. `test_simulation_repro` checks that a seed repeats.
+  `test_simulation_events` checks the event log and a longer exploration run. Game logic must therefore
+  work without rendering: put new rules in the engine and let rendering listen to signals. A new rule
+  gets its own `test_<area>.gd` instead of extending those files.
 - Balance and long games: console mode plays AI-only games without graphics in seconds and prints a
   table per year (ships, wrecks, cargo, population and resources per player), optionally a CSV:
 
