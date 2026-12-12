@@ -68,7 +68,11 @@ ikke lenger noe eget foretrukket treverk. Testscenene kan fortsatt vise alle tre
 
 ## Tester
 
+- Opphugging (#118): `scrap_ship` på eget dokket skip. Last losses, mannskap frigjøres, skipet
+  fjernes. Betalt skrog gir 40 % (avrundet ned) av `hull_invested` tilbake; startfæringen (`is_gift`)
+  gir ingen skrogmaterialer. Monterte seilenheter returneres 100 %.
 - `test_ship_rig`: robåt vs seilskip, seilkostnad (ikke duk), fart, montering ved bygg, save/load.
+- `test_ship_scrap`: refusjon, gave, avslag ute/fremmed, ingen positiv bygg/opphugg-sløyfe, save/load.
 - `test_ship_crew`, `test_ship_cargo`: rom → lengde, årepar, mannskap, lasterom og tønner.
 - `test_ship_rom_model`: flate årer, ripa ikke for høy, stavnhøyde etter lengde, samme tall i
   testscenen og naustet, og at verdensskipene viser én tønne per lasterom i bruk.
