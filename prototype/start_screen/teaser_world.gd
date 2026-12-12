@@ -9,7 +9,7 @@ signal shown
 
 ## Off for now (#48): a fresh world on every visit to the start screen.
 const USE_CACHE := false
-const CACHE_VERSION := 4
+const CACHE_VERSION := 5
 ## Many random worlds put the farm near the map edge; try this many seeds, then use FALLBACK_SEED.
 const MAX_SEED_ATTEMPTS := 8
 const FALLBACK_SEED := 4
@@ -41,6 +41,7 @@ func _process(delta: float) -> void:
 		return
 	_angle += delta * ORBIT_SPEED
 	_place_camera()
+	TeaserPassingShips.advance(content, delta)
 
 
 ## Build a new teaser (or, with USE_CACHE, load the cached one). Emits `shown` once content is in the scene.
@@ -133,10 +134,12 @@ func build(world_seed: int) -> Node3D:
 	var village := WorldVillagePeople.new()
 	village.setup(build_root, terrain)
 	village.rebuild(grid)
+	var focus := Vector3.ZERO
 	if markers.langhus_marker:
-		var focus := markers.langhus_marker.global_position
+		focus = markers.langhus_marker.global_position
 		build_root.set_meta("focus", focus)
 		build_root.set_meta("camera_y", orbit_camera_y(terrain.height_field, focus))
+	TeaserPassingShips.spawn(build_root, terrain, focus, world_seed)
 	await get_tree().process_frame
 
 	remove_child(build_root)
