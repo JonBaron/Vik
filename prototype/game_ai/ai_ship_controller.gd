@@ -184,7 +184,7 @@ static func _plan_owned_route(world_grid: Node, unit: ShipUnit, owner: Player, s
 	var knowledge := owner.exploration
 	var blockers := _known_blockers(unit, ships, occupied, knowledge)
 	var home_tile: Vector2i = world_grid.get_settlement_tile(unit.home_player_index)
-	var budget: float = unit.tiles_per_turn()
+	var budget: float = unit.tiles_per_turn(_fleet_has_sailship(ships, unit.home_player_index))
 	if unit.returning:
 		unit.explore_target = ExplorationNavigation.INVALID
 		# Home return is always allowed, even for rowboats past local radius.
@@ -194,20 +194,17 @@ static func _plan_owned_route(world_grid: Node, unit: ShipUnit, owner: Player, s
 			return []
 		return _authorize(world_grid, ExplorationNavigation.plan_route(knowledge, unit.tile_pos, blockers, unit.explore_target, 0, budget), occupied)
 	if unit.task == ShipUnit.TASK_FISH:
-		if not _within_rowboat_radius(unit, owner, home_tile, unit.explore_target):
-			unit.explore_target = ExplorationNavigation.INVALID
-			return []
+		# Fishing grounds already sit inside FishingRules (3–8); that is the rowboat local band (#116).
 		return _authorize(world_grid, ExplorationNavigation.plan_route(knowledge, unit.tile_pos, blockers, unit.explore_target, 0, budget), occupied)
 	var target_id := GameState.get_player_id_at_index(unit.target_player_index)
 	var known := knowledge.known_settlements()
 	if unit.target_player_index >= 0 and known.has(target_id):
 		var record: Dictionary = known[target_id]
 		var dest := Vector2i(int(record.x), int(record.y))
-		if _within_rowboat_radius(unit, owner, home_tile, dest):
-			var route := ExplorationNavigation.plan_route(knowledge, unit.tile_pos, blockers, dest, 4, budget)
-			if not route.is_empty():
-				unit.explore_target = ExplorationNavigation.INVALID
-				return _authorize(world_grid, route, occupied)
+		var route := ExplorationNavigation.plan_route(knowledge, unit.tile_pos, blockers, dest, 4, budget)
+		if not route.is_empty():
+			unit.explore_target = ExplorationNavigation.INVALID
+			return _authorize(world_grid, route, occupied)
 	# No reachable known trade route: explore.
 	unit.target_player_index = -1
 	var avoid: Array = []
@@ -217,19 +214,15 @@ static func _plan_owned_route(world_grid: Node, unit: ShipUnit, owner: Player, s
 	unit.explore_target = ExplorationNavigation.choose_frontier(knowledge, unit.tile_pos, world_grid.grid_size, home_tile, unit.explore_target, avoid)
 	if unit.explore_target == ExplorationNavigation.INVALID:
 		return []
-	if not _within_rowboat_radius(unit, owner, home_tile, unit.explore_target):
-		unit.explore_target = ExplorationNavigation.INVALID
-		return []
 	return _authorize(world_grid, ExplorationNavigation.plan_route(knowledge, unit.tile_pos, blockers, unit.explore_target, 0, budget), occupied)
 
 
-## Rowboats from a founded farm stay near home; sailships and seeking boats are unrestricted.
-static func _within_rowboat_radius(unit: ShipUnit, owner: Player, home_tile: Vector2i, dest: Vector2i) -> bool:
-	if not unit.is_rowboat() or not owner.settlement_founded:
-		return true
-	if home_tile.x < 0 or dest.x < 0:
-		return true
-	return maxi(absi(dest.x - home_tile.x), absi(dest.y - home_tile.y)) <= ShipUnit.ROWBOAT_LOCAL_RADIUS
+## True when this home already has at least one rigged sailship (rowboats may then go slower).
+static func _fleet_has_sailship(ships: Array[ShipUnit], home_idx: int) -> bool:
+	for other in ships:
+		if other.home_player_index == home_idx and other.has_rig and not other.is_rowboat():
+			return true
+	return false
 
 
 ## Ships from the same settlement, plus any ship standing on water the owner can see right now.

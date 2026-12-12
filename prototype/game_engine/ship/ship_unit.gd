@@ -109,8 +109,14 @@ func mount_full_rig() -> void:
 
 
 ## Tiles covered this turn along the planned route.
-func tiles_per_turn() -> float:
-	return ROW_TILES_PER_TURN if is_rowboat() else SAIL_TILES_PER_TURN
+## Sailships always use SAIL_TILES_PER_TURN. Rowboats use ROW_TILES_PER_TURN once the farm also
+## owns a sailship; a lone færing keeps sail speed so seeking and early fishing stay viable (#116).
+func tiles_per_turn(fleet_has_sailship: bool = false) -> float:
+	if not is_rowboat():
+		return SAIL_TILES_PER_TURN
+	if task == TASK_SEEK or not fleet_has_sailship:
+		return SAIL_TILES_PER_TURN
+	return ROW_TILES_PER_TURN
 
 
 func voyage_start_tick() -> int:

@@ -18,10 +18,8 @@ func _test_rowboat_vs_sailship_class() -> void:
 	check_eq(ShipUnit.sail_units_for(3), 18, "3 rom × 6 sail units")
 	var bare := ShipUnit.new(1, "Bare", 4)
 	check(bare.is_rowboat(), "unrigged 4-rom still rows")
-	check_eq(bare.tiles_per_turn(), ShipUnit.ROW_TILES_PER_TURN, "unrigged uses row speed")
 	bare.mount_full_rig()
 	check(not bare.is_rowboat(), "mounted 4-rom is a sailship")
-	check_eq(bare.tiles_per_turn(), ShipUnit.SAIL_TILES_PER_TURN, "rigged uses sail speed")
 	check_eq(bare.mounted_sails, 24, "4 rom × 6 sails mounted")
 
 
@@ -41,11 +39,16 @@ func _test_cost_uses_sail_not_cloth() -> void:
 
 func _test_speed_and_radius() -> void:
 	var row := ShipUnit.new(2, "Faering", 1)
-	check_eq(row.tiles_per_turn(), 3.0, "faering covers 3 tiles/month")
+	check_eq(row.tiles_per_turn(false), 6.0, "lone færing keeps sail speed")
+	check_eq(row.tiles_per_turn(true), 3.0, "rowboat slows once a sailship exists")
+	row.task = ShipUnit.TASK_SEEK
+	check_eq(row.tiles_per_turn(true), 6.0, "seeking always uses sail speed")
 	var big := ShipUnit.new(3, "Knarr", 4)
 	big.mount_full_rig()
-	check_eq(big.tiles_per_turn(), 6.0, "sailship covers 6 tiles/month")
-	check_eq(ShipUnit.ROWBOAT_LOCAL_RADIUS, 8, "rowboat local radius is 8")
+	check_eq(big.tiles_per_turn(false), 6.0, "sailship covers 6 tiles/month")
+	check_eq(ShipUnit.ROWBOAT_LOCAL_RADIUS, 8, "rowboat local radius matches fishing band")
+	var bare := ShipUnit.new(1, "Bare", 4)
+	check_eq(bare.tiles_per_turn(true), 3.0, "unrigged hull rows at row speed when fleet has a sailship")
 
 
 func _test_build_mounts_sails() -> void:
