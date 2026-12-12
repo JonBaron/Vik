@@ -334,8 +334,11 @@ func process_all_ai_decisions() -> void:
 			continue
 		if not AiWorkplace.guard_startup(pid):
 			_adjust_slots_for_food(pid)
+			AiInvestment.pursue(pid)
 			AiHousing.consider(pid)
-			_adjust_slots_for_shipbuilding(pid)
+			# Ship material chain only when no sticky workplace goal (#119 owns fleet size).
+			if str(GameState.get_player(pid).ai_investment_goal).is_empty():
+				_adjust_slots_for_shipbuilding(pid)
 			_fill_idle_slots(pid)
 			_adjust_slots_for_market_value(pid)
 		process_ai_decisions(pid)

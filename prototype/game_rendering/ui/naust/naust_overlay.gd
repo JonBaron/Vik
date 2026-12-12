@@ -269,7 +269,9 @@ func _rebuild_preview_ship() -> void:
 		_preview_ship.queue_free()
 		_preview_ship = null
 	var flag_color: Color = ShipMaterials.TOP_STRAKE_COLORS[_stem_ornament_color_index % ShipMaterials.TOP_STRAKE_COLORS.size()]
-	_preview_ship = ShipGenerator.create_ship_from_rom(_selected_rom, false, true, false, 0, flag_color, true)
+	# Preview matches build rules: rowboats have no mast (#116/#136).
+	var with_mast := BuildingConstants.ship_wants_rig(_selected_rom, true)
+	_preview_ship = ShipGenerator.create_ship_from_rom(_selected_rom, false, with_mast, false, 0, flag_color, true)
 	_preview_ship.position = Vector3.ZERO
 	_preview_viewport.add_child(_preview_ship)
 	_apply_preview_colors()

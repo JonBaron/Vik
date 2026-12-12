@@ -121,7 +121,9 @@ static func half_width_at(outline: PackedVector2Array, x: float) -> float:
 
 ## Crew figures and the mast foot as (x, z, clearance).
 static func _obstacles(ship: Node3D) -> Array[Vector3]:
-	var out: Array[Vector3] = [Vector3(0.0, 0.0, MAST_CLEARANCE)]
+	var out: Array[Vector3] = []
+	if ship.find_child("MastAndRigging", true, false) != null:
+		out.append(Vector3(0.0, 0.0, MAST_CLEARANCE))
 	var crew := ship.get_node_or_null("Crew")
 	if crew:
 		for c in crew.get_children():

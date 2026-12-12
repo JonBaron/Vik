@@ -23,6 +23,7 @@ static func write_into(data: Dictionary) -> void:
 			"founded_tick": owner.founded_tick,
 			"longhouse_level": owner.longhouse_level,
 			"built_workplaces": owner.built_workplaces.keys(),
+			"ai_investment_goal": owner.ai_investment_goal,
 			"rejected_sites": rejected,
 			"founding_rejections": owner.founding_rejections.duplicate(),
 			"silver": maxi(0, owner.get_resource(ResourceConstants.Id.SILVER)),
@@ -59,6 +60,7 @@ static func read_from(data: Dictionary) -> void:
 					owner.built_workplaces[str(slot_id)] = true
 			elif owner.settlement_founded:
 				Workplace.migrate_legacy(owner, SettlementEconomy.farmer_slots(owner.langhus_population))
+			owner.ai_investment_goal = str(saved.get("ai_investment_goal", ""))
 			owner.rejected_sites.clear()
 			for row in saved.get("rejected_sites", []):
 				if row is Array and row.size() >= 2:

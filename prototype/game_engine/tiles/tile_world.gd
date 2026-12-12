@@ -42,24 +42,9 @@ const BOG_MIN_TILES: int = 6
 ## so the boathouse ring index means the same tile in the world.
 const SETTLEMENT_RING: Array[Vector2i] = [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1),
 	Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1)]
-## A 3x3 steeper than this is not terraced into a farm.
-const SETTLEMENT_MAX_RISE: float = 16.0
-## Shores steeper than this are cliffs and are not eased into a landing. Between the two, the gentlest
-## shortfall is lowered so the map has enough places. See _ease_coastal_shelves.
-const SHELF_MAX_RISE: float = 48.0
-## The farm sits this far above sea level (WaveModel.WATER_LEVEL). Must clear the default ocean crest
-## WaveModel.SURFACE_OFFSET + WaveModel.height ≈ -0.3 + 1.5 = 1.2, with margin for mesh smoothing
-## toward the beach and residual surface noise so the yard stays dry (#168 / #165). Still low enough
-## that a boathouse wall can step down to the foreshore without floating.
-const SETTLEMENT_TERRACE: float = 2.0
-## Water tiles this far below sea level form the beach in front of the boathouse.
-const SETTLEMENT_BEACH_DEPTH: float = 0.25
-## How many tiles out from the farm center the beach is raised. Two water rings keep mesh
-## smoothing from pulling the terrace down into deep water.
-const SETTLEMENT_BEACH_REACH: int = 3
-## Land set to one height: the 3x3 yard only. The ring outside it is left alone, so a neighbor
-## at MIN_SEPARATION is not rewritten. See SettlementSite.MIN_SEPARATION.
-const SETTLEMENT_TERRACE_REACH: int = 1
+## Steepest sample in the 3x3, degrees from horizontal. At or above this the site is too steep.
+## The heightmap is not rewritten to make a gentler yard.
+const SETTLEMENT_MAX_SLOPE_DEG: float = 30.0
 
 # 2D array of terrain type IDs
 var terrain: Array[Array] = []
@@ -185,8 +170,9 @@ func pick_settlement_positions_from_candidates(candidates: Array, count: int, mi
 	return result
 
 
-## Add a settlement at pos (for heightmap dev tool click-to-place). Flattens 3x3 to langhus base.
+## Add a settlement at pos (for heightmap dev tool click-to-place). Marks the 3x3 yard.
 ## Returns true if added. Fails if water, invalid, or overlaps existing settlement.
+## Does not change heights or the coast.
 func add_settlement_at(pos: Vector2i) -> bool:
 	if not _is_valid_pos(pos) or _is_water(pos):
 		return false
@@ -196,7 +182,7 @@ func add_settlement_at(pos: Vector2i) -> bool:
 		if abs(pos.x - s.x) <= 1 and abs(pos.y - s.y) <= 1:
 			return false  # Overlaps existing
 	settlement_tiles.append(pos)
-	_flatten_to_settlement(pos)
+	_mark_settlement_yard(pos)
 	return true
 
 
@@ -223,36 +209,17 @@ func set_settlements(_positions: Array[Vector2i], human_index: int = 0) -> void:
 		_human_settlement_index = clampi(human_index, 0, maxi(0, settlement_tiles.size() - 1))
 
 
-## Flatten the 3x3 to a low terrace and raise the water in front of it to a beach, so the boathouse
-## gable meets shallow water instead of a cliff. Land just outside the farm is terraced too, so
-## idle families have dry, gentle ground beyond the yard. Meadow ring, Farmland center.
-func _flatten_to_settlement(center: Vector2i) -> void:
-	var sea_level := get_sea_level_offset()
-	var flat := sea_level + SETTLEMENT_TERRACE
-	for dx in range(-SETTLEMENT_TERRACE_REACH, SETTLEMENT_TERRACE_REACH + 1):
-		for dy in range(-SETTLEMENT_TERRACE_REACH, SETTLEMENT_TERRACE_REACH + 1):
+## Farmland center and meadow ring. Heights, water, and the coast stay as they are.
+func _mark_settlement_yard(center: Vector2i) -> void:
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
 			var p := center + Vector2i(dx, dy)
 			if not _is_valid_pos(p) or _is_water(p):
-				continue
-			heightmap[p.x][p.y] = flat
-			var inside := maxi(absi(dx), absi(dy)) <= 1
-			if not inside:
 				continue
 			if dx == 0 and dy == 0:
 				terrain[p.x][p.y] = Tiles.Farmland.Id
 			else:
 				terrain[p.x][p.y] = Tiles.Meadow.Id
-	var beach := sea_level - SETTLEMENT_BEACH_DEPTH
-	for dx in range(-SETTLEMENT_BEACH_REACH, SETTLEMENT_BEACH_REACH + 1):
-		for dy in range(-SETTLEMENT_BEACH_REACH, SETTLEMENT_BEACH_REACH + 1):
-			if maxi(absi(dx), absi(dy)) <= 1:
-				continue
-			var p := center + Vector2i(dx, dy)
-			if not _is_valid_pos(p) or not _is_water(p):
-				continue
-			if heightmap[p.x][p.y] < beach:
-				heightmap[p.x][p.y] = beach
-				terrain[p.x][p.y] = Tiles.Coast.Id
 
 
 ## Ring index whose next tile outward is open sea, or -1. Several sides: the one with the most water
@@ -368,7 +335,6 @@ func generate_world(seed_value: int = 0, heightmap_config: Dictionary = {}, play
 	_apply_bogs(bog_tiles)
 	_apply_rocks()
 	_validate_map()
-	_ease_coastal_shelves(maxi(1, player_count))
 	_reserve_settlement_slots(maxi(1, player_count))
 
 
@@ -384,7 +350,7 @@ func regenerate_terrain_from_heightmap(config: Dictionary = {}) -> void:
 	for pos in settlement_tiles:
 		if pos.x < 0 or pos.y < 0:
 			continue
-		_flatten_to_settlement(pos)
+		_mark_settlement_yard(pos)
 	_validate_map()
 
 
@@ -597,8 +563,8 @@ func _validate_map() -> bool:
 	return valid
 
 
-## Find and place settlements: a flat 3x3 of land whose boathouse side has open sea on the next tile.
-## 3x3: low terrace, meadow ring, Farmland center, and a beach on the water in front.
+## Find and place settlements for the heightmap dev tool: a 3x3 of land under 30° whose
+## boathouse side has open sea. Meadow ring and farmland center. Heights stay put.
 func _place_settlements(count: int) -> void:
 	settlement_tiles.clear()
 	_sea_reach.clear()
@@ -606,24 +572,14 @@ func _place_settlements(count: int) -> void:
 	for x in range(grid_size):
 		for y in range(grid_size):
 			var p := Vector2i(x, y)
-			var rise := _settlement_rise(p)
-			if rise < 0.0 or rise > SETTLEMENT_MAX_RISE:
+			var slope := yard_slope_deg(p)
+			if slope < 0.0 or slope >= SETTLEMENT_MAX_SLOPE_DEG:
 				continue
 			var sea := sea_ring_index(p)
 			if sea < 0:
 				continue
 			var beside := _open_sea_beside(p, SETTLEMENT_RING[sea])
-			candidates.append({"pos": p, "score": 3.0 / (1.0 + rise) + float(beside) * 0.15})
-
-	if candidates.is_empty():
-		for x in range(grid_size):
-			for y in range(grid_size):
-				var p := Vector2i(x, y)
-				if _settlement_rise(p) >= 0.0:
-					candidates.append({"pos": p, "score": 0.0})
-					break
-			if not candidates.is_empty():
-				break
+			candidates.append({"pos": p, "score": (SETTLEMENT_MAX_SLOPE_DEG - slope) + float(beside) * 0.15})
 
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if a.score != b.score:
@@ -657,12 +613,39 @@ func _place_settlements(count: int) -> void:
 
 	for pos in picked:
 		settlement_tiles.append(pos)
-		_flatten_to_settlement(pos)
+		_mark_settlement_yard(pos)
 
 
-## Height span of a 3x3 that is entirely land and on the map; -1 when it is not.
-func land_rise(center: Vector2i) -> float:
-	return _settlement_rise(center)
+## Steepest slope in the 3x3, degrees from horizontal. -1 when the 3x3 is not all land on the map.
+## Every pair of tile centres is sampled. Horizontal distance is TILE_SIZE times the grid
+## distance, and the angle is atan2 of the height difference and that distance. The steepest
+## pair wins, so a gentle average cannot hide one steep step.
+func yard_slope_deg(center: Vector2i) -> float:
+	var samples: Array[Vector2i] = []
+	for dx in range(-1, 2):
+		for dy in range(-1, 2):
+			var p := center + Vector2i(dx, dy)
+			if not _is_valid_pos(p) or _is_water(p):
+				return -1.0
+			samples.append(p)
+	var limit := tan(deg_to_rad(SETTLEMENT_MAX_SLOPE_DEG))
+	var steepest := 0.0
+	var blocked := false
+	for i in samples.size():
+		var a: Vector2i = samples[i]
+		for j in range(i + 1, samples.size()):
+			var b: Vector2i = samples[j]
+			var dxm := float(a.x - b.x) * TILE_SIZE
+			var dym := float(a.y - b.y) * TILE_SIZE
+			var dist := sqrt(dxm * dxm + dym * dym)
+			var dh: float = absf(float(heightmap[a.x][a.y]) - float(heightmap[b.x][b.y]))
+			var angle := rad_to_deg(atan2(dh, dist))
+			steepest = maxf(steepest, angle)
+			if dh / dist >= limit:
+				blocked = true
+	if blocked:
+		return maxf(steepest, SETTLEMENT_MAX_SLOPE_DEG)
+	return steepest
 
 
 ## Navigable water connected to the map edge. A pond is water and still returns false.
@@ -671,57 +654,6 @@ func is_open_sea(pos: Vector2i) -> bool:
 		return false
 	_ensure_sea_reach()
 	return _sea_reach.get(pos, false)
-
-
-## Lower the shortest steep coasts until there are `needed` places a farm could stand. The 3x3 becomes
-## one height (its lowest cell), still the terrain it already was. Cliffs above SHELF_MAX_RISE are left.
-func _ease_coastal_shelves(needed: int) -> void:
-	var kept: Array[Vector2i] = []
-	var extra: Array[Dictionary] = []
-	for x in grid_size:
-		for y in grid_size:
-			var center := Vector2i(x, y)
-			var rise := _settlement_rise(center)
-			if rise < 0.0 or sea_ring_index(center) < 0:
-				continue
-			if rise <= SETTLEMENT_MAX_RISE:
-				if _shelf_clear(center, kept):
-					kept.append(center)
-			elif rise <= SHELF_MAX_RISE:
-				extra.append({"pos": center, "rise": rise})
-	if kept.size() >= needed:
-		return
-	extra.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var ra: float = a.rise
-		var rb: float = b.rise
-		if absf(ra - rb) > 0.001:
-			return ra < rb
-		var pa: Vector2i = a.pos
-		var pb: Vector2i = b.pos
-		return pa.x < pb.x or (pa.x == pb.x and pa.y < pb.y))
-	for row in extra:
-		if kept.size() >= needed:
-			break
-		var pos: Vector2i = row.pos
-		if not _shelf_clear(pos, kept):
-			continue
-		var low := INF
-		for dx in range(-1, 2):
-			for dy in range(-1, 2):
-				var p := pos + Vector2i(dx, dy)
-				low = minf(low, float(heightmap[p.x][p.y]))
-		for dx in range(-1, 2):
-			for dy in range(-1, 2):
-				var p := pos + Vector2i(dx, dy)
-				heightmap[p.x][p.y] = low
-		kept.append(pos)
-
-
-func _shelf_clear(center: Vector2i, kept: Array[Vector2i]) -> bool:
-	for other in kept:
-		if maxi(absi(center.x - other.x), absi(center.y - other.y)) < SettlementSite.MIN_SEPARATION:
-			return false
-	return true
 
 
 ## One empty slot per player. Farms are founded later; the index stays aligned with GameSession.players.
@@ -736,28 +668,13 @@ func _reserve_settlement_slots(count: int) -> void:
 	print("TileWorld: Generated world %dx%d with seed %d, %d players, %d viable sites" % [grid_size, grid_size, world_seed, n, viable.size()])
 
 
-## Founding writes this player's slot and terraces a site that already passed the rise and sea checks.
+## Founding writes this player's slot and marks the yard. The heightmap and the coast stay.
 func place_founded_settlement(index: int, center: Vector2i) -> void:
 	while settlement_tiles.size() <= index:
 		settlement_tiles.append(Vector2i(-1, -1))
 	settlement_tiles[index] = center
 	_sea_reach.clear()
-	_flatten_to_settlement(center)
-
-
-## Height span of a 3x3 that is entirely land and on the map; -1 when it is not.
-func _settlement_rise(center: Vector2i) -> float:
-	var h_min := INF
-	var h_max := -INF
-	for dx in range(-1, 2):
-		for dy in range(-1, 2):
-			var p := Vector2i(center.x + dx, center.y + dy)
-			if not _is_valid_pos(p) or _is_water(p):
-				return -1.0
-			var h: float = heightmap[p.x][p.y]
-			h_min = minf(h_min, h)
-			h_max = maxf(h_max, h)
-	return h_max - h_min
+	_mark_settlement_yard(center)
 
 
 ## When the spread-out shore sites run out: more shore sites, closer together, still without overlapping 3x3s.
@@ -768,10 +685,10 @@ func _fill_settlements(picked: Array[Vector2i], count: int, _min_radius: float) 
 			var p := Vector2i(x, y)
 			if sea_ring_index(p) < 0:
 				continue
-			var rise := _settlement_rise(p)
-			if rise < 0.0:
+			var slope := yard_slope_deg(p)
+			if slope < 0.0 or slope >= SETTLEMENT_MAX_SLOPE_DEG:
 				continue
-			extra.append({"pos": p, "score": -rise})
+			extra.append({"pos": p, "score": -slope})
 	extra.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if a.score != b.score:
 			return a.score > b.score

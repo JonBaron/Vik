@@ -78,6 +78,8 @@ func _check_work(world: Node, village: Node3D, index: int, center: Vector2, tile
 		check(near < 16.0, "worker of settlement %d by a workplace building (%.1f m)" % [index, near])
 	if index == 0:
 		await _check_build_field_appears(world, player, expected)
+		await _check_naust_and_save_layout(world, player, expected)
+		await _check_longhouse_grows(world, player)
 
 
 ## A family that loses its work leaves the yard and stands outside the 3x3 tiles.
@@ -195,6 +197,112 @@ func _check_build_field_appears(world: Node, player: Player, expected: Dictionar
 			still = node
 			break
 	check(still != null, "an unstaffed field stays built")
+
+
+## Building the shipwright adds a naust; forest and field keep their tiles. Save/load restores the plan (#124).
+func _check_naust_and_save_layout(world: Node, player: Player, expected: Dictionary) -> void:
+	var positions := {}
+	var farm := world.get_node_or_null("Farmstead_0") as Node3D
+	var scan: Array[Node] = world.get_children()
+	if farm:
+		scan.append_array(farm.get_children())
+	for node in scan:
+		if int(node.get_meta("settlement_index", -1)) != 0:
+			continue
+		var wid := str(node.get_meta("workplace", ""))
+		if wid in ["forest", "farm", "sailmaker"]:
+			positions[wid] = (node as Node3D).global_position
+	player.add_resource(ResourceConstants.Id.LUMBER, 10)
+	player.add_resource(ResourceConstants.Id.PLANKS, 6)
+	check(GameState.perform_action(player.id, "build_workplace", {"slot_id": "SlotShipbuilder"}), "build shipwright")
+	for _i in 40:
+		await get_tree().process_frame
+		if world.get_node_or_null("NaustMarker") != null:
+			break
+	var naust := world.get_node_or_null("NaustMarker") as Node3D
+	check(naust != null, "naust appears after SlotShipbuilder is built")
+	if naust:
+		var grid: WorldGrid = GameSession.get_tile_world()
+		var tile_size: float = grid.TILE_SIZE
+		var center_tile: Vector2i = grid.get_settlement_tile(0)
+		var center := Vector2((center_tile.x + 0.5) * tile_size, (center_tile.y + 0.5) * tile_size)
+		var off := (Vector2(naust.global_position.x, naust.global_position.z) - center) / tile_size
+		check_eq(Vector2i(roundi(off.x), roundi(off.y)), expected.boatwright, "naust stays on the sea tile")
+	var after: Array[Node] = world.get_children()
+	var farm2 := world.get_node_or_null("Farmstead_0")
+	if farm2:
+		after.append_array(farm2.get_children())
+	for node in after:
+		if int(node.get_meta("settlement_index", -1)) != 0:
+			continue
+		var wid := str(node.get_meta("workplace", ""))
+		if positions.has(wid):
+			check((node as Node3D).global_position.distance_to(positions[wid]) < 0.5,
+				"%s stays put when the naust is added" % wid)
+
+	var saved: Dictionary = SaveSystem._serialize_game_state()
+	player.built_workplaces.clear()
+	GameState.apply_loaded_state(saved)
+	check(Workplace.is_built(player, "SlotFarmer"), "field rebuilds from save")
+	check(Workplace.is_built(player, "SlotShipbuilder"), "shipwright rebuilds from save")
+	var grid: WorldGrid = GameSession.get_tile_world()
+	var sea: int = grid.sea_ring_index(grid.get_settlement_tile(0))
+	var plan: Array = SettlementWorkView.building_plan(sea, player)
+	var ids := {}
+	for item in plan:
+		ids[item.workplace] = true
+	check(ids.has("farm") and ids.has("boatwright") and ids.has("forest"), "plan after load keeps built facilities")
+	GameState.settlement_facilities_changed.emit()
+	for _i in 40:
+		await get_tree().process_frame
+		if world.get_node_or_null("NaustMarker") != null:
+			break
+	check(world.get_node_or_null("NaustMarker") != null, "naust returns after save/load rebuild")
+
+
+## Upgrading longhouse_level lengthens the 3D house; forest stays put (#125).
+func _check_longhouse_grows(world: Node, player: Player) -> void:
+	var marker_name := "LanghusMarker" if player.is_human else "LanghusMarkerAI_0"
+	var before := world.get_node_or_null(marker_name) as Node3D
+	check(before != null, "level-1 longhouse marker exists")
+	if before == null:
+		return
+	var length1: float = float(before.get_meta("wall_size").x) if before.has_meta("wall_size") else 0.0
+	check(length1 >= LonghouseAppearance.length_for_level(1) - 0.5, "starts near level-1 length")
+	var forest_before: Node3D = null
+	var farm := world.get_node_or_null("Farmstead_0") as Node3D
+	if farm:
+		for b in farm.get_children():
+			if str(b.get_meta("workplace", "")) == "forest":
+				forest_before = b
+				break
+	var forest_pos := forest_before.global_position if forest_before else Vector3.ZERO
+	player.add_resource(ResourceConstants.Id.LUMBER, 10)
+	check(GameState.perform_action(player.id, "upgrade_longhouse"), "upgrade to level 2")
+	check(GameState.perform_action(player.id, "upgrade_longhouse"), "upgrade to level 3")
+	check_eq(player.longhouse_level, 3, "player is at level 3")
+	for _i in 40:
+		await get_tree().process_frame
+		var m := world.get_node_or_null(marker_name) as Node3D
+		if m and m.has_meta("wall_size") and float(m.get_meta("wall_size").x) >= LonghouseAppearance.length_for_level(3) - 0.5:
+			break
+	var after := world.get_node_or_null(marker_name) as Node3D
+	check(after != null, "longhouse marker survives upgrade rebuild")
+	if after == null:
+		return
+	var length3: float = float(after.get_meta("wall_size").x) if after.has_meta("wall_size") else 0.0
+	check(length3 >= LonghouseAppearance.length_for_level(3) - 0.5,
+		"level-3 house is longer (%.1f ≥ %.1f)" % [length3, LonghouseAppearance.length_for_level(3)])
+	check(length3 > length1 + 1.0, "upgrade visibly lengthens the house (%.1f → %.1f)" % [length1, length3])
+	var forest_after: Node3D = null
+	var farm2 := world.get_node_or_null("Farmstead_0") as Node3D
+	if farm2:
+		for b in farm2.get_children():
+			if str(b.get_meta("workplace", "")) == "forest":
+				forest_after = b
+				break
+	if forest_before and forest_after:
+		check(forest_after.global_position.distance_to(forest_pos) < 0.5, "logging stays put when the house grows")
 
 
 ## Ground height under a ship's click box is still the terrain, so the sea side of a farm (sampled two
