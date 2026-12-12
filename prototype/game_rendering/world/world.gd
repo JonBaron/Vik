@@ -27,6 +27,8 @@ var langhus_instance: Control = null
 var naust_instance: Control = null
 var event_modal_instance: Control = null
 var _event_modal_is_no_food: bool = false
+var _event_notices: FarmEventNotices
+var _loaded_notices: Array = []
 var _pending_game_over_reason: String = ""
 var help_dialog_instance: Window = null
 var _loading_screen_hidden_for_langhus: bool = false
@@ -56,6 +58,9 @@ func _ready() -> void:
 	_village_people = WorldVillagePeople.new()
 	_hud = WorldHudController.new()
 	_pointer = WorldPointerController.new()
+	_event_notices = FarmEventNotices.new()
+	_event_notices.name = "FarmEventNotices"
+	add_child(_event_notices)
 
 	_show_loading_screen()
 	await get_tree().process_frame
@@ -97,6 +102,7 @@ func _ready() -> void:
 	GameState.ship_docked.connect(_ship_presenter.on_ship_docked)
 	GameState.langhus_slots_changed.connect(_village_people.refresh_families)
 	GameState.event_no_food.connect(_on_event_no_food)
+	GameState.shipwrecked.connect(_on_shipwrecked)
 	GameState.game_over.connect(_on_game_over)
 	world_grid.terrain_generated.connect(_on_terrain_generated)
 
@@ -262,6 +268,10 @@ func _on_terrain_generated() -> void:
 	if _ship_presenter.wake.has_water_material():
 		print("World: Water material acquired for wake uniforms")
 	_terrain_generating = false
+	if _event_notices and not _loaded_notices.is_empty():
+		_event_notices.restore(_loaded_notices)
+		_loaded_notices = []
+		_event_notices.follow(self, false)
 	print("World: Ready!")
 
 
@@ -275,6 +285,8 @@ func _on_turn_advanced(_tick_count: int, _season: int) -> void:
 	_ship_presenter.update_ships_arrival_visibility()
 	_village_people.refresh_families()
 	_refresh_exploration_view()
+	if _event_notices:
+		_event_notices.expire(_tick_count)
 	if GameSession.has_human_player():
 		_auto_open_pending_event()
 
@@ -296,6 +308,8 @@ func _process(delta: float) -> void:
 	_ship_presenter.process_wake(delta)
 	_ship_presenter.process_pending()
 	_village_people.update_signs(get_viewport().get_camera_3d())
+	if _event_notices:
+		_event_notices.follow(self, _hud.is_paused())
 	_village_people.process_pending()
 	_update_controls_hint()
 	_hud.update_debug_timer_label()
@@ -729,7 +743,21 @@ func _on_ship_event_no(ship: Node) -> void:
 	_ship_presenter.ship_event_choose_exit(ship)
 
 
+func _on_shipwrecked(unit: ShipUnit, _snapshot: Dictionary) -> void:
+	if _event_notices and unit != null:
+		_event_notices.post(unit.home_player_index, "Forlis")
+
+
 func _on_event_no_food(event_dict: Dictionary) -> void:
+	var pid := str(event_dict.get("player_id", ""))
+	var index := _player_index(pid)
+	if _event_notices and index >= 0:
+		_event_notices.post(index, "Sult")
+	## The human still gets the modal for their own hunger. AI-only keeps the log and the label.
+	if not GameSession.has_human_player():
+		return
+	if pid != "" and pid != GameState.get_current_human_player_id():
+		return
 	if event_modal_instance and is_instance_valid(event_modal_instance):
 		return
 	_event_modal_is_no_food = true
@@ -742,6 +770,14 @@ func _on_event_no_food(event_dict: Dictionary) -> void:
 	event_modal_instance.set_title(event_dict.get("title", "Mangler mat"))
 	event_modal_instance.set_body(event_dict.get("body", ""))
 	event_modal_instance.set_event_type(event_dict.get("type", "GameOverNoFood"))
+
+
+func _player_index(player_id: String) -> int:
+	for i in GameSession.players.size():
+		var player = GameSession.players[i]
+		if player and player.id == player_id:
+			return i
+	return -1
 
 
 func _on_game_over(reason: String) -> void:
@@ -782,7 +818,8 @@ func new_game() -> void:
 
 func save_game() -> void:
 	print("World: Saving game...")
-	if SaveSystem.save_game(world_grid):
+	var notices: Array = _event_notices.to_array() if _event_notices else []
+	if SaveSystem.save_game(world_grid, "", 0.0, notices):
 		print("World: Game saved successfully!")
 	else:
 		push_error("World: Failed to save game!")
@@ -802,6 +839,7 @@ func _load_saved_game() -> void:
 		push_warning("World: No save data, generating new world")
 		GameSession.start_new_game(world_grid)
 		return
+	_loaded_notices = save_data.get("farm_notices", [])
 	_update_loading(30, "Gjenoppretter verden...")
 	await get_tree().process_frame
 	SaveSystem.apply_world_data(world_grid, save_data)
@@ -877,6 +915,8 @@ func _refresh_exploration_view() -> void:
 		if child is Node3D and child.has_meta("exploration_settlement_index"):
 			var idx: int = child.get_meta("exploration_settlement_index")
 			child.visible = _exploration_view.tile_state(world_grid.get_settlement_tile(idx)) == 2
+	if _event_notices:
+		_event_notices.mark_dirty()
 
 func can_inspect_world_node(node: Node) -> bool:
 	if node is Node3D and not node.is_visible_in_tree():

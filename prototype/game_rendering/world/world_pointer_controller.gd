@@ -39,6 +39,8 @@ func sync_markers(p_langhus: Node3D, p_naust: Node3D) -> void:
 
 
 func update_hover() -> void:
+	if _host == null or not is_instance_valid(_host):
+		return
 	_host.fp_show_cursor_for_clickable = false
 	var camera = _host.get_viewport().get_camera_3d()
 	if not camera or not world_grid:
