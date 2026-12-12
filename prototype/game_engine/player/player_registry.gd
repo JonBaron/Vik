@@ -122,8 +122,6 @@ func init_default() -> void:
 	var human := Player.new(HUMAN_ID, true, "Spiller", 0)
 	human.init_resources(_all_resource_ids())
 	human.init_ship_colors_random()
-	human.resources["stone"] = 20
-	human.resources[ResourceConstants.Id.CROPS] = 10
 	human.langhus_population = SettlementEconomy.START_FAMILIES
 	human.set_slot_active(PlayerConstants.LanghusSlot.FARMER, true)
 	_players[HUMAN_ID] = human
@@ -147,29 +145,8 @@ func rebuild_from_session() -> void:
 		player.top_strake_color = p.top_strake_color
 		player.stem_ornament_color = p.stem_ornament_color
 		player.naust_preferred_rom = clampi(p.naust_preferred_rom, 2, 8)
-		if p.id == HUMAN_ID:
-			player.resources["stone"] = 20
-			player.resources[ResourceConstants.Id.CROPS] = 10
-		else:
-			_randomize_ai_start_resources(player.resources)
 		player.langhus_population = p.langhus_population if p.langhus_population > 0 else SettlementEconomy.START_FAMILIES
 		_players[p.id] = player
-
-
-## Give AI player varied start resources to create trade incentives.
-## crops: 8–12, raw: lumber/wool/bog_iron 0–6 each, refined: 0–3 each.
-func _randomize_ai_start_resources(res: Dictionary) -> void:
-	res[ResourceConstants.Id.CROPS] = randi_range(8, 12)
-	# Raw: lumber, wool, bog_iron (2–4 types with 0–6 each)
-	var raw_ids: Array[String] = [ResourceConstants.Id.LUMBER, ResourceConstants.Id.WOOL, ResourceConstants.Id.BOG_IRON]
-	raw_ids.shuffle()
-	var num_raw: int = randi_range(2, raw_ids.size())
-	for i in range(num_raw):
-		res[raw_ids[i]] = randi_range(0, 6)
-	# Refined: planks, cloth, iron, ship_parts (0–3 each)
-	var refined_ids: Array[String] = [ResourceConstants.Id.PLANKS, ResourceConstants.Id.CLOTH, ResourceConstants.Id.IRON, ResourceConstants.Id.SHIP_PARTS]
-	for rid in refined_ids:
-		res[rid] = randi_range(0, 3)
 
 
 ## Apply loaded save data into the human player. Called via GameState.apply_loaded_state.
