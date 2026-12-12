@@ -165,6 +165,7 @@ static func _upgrade_longhouse(player_id: String) -> Dictionary:
 	if not Longhouse.upgrade(player):
 		return _no(UNAVAILABLE)
 	ObserverLog.log_player(player_id, "  [Langhus] '%s' utvider til nivå %d" % [player.display_name, player.longhouse_level])
+	GameState.settlement_facilities_changed.emit()
 	return _yes()
 
 
@@ -182,6 +183,7 @@ static func _build_workplace(player_id: String, slot_id: String) -> Dictionary:
 	if reason != OK:
 		return _no(reason)
 	ObserverLog.log_player(player_id, "  [Arbeidsplass] '%s' bygde %s" % [player.display_name, slot_id])
+	GameState.settlement_facilities_changed.emit()
 	return _yes()
 
 

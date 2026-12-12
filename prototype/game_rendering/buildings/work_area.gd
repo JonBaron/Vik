@@ -13,10 +13,13 @@ const _TREES: Array[String] = ["PineTree_1.fbx", "PineTree_3.fbx", "BirchTree_2.
 const _STUMPS: Array[String] = ["TreeStump.fbx", "TreeStump_Moss.fbx"]
 const _LOGS: Array[String] = ["WoodLog.fbx", "WoodLog_Moss.fbx"]
 
+## Capacity steps grow with built slots. Farms may use more than two steps (#124).
 const _STEPS: Dictionary = {
 	"aker": [
 		{"length": 8.0, "width": 6.5, "rows": 4},
 		{"length": 12.0, "width": 8.5, "rows": 7},
+		{"length": 14.0, "width": 10.0, "rows": 9},
+		{"length": 16.0, "width": 11.0, "rows": 11},
 	],
 	"hogst": [
 		{"length": 9.0, "width": 7.0, "trees": 2, "stumps": 1, "logs": 2},
@@ -48,7 +51,7 @@ static func layout_spec(kind: String, seed: int, capacity: int = 1) -> Dictionar
 	var params := {
 		"seed": seed,
 		"kind": kind,
-		"capacity": 1 if capacity <= 1 else 2,
+		"capacity": maxi(1, capacity),
 		"length": size.x,
 		"width": size.y,
 		"door_wall": "long",
@@ -63,7 +66,7 @@ static func layout_spec(kind: String, seed: int, capacity: int = 1) -> Dictionar
 static func work_positions(kind: String, seed: int, capacity: int) -> PackedVector3Array:
 	var size := footprint(kind, capacity)
 	var rng := _rng(seed, kind, "work")
-	var count := 2 if capacity <= 1 else 3
+	var count := clampi(1 + maxi(capacity, 1), 2, 5)
 	if kind == "sauekve":
 		count = mini(count, 2)
 	var out := PackedVector3Array()
@@ -169,7 +172,8 @@ static func crop_color(phase: int) -> Color:
 
 static func _step(kind: String, capacity: int) -> Dictionary:
 	var steps: Array = _STEPS[kind]
-	return steps[0] if capacity <= 1 else steps[mini(1, steps.size() - 1)]
+	var index := clampi(maxi(capacity, 1) - 1, 0, steps.size() - 1)
+	return steps[index]
 
 
 static func _finish(root: Node3D, kind: String, size: Vector2, spots: PackedVector3Array, capacity: int, phase: int) -> void:
@@ -179,7 +183,7 @@ static func _finish(root: Node3D, kind: String, size: Vector2, spots: PackedVect
 	root.set_meta("footprint", size)
 	root.set_meta("wall_size", size)
 	root.set_meta("work_positions", spots)
-	root.set_meta("capacity", 1 if capacity <= 1 else 2)
+	root.set_meta("capacity", maxi(1, capacity))
 	root.set_meta("phase", phase)
 	var ridge := 2.4
 	var barn := root.get_node_or_null("Fjos") as Node3D

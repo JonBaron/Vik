@@ -15,6 +15,8 @@ signal shipwrecked(unit: ShipUnit, snapshot: Dictionary)
 signal ship_docked(unit: ShipUnit)
 signal settlement_founded(player_index: int)
 signal langhus_slots_changed
+## Built workplaces or longhouse level changed; rendering rebuilds farmstead meshes.
+signal settlement_facilities_changed
 signal event_no_food(event_dict: Dictionary)
 signal game_over(reason: String)
 
