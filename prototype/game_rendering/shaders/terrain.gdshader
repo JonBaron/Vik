@@ -328,7 +328,7 @@ void fragment() {
 	if (exploration_enabled) {
 		vec3 deck = exploration_deck(world_pos, CAMERA_POSITION_WORLD);
 		float cloud = exploration_cloud(deck.xy, TIME);
-		vec2 fog = exploration_amounts(exploration_known(world_pos.xz), cloud);
+		vec2 fog = exploration_map_amounts(world_pos.xz, cloud);
 		float memory = mix(1.0, exploration_memory_brightness, fog.y);
 		ALBEDO = mix(ALBEDO, vec3(dot(ALBEDO, vec3(0.3, 0.59, 0.11))), fog.y * 0.4) * memory;
 		EMISSION *= memory;

@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://dev_tools/fog_edge_scene.gd" id="1"]
+
+[node name="FogEdge" type="Node"]
+script = ExtResource("1")

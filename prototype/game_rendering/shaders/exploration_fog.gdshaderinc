@@ -19,6 +19,12 @@ const float EXPLORATION_CLOUD_MAX_REACH = 6000.0;
 // so distant hills never stand out against the sky where the sea beyond them is clipped.
 const float EXPLORATION_HORIZON_START = 1700.0;
 const float EXPLORATION_HORIZON_END = 2300.0;
+// Beyond the map edge the cloud cover thins out over this many metres (5 tiles) into open ocean.
+const float EXPLORATION_EDGE_FADE = 160.0;
+// How strongly the cloud noise stretches that fade (+-40 %), so the border follows the clouds, not the square map.
+const float EXPLORATION_EDGE_WOBBLE = 0.8;
+// Memory dimming fades out over this many metres inside the edge (2 tiles), so there is no visible seam.
+const float EXPLORATION_MEMORY_EDGE_FADE = 64.0;
 
 // Sine-free hash: sin() of large arguments loses precision on some GPUs and draws stripes.
 float _fog_hash(vec2 p) {
@@ -72,13 +78,30 @@ float exploration_horizon_alpha(float reach) {
 	return 1.0 - smoothstep(EXPLORATION_HORIZON_START, EXPLORATION_HORIZON_END, reach);
 }
 
-// Knowledge 0..1 at world xz, 0 outside the map.
+// Tile knowledge 0..1 at world xz. Outside the map the nearest edge tile continues, so the cloud cover and
+// the memory dimming reach the map edge unchanged; exploration_open_sea() then lets the open ocean through.
 float exploration_known(vec2 xz) {
-	vec2 uv = xz / max(exploration_extent, 1.0);
-	if (any(lessThan(uv, vec2(0.0))) || any(greaterThanEqual(uv, vec2(1.0)))) {
-		return 0.0;
-	}
+	vec2 uv = clamp(xz / max(exploration_extent, 1.0), vec2(0.0), vec2(1.0));
 	return texture(exploration_map, uv).r;
+}
+
+// Metres beyond the map edge (negative inside), a square distance.
+float exploration_edge_distance(vec2 xz) {
+	vec2 beyond = max(-xz, xz - vec2(exploration_extent));
+	return max(beyond.x, beyond.y);
+}
+
+// x = share of the cloud cover that is let through, y = share of the memory dimming kept, both 0..1.
+// The map edge is not a tile: cover is only drawn over undiscovered tiles inside the map and fades out
+// over EXPLORATION_EDGE_FADE just beyond it, with the cloud noise bending the border so it is no square line.
+// Nothing changes inside the map, so undiscovered land stays screened.
+// Memory dimming is gone at the edge itself, so discovered water meets the eternal ocean at full brightness.
+vec2 exploration_open_sea(vec2 xz, float cloud) {
+	float d = exploration_edge_distance(xz);
+	float reach = max(d, 0.0) * (1.0 + (cloud - 0.5) * EXPLORATION_EDGE_WOBBLE);
+	float cover = 1.0 - smoothstep(0.0, EXPLORATION_EDGE_FADE, reach);
+	float memory = 1.0 - smoothstep(-EXPLORATION_MEMORY_EDGE_FADE, 0.0, d);
+	return vec2(cover, memory);
 }
 
 // x = cloud cover (1 over unexplored ground), y = memory dimming (1 on discovered, unseen tiles).
@@ -87,6 +110,11 @@ vec2 exploration_amounts(float known, float cloud) {
 	float cover = 1.0 - smoothstep(0.02, 0.30, known + wobble);
 	float memory = 1.0 - smoothstep(0.58, 0.92, known + wobble * 0.5);
 	return vec2(cover, memory);
+}
+
+// Fog at world xz for terrain and water: tile knowledge limited to the playable map.
+vec2 exploration_map_amounts(vec2 xz, float cloud) {
+	return exploration_amounts(exploration_known(xz), cloud) * exploration_open_sea(xz, cloud);
 }
 
 vec3 exploration_cloud_color(float cloud) {
