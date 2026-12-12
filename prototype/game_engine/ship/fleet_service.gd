@@ -287,7 +287,7 @@ func process_rescued_crew() -> void:
 
 
 ## Look for a new ship: light new wood (ShipLook.create_new); colors from the naust overrides or else
-## the owner's color (home_idx -1 = outside visitor, random colors), with random stripes on the top strake.
+## the owner's A/B paint identity (home_idx -1 = outside visitor, random colors).
 func make_ship_look(home_idx: int, overrides: Dictionary) -> ShipLook:
 	var look := ShipLook.create_new()
 	# AI-only games: every ship gets its own bow/stern ornament; -1 = standard shape by ship size.
@@ -303,9 +303,26 @@ func make_ship_look(home_idx: int, overrides: Dictionary) -> ShipLook:
 			look.top_strake_stripes = ShipLook.random_stripes(look.top_strake_color)
 		return look
 	var session_pl: Player = GameSession.players[home_idx] if home_idx >= 0 and home_idx < GameSession.players.size() else null
-	var color: int = session_pl.color_index % n if session_pl else randi() % n
-	look.top_strake_color = color
-	look.stem_ornament_color = color
-	look.flag_color = color if session_pl else randi() % n
-	look.top_strake_stripes = ShipLook.random_stripes(color)
+	if session_pl == null:
+		var color: int = randi() % n
+		look.top_strake_color = color
+		look.stem_ornament_color = posmod(color + 1 + randi() % (n - 1), n)
+		look.flag_color = look.stem_ornament_color
+		look.top_strake_stripes = ShipLook.random_stripes(color)
+		return look
+	PlayerPaintIdentity.ensure(session_pl)
+	var paint_a: int = session_pl.paint_color_a
+	var paint_b: int = session_pl.paint_color_b
+	look.top_strake_color = paint_a
+	look.stem_ornament_color = paint_b
+	look.flag_color = paint_b
+	look.sail_color_1 = session_pl.sail_color_1 if session_pl.sail_color_1 >= 0 else paint_a
+	look.sail_color_2 = session_pl.sail_color_2 if session_pl.sail_color_2 >= 0 else paint_b
+	look.top_strake_stripes = ShipLook.random_stripes(paint_a)
+	# Prefer B as the first stripe accent when stripes are present.
+	if look.top_strake_stripes.size() >= 2:
+		for band in look.top_strake_stripes:
+			if int(band[0]) != paint_a:
+				band[0] = paint_b
+				break
 	return look
