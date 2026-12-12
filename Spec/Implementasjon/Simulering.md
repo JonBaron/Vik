@@ -104,10 +104,58 @@ stengt slot, negativt beløp, duplikat, for lite ressurser og for lite mannskap,
 tilstanden når den sier nei. Betalt skipsbygging og utsetting går samme vei. Byttehandel (#112) og
 opphugging (#118) blir i sine egne operasjoner.
 
+## Baseline (#113)
+
+Tallene under er kjørt med målingen i `96f01f1` på reglene i `0a1f032` (main etter #141). Del A av
+#103 er allerede med. Commit før del A er `1a989fb`. Denne baseline er grunnlaget senere oppgaver
+sammenligner mot, ikke en kjøring fra før æren ble innført.
+
+Kartet er 60×60 med fem bygder, standarden når `--players` utelates. 12 turer er ett år.
+Kalenderåret ved slutt er 51 etter 600 turer og 101 etter 1200, fordi år 1 er det første året.
+Motorreglene holdt i alle ti kjøringene, og ingen ressurs gikk under 0.
+
+```bash
+tools/simulate.sh --seed 1,2,3,42,777 --turns 600 \
+    --csv logs/sim/y50.csv --events logs/sim/y50.jsonl
+tools/simulate.sh --seed 1,2,3,42,777 --turns 1200 \
+    --csv logs/sim/y100.csv --events logs/sim/y100.jsonl
+```
+
+Rå CSV og JSONL er kjørefiler. Sammendraget som skal sammenlignes, ligger i
+`Spec/Implementasjon/baseline-113.json`.
+
+| Turer | Seed | Folk | Skip | Bygd | Forlis | Sult | Største rom | Uten kontakt |
+|---|---|---|---|---|---|---|---|---|
+| 600 | 1 | 322 | 50 | 183 | 25 | 0 | 3 | 0 |
+| 600 | 2 | 305 | 33 | 138 | 19 | 0 | 4 | 2 |
+| 600 | 3 | 452 | 59 | 159 | 22 | 1 | 4 | 0 |
+| 600 | 42 | 422 | 55 | 161 | 21 | 0 | 4 | 1 |
+| 600 | 777 | 756 | 93 | 216 | 28 | 0 | 3 | 0 |
+| 1200 | 1 | 594 | 80 | 431 | 147 | 14 | 4 | 0 |
+| 1200 | 2 | 598 | 73 | 351 | 100 | 11 | 5 | 0 |
+| 1200 | 3 | 690 | 66 | 374 | 115 | 19 | 6 | 0 |
+| 1200 | 42 | 802 | 91 | 414 | 137 | 9 | 5 | 0 |
+| 1200 | 777 | 911 | 101 | 488 | 195 | 29 | 6 | 0 |
+
+«Bygd» teller også startfæringen og fremmede skip. Første *nye* skip, etter færingen, er alltid et
+2-roms skip, mellom tur 60 og 289, der en bygd i det hele tatt får bygget.
+
+Dårligste seed etter folketall er seed 2 ved 600 turer (305) og seed 1 ved 1200 (594). Seed 3
+mister bygder: Hallvarðr dør av sult uten å bygge et nytt skip, og Helgi, som først bygger på tur
+289, er også borte ved 1200 turer. De andre seedene har folk igjen i alle fem bygdene.
+Kontakt som mangler ved 600 turer (Ketill og Flóki på seed 2, Ragnarr på seed 42) er på plass ved
+1200.
+
+Mannskap er det som stopper bygging: 8360 mannskapsavslag og 2537 ressursavslag på 600 turer, 18210
+og 3268 på 1200. Ingen avslag skyldes manglende kaiplass. Av roerne er typisk rundt 60 % ute
+(median 0,59 etter 600 turer og 0,66 etter 1200). Setene på skip som er ute, er fulle.
+Hjemreise utgjør de fleste skips-månedene. Æren stemmer med beholdningen. `other` er 0, så
+beløpene 1, 2, 3 og 5 lot seg lese som fiske, oppdagelse, handel og første kontakt.
+
 ## Tester
 
 `test_simulation.gd` spiller tre seeds i 20 år (240 turer) og sjekker motorregler hver tur (ingen negative
 beholdninger, unike skip-id-er, skip på vann, last innenfor kapasitet, gjensidige kontakter), at
 spillet ikke er over, at skip bygges og frakter last, at ingen AI står stille i 10 år, og at samme
-seed gir samme spill. Den sjekker også `--players`, at hendelsene stemmer med tellerne og at
-JSONL-filen kan leses.
+seed gir samme spill. Den sjekker også `--players`, at hendelsene stemmer med tellerne, at
+JSONL-filen kan leses, og at målingen for flåte, ære og ressurser stemmer med hendelsene.
